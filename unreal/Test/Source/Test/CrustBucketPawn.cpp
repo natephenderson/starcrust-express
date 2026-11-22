@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "Engine/LocalPlayer.h"
 #include "GameFramework/PlayerController.h"
 #include "EnhancedInputComponent.h"
@@ -14,6 +15,9 @@
 #include "InputTriggers.h"
 #include "WarpDriveComponent.h"
 #include "PowerUpInventoryComponent.h"
+#include "DeliveryDropZone.h"
+#include "DeliveryOrder.h"
+#include "EngineUtils.h"
 
 ACrustBucketPawn::ACrustBucketPawn()
 {
@@ -78,6 +82,42 @@ ACrustBucketPawn::ACrustBucketPawn()
 	{
 		WarpTrail->SetStaticMesh(CubeMesh.Object);
 	}
+	// Glowing palette-blue trail (the instance is created by Scripts/build_m1_greybox.py; without it the plain cube shows).
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TrailMaterial(TEXT("/Game/Art/M1/MI_WarpTrail.MI_WarpTrail"));
+	if (TrailMaterial.Succeeded())
+	{
+		WarpTrail->SetMaterial(0, TrailMaterial.Object);
+	}
+}
+
+void ACrustBucketPawn::CbGiveWarp()
+{
+	Inventory->AddCharge();
+}
+
+void ACrustBucketPawn::CbWarp()
+{
+	UsePowerUp();
+}
+
+void ACrustBucketPawn::CbSkipTime(float Seconds)
+{
+	for (TActorIterator<ADeliveryDropZone> It(GetWorld()); It; ++It)
+	{
+		if (UDeliveryOrder* Order = It->GetActiveOrder())
+		{
+			Order->Tick(Seconds);
+		}
+	}
+}
+
+void ACrustBucketPawn::CbToDropZone()
+{
+	for (TActorIterator<ADeliveryDropZone> It(GetWorld()); It; ++It)
+	{
+		SetActorLocation(It->GetActorLocation());
+		break;
+	}
 }
 
 bool ACrustBucketPawn::IsWarping() const
@@ -108,6 +148,8 @@ void ACrustBucketPawn::BeginPlay()
 	Flight.AirbrakeSpeed = AirbrakeSpeed;
 	Flight.Accel = Accel;
 	Flight.TurnRate = TurnRate;
+	Flight.MaxPitchDeg = MaxPitchDeg;
+	Flight.AutoLevelRate = AutoLevelRate;
 	Flight.BoostDrainPerSec = BoostDrainPerSec;
 	Flight.BoostRefillPerSec = BoostRefillPerSec;
 	Flight.SetOrientation(GetActorQuat());

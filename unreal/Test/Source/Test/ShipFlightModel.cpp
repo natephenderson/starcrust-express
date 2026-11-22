@@ -47,6 +47,71 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 		Orientation = Orientation * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(static_cast<double>(RollRate) * Dt * Roll));
 	}
 	Orientation.Normalize();
+
+	ClampPitch();
+	if (FMath::IsNearlyZero(Steer.X) && FMath::IsNearlyZero(Steer.Y) && FMath::IsNearlyZero(In.Roll))
+	{
+		AutoLevel(Dt);
+	}
+}
+
+void FShipFlightModel::ClampPitch()
+{
+	const float Pitch = GetPitchDeg();
+	const float Excess = FMath::Abs(Pitch) - MaxPitchDeg;
+	if (Excess > 0.f)
+	{
+		// Rotate about the horizontal right axis, which changes only the elevation and keeps the heading.
+		const FVector Fwd = GetForward();
+		const FVector Horizontal = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+		if (!Horizontal.IsNearlyZero())
+		{
+			Orientation = FQuat(Horizontal, FMath::DegreesToRadians(static_cast<double>(Excess)) * (Pitch > 0.f ? 1.0 : -1.0)) * Orientation;
+			Orientation.Normalize();
+		}
+	}
+}
+
+void FShipFlightModel::AutoLevel(float Dt)
+{
+	const float Step = AutoLevelRate * Dt;
+	const float Roll = GetRollDeg();
+	if (!FMath::IsNearlyZero(Roll, 0.0001f))
+	{
+		const float Delta = FMath::Min(FMath::Abs(Roll), Step);
+		Orientation = Orientation * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(static_cast<double>(Delta)) * (Roll > 0.f ? -1.0 : 1.0));
+		Orientation.Normalize();
+	}
+	const float Pitch = GetPitchDeg();
+	if (!FMath::IsNearlyZero(Pitch, 0.0001f))
+	{
+		const FVector Horizontal = FVector::CrossProduct(FVector::UpVector, GetForward()).GetSafeNormal();
+		if (!Horizontal.IsNearlyZero())
+		{
+			const float Delta = FMath::Min(FMath::Abs(Pitch), Step);
+			// Rotating about the right axis by a positive angle lowers the nose.
+			Orientation = FQuat(Horizontal, FMath::DegreesToRadians(static_cast<double>(Delta)) * (Pitch > 0.f ? 1.0 : -1.0)) * Orientation;
+			Orientation.Normalize();
+		}
+	}
+}
+
+float FShipFlightModel::GetPitchDeg() const
+{
+	return FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(static_cast<float>(GetForward().Z), -1.f, 1.f)));
+}
+
+float FShipFlightModel::GetRollDeg() const
+{
+	const FVector Fwd = GetForward();
+	const FVector Horizontal = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+	if (Horizontal.IsNearlyZero())
+	{
+		return 0.f;
+	}
+	const FVector Up = FVector::CrossProduct(Fwd, Horizontal);
+	const FVector Right = Orientation.GetRightVector();
+	return FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(FVector::DotProduct(Right, Up)), static_cast<float>(FVector::DotProduct(Right, Horizontal))));
 }
 
 void FShipFlightModel::OnHazardHit()
