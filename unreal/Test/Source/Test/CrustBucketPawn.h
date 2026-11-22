@@ -42,6 +42,16 @@ public:
 	/** Reports a hazard hit. Ignored while warping (the ship is invulnerable). */
 	void NotifyHazardHit();
 
+	// ---- Console commands (used by the screenshot scripts and for playtesting) ----
+	/** Adds one Warp Drive charge. */
+	UFUNCTION(Exec) void CbGiveWarp();
+	/** Uses the held power-up. */
+	UFUNCTION(Exec) void CbWarp();
+	/** Advances the active order's timer by Seconds without moving. */
+	UFUNCTION(Exec) void CbSkipTime(float Seconds);
+	/** Teleports onto the drop zone (completes the order). */
+	UFUNCTION(Exec) void CbToDropZone();
+
 	/** Fired when the Use Power-up button is pressed (T-011 hooks in here). */
 	FOnUsePowerUpRequested OnUsePowerUpRequested;
 
@@ -50,6 +60,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostSpeed = 5500.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float AirbrakeSpeed = 1500.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float Accel = 4000.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float MaxPitchDeg = 70.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float AutoLevelRate = 25.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float TurnRate = 90.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostDrainPerSec = 0.5f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostRefillPerSec = 0.25f;
@@ -58,7 +70,7 @@ public:
 	/** Camera swings out sideways by this much (cm) at full steer. */
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraSwingOut = 150.f;
 	/** Distance behind the ship (cm). Applied to the spring arm in the constructor and BeginPlay. */
-	UPROPERTY(EditAnywhere, Category = "Camera") float CameraArmLength = 1600.f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraArmLength = 1100.f;
 	/** Camera pitch in degrees (negative looks down, so the view sits slightly ahead of the ship). */
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraLookAheadPitch = -6.f;
 	/** Multiplier on mouse delta for steering. */

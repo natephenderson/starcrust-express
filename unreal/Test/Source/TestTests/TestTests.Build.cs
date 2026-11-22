@@ -12,7 +12,8 @@ public class TestTests : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
-			"Test"
+			"Test",
+			"UnrealEd"
 		});
 	}
 }

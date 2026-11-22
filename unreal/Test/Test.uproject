@@ -43,6 +43,38 @@
 		{
 			"Name": "MCPClientToolset",
 			"Enabled": true
+		},
+		{
+			"Name": "Water",
+			"Enabled": false
+		},
+		{
+			"Name": "WaterAdvanced",
+			"Enabled": false
+		},
+		{
+			"Name": "WaterExtras",
+			"Enabled": false
+		},
+		{
+			"Name": "Buoyancy",
+			"Enabled": false
+		},
+		{
+			"Name": "Mover",
+			"Enabled": false
+		},
+		{
+			"Name": "ChaosCloth",
+			"Enabled": false
+		},
+		{
+			"Name": "MeshPartitionWater",
+			"Enabled": false
+		},
+		{
+			"Name": "PCGWaterInterop",
+			"Enabled": false
 		}
 	]
 }

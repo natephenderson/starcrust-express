@@ -30,6 +30,10 @@ struct TEST_API FShipFlightModel
 	float MinSpeedAfterHazard = 100.f;
 	float CameraFOVCruise = 75.f;
 	float CameraFOVBoost = 100.f;
+	/** The nose never points more than this many degrees above or below the horizon. */
+	float MaxPitchDeg = 70.f;
+	/** Degrees per second that pitch and roll return to level when there is no steering and no roll input. */
+	float AutoLevelRate = 25.f;
 
 	/** Advances the model. Dt <= 0 changes nothing. */
 	void Step(float Dt, const FShipInput& In);
@@ -43,10 +47,18 @@ struct TEST_API FShipFlightModel
 	FQuat GetOrientation() const { return Orientation; }
 	void SetOrientation(const FQuat& NewOrientation) { Orientation = NewOrientation.GetNormalized(); }
 
+	/** Elevation of the nose above the horizon in degrees (nose up positive): asin(Forward.Z). */
+	float GetPitchDeg() const;
+	/** Signed bank angle of the right wing relative to the horizon in degrees (right wing up positive). 0 when pointing straight up or down. */
+	float GetRollDeg() const;
+
 	/** CameraFOVCruise at CruiseSpeed rising linearly to CameraFOVBoost at BoostSpeed, clamped. */
 	float GetCameraFOV() const;
 
 private:
+	void ClampPitch();
+	void AutoLevel(float Dt);
+
 	float Speed = 3000.f;
 	float BoostMeter = 1.f;
 	FQuat Orientation = FQuat::Identity;
