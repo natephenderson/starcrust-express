@@ -6,7 +6,7 @@
 
 using namespace FlightTest;
 
-#define FLIGHT_TEST_FLAGS (EAutomationTestFlags::ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+#define FLIGHT_TEST_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 #define FLIGHT_TEST(Class, Name) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, FLIGHT_TEST_FLAGS)
 
 // ---------------------------------------------------------------- defaults
