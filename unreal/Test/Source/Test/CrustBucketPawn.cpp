@@ -89,7 +89,7 @@ ACrustBucketPawn::ACrustBucketPawn()
 	CrispyTrail->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CrispyTrail->SetCastShadow(false);
 	CrispyTrail->SetRelativeLocation(FVector(-1000.f, 0.f, 0.f));
-	CrispyTrail->SetRelativeScale3D(FVector(20.f, 1.4f, 1.4f));
+	CrispyTrail->SetRelativeScale3D(FVector(10.f, 0.5f, 0.5f));
 	CrispyTrail->SetVisibility(false);
 	if (CubeMesh.Succeeded())
 	{
@@ -277,8 +277,9 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	{
 		const float Len = Flight.IsExtraCrispy() ? 1.f : (Flight.IsCoolingDown() ? FMath::Clamp((Flight.GetSpeed() - Flight.CruiseSpeed) / FMath::Max(Flight.BoostSpeed - Flight.CruiseSpeed, 1.f), 0.f, 1.f) : 0.f);
 		CrispyTrail->SetVisibility(Len > 0.01f);
-		CrispyTrail->SetRelativeScale3D(FVector(20.f * FMath::Max(Len, 0.01f), 1.4f, 1.4f));
-		CrispyTrail->SetRelativeLocation(FVector(-200.f - 800.f * Len, 0.f, 0.f));
+		// About 10 m long at full length, thin enough that the chase camera still sees past it.
+		CrispyTrail->SetRelativeScale3D(FVector(10.f * FMath::Max(Len, 0.01f), 0.5f, 0.5f));
+		CrispyTrail->SetRelativeLocation(FVector(-160.f - 500.f * Len, 0.f, -40.f));
 	}
 	// Swing the camera out into the turn so the player can see where they are heading.
 	const float TargetY = Input.Steer.X * CameraSwingOut;
