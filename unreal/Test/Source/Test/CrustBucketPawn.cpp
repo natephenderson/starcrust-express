@@ -150,6 +150,7 @@ void ACrustBucketPawn::BeginPlay()
 	Flight.TurnRate = TurnRate;
 	Flight.MaxPitchDeg = MaxPitchDeg;
 	Flight.AutoLevelRate = AutoLevelRate;
+	Flight.LevelOutRate = LevelOutRate;
 	Flight.BoostDrainPerSec = BoostDrainPerSec;
 	Flight.BoostRefillPerSec = BoostRefillPerSec;
 	Flight.SetOrientation(GetActorQuat());
@@ -174,6 +175,7 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	WarpTrail->SetVisibility(false);
 
 	Flight.Step(DeltaSeconds, Input);
+	Input.bLevelOut = false; // a tap: consumed (the model latches it)
 	HazardCooldownLeft = FMath::Max(0.f, HazardCooldownLeft - DeltaSeconds);
 
 	SetActorRotation(Flight.GetOrientation());
@@ -211,12 +213,15 @@ void ACrustBucketPawn::BuildInputAssets()
 	SteerAction->ValueType = EInputActionValueType::Axis2D;
 	RollAction = NewObject<UInputAction>(this, TEXT("IA_Roll"));
 	RollAction->ValueType = EInputActionValueType::Axis1D;
+	RollAction->AccumulationBehavior = EInputActionAccumulationBehavior::Cumulative; // Q+E cancel (net 0)
 	BoostAction = NewObject<UInputAction>(this, TEXT("IA_Boost"));
 	BoostAction->ValueType = EInputActionValueType::Boolean;
 	AirbrakeAction = NewObject<UInputAction>(this, TEXT("IA_Airbrake"));
 	AirbrakeAction->ValueType = EInputActionValueType::Boolean;
 	UsePowerUpAction = NewObject<UInputAction>(this, TEXT("IA_UsePowerUp"));
 	UsePowerUpAction->ValueType = EInputActionValueType::Boolean;
+	LevelOutAction = NewObject<UInputAction>(this, TEXT("IA_LevelOut"));
+	LevelOutAction->ValueType = EInputActionValueType::Boolean;
 
 	auto Add = [this](UInputAction* Action, const FKey& Key, bool bSwizzle, bool bNegate, float Scale = 1.f)
 	{
@@ -249,17 +254,27 @@ void ACrustBucketPawn::BuildInputAssets()
 	Add(SteerAction, EKeys::A, false, true);
 
 	// Roll / lean: bumpers, Q/E.
-	Add(RollAction, EKeys::Gamepad_RightShoulder, false, false);
-	Add(RollAction, EKeys::Gamepad_LeftShoulder, false, true);
-	Add(RollAction, EKeys::E, false, false);
-	Add(RollAction, EKeys::Q, false, true);
+	// Roll > 0 puts the left wing down: Q / left bumper roll left, E / right bumper roll right.
+	Add(RollAction, EKeys::Gamepad_LeftShoulder, false, false);
+	Add(RollAction, EKeys::Gamepad_RightShoulder, false, true);
+	Add(RollAction, EKeys::Q, false, false);
+	Add(RollAction, EKeys::E, false, true);
 
 	Add(BoostAction, EKeys::Gamepad_RightTriggerAxis, false, false);
 	Add(BoostAction, EKeys::LeftShift, false, false);
 	Add(AirbrakeAction, EKeys::Gamepad_LeftTriggerAxis, false, false);
 	Add(AirbrakeAction, EKeys::LeftControl, false, false);
-	Add(UsePowerUpAction, EKeys::Gamepad_FaceButton_Bottom, false, false);
-	Add(UsePowerUpAction, EKeys::SpaceBar, false, false);
+	// Press-once actions: holding the button must not repeat-fire.
+	auto AddPressed = [this](UInputAction* Action, const FKey& Key)
+	{
+		FEnhancedActionKeyMapping& M = MappingContext->MapKey(Action, Key);
+		M.Triggers.Add(NewObject<UInputTriggerPressed>(this));
+	};
+	AddPressed(UsePowerUpAction, EKeys::Gamepad_FaceButton_Bottom);
+	AddPressed(UsePowerUpAction, EKeys::SpaceBar);
+	// Level out: tap C or click the left stick (L3).
+	AddPressed(LevelOutAction, EKeys::C);
+	AddPressed(LevelOutAction, EKeys::Gamepad_LeftThumbstick);
 }
 
 void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -292,6 +307,7 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(AirbrakeAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bAirbrake = false; });
 
 		EIC->BindActionInstanceLambda(UsePowerUpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { UsePowerUp(); });
+		EIC->BindActionInstanceLambda(LevelOutAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { Input.bLevelOut = true; });
 	}
 }
 

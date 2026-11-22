@@ -1,4 +1,5 @@
 // T-012 / T-013: pitch clamp and auto-level on FShipFlightModel. Written before the implementation exists.
+// T-024 (M2 playtest): pitch NO LONGER auto-levels (it holds); only roll auto-levels, at 32.5 deg/s. Tests below were updated accordingly.
 // New API the Programmer must add to FShipFlightModel (see work/T-012/handoff.md):
 //   float MaxPitchDeg = 70.f;        // forward never points more than this many degrees above/below the horizon
 //   float AutoLevelRate = <gentle>;  // max degrees per second that pitch and roll return to level when there is NO steering and NO roll input
@@ -143,7 +144,8 @@ bool FZonePitchNoEffectBelowClamp::RunTest(const FString&)
 
 // ---------------------------------------------------------------- auto-level
 
-ZONE_FLIGHT_TEST(FZoneAutoLevelPitchUp, "Test.Zone.AutoLevel.PitchReturnsToLevelWithNoInput")
+// T-024: replaces "PitchReturnsToLevelWithNoInput". Pitch must hold: the ship keeps its pitch and direction when the player lets go.
+ZONE_FLIGHT_TEST(FZoneAutoLevelPitchUp, "Test.Zone.AutoLevel.PitchHoldsWithNoInput")
 bool FZoneAutoLevelPitchUp::RunTest(const FString&)
 {
 	for (const float Dir : { 1.f, -1.f })
@@ -151,31 +153,18 @@ bool FZoneAutoLevelPitchUp::RunTest(const FString&)
 		FShipFlightModel M;
 		Settle(M);
 		Run(M, 0.4f, MakeInput(false, false, FVector2D(0, Dir)));
-		const float P0 = FMath::Abs(M.GetPitchDeg());
-		if (!TestTrue(FString::Printf(TEXT("Dir %g: pitched away from level (%f)"), Dir, P0), P0 > 20.f)) { continue; }
+		const float P0 = M.GetPitchDeg();
+		if (!TestTrue(FString::Printf(TEXT("Dir %g: pitched away from level (%f)"), Dir, P0), FMath::Abs(P0) > 20.f)) { continue; }
+		const FVector Fwd0 = M.GetForward();
 
-		// Never moves away from level, never faster than AutoLevelRate.
-		float Prev = P0;
-		float AtOneSec = P0;
-		for (int32 i = 0; i < 60 * 60; ++i)
+		float MaxDrift = 0.f;
+		for (int32 i = 0; i < 60 * 5; ++i)   // 5 s of no input
 		{
 			M.Step(Dt, MakeInput());
-			const float Cur = FMath::Abs(M.GetPitchDeg());
-			if (Cur > Prev + 0.01f)
-			{
-				AddError(FString::Printf(TEXT("Dir %g: pitch moved away from level at frame %d (%f -> %f)"), Dir, i, Prev, Cur));
-				break;
-			}
-			if (Prev - Cur > M.AutoLevelRate * Dt * 1.1f + 0.01f)
-			{
-				AddError(FString::Printf(TEXT("Dir %g: leveled faster than AutoLevelRate at frame %d (%f deg in one frame, rate %f)"), Dir, i, Prev - Cur, M.AutoLevelRate));
-				break;
-			}
-			Prev = Cur;
-			if (i == 59) { AtOneSec = Cur; }
+			MaxDrift = FMath::Max(MaxDrift, FMath::Abs(M.GetPitchDeg() - P0));
 		}
-		TestTrue(FString::Printf(TEXT("Dir %g: leveled some within 1 s (%f -> %f)"), Dir, P0, AtOneSec), AtOneSec < P0 - 0.5f);
-		TestTrue(FString::Printf(TEXT("Dir %g: level after 60 s (%f)"), Dir, Prev), Prev < 0.5f);
+		TestTrue(FString::Printf(TEXT("Dir %g: pitch held at %f over 5 s (max drift %f deg)"), Dir, P0, MaxDrift), MaxDrift < 0.1f);
+		TestTrue(FString::Printf(TEXT("Dir %g: heading unchanged (%f deg)"), Dir, AngleDeg(Fwd0, M.GetForward())), AngleDeg(Fwd0, M.GetForward()) < 0.1f);
 	}
 	return true;
 }
@@ -213,18 +202,23 @@ bool FZoneAutoLevelRoll::RunTest(const FString&)
 	return true;
 }
 
-ZONE_FLIGHT_TEST(FZoneAutoLevelKeepsHeading, "Test.Zone.AutoLevel.KeepsHeadingAndSpeed")
+// T-024: was "pitch is level after 60 s". Now roll levels, pitch and heading are kept.
+ZONE_FLIGHT_TEST(FZoneAutoLevelKeepsHeading, "Test.Zone.AutoLevel.KeepsHeadingPitchAndSpeed")
 bool FZoneAutoLevelKeepsHeading::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.6f, MakeInput(false, false, FVector2D(0.7f, 0.7f)));   // yaw and pitch away from the start heading
+	Run(M, 0.6f, MakeInput(false, false, FVector2D(0.7f, 0.7f), 0.f));   // yaw and pitch away from the start heading
+	Run(M, 0.3f, MakeInput(false, false, FVector2D::ZeroVector, 1.f));   // and roll
 	TestTrue(TEXT("Pitched up"), M.GetPitchDeg() > 20.f);
+	TestTrue(TEXT("Rolled"), FMath::Abs(M.GetRollDeg()) > 20.f);
 	const float Yaw0 = HeadingYawDeg(M);
+	const float Pitch0 = M.GetPitchDeg();
 	const float Speed0 = M.GetSpeed();
 
 	Run(M, 60.f, MakeInput());
-	TestTrue(FString::Printf(TEXT("Level (pitch %f)"), M.GetPitchDeg()), FMath::Abs(M.GetPitchDeg()) < 0.5f);
+	TestTrue(FString::Printf(TEXT("Roll level (%f)"), M.GetRollDeg()), FMath::Abs(M.GetRollDeg()) < 0.5f);
+	TestTrue(FString::Printf(TEXT("Pitch held (%f -> %f)"), Pitch0, M.GetPitchDeg()), FMath::Abs(M.GetPitchDeg() - Pitch0) < 0.1f);
 	TestTrue(FString::Printf(TEXT("Heading unchanged by leveling (%f deg)"), YawDelta(Yaw0, HeadingYawDeg(M))), YawDelta(Yaw0, HeadingYawDeg(M)) < 1.f);
 	TestTrue(TEXT("Speed unchanged"), FMath::IsNearlyEqual(M.GetSpeed(), Speed0, 1.f));
 	return true;
@@ -260,7 +254,8 @@ bool FZoneAutoLevelNotWhileSteering::RunTest(const FString&)
 	return true;
 }
 
-ZONE_FLIGHT_TEST(FZoneAutoLevelBoostIsNotSteering, "Test.Zone.AutoLevel.BoostAndAirbrakeDoNotBlockLeveling")
+// T-024: was about pitch leveling under boost/airbrake. Now the same rule for roll; pitch must still hold.
+ZONE_FLIGHT_TEST(FZoneAutoLevelBoostIsNotSteering, "Test.Zone.AutoLevel.BoostAndAirbrakeDoNotBlockRollLeveling")
 bool FZoneAutoLevelBoostIsNotSteering::RunTest(const FString&)
 {
 	for (const bool bBoost : { true, false })
@@ -268,9 +263,14 @@ bool FZoneAutoLevelBoostIsNotSteering::RunTest(const FString&)
 		FShipFlightModel M;
 		Settle(M);
 		Run(M, 0.4f, MakeInput(false, false, FVector2D(0, 1)));
+		Run(M, 0.4f, MakeInput(false, false, FVector2D::ZeroVector, 1.f));
+		const float R0 = FMath::Abs(M.GetRollDeg());
 		const float P0 = M.GetPitchDeg();
+		TestTrue(FString::Printf(TEXT("Rolled (%f)"), R0), R0 > 20.f);
 		Run(M, 1.f, MakeInput(bBoost, !bBoost));
-		TestTrue(FString::Printf(TEXT("%s: leveling continues (%f -> %f)"), bBoost ? TEXT("Boost") : TEXT("Airbrake"), P0, M.GetPitchDeg()), M.GetPitchDeg() < P0 - 0.5f);
+		const TCHAR* Label = bBoost ? TEXT("Boost") : TEXT("Airbrake");
+		TestTrue(FString::Printf(TEXT("%s: roll leveling continues (%f -> %f)"), Label, R0, FMath::Abs(M.GetRollDeg())), FMath::Abs(M.GetRollDeg()) < R0 - 0.5f);
+		TestTrue(FString::Printf(TEXT("%s: pitch holds (%f -> %f)"), Label, P0, M.GetPitchDeg()), FMath::Abs(M.GetPitchDeg() - P0) < 0.1f);
 	}
 	return true;
 }

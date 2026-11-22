@@ -22,6 +22,20 @@
 	],
 	"Plugins": [
 		{
+			"Name": "GameInputWindows",
+			"Enabled": true,
+			"TargetAllowList": [
+				"Game"
+			]
+		},
+		{
+			"Name": "XInputDevice",
+			"Enabled": false,
+			"TargetAllowList": [
+				"Game"
+			]
+		},
+		{
 			"Name": "ModelingToolsEditorMode",
 			"Enabled": true,
 			"TargetAllowList": [
