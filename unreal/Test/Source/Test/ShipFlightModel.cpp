@@ -8,18 +8,28 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	}
 
 	// Speed and boost meter. Airbrake wins over boost; boost needs meter; ignored boost costs nothing.
-	const bool bBoosting = In.bBoost && !In.bAirbrake && BoostMeter > 0.f;
+	const bool bBoostWanted = In.bBoost && !In.bAirbrake;
+	const bool bBoosting = bBoostWanted && !bBoostLocked && BoostMeter > 0.f;
+	bBoostThrusting = bBoosting;
 	const float Target = In.bAirbrake ? AirbrakeSpeed : (bBoosting ? BoostSpeed : CruiseSpeed);
 	Speed = FMath::FInterpConstantTo(Speed, Target, Dt, Accel);
 
 	if (bBoosting)
 	{
 		BoostMeter = FMath::Max(0.f, BoostMeter - BoostDrainPerSec * Dt);
+		if (BoostMeter <= 0.f)
+		{
+			bBoostLocked = true;
+		}
 	}
-	else if (!(In.bBoost && !In.bAirbrake))
+	else if (!bBoostWanted)
 	{
 		// Refills only when boost is not being asked for (holding boost on an empty meter stays empty).
 		BoostMeter = FMath::Min(1.f, BoostMeter + BoostRefillPerSec * Dt);
+	}
+	if (bBoostLocked && BoostMeter >= BoostReuseThreshold)
+	{
+		bBoostLocked = false;
 	}
 
 	// Steering: one combined rotation whose angle is <= TurnRate * Dt.
@@ -69,6 +79,15 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	{
 		AutoLevel(Dt);
 	}
+}
+
+EBoostState FShipFlightModel::GetBoostState() const
+{
+	if (bBoostLocked)
+	{
+		return BoostMeter > 0.f ? EBoostState::Recharging : EBoostState::Empty;
+	}
+	return bBoostThrusting ? EBoostState::Draining : EBoostState::Ready;
 }
 
 void FShipFlightModel::ClampPitch()

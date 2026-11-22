@@ -17,6 +17,8 @@
 #include "PowerUpInventoryComponent.h"
 #include "DeliveryDropZone.h"
 #include "DeliveryOrder.h"
+#include "OrderDirector.h"
+#include "PlorzodShop.h"
 #include "EngineUtils.h"
 
 ACrustBucketPawn::ACrustBucketPawn()
@@ -102,6 +104,10 @@ void ACrustBucketPawn::CbWarp()
 
 void ACrustBucketPawn::CbSkipTime(float Seconds)
 {
+	for (TActorIterator<AOrderDirector> Dir(GetWorld()); Dir; ++Dir)
+	{
+		Dir->AdvanceClock(Seconds);
+	}
 	for (TActorIterator<ADeliveryDropZone> It(GetWorld()); It; ++It)
 	{
 		if (UDeliveryOrder* Order = It->GetActiveOrder())
@@ -118,6 +124,42 @@ void ACrustBucketPawn::CbToDropZone()
 		SetActorLocation(It->GetActorLocation());
 		break;
 	}
+}
+
+void ACrustBucketPawn::CbToShop()
+{
+	for (TActorIterator<AOrderDirector> Dir(GetWorld()); Dir; ++Dir)
+	{
+		const FName Id = Dir->GetFlow().GetTargetId();
+		for (TActorIterator<APlorzodShop> Shop(GetWorld()); Shop; ++Shop)
+		{
+			if (Shop->ShopId == Id)
+			{
+				const FVector Fwd = Shop->GetActorForwardVector();
+				SetActorLocation(Shop->GetActorLocation() - Fwd * 24000.0);
+				Flight.SetOrientation(Fwd.ToOrientationQuat());
+				SetActorRotation(Flight.GetOrientation());
+				return;
+			}
+		}
+	}
+}
+
+void ACrustBucketPawn::CbToCustomer()
+{
+	for (TActorIterator<AOrderDirector> Dir(GetWorld()); Dir; ++Dir)
+	{
+		FVector Target;
+		if (Dir->GetFlow().GetState() == EOrderState::PickedUp && Dir->GetMarkerTargetLocation(Target))
+		{
+			SetActorLocation(Target);
+		}
+	}
+}
+
+void ACrustBucketPawn::CbTeleport(float XMeters, float YMeters, float ZMeters)
+{
+	SetActorLocation(FVector(XMeters, YMeters, ZMeters) * 100.0);
 }
 
 bool ACrustBucketPawn::IsWarping() const

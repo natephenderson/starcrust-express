@@ -30,6 +30,9 @@ public:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 	const FShipFlightModel& GetFlightModel() const { return Flight; }
+	EBoostState GetBoostState() const { return Flight.GetBoostState(); }
+	/** Boost meter, 0..1. */
+	float GetBoostFraction() const { return Flight.GetBoostMeter(); }
 
 	// ---- Test-facing API (no input system needed) ----
 	/** Use the held power-up (the Warp Drive). Returns true if it fired. Also broadcasts OnUsePowerUpRequested. */
@@ -51,6 +54,12 @@ public:
 	UFUNCTION(Exec) void CbSkipTime(float Seconds);
 	/** Teleports onto the drop zone (completes the order). */
 	UFUNCTION(Exec) void CbToDropZone();
+	/** Teleports to just in front of the assigned shop hatch, flying at it (playtest and screenshots). */
+	UFUNCTION(Exec) void CbToShop();
+	/** Teleports into the current order's customer zone (delivers if the order is picked up). */
+	UFUNCTION(Exec) void CbToCustomer();
+	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
+	UFUNCTION(Exec) void CbTeleport(float XMeters, float YMeters, float ZMeters);
 
 	/** Fired when the Use Power-up button is pressed (T-011 hooks in here). */
 	FOnUsePowerUpRequested OnUsePowerUpRequested;

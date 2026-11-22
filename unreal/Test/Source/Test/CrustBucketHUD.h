@@ -3,10 +3,21 @@
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "DeliveryRules.h"
+#include "OrderFlow.h"
+#include "ShipFlightModel.h"
 #include "CrustBucketHUD.generated.h"
 
 class ACrustBucketPawn;
 class ADeliveryDropZone;
+class AOrderDirector;
+
+/** What the HUD marker points at. */
+enum class EHudMarkerTarget : uint8
+{
+	None,
+	Shop,
+	Customer
+};
 
 /** What the HUD shows this frame. */
 struct TEST_API FCrustBucketHudData
@@ -20,6 +31,26 @@ struct TEST_API FCrustBucketHudData
 	int32 WarpCharges = 0;
 	int32 WarpSlots = 0;
 	bool bLate = false;
+
+	// ---- Order pickup loop (set when a director has an order) ----
+	EOrderState OrderState = EOrderState::None;
+	EHudMarkerTarget MarkerTarget = EHudMarkerTarget::None;
+	FName MarkerTargetId;
+	/** Target Z minus pawn Z in metres; positive means above. */
+	float HeightDiffMeters = 0.f;
+	/** "80 m above" / "150 m below" / "0 m level", from ui_text.csv. */
+	FString HeightText;
+	/** True while the order is Called: the timer is greyed and shows the par time. */
+	bool bTimerIdle = false;
+	/** Quick Pickup bar: 1 at the call, 0 at the pickup par. */
+	float PickupBarFraction = 0.f;
+	/** The line shown right after a hatch pass (wrong shop, picked up, quick pickup); empty otherwise. */
+	FString NoticeText;
+
+	// ---- Boost meter (always) ----
+	EBoostState BoostState = EBoostState::Ready;
+	float BoostFraction = 1.f;
+	FString BoostLabel;
 };
 
 /** Canvas HUD: pizza timer, tip tier, destination arrow and distance, warp charges, late stamp and the payout screen. */
@@ -34,6 +65,8 @@ public:
 
 	/** Refreshes the exposed data. Null-safe. Also called from DrawHUD. */
 	void UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliveryDropZone* Zone);
+	/** As above, and the order director (if any) supplies the order, marker, notices and timer. Null-safe. */
+	void UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliveryDropZone* Zone, const AOrderDirector* Director);
 	const FCrustBucketHudData& GetHudData() const { return Data; }
 
 	void ShowPayout(const FDeliveryPayout& Payout, EDeliveryTier Tier);
@@ -50,12 +83,16 @@ protected:
 
 private:
 	void HandleDelivered(const FDeliveryPayout& Payout, EDeliveryTier Tier);
+	/** Seconds a mid-shift payout card stays up. */
+	static constexpr float PayoutCardSec = 4.f;
 	ADeliveryDropZone* FindZone();
+	AOrderDirector* FindDirector();
 	void DrawLabel(const FString& Text, float X, float Y, const FLinearColor& Color, float Scale, bool bCentered = false);
 	void DrawPlate(float X, float Y, float W, float H, const FLinearColor& Fill);
-	void DrawDestinationArrow(const ACrustBucketPawn* Pawn, const ADeliveryDropZone* InZone);
+	void DrawDestinationArrow(const ACrustBucketPawn* Pawn, const FVector& Target);
+	void DrawPickupBar(float CenterX, float Y);
 	void DrawStamp(float CenterX, float CenterY);
-	void DrawPayoutScreen();
+	void DrawPayoutScreen(bool bShowRestart);
 	static FLinearColor TierColor(EDeliveryTier Tier);
 	static FString TierText(EDeliveryTier Tier);
 
@@ -63,6 +100,8 @@ private:
 	FDeliveryPayout LastPayout;
 	EDeliveryTier LastPayoutTier = EDeliveryTier::Lukewarm;
 	bool bPayoutShown = false;
+	float PayoutShownAtSec = 0.f;
 
 	TWeakObjectPtr<ADeliveryDropZone> Zone;
+	TWeakObjectPtr<AOrderDirector> Director;
 };

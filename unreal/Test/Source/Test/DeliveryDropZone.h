@@ -28,6 +28,9 @@ public:
 
 	FOnOrderDelivered OnOrderDelivered;
 
+	/** Which customer this is. With an AOrderDirector in the world, the ship entering the zone delivers that customer's order. */
+	UPROPERTY(EditAnywhere, Category = "Delivery") FName CustomerId;
+
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> Trigger;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Marker;
 

@@ -1,19 +1,22 @@
-"""Builds /Game/Maps/M1_Greybox headless: the M1 delivery zone.
+"""Builds /Game/Maps/M1_Greybox headless: the M1 delivery zone, laid out in full 3D (T-027).
 
-Layout (cm, +X is the flight direction, Z up, everything in the Z=0 plane):
-  Dock (0,0) -> drop zone (150000,0).
-  Asteroid field between x=30000..110000 blocks the direct line.
-  Safe route: south around the field (two waypoints), about 61 s at cruise.
-  Warp route: pick up the charge at WarpEntry (30000,40000), warp 80000 cm along +X through the gap in the
-  field to WarpExit (110000,40000), then cruise to the drop zone.
-Tags: Dock (PlayerStart), Route_Safe_NN, Route_Warp_NN, WarpEntry, WarpExit (TargetPoints).
+Layout data lives in m1_layout.py (cm, +X is the general flight direction, Z up). Four Plorzod's shops (hatch-ring blockouts), four customers,
+an AOrderDirector with four authored orders, rock clusters and belts at three heights, and Warp Drive pickups on every leg.
+Order 0 (Shop_Crater -> Cust_Pennant) keeps the benchmark routes: a rock cluster blocks the direct line, the safe route goes around it,
+and the warp shortcut flies 80 m straight through it.
+Tags: Dock (PlayerStart), Route_Safe_NN, Route_Warp_NN, WarpEntry, WarpExit (TargetPoints), Hazard (rocks), PowerUp (landmarks no, pickups are AWarpPickup).
 Run: python tools/unreal/run_python.py unreal/Test/Scripts/build_m1_greybox.py --render
 """
 import math
 import os
 import random
 
+import sys
+
 import unreal
+
+sys.path.insert(0, os.path.join(unreal.Paths.project_dir(), "Scripts"))
+import m1_layout as L  # noqa: E402
 
 MAP = "/Game/Maps/M1_Greybox"
 ART = "/Game/Art/CrustBucket/Materials"
@@ -42,8 +45,9 @@ EAL.make_directory(ZDIR)
 def make_instance(name, parent_path, base_hex, emissive_hex=None, emissive_strength=0.0, opacity=None):
     path = f"{ZDIR}/{name}"
     if EAL.does_asset_exist(path):
-        EAL.delete_asset(path)
-    mi = AT.create_asset(name, ZDIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        mi = unreal.load_asset(path)   # reuse: deleting then re-creating in the same session fails ("already exists")
+    else:
+        mi = AT.create_asset(name, ZDIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     MEL.set_material_instance_parent(mi, unreal.load_asset(parent_path))
     MEL.set_material_instance_vector_parameter_value(mi, "BaseColor", hexcol(base_hex))
     if emissive_hex:
@@ -63,85 +67,96 @@ mi_rock = [make_instance("MI_Asteroid_Red", CEL, "#C84226"),
 mi_pickup = make_instance("MI_WarpPickup", CEL, "#91DCEF", "#91DCEF", 1.5)
 make_instance("MI_WarpTrail", CEL, "#91DCEF", "#91DCEF", 2.0)
 mi_zone = make_instance("MI_DropZone", GLASS, "#FACB2C", opacity=0.30)
+make_instance("MI_ShopFrame", CEL, "#DB570E")
+make_instance("MI_ShopLit", CEL, "#FACB2C", "#FACB2C", 3.0)
+make_instance("MI_ShopDim", CEL, "#3A2A55")
+mi_moon = make_instance("MI_Moon", CEL, "#EDE3C7")
+mi_nebula = make_instance("MI_Nebula", CEL, "#C0397A", "#C0397A", 1.2)
 
 # Skybox: unlit inward-facing sphere, purple gradient (#4C2482 top to #86379A bottom) with hard-edged stars.
 sky_path = f"{ZDIR}/M_Skybox"
 if EAL.does_asset_exist(sky_path):
-    EAL.delete_asset(sky_path)
-sky = AT.create_asset("M_Skybox", ZDIR, unreal.Material, unreal.MaterialFactoryNew())
-sky.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
-sky.set_editor_property("two_sided", True)
+    sky = unreal.load_asset(sky_path)
+else:
+    sky = AT.create_asset("M_Skybox", ZDIR, unreal.Material, unreal.MaterialFactoryNew())
+    sky.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    sky.set_editor_property("two_sided", True)
 
 
-def N(cls, x=0, y=0, **props):
-    e = MEL.create_material_expression(sky, cls, x, y)
-    for k, v in props.items():
-        e.set_editor_property(k, v)
-    return e
+    def N(cls, x=0, y=0, **props):
+        e = MEL.create_material_expression(sky, cls, x, y)
+        for k, v in props.items():
+            e.set_editor_property(k, v)
+        return e
 
 
-def C(a, b, to="", frm=""):
-    MEL.connect_material_expressions(a, frm, b, to)
+    def C(a, b, to="", frm=""):
+        MEL.connect_material_expressions(a, frm, b, to)
 
 
-wp = N(unreal.MaterialExpressionWorldPosition, -1400, 0)
-op = N(unreal.MaterialExpressionObjectPositionWS, -1400, 120)
-sub = N(unreal.MaterialExpressionSubtract, -1200, 0)
-C(wp, sub, "A")
-C(op, sub, "B")
-dirn = N(unreal.MaterialExpressionNormalize, -1000, 0)
-C(sub, dirn)
-mask_z = N(unreal.MaterialExpressionComponentMask, -800, 0, r=False, g=False, b=True, a=False)
-C(dirn, mask_z)
-t = N(unreal.MaterialExpressionSaturate, -400, 0)
-half = N(unreal.MaterialExpressionMultiply, -600, 0, const_b=0.5)
-C(mask_z, half, "A")
-plus = N(unreal.MaterialExpressionAdd, -500, 0, const_b=0.5)
-C(half, plus, "A")
-C(plus, t)
-top = N(unreal.MaterialExpressionVectorParameter, -400, 140, parameter_name="TopColor", default_value=hexcol("#4C2482"))
-bot = N(unreal.MaterialExpressionVectorParameter, -400, 280, parameter_name="BottomColor", default_value=hexcol("#86379A"))
-grad = N(unreal.MaterialExpressionLinearInterpolate, -200, 0)
-C(bot, grad, "A")
-C(top, grad, "B")
-C(t, grad, "Alpha")
-# Stars: hashed 3D cells of the view direction, hard-edged dots (Custom HLSL).
-star = N(unreal.MaterialExpressionCustom, -400, 300)
-star.set_editor_property("code", """
-float total = 0.0;
-for (int k = 0; k < 2; k++)
-{
-    float scale = (k == 0) ? 70.0 : 150.0;
-    float3 q = Dir * scale;
-    float3 cell = floor(q);
-    float h = frac(sin(dot(cell, float3(12.9898, 78.233, 45.164))) * 43758.5453);
-    float3 f = frac(q) - 0.5;
-    float keep = (k == 0) ? 0.93 : 0.96;
-    total += step(keep, h) * step(length(f), (k == 0) ? 0.30 : 0.22);
-}
-return saturate(total);
-""")
-star.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
-ci = unreal.CustomInput()
-ci.set_editor_property("input_name", "Dir")
-star.set_editor_property("inputs", [ci])
-C(dirn, star, "Dir")
-star_col = N(unreal.MaterialExpressionMultiply, -200, 300)
-white = N(unreal.MaterialExpressionConstant3Vector, -400, 400, constant=unreal.LinearColor(1.0, 0.95, 0.8, 1))
-C(star, star_col, "A")
-C(white, star_col, "B")
-total = N(unreal.MaterialExpressionAdd, 0, 100)
-C(grad, total, "A")
-C(star_col, total, "B")
-MEL.connect_material_property(total, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-MEL.recompile_material(sky)
-EAL.save_asset(sky_path)
+    wp = N(unreal.MaterialExpressionWorldPosition, -1400, 0)
+    op = N(unreal.MaterialExpressionObjectPositionWS, -1400, 120)
+    sub = N(unreal.MaterialExpressionSubtract, -1200, 0)
+    C(wp, sub, "A")
+    C(op, sub, "B")
+    dirn = N(unreal.MaterialExpressionNormalize, -1000, 0)
+    C(sub, dirn)
+    mask_z = N(unreal.MaterialExpressionComponentMask, -800, 0, r=False, g=False, b=True, a=False)
+    C(dirn, mask_z)
+    t = N(unreal.MaterialExpressionSaturate, -400, 0)
+    half = N(unreal.MaterialExpressionMultiply, -600, 0, const_b=0.5)
+    C(mask_z, half, "A")
+    plus = N(unreal.MaterialExpressionAdd, -500, 0, const_b=0.5)
+    C(half, plus, "A")
+    C(plus, t)
+    top = N(unreal.MaterialExpressionVectorParameter, -400, 140, parameter_name="TopColor", default_value=hexcol("#4C2482"))
+    bot = N(unreal.MaterialExpressionVectorParameter, -400, 280, parameter_name="BottomColor", default_value=hexcol("#86379A"))
+    grad = N(unreal.MaterialExpressionLinearInterpolate, -200, 0)
+    C(bot, grad, "A")
+    C(top, grad, "B")
+    C(t, grad, "Alpha")
+    # Stars: hashed 3D cells of the view direction, hard-edged dots (Custom HLSL).
+    star = N(unreal.MaterialExpressionCustom, -400, 300)
+    star.set_editor_property("code", """
+    float total = 0.0;
+    for (int k = 0; k < 2; k++)
+    {
+        float scale = (k == 0) ? 70.0 : 150.0;
+        float3 q = Dir * scale;
+        float3 cell = floor(q);
+        float h = frac(sin(dot(cell, float3(12.9898, 78.233, 45.164))) * 43758.5453);
+        float3 f = frac(q) - 0.5;
+        float keep = (k == 0) ? 0.93 : 0.96;
+        total += step(keep, h) * step(length(f), (k == 0) ? 0.30 : 0.22);
+    }
+    return saturate(total);
+    """)
+    star.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    ci = unreal.CustomInput()
+    ci.set_editor_property("input_name", "Dir")
+    star.set_editor_property("inputs", [ci])
+    C(dirn, star, "Dir")
+    star_col = N(unreal.MaterialExpressionMultiply, -200, 300)
+    white = N(unreal.MaterialExpressionConstant3Vector, -400, 400, constant=unreal.LinearColor(1.0, 0.95, 0.8, 1))
+    C(star, star_col, "A")
+    C(white, star_col, "B")
+    total = N(unreal.MaterialExpressionAdd, 0, 100)
+    C(grad, total, "A")
+    C(star_col, total, "B")
+    MEL.connect_material_property(total, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(sky)
+    EAL.save_asset(sky_path)
+
 
 # ------------------------------------------------------------------ level
-if EAL.does_asset_exist(MAP):
-    EAL.delete_asset(MAP)
 EAL.make_directory("/Game/Maps")
-les.new_level(MAP)
+if EAL.does_asset_exist(MAP):
+    # Rebuild in place: deleting then re-creating a map in the same session fails, so load it and clear its actors.
+    les.load_level(MAP)
+    for old_actor in eas.get_all_level_actors():
+        eas.destroy_actor(old_actor)
+else:
+    les.new_level(MAP)
 
 
 def spawn(cls, loc=(0, 0, 0), rot=(0, 0, 0), label=None):
@@ -196,62 +211,74 @@ s.set_editor_property("override_bloom_intensity", True)
 s.set_editor_property("bloom_intensity", 0.0)
 ppv.set_editor_property("settings", s)
 
-# Route geometry.
-DOCK = (0.0, 0.0, 0.0)
-DROP = (150000.0, 0.0, 0.0)
-ENTRY = (30000.0, 40000.0, 0.0)
-EXIT = (110000.0, 40000.0, 0.0)
-SAFE = [(45000.0, -40000.0, 0.0), (115000.0, -40000.0, 0.0)]
+# ------------------------------------------------------------------ layout (m1_layout.py)
+specs = L.order_specs()
+print("ROUTE safe_cm", L.SAFE_LEN, "safe_s", L.SAFE_SEC, "warp_s", L.WARP_SEC_TOTAL, "timer", L.TIMER0)
 
 
-def length(pts):
-    return sum(math.dist(pts[i - 1], pts[i]) for i in range(1, len(pts)))
+def vec(p):
+    return unreal.Vector(*p)
 
 
-safe_len = length([DOCK] + SAFE + [DROP])
-timer = safe_len / CRUISE + GRACE
-print("ROUTE safe_cm", safe_len, "safe_s", safe_len / CRUISE, "timer", timer,
-      "warp_s", (length([DOCK, ENTRY]) + length([EXIT, DROP])) / CRUISE + 1.2)
+def rot_facing(f):
+    """Rotator whose forward vector is f."""
+    return (0.0, math.degrees(math.asin(f[2])), math.degrees(math.atan2(f[1], f[0])))
 
-start = spawn(unreal.PlayerStart, DOCK, (0, 0, 0), "DockStart")
+
+start = spawn(unreal.PlayerStart, L.DOCK, (0, 0, 0), "DockStart")
 tag(start, "Dock")
 
-zone = spawn(unreal.DeliveryDropZone, DROP, label="DropZone")
-zone.set_editor_property("auto_start_fare", 100)
-zone.set_editor_property("auto_start_timer_sec", timer)
-zone.get_editor_property("trigger").set_editor_property("box_extent", unreal.Vector(2500, 2500, 2500))
-marker = zone.get_editor_property("marker")
-marker.set_static_mesh(sphere)
-marker.set_relative_scale3d(unreal.Vector(50, 50, 50))
-marker.set_visibility(True)
-marker.set_material(0, mi_zone)
+# Shops: hatch faces the way the ship should cross it.
+normals = L.hatch_normals()
+for sid, loc in L.SHOPS.items():
+    shop = spawn(unreal.PlorzodShop, loc, rot_facing(normals[sid]), sid)
+    shop.set_editor_property("shop_id", unreal.Name(sid))
+    shop.set_editor_property("hatch_radius_cm", 2000.0)
 
-pickup = spawn(unreal.WarpPickup, ENTRY, label="WarpPickup")
-pickup.get_editor_property("trigger").set_editor_property("sphere_radius", 800.0)
-pm = pickup.get_editor_property("mesh")
-pm.set_relative_scale3d(unreal.Vector(5, 5, 5))
-pm.set_material(0, mi_pickup)
+# Customers.
+for cid, loc in L.CUSTOMERS.items():
+    zone = spawn(unreal.DeliveryDropZone, loc, label=cid)
+    zone.set_editor_property("customer_id", unreal.Name(cid))
+    zone.set_editor_property("auto_start_fare", 0)
+    zone.get_editor_property("trigger").set_editor_property("box_extent", unreal.Vector(2500, 2500, 2500))
+    marker = zone.get_editor_property("marker")
+    marker.set_static_mesh(sphere)
+    marker.set_relative_scale3d(unreal.Vector(50, 50, 50))
+    marker.set_visibility(True)
+    marker.set_material(0, mi_zone)
 
-for i, p in enumerate(SAFE):
+# Director: the authored shift.
+director = spawn(unreal.OrderDirector, (0, 0, 8000), label="OrderDirector")
+orders = []
+for sid, cid, fare, timer_sec, par in specs:
+    o = unreal.OrderSpec()
+    o.set_editor_property("shop_id", unreal.Name(sid))
+    o.set_editor_property("customer_id", unreal.Name(cid))
+    o.set_editor_property("fare", fare)
+    o.set_editor_property("timer_sec", timer_sec)
+    o.set_editor_property("pickup_par_sec", par)
+    orders.append(o)
+director.set_editor_property("orders", orders)
+
+# Warp Drive pickups (power-ups).
+for name, loc in L.pickups():
+    pickup = spawn(unreal.WarpPickup, loc, label=name)
+    pickup.get_editor_property("trigger").set_editor_property("sphere_radius", 800.0)
+    pm = pickup.get_editor_property("mesh")
+    pm.set_relative_scale3d(unreal.Vector(5, 5, 5))
+    pm.set_material(0, mi_pickup)
+
+# Route waypoints for order 0 (shop hatch -> customer).
+for i, p in enumerate(L.SAFE):
     tag(spawn(unreal.TargetPoint, p, label=f"Route_Safe_{i:02d}"), f"Route_Safe_{i:02d}")
-w0 = spawn(unreal.TargetPoint, ENTRY, label="Route_Warp_00")
+w0 = spawn(unreal.TargetPoint, L.WARP_ENTRY, label="Route_Warp_00")
 tag(w0, "Route_Warp_00", "WarpEntry")
-w1 = spawn(unreal.TargetPoint, EXIT, label="Route_Warp_01")
+w1 = spawn(unreal.TargetPoint, L.WARP_EXIT, label="Route_Warp_01")
 tag(w1, "Route_Warp_01", "WarpExit")
 
-# Asteroid field: three big blockers on the direct line, then scattered rocks, keeping the warp corridor (y=40000, 7000 wide) clear.
-rng = random.Random(1337)
-rocks = [((52000, 0, 0), 5200), ((76000, 3000, 0), 6200), ((100000, -3000, 0), 5200)]
-tries = 0
-while len(rocks) < 34 and tries < 4000:
-    tries += 1
-    x, y, z = rng.uniform(36000, 105000), rng.uniform(-24000, 72000), rng.uniform(-4000, 4000)
-    r = rng.uniform(1800, 4200)
-    if math.hypot(y - 40000, z) < r + 3800:
-        continue
-    if any(math.dist((x, y, z), c) < r + cr + 1500 for c, cr in rocks):
-        continue
-    rocks.append(((x, y, z), r))
+# Hazards: rock cluster across order 0's line, plus belts at three heights.
+rng = random.Random(4242)
+rocks = L.hazards()
 for i, (c, r) in enumerate(rocks):
     a = spawn(unreal.StaticMeshActor, c, (rng.uniform(0, 360), rng.uniform(0, 360), rng.uniform(0, 360)), f"Asteroid_{i:02d}")
     a.static_mesh_component.set_static_mesh(sphere)
@@ -261,6 +288,16 @@ for i, (c, r) in enumerate(rocks):
     a.static_mesh_component.set_mobility(unreal.ComponentMobility.STATIC)
     a.static_mesh_component.set_collision_profile_name("BlockAll")
     a.tags = [unreal.Name("Hazard")]
+
+# Landmarks so up and down read in motion: a big moon far above, a glowing nebula far below. Decorative, no collision.
+for name, loc, size, mat in (("Landmark_Moon", (150000, -120000, 160000), 60000, mi_moon), ("Landmark_Nebula", (200000, 250000, -150000), 70000, mi_nebula)):
+    lm = spawn(unreal.StaticMeshActor, loc, label=name)
+    lm.static_mesh_component.set_static_mesh(sphere)
+    lm.set_actor_scale3d(unreal.Vector(size / 50.0, size / 50.0, size / 50.0))
+    lm.static_mesh_component.set_material(0, mat)
+    lm.static_mesh_component.set_collision_profile_name("NoCollision")
+    lm.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    lm.static_mesh_component.set_cast_shadow(False)
 
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 world.get_world_settings().set_editor_property("default_game_mode", unreal.load_class(None, "/Script/Test.CrustBucketGameMode"))
