@@ -52,6 +52,8 @@
       "PowerShell(Get-Process*)",
       "PowerShell(Resolve-Path *)",
       "PowerShell(echo *)",
+      "Bash",
+      "PowerShell",
       "Read",
       "Glob",
       "Grep",
@@ -81,7 +83,20 @@
       "PowerShell(git push --force*)",
       "PowerShell(git push -f*)",
       "PowerShell(git reset --hard*)",
-      "PowerShell(Remove-Item * -Recurse*)"
+      "PowerShell(Remove-Item * -Recurse*)",
+      "Bash(git push --force-with-lease*)",
+      "Bash(git rebase*)",
+      "Bash(git filter-branch*)",
+      "Bash(git commit --amend*)",
+      "Bash(*secrets/*)",
+      "Bash(*secrets\\*)",
+      "Bash(rm -rf *)",
+      "PowerShell(git push --force-with-lease*)",
+      "PowerShell(git rebase*)",
+      "PowerShell(git filter-branch*)",
+      "PowerShell(git commit --amend*)",
+      "PowerShell(*secrets/*)",
+      "PowerShell(*secrets\\*)"
     ],
     "defaultMode": "acceptEdits"
   }
