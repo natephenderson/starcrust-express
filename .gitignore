@@ -1,0 +1,28 @@
+# Unreal
+# (the Unreal project lives in unreal/<Game>/)
+unreal/*/Binaries/
+unreal/*/Intermediate/
+unreal/*/Saved/
+unreal/*/DerivedDataCache/
+unreal/*/Build/
+unreal/*/.vs/
+unreal/*/*.sln
+unreal/*/Plugins/*/Binaries/
+unreal/*/Plugins/*/Intermediate/
+# Blender backups
+*.blend1
+*.blend2
+# Ableton
+audio/live/**/Backup/
+# Work in progress (drafts, iterations, previews, reports): tracked in the Studio Tracker, not git.
+# Approved files are promoted into the repo with tools/tracker/task.py promote.
+work/
+review/
+art/concept/
+# Python
+__pycache__/
+.venv/
+# Never commit credentials
+secrets/
+*.key.json
+.claude/settings.local.json

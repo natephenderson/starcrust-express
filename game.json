@@ -1,0 +1,41 @@
+{
+  "name": "Test",
+  "perspective": "third-person",
+  "sheet_id": "",
+  "docs": {
+    "design_doc": "",
+    "story_bible": "",
+    "script": ""
+  },
+  "concept": {
+    "comfyui_url": "http://127.0.0.1:8188",
+    "comfyui_dir": "",
+    "checkpoint": "sd_xl_base_1.0.safetensors",
+    "workflow": "tools/concept/workflows/sdxl_txt2img.json",
+    "style_prefix": "",
+    "profiles": {
+      "character_sheet": {
+        "checkpoint": "PUT_ILLUSTRIOUS_CHECKPOINT_FILE.safetensors",
+        "loras": [
+          {
+            "name": "PUT_GC_CHARACTER_SHEET_FILE.safetensors",
+            "strength": 0.8,
+            "trigger": "PUT TRIGGER WORDS FROM THE CIVITAI PAGE"
+          }
+        ],
+        "style_prefix": "masterpiece, best quality, amazing quality",
+        "negative": "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, text, watermark, signature, logo",
+        "size": "landscape",
+        "steps": 28,
+        "cfg": 5.5,
+        "notes": "Illustrious-based: prompt with booru-style tags. Produces multi-view character sheets."
+      }
+    }
+  },
+  "sheets_key": "../../secrets/sheets-key.json",
+  "unreal": {
+    "engine_dir": "C:/Program Files/Epic Games/UE_5.8",
+    "uproject": "unreal/Test/Test.uproject",
+    "test_prefix": "Test"
+  }
+}
