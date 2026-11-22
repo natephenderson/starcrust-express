@@ -123,4 +123,3 @@ IDs never change once used. Lines are exported to design/dialogue.csv for Unreal
 [UI_HUD_THRUST_DOWN] Thrust Down
 [UI_HUD_BARREL_ROLL] Barrel Roll!
 [UI_OPT_CAMERA_PAN] Camera Pan
-[UI_OPT_BARREL_ROLL_BUTTONS] Separate Barrel Roll Buttons

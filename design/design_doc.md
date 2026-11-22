@@ -102,25 +102,31 @@ Arcade flight, not a sim: no realistic inertia, no manual throttle management, n
 | Action | Gamepad | Keyboard and mouse |
 | --- | --- | --- |
 | Steer (pitch and yaw) | Left stick | Mouse, or W/S (pitch) and A/D (yaw) |
-| Roll left / roll right | Left bumper / right bumper | Q (left) / E (right) |
-| Barrel roll left / right (sideways dodge) | Double-tap left bumper / right bumper | Double-tap Q / E |
-| Thrust up / thrust down | D-pad up / D-pad down | R (up) / F (down) |
+| Roll left / roll right | Left bumper (LB) / right bumper (RB) | Q (left) / E (right) |
+| Thruster: thrust up (no direction held) | A (south face button) | Space |
+| Thruster: barrel roll left / right | A + left stick left / right | Space + A / D |
+| Boost (uses boost meter) | B (east face button) | Left Shift |
+| Airbrake (slow and tighten turns) | Left trigger (LT) | Left Ctrl |
+| Use power-up (selected slot) | X (west face button) | F |
+| Cycle power-up slot | Y (north face button) | Mouse wheel |
 | Camera pan (look around the ship) | Right stick | Hold right mouse button and move the mouse |
-| Recentre camera | Right stick click (R3) | Middle mouse button |
-| Boost (uses boost meter) | Right trigger | Left Shift |
-| Airbrake (slow and tighten turns) | Left trigger | Left Ctrl |
-| Use power-up (selected slot) | A (south face button) | Space |
-| Cycle power-up slot | Y (north face button) or D-pad left/right | Tab or mouse wheel |
-| Level out (pitch and roll back to flat) | Left stick click (L3) | C |
-| Look back (hold) | B (east face button) | V |
-| Honk (the pizza horn) | X (west face button) | H |
+| Recentre camera | Left stick click (L3) | Middle mouse button |
+| Look back (hold) | Right stick click (R3) | V |
+| Level out (pitch and roll back to flat) | L3 + R3 pressed together | C |
+| Honk (the pizza horn) | D-pad right | H |
+| Right trigger (RT) | Reserved for future shooting, unbound | none |
 | Pause | Start | Esc |
-Binding decisions (T-031):
-- The right stick becomes camera pan, so Look back and Honk leave R3. Look back moves to hold B / V and Honk to X / H (the keyboard Honk stays on H). R3 becomes Recentre camera (middle mouse on keyboard), a tap that snaps the camera back behind the ship.
-- Nothing else moves. D-pad up/down, B, X, V, R, F and the right and middle mouse buttons were all free. The D-pad left/right slot-cycle alias is unchanged.
-- Barrel roll adds no new button: it is a double-tap of a roll button (window 0.25 seconds, TUNE). A single press still rolls normally; the second press converts it into a barrel roll.
-- Thrust up/down is on the D-pad for gamepad and R/F for keyboard. R is also the restart key on the delivery payout screen, which is not in flight, so there is no clash.
-- Open question for Nate: the D-pad means a thumb leaves the left stick mid-turn. The alternative is thrust on the face buttons (B up, X down) with Look back and Honk moving to the D-pad. Left on the D-pad until he has felt it.
+Binding decisions (T-034, Nate's scheme; replaces the T-031 bindings):
+- Nate: "Let's bind all thruster movements to one button + a directional input." One thruster button (A on gamepad, Space on keyboard) does every thruster maneuver, and the direction held with it picks which one. This replaces the double-tap barrel roll and the D-pad thrust.
+- Thruster with no direction held is thrust up (a hop or jump). The thruster button with the stick (or A / D) pushed left or right is a barrel roll left or right. The thruster button with the stick pushed up counts as thrust up.
+- Thrust down is cut for now. Nate will decide after playing. The thruster button with the stick pushed down does nothing until then (the slot is kept free for it).
+- Direction is read from the left stick (or the keyboard A / D) at the moment the thruster button is pressed. The stick counts as left or right when its horizontal push is past 50 percent and larger than its vertical push (TUNE). On keyboard, W / S still pitch as normal and do not change what Space does.
+- Holding the thruster button with no direction keeps thrusting up. A barrel roll fires once per press (see Thruster maneuvers), so holding the button after a roll does not repeat it.
+- RT is reserved for possible future shooting (Nate). It is deliberately left unbound; no feature may use it until he decides.
+- Boost moves from RT to B, and Use power-up moves from A / Space to X / F. Cycle power-up is Y or the mouse wheel. The old D-pad left/right and Tab cycle aliases are gone because D-pad right is now Honk.
+- The right stick is camera pan. Look back moves to R3 (hold) and Recentre camera to L3 (a tap that snaps the camera back behind the ship). On keyboard, Look back stays on V, Recentre on the middle mouse button and Honk on H.
+- Level out is L3 and R3 pressed together, because both clicks are used alone. To keep a Recentre tap or a Look back hold from firing first, each starts only after a 0.15 second delay (TUNE) in which the other click has not been pressed. Pressing both inside that window fires Level out instead.
+- Removed: double-tap barrel roll, D-pad up/down thrust, the R / F thrust keys, B look back, X honk and the Tab cycle key. R is only the restart key on the delivery payout screen, which is not in flight.
 - The right mouse button is free (the mouse otherwise steers). While it is held, mouse movement pans the camera and does not steer; on release the camera eases back and steering returns to normal.
 Flight model (updated after the M1 playtest, 2026-11-22, and the T-027 playtest):
 - The ship flies the way it points. Pitch up or down and the ship keeps climbing or diving along that line. This is what makes the game feel three-dimensional.
@@ -128,15 +134,16 @@ Flight model (updated after the M1 playtest, 2026-11-22, and the T-027 playtest)
 - Roll auto-levels: with no roll input the ship rolls back to level at 65 degrees per second (was 32.5, doubled after the T-027 playtest: "roll recovery still feels too slow"; TUNE). Roll input overrides it. Nate likes that roll returns to level.
 - Q rolls the ship left and E rolls it right (the M1 build had them reversed). The left and right bumpers match.
 - Nothing pulls the ship back toward a "flat" heading on its own.
-- Level out (Nate, T-023): a tap of L3 / C smoothly returns pitch and roll to flat at 120 degrees per second (TUNE), keeping the current heading. Any pitch input cancels it. It is never automatic.
-Thruster maneuvers (spec for the next code pass):
-- Barrel roll (left or right): a quick 360 degree spin about the ship's long axis in 0.5 seconds (TUNE) that also slides the ship sideways 30 m (TUNE) in the roll direction, relative to the ship, without changing heading, pitch or forward speed. Use it to dodge hazards and to line up a ring that is a little off the line. Cooldown 1.0 second after it ends (TUNE). It costs no boost and does not start, end or extend Extra Crispy. During the roll the hitbox is 30 percent smaller (TUNE), so tight gaps become passable. Roll auto-level does not fight it. The Big Spender customer counts barrel rolls.
-- Thrust up / down: while held, the ship slides along its own up or down axis at 1800 cm/s (TUNE), ramping in and out over 0.15 seconds, without changing pitch, heading or forward speed. It costs no boost. Use it to nudge up or down into a ring or a gap without a full pitch change, so the nose and the player's line stay put.
+- Level out (Nate, T-023; bindings T-034): pressing L3 and R3 together (C on keyboard) smoothly returns pitch and roll to flat at 120 degrees per second (TUNE), keeping the current heading. Any pitch input cancels it. It is never automatic.
+Thruster maneuvers (one button plus a direction, T-034):
+- Barrel roll (thruster button with left or right): a quick 360 degree spin about the ship's long axis in 0.5 seconds (TUNE) that also slides the ship sideways 30 m (TUNE) in the roll direction, relative to the ship, without changing heading, pitch or forward speed. Use it to dodge hazards and to line up a ring that is a little off the line. Cooldown 1.0 second after it ends (TUNE). It costs no boost and does not start, end or extend Extra Crispy. During the roll the hitbox is 30 percent smaller (TUNE), so tight gaps become passable. Roll auto-level does not fight it. The Big Spender customer counts barrel rolls.
+- Thrust up (thruster button with no direction, or with up): while held, the ship slides along its own up axis at 1800 cm/s (TUNE), ramping in and out over 0.15 seconds, without changing pitch, heading or forward speed. It costs no boost. Use it to hop up into a ring or a gap without a full pitch change, so the nose and the player's line stay put. A left or right press that lands during the barrel roll cooldown does nothing (it does not turn into thrust up).
+- Thrust down: cut for now (Nate will decide after playing). The HUD string is kept in case it returns.
 - All maneuvers work normally during boost and Extra Crispy. They are the fine steering for rings: rings are big enough to hit, but some are placed so a small sidestep or climb is needed.
 Notes:
 - Aim-assist style steering: gentle "magnet" help toward the active marker (the shop before pickup, the customer after) is a toggle in options (accessibility).
 - Menus: standard navigation on the d-pad/stick and mouse.
-- Accessibility: hold or toggle boost, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script). Camera pan can be switched off, and barrel roll can be given its own two buttons (remap option) for players who cannot double-tap.
+- Accessibility: hold or toggle boost, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script). Camera pan can be switched off. Barrel roll needs no double-tap, so the old "separate barrel roll buttons" option is dropped; all bindings stay remappable.
 
 # Camera
 
@@ -145,8 +152,8 @@ Third-person chase camera behind and slightly above the ship.
 - Lag and lead: the camera follows with a small lag on turns, and swings out slightly into the turn so the player can see where they are heading.
 - Speed feel: FOV widens with speed, boost and Extra Crispy (from about 75 to 100 degrees), with a subtle radial blur and a tiny shake on boost, each with an option to reduce.
 - Special camera moments: a short pull-back on a warp, a wide swing on a wormhole entry, and a drop-in on delivery. All are quick (under 1.5 seconds) and never take control away for long.
-- Look back: hold B / V to see behind the ship. Camera never clips into planets or hazards (spring arm with collision, and the arm shortens near obstacles).
-- Camera pan (T-027 playtest): the right stick (or holding the right mouse button and moving the mouse) swings the camera around the ship on an orbit, up to 120 degrees left or right, 30 degrees down and 60 degrees up (TUNE), at the chase distance. It only moves the view and never steers the ship. 10 percent dead zone. On release the camera eases back behind the ship over 0.4 seconds (TUNE); R3 or the middle mouse button snaps it back at once. The collision spring arm still applies, so pan never clips into planets or hazards. Pan stays active during warp, boost and Extra Crispy, and can be switched off in options.
+- Look back: hold R3 / V to see behind the ship. Camera never clips into planets or hazards (spring arm with collision, and the arm shortens near obstacles).
+- Camera pan (T-027 playtest): the right stick (or holding the right mouse button and moving the mouse) swings the camera around the ship on an orbit, up to 120 degrees left or right, 30 degrees down and 60 degrees up (TUNE), at the chase distance. It only moves the view and never steers the ship. 10 percent dead zone. On release the camera eases back behind the ship over 0.4 seconds (TUNE); L3 or the middle mouse button snaps it back at once. The collision spring arm still applies, so pan never clips into planets or hazards. Pan stays active during warp, boost and Extra Crispy, and can be switched off in options.
 - Extra Crispy camera: the FOV stays at its maximum (100 degrees) while the state lasts and eases back to the cruise FOV as the ship slows.
 - Lock-on helper: the active marker (the shop before pickup, the customer after) is always on screen as an edge arrow when off screen, with distance.
 - No first-person view in v1 (an optional cockpit view is a stretch goal).
@@ -214,7 +221,7 @@ Pepperoni Rings:
 - If the ship is already Extra Crispy, the ring instead adds 2.5 seconds to the remaining hold. The remaining hold is capped at 6 seconds.
 - A ring taken during Recharging counts toward the 25 percent needed to unlock boost.
 - A collected ring dims and respawns after 10 seconds (TUNE), so a route can be flown again within a shift.
-- Placement: rings are part of route design. They run along the main route and the shortcut routes in all three height bands (low, middle, high); no band holds more than half of a zone's rings. Rings are laid in chains spaced so the hold from one just carries the ship to the next (2.5 seconds at 5500 cm/s is about 137 m, so spacing of 90 to 130 m keeps the state alive, TUNE). A few rings sit slightly off the line so they need a barrel roll or a thrust nudge. Rings are not power-ups and are not counted in the power-up placement rules.
+- Placement: rings are part of route design. They run along the main route and the shortcut routes in all three height bands (low, middle, high); no band holds more than half of a zone's rings. Rings are laid in chains spaced so the hold from one just carries the ship to the next (2.5 seconds at 5500 cm/s is about 137 m, so spacing of 90 to 130 m keeps the state alive, TUNE). A few rings sit slightly off the line so they need a barrel roll or a thrust-up hop. Rings are not power-ups and are not counted in the power-up placement rules.
 - Rings show a small marker only within 400 m (TUNE) and never as edge arrows, so they do not compete with the shop and customer markers.
 Why it works: the player boosts to enter the state, lets go, and uses the free speed to dive for the next ring, using barrel rolls and thrust to hit it. The meter refills slowly in between and the rings feed it. A skilled player chains rings and stays Extra Crispy for a whole route.
 Tuning notes: the timer formula uses cruise speed and is unchanged, so rings and Extra Crispy are what push the player from Hot toward Blazing. Expose every number above as a tunable.
@@ -397,7 +404,7 @@ Goal: prove that flying the ship is fun and that speed-for-tips works.
 - Fully 3D zone layouts: shops, customers, power-ups and hazards spread over three height bands, with climb and dive routes, height readouts on the HUD markers, and a greybox pass that checks the lowest-to-highest flights.
 - Flight feel as set after the M1 playtest: pitch holds (70 degree limit), roll auto-levels at 65 degrees per second, Q rolls left and E rolls right.
 - HUD boost meter (Boost Ready, Boost Empty, Recharging).
-- Movement pass (T-027 playtest): boost meter 4 seconds of boost with a slow refill, the Extra Crispy held-speed state, Pepperoni Rings in all three height bands, barrel roll left/right, thrust up/down, and camera pan (right stick or hold right mouse button), with the HUD badge and trail.
+- Movement pass (T-027 playtest): boost meter 4 seconds of boost with a slow refill, the Extra Crispy held-speed state, Pepperoni Rings in all three height bands, thruster maneuvers on one button plus a direction (thrust up, barrel roll left/right; thrust down cut), and camera pan (right stick or hold right mouse button), with the HUD badge and trail.
 - Customer types and tip modifiers. First art pass in the chosen style. Placeholder music.
 
 ### M3 Content complete (outline)
