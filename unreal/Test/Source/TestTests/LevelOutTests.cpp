@@ -263,6 +263,7 @@ bool FLevelOutCancelledByStick::RunTest(const FString&)
 	W.Release(EKeys::C);
 	W.Tick(0.2f);   // leveling
 	W.HoldAxes(EKeys::Gamepad_LeftX, 0.f, EKeys::Gamepad_LeftY, -1.f, 0.1f);   // stick pushed down: cancels
+	W.HoldAxes(EKeys::Gamepad_LeftX, 0.f, EKeys::Gamepad_LeftY, 0.f, 0.1f);   // stick returns to centre (zero samples)
 	const float AfterTouch = P->GetFlightModel().GetPitchDeg();
 	W.Tick(4.f);
 	TestTrue(FString::Printf(TEXT("Cancelled: pitch holds at %f (now %f), not level"), AfterTouch, P->GetFlightModel().GetPitchDeg()),
