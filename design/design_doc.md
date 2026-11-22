@@ -107,6 +107,7 @@ Arcade flight, not a sim: no realistic inertia, no manual throttle management, n
 | Airbrake (slow and tighten turns) | Left trigger | Left Ctrl |
 | Use power-up (selected slot) | A (south face button) | Space |
 | Cycle power-up slot | Y (north face button) or D-pad left/right | Tab or mouse wheel |
+| Level out (pitch and roll back to flat) | Left stick click (L3) | C |
 | Look back / honk (the pizza horn) | Right stick click | H |
 | Pause | Start | Esc |
 Flight model (updated after the M1 playtest, 2026-11-22):
@@ -114,7 +115,8 @@ Flight model (updated after the M1 playtest, 2026-11-22):
 - Pitch holds: the ship does NOT auto-level its pitch. When the player lets go of up/down, it keeps its current pitch and direction until the player steers again. Pitch stays limited to 70 degrees up or down (unchanged).
 - Roll auto-levels: with no roll input the ship rolls back to level at 32.5 degrees per second (was 25; 30 percent faster, TUNE). Roll input overrides it. Nate likes that roll returns to level.
 - Q rolls the ship left and E rolls it right (the M1 build had them reversed). The left and right bumpers match.
-- Nothing pulls the ship back toward a "flat" heading.
+- Nothing pulls the ship back toward a "flat" heading on its own.
+- Level out (Nate, T-023): a tap of L3 / C smoothly returns pitch and roll to flat at 120 degrees per second (TUNE), keeping the current heading. Any pitch input cancels it. It is never automatic.
 Notes:
 - Barrel roll: double-tap a roll button for a quick dodge roll through narrow gaps (cosmetic spin plus a small hitbox shrink). This is optional for M1.
 - Aim-assist style steering: gentle "magnet" help toward the active marker (the shop before pickup, the customer after) is a toggle in options (accessibility).
@@ -148,7 +150,7 @@ All numbers are first-pass values to tune in the M1 prototype (marked TUNE).
 ### Order pickup at Plorzod's
 
 Every order starts at a Peppy Plorzod's branch. Each zone has several (3 to 5; the M2 zones have at least 3 each), placed at different heights and distances across the whole zone, so the player is always flying somewhere new. All numbers are TUNE.
-- How orders are offered: Auto-Plorzod assigns the order with a radio call and an order card (shop, customer, pizza, fare, par time). The first call comes when the shift starts and each next call comes right after the previous drop. One order at a time (no stacking). Orders are authored as shop-and-customer pairs from the zone's pool, so the designer controls the route. The next shop is always 15 to 40 seconds of flying from the last drop, at a different height where possible. A choice of two offered orders (an order board) is a stretch idea for M3, not M2.
+- How orders are offered: Auto-Plorzod assigns the order with a radio call and an order card (shop, customer, pizza, fare, par time). The first call comes when the shift starts and each next call comes right after the previous drop. One order at a time (no stacking). Orders are authored as shop-and-customer pairs from the zone's pool, so the designer controls the route. The next shop is always 15 to 40 seconds of flying from the last drop, at a different height where possible. A choice of two offered orders (an order board) is a stretch idea for M3, not M2. Overlapping orders (a second order called in while one is still running, for urgency and stress) are an experiment for after the M2 playtest (Nate, T-023).
 - Which shop: only the assigned shop is lit with a beacon. Flying into another branch's hatch does nothing except trigger a joke line ("That is not your shop. It is also ours.").
 - Picking up: each shop has a pickup hatch (a drive-thru ring about 40 m wide). Fly through it at any speed. The box is grabbed in a half-second animation without stopping the ship, then the box appears on the ship's topper, the timer starts, the tip meter begins to drain, the shop marker swaps to the customer marker and the radio says so. Missing the ring or bumping the shop wall is an ordinary hazard (a bounce and speed loss), and the hatch stays open.
 - Shop quirks (lovably terrible, never blocking): each branch has a comic fault that changes how it is approached. Examples: the hatch is on the underside, so the player must dive under and come up; a rotating sign sweeps across the hatch every few seconds; the hatch is at the end of a slow conveyor of identical boxes; a "BACK IN 5 MINUTES" sign slides across it in a cycle (a 2 to 3 second window); the shop is bolted to the inside of an asteroid. A quirk is always a puzzle in the flying, never a wait that costs time.
