@@ -12,7 +12,7 @@
     "comfyui_dir": "C:/ComfyUI_windows_portable",
     "checkpoint": "sd_xl_base_1.0.safetensors",
     "workflow": "tools/concept/workflows/sdxl_txt2img.json",
-    "style_prefix": "",
+    "style_prefix": "cartoon cel-shaded illustration, bold black outlines, flat saturated colours, bright colourful purple space with stars, comedic",
     "profiles": {
       "character_sheet": {
         "checkpoint": "gc_srm_v1.0.safetensors",

@@ -1,0 +1,16 @@
+{
+  "prompt": "cartoon cel-shaded illustration, bold black outlines, flat saturated colours, small chunky dented orange flying saucer, big clear light-blue glass dome, tiny pilot in an orange and red uniform with a helmet and a paper hat inside the dome, glowing yellow and red delivery sign box with a pizza slice emblem and flat roof on top of the dome, three-quarter view, colourful purple space with stars, comedic",
+  "negative": "text, watermark, signature, blurry, lowres, 3d render, photo, realistic, gradient shading, grey, deformed, extra limbs",
+  "seed": 31,
+  "denoise": 0.6,
+  "steps": 30,
+  "cfg": 7.0,
+  "sampler": "dpmpp_2m",
+  "scheduler": "karras",
+  "checkpoint": "sd_xl_base_1.0.safetensors",
+  "loras": [],
+  "source_image": "work/T-015/src_hero_toon.png",
+  "workflow": "work/T-015/i2i.py (LoadImage>VAEEncode>KSampler>VAEDecode)",
+  "generator": "ComfyUI (local)",
+  "created": "2026-11-22 10:38:13"
+}
