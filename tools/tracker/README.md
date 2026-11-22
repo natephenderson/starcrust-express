@@ -1,7 +1,7 @@
 # Studio Tracker
 
-A small web app for following every game: game info, what each specialist is doing right now,
-the task board, review pages with the submitted files, and asset / music cue records.
+A small web app for following every game: game info, the game's docs, what each specialist is doing
+right now, the task board, review pages with the submitted files, and asset / music cue records.
 Agents use `task.py`; you use the web pages. Both share one SQLite database at
 `C:\studio-man-down\data\tracker.db` (not in git; back it up with the rest of the folder).
 Python standard library only: nothing to install.
@@ -26,15 +26,10 @@ Nobody outside your Tailscale account can reach it. Don't use `tailscale funnel`
 - Approved files are copied into the repo with `task.py promote` and committed by the Director.
 - Code-only tasks are approved automatically when `merge_if_green.py` passes.
 
-## Moving an existing game over (once)
-From the game folder:
-```
-python tools\tracker\task.py import-sheet
-```
-This copies the Google Sheet's Task Board, Asset List and Music Cues into the tracker and copies
-files from `review\` into `work\`. Then stop tracking the old work-in-progress folders in git
-(the files stay on disk):
-```
-git rm -r --cached review art/concept
-git commit -m "Move work in progress out of git (Studio Tracker)"
-```
+## Docs
+Each game's Docs tab shows its Design Doc, Story Bible, Script and any other `design/*.md` file.
+Tap Edit next to a heading to change just that section, or Edit whole doc; Preview shows the result
+before saving. Saving writes the file in the game's repo (saving the Script also rewrites
+`design/dialogue.csv` and `ui_text.csv`). If an agent changed the same section while you were
+editing, nothing is overwritten: you get your text back to copy. Your edits appear in the Director's
+`task.py inbox`, and the Director commits them.

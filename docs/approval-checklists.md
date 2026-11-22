@@ -22,7 +22,7 @@
 - [ ] Naming prefix correct (SM_, SK_, M_, T_, A_)
 - [ ] Scale (1 unit = 1 m), pivot at base, faces +Y in Blender
 - [ ] Poly count and texture size within budget for its role
-- [ ] Source and licence recorded in the Asset List
+- [ ] Source and licence recorded in the asset record (`task.py record asset ...`)
 
 ## Code (Director-reviewed tasks)
 - [ ] CI report green, or the reason it couldn't run is understood
@@ -36,7 +36,7 @@
 - [ ] Tests fail before the feature exists
 
 ## Music (prepare for Nate, don't approve alone)
-- [ ] Matches the cue's Use, Mood, Tempo, Key in the Music Cues tab
+- [ ] Matches the cue record's Use, Mood, Tempo, Key (tracker Music tab)
 - [ ] Loops cleanly when Loop = yes
 - [ ] Files present: score JSON, .mid per part, combined .mid
-- [ ] Task marked "Needs Nate = Y" with what to listen for
+- [ ] Sent to Nate (`task.py review <id> nate "..."`) with what to listen for

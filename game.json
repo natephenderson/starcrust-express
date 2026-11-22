@@ -1,12 +1,6 @@
 {
   "name": "Test",
   "perspective": "third-person",
-  "sheet_id": "",
-  "docs": {
-    "design_doc": "1UBm8LNmRzViDu5IZmQaqccXBy0umi7ZbcUa2qjfv5Cs",
-    "story_bible": "1QyKMq1QxtY516VR_qraDlOhjqyFK4fpC6Jbne9_b_-E",
-    "script": "1h8vJJR2Xi5ju35PhNqC99o9nnVm3-C6rBuSZ7bV6G2w"
-  },
   "concept": {
     "comfyui_url": "http://127.0.0.1:8188",
     "comfyui_dir": "C:/ComfyUI_windows_portable",
@@ -44,7 +38,6 @@
       }
     }
   },
-  "sheets_key": "../../secrets/sheets-key.json",
   "unreal": {
     "engine_dir": "C:/Program Files/Epic Games/UE_5.8",
     "uproject": "unreal/Test/Test.uproject",

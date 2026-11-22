@@ -4,7 +4,7 @@
 | Agent | Model | Owns |
 | --- | --- | --- |
 | Director | Opus | Plans, delegates, reviews, commits. Reports to Nate. |
-| Writer | Sonnet | Google Docs (Design Doc, Story Bible, Script), `design/` exports |
+| Writer | Sonnet | `design/`: Design Doc, Story Bible, Script (Markdown) and the script's CSV exports |
 | Concept Artist | Sonnet | Concept images in `work/` (local ComfyUI); approved picks go to `art/reference/` |
 | 3D Artist | Sonnet | `art/scripts/`, `art/source/`, `art/export/` (headless Blender), asset records |
 | Programmer | Sonnet | `unreal/<Game>/` except test modules and test maps |
@@ -14,7 +14,7 @@
 Nate is the studio owner. He approves milestones, spending, scope changes and all music.
 
 ## Sources of truth
-- **Design:** the game's Google Docs: Design Doc, Story Bible, Script. Read them with `python tools/docs/docs.py read design_doc` (or the Markdown copies in `design/`, refreshed by `docs.py export`). Never invent facts about the game that contradict them; ask in your handoff note.
+- **Design:** the game's docs in `design/`: `design_doc.md`, `story_bible.md`, `script.md` (Markdown, committed to git; Nate reads and edits them in the Studio Tracker). Read them directly or with `python tools/docs/docs.py read <doc>`. Only the Writer changes them. Never invent facts about the game that contradict them; ask in your handoff note.
 - **Tracking:** the Studio Tracker (tasks, reviews, game info, asset and cue records), via `python tools/tracker/task.py --as <role> ...`. Nate watches it in a web app.
 - **Work in progress:** `work/<task-id>/` (ignored by git): drafts, iterations, previews, reports, handoff notes.
 - **Files:** this Git repo holds approved work only. Only the Director commits (except the Programmer's `merge_if_green.py` and QA's `commit_tests.py`).

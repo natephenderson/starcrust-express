@@ -19,7 +19,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "docs"))
 import db  # noqa: E402
+import doclib  # noqa: E402
 
 e = html.escape
 STATUS_CLASS = {"To do": "todo", "In progress": "prog", "Ready for review": "review", "Needs Nate": "nate",
@@ -75,7 +77,16 @@ dl.info{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0
 .thumbs figure{margin:0}.thumbs img{width:100%;height:auto;border-radius:6px;border:1px solid var(--line);background:var(--bg)}
 .thumbs figcaption{font-size:12px;color:var(--muted);word-break:break-all}
 .md{overflow-wrap:anywhere}.md pre,pre.raw{background:var(--bg);padding:10px;border-radius:6px;overflow-x:auto;font-size:13px}
-.md h1,.md h2,.md h3{font-size:15px;margin:12px 0 4px}
+.md h2,.md h3,.md h4{font-size:15px;margin:12px 0 4px}.md p{margin:6px 0}.md ul,.md ol{margin:6px 0;padding-left:22px}
+.md blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid var(--line);color:var(--muted)}
+.md hr{border:0;border-top:1px solid var(--line);margin:16px 0}.md code{font-size:13px}
+.doc{font-size:16px;line-height:1.6}.doc h2{font-size:21px;margin:28px 0 8px;padding-top:6px;border-top:1px solid var(--line)}
+.doc h2:first-child{border-top:0;margin-top:0}.doc h3{font-size:17px;margin:20px 0 6px}.doc h4{font-size:15px;margin:14px 0 4px}
+.doc :is(h2,h3,h4){display:flex;align-items:baseline;gap:10px;scroll-margin-top:64px}
+.doc a.ed{font-size:13px;font-weight:400;margin-left:auto;padding:2px 6px}
+.toc{columns:2 220px;font-size:14px;margin:8px 0 0}.toc a{display:block;padding:3px 0}.toc .l2{padding-left:14px}.toc .l3{padding-left:28px}
+textarea.docedit{min-height:40vh;font:16px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap}
+.warn{border-left:4px solid var(--changes)}
 .timeline{list-style:none;padding:0;margin:0}.timeline li{padding:8px 0;border-bottom:1px solid var(--line)}
 .timeline .who{font-weight:600}
 form.inline{display:flex;flex-direction:column;gap:8px}
@@ -132,43 +143,87 @@ def role(r):
 
 
 def inline_md(s):
-    s = e(s)
-    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = e(s, quote=False)
+    codes = []
+
+    def keep(m):
+        codes.append(f"<code>{m.group(1)}</code>")
+        return f"\x00{len(codes) - 1}\x00"
+    s = re.sub(r"`([^`]+)`", keep, s)
+    s = re.sub(r"\[([^\]]+)\]\(((?:https?://|/|#)[^)\s]*)\)",
+               lambda m: f'<a href="{m.group(2).replace(chr(34), "%22")}" rel="noopener">{m.group(1)}</a>', s)
     s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
     s = re.sub(r"(?<![\w*])\*([^*\n]+)\*(?![\w*])", r"<em>\1</em>", s)
-    return s
+    s = re.sub(r"(?<![\w])_([^_\n]+)_(?![\w])", r"<em>\1</em>", s)
+    return re.sub("\x00(\\d+)\x00", lambda m: codes[int(m.group(1))], s)
 
 
-def markdown(text):
-    out, in_code, in_list = [], False, False
-    for line in text.splitlines():
-        if line.strip().startswith("```"):
-            if in_list:
-                out.append("</ul>"); in_list = False
-            out.append("</pre>" if in_code else "<pre>")
-            in_code = not in_code
+def markdown(text, edit=None, cls="md"):
+    """Markdown to HTML. One paragraph per line (as the docs are written). With edit(line) -> url,
+    every heading gets an anchor (#s<line>) and an Edit link for its section."""
+    out, code, lst, table = [], False, None, []
+
+    def close_list():
+        nonlocal lst
+        if lst:
+            out.append(f"</{lst}>")
+            lst = None
+
+    def flush_table():
+        if not table:
+            return
+        head = len(table) > 1 and re.match(r"^[\s|:-]+$", table[1]) and "-" in table[1]
+        html_rows = []
+        for i, r in enumerate(table):
+            if head and i == 1:
+                continue
+            cells = [c.strip() for c in r.strip().strip("|").split("|")]
+            tag = "th" if head and i == 0 else "td"
+            html_rows.append("<tr>" + "".join(f"<{tag}>{inline_md(c)}</{tag}>" for c in cells) + "</tr>")
+        out.append('<div class="tablewrap"><table>' + "".join(html_rows) + "</table></div>")
+        table.clear()
+
+    for i, line in enumerate(text.replace("\r\n", "\n").split("\n")):
+        if re.match(r"^\s*(```|~~~)", line):
+            close_list(); flush_table()
+            out.append("</pre>" if code else "<pre>")
+            code = not code
             continue
-        if in_code:
+        if code:
             out.append(e(line))
             continue
-        m = re.match(r"^\s*[-*]\s+(.*)", line)
-        if m:
-            if not in_list:
-                out.append("<ul>"); in_list = True
-            out.append(f"<li>{inline_md(m.group(1))}</li>")
+        if line.strip().startswith("|"):
+            close_list()
+            table.append(line)
             continue
-        if in_list:
-            out.append("</ul>"); in_list = False
-        m = re.match(r"^(#{1,6})\s+(.*)", line)
+        flush_table()
+        m = re.match(r"^\s*([-*+])\s+(.*)", line) or re.match(r"^\s*(\d+)[.)]\s+(.*)", line)
+        if m and not re.match(r"^\s*([-*_])(\s*\1){2,}\s*$", line):
+            kind = "ol" if m.group(1).isdigit() else "ul"
+            if lst != kind:
+                close_list()
+                out.append(f"<{kind}>"); lst = kind
+            out.append(f"<li>{inline_md(m.group(2))}</li>")
+            continue
+        close_list()
+        m = re.match(r"^(#{1,6})\s+(.*?)\s*#*\s*$", line)
         if m:
-            out.append(f"<h3>{inline_md(m.group(2))}</h3>")
+            tag = f"h{min(len(m.group(1)) + 1, 4)}"
+            if edit:
+                out.append(f'<{tag} id="s{i}"><span>{inline_md(m.group(2))}</span>'
+                           f'<a class="ed" href="{e(edit(i))}">Edit</a></{tag}>')
+            else:
+                out.append(f"<{tag}>{inline_md(m.group(2))}</{tag}>")
+        elif re.match(r"^\s*([-*_])(\s*\1){2,}\s*$", line):
+            out.append("<hr>")
+        elif line.startswith(">"):
+            out.append(f"<blockquote>{inline_md(line.lstrip('> '))}</blockquote>")
         elif line.strip():
             out.append(f"<p>{inline_md(line)}</p>")
-    if in_code:
+    if code:
         out.append("</pre>")
-    if in_list:
-        out.append("</ul>")
-    return '<div class="md">' + "\n".join(out) + "</div>"
+    close_list(); flush_table()
+    return f'<div class="{cls}">' + "\n".join(out) + "</div>"
 
 
 def page(title, crumbs, body, live_q=""):
@@ -305,7 +360,7 @@ def activity(con, gid, limit=40, task=None):
     out = ['<ul class="timeline">']
     verbs = {"status": "set status", "note": "noted", "attach": "attached", "submit": "submitted for review",
              "created": "created", "edit": "edited", "promote": "promoted", "comment": "commented", "game": "updated the game info",
-             "block": "blocked", "review": "reviewed"}
+             "block": "blocked", "review": "reviewed", "doc": "edited"}
     for r in rows:
         link = f' <a href="/g/{e(gid)}/t/{e(r["task"])}">{e(r["task"])}</a>' if r["task"] and not task else ""
         body = r["body"] or ""
@@ -338,7 +393,7 @@ def game_page(con, gid, tab, show_done):
     g = con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
     if g is None:
         return None
-    tabs = [("overview", "Overview"), ("board", "Board"), ("team", "Team"), ("assets", "Assets"), ("music", "Music"), ("activity", "Activity")]
+    tabs = [("overview", "Overview"), ("docs", "Docs"), ("board", "Board"), ("team", "Team"), ("assets", "Assets"), ("music", "Music"), ("activity", "Activity")]
     nav = '<nav class="tabs">' + "".join(f'<a class="{"on" if k == tab else ""}" href="?tab={k}">{v}</a>' for k, v in tabs) + "</nav>"
     sub = " · ".join(e(x) for x in (g["genre"], g["setting"], g["perspective"]) if x)
     body = [f'<h1>{e(g["title"] or gid)}</h1><div class="muted">{sub}</div>', nav]
@@ -350,14 +405,15 @@ def game_page(con, gid, tab, show_done):
                 for t in needs) + "</div>")
         info = "".join(f"<dt>{e(GAME_LABELS[f])}</dt><dd>{e(g[f] or '') or '<span class=muted>Not set</span>'}</dd>"
                        for f in db.GAME_FIELDS if f != "title")
-        docs = json.loads(g["docs"] or "{}")
-        links = " · ".join(f'<a href="https://docs.google.com/document/d/{e(v)}" target="_blank" rel="noopener">{e(k.replace("_", " ").title())}</a>'
-                           for k, v in docs.items() if v)
+        links = " · ".join(f'<a href="/g/{e(gid)}/d/{e(n)}">{e(doclib.title(n))}</a>'
+                           for n in doclib.names(STORE.game_root(g)))
         body.append(f'<h2>About the game</h2><div class="card"><dl class="info">{info}</dl>'
                     f'{"<p class=small>Docs: " + links + "</p>" if links else ""}'
                     f'<p class="small"><a href="/g/{e(gid)}/edit">Edit game info</a></p></div>')
         body.append("<h2>Team</h2>" + team_panel(con, gid))
         body.append("<h2>Recent activity</h2>" + activity(con, gid, 12))
+    elif tab == "docs":
+        body.append(docs_list(gid, STORE.game_root(g)))
     elif tab == "board":
         body.append(board(con, gid, show_done))
     elif tab == "team":
@@ -383,6 +439,121 @@ def edit_page(con, gid):
     body = (f'<h1>Edit {e(g["title"] or gid)}</h1><form class="inline card" method="post">{"".join(fields)}'
             f'<div class="btns"><button class="primary" type="submit">Save</button><a href="/g/{e(gid)}">Cancel</a></div></form>')
     return page("Edit game", [f'<a href="/g/{e(gid)}">{e(g["title"] or gid)}</a>', "Edit"], body)
+
+
+def doc_info(root, name):
+    p = doclib.doc_path(root, name)
+    text = doclib.read(root, name)
+    mtime = p.stat().st_mtime if p.exists() else 0
+    return text, mtime
+
+
+def docs_list(gid, root):
+    out = ['<div class="grid">']
+    for n in doclib.names(root):
+        text, mtime = doc_info(root, n)
+        tops = [h for _, lv, h in doclib.headings(text) if lv == 1]
+        out.append(f'<a class="card" href="/g/{e(gid)}/d/{e(n)}" style="color:var(--ink);text-decoration:none">'
+                   f'<h3>{e(doclib.title(n))}</h3><div class="small muted">design/{e(n)}.md · {len(text.split())} words · '
+                   f'updated {ago(mtime)}</div><div class="small" style="margin-top:6px">{e(" · ".join(tops[:8]))}'
+                   f'{" ..." if len(tops) > 8 else ""}</div></a>')
+    out.append("</div>")
+    if not doclib.names(root):
+        out.append('<p class="empty">No docs yet. The Writer creates them with <code>python tools/docs/docs.py init</code>, '
+                   'or add one below.</p>')
+    out.append(f'<h2>Add a doc</h2><form class="inline card" method="post" action="/g/{e(gid)}/d/new">'
+               f'<input type="text" name="name" placeholder="Name, e.g. level_notes" autocapitalize="off" autocorrect="off" required>'
+               f'<div class="btns"><button class="primary" type="submit">Add</button></div>'
+               f'<p class="small muted" style="margin:0">Saved as design/&lt;name&gt;.md in the game\'s repo.</p></form>')
+    return "".join(out)
+
+
+def script_summary(root, text):
+    dialogue, ui, problems = doclib.script_rows(text)
+    warn = ""
+    if problems:
+        warn = ('<p class="small"><strong>Lines that can\'t be exported:</strong></p><ul class="small">'
+                + "".join(f"<li><code>{e(p)}</code></li>" for p in problems[:30]) + "</ul>")
+    return (f'<div class="card{" warn" if problems else ""}" style="margin:12px 0"><div class="small">{len(dialogue)} dialogue lines, '
+            f'{len(ui)} UI strings, exported to <code>design/dialogue.csv</code> and <code>design/ui_text.csv</code> for Unreal '
+            f'on every save.</div>{warn}</div>')
+
+
+def doc_page(con, gid, name):
+    g = con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
+    if g is None:
+        return None
+    root = STORE.game_root(g)
+    try:
+        name = doclib.check_name(name)
+    except ValueError:
+        return None
+    if not doclib.doc_path(root, name).exists():
+        return None
+    text, mtime = doc_info(root, name)
+    base = f"/g/{urllib.parse.quote(gid)}/d/{urllib.parse.quote(name)}"
+    hs = doclib.headings(text)
+    toc = ""
+    if len(hs) > 3:
+        toc = ('<details class="card"><summary>Contents</summary><div class="toc">'
+               + "".join(f'<a class="l{min(lv, 3)}" href="#s{i}">{e(h)}</a>' for i, lv, h in hs) + "</div></details>")
+    body = [f'<h1>{e(doclib.title(name))}</h1><div class="small muted">design/{e(name)}.md · {len(text.split())} words · '
+            f'updated {when(mtime)}</div>',
+            f'<div class="btns" style="margin:12px 0"><a href="{base}/edit"><button type="button">Edit whole doc</button></a>'
+            f'<a href="/g/{e(gid)}?tab=docs"><button type="button">All docs</button></a></div>', toc]
+    if name == "script":
+        body.append(script_summary(root, text))
+    body.append('<div class="card" style="margin-top:12px">'
+                + (markdown(text, edit=lambda i: f"{base}/edit?s={i}", cls="md doc") if text.strip()
+                   else '<p class="empty">Empty. Use Edit whole doc to write it.</p>') + "</div>")
+    return page(f"{doclib.title(name)} · {g['title'] or gid}",
+                [f'<a href="/g/{e(gid)}">{e(g["title"] or gid)}</a>', f'<a href="/g/{e(gid)}?tab=docs">Docs</a>',
+                 e(doclib.title(name))], "".join(body), f"?game={gid}")
+
+
+def doc_edit_page(con, gid, name, line=None, draft=None, base_fp=None, note=""):
+    """Editor for the whole doc (line=None) or the section whose heading is on `line`.
+    With draft (a POSTed preview), show a preview and keep the draft and the original fingerprint."""
+    g = con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
+    if g is None:
+        return None
+    root = STORE.game_root(g)
+    try:
+        name = doclib.check_name(name)
+    except ValueError:
+        return None
+    if not doclib.doc_path(root, name).exists():
+        return None
+    text = doclib.read(root, name)
+    what = "whole doc"
+    if line is not None:
+        try:
+            start, end = doclib.section_span(text, line)
+        except ValueError:
+            return None
+        current = doclib.get_lines(text, start, end)
+        what = next(h for i, _, h in doclib.headings(text) if i == line)
+    else:
+        current = text.strip("\n")
+    fp = base_fp or doclib.fingerprint(current)
+    value = current if draft is None else draft
+    base = f"/g/{urllib.parse.quote(gid)}/d/{urllib.parse.quote(name)}"
+    preview = ""
+    if draft is not None:
+        preview = f'<h2>Preview</h2><div class="card">{markdown(draft, cls="md doc")}</div><h2>Edit</h2>'
+    rows = min(60, max(12, value.count("\n") + 4))
+    body = (f'<h1>{e(doclib.title(name))}: {e(what)}</h1>{note}{preview}'
+            f'<form class="inline" method="post" action="{base}/edit">'
+            f'<input type="hidden" name="s" value="{"" if line is None else line}"><input type="hidden" name="base" value="{e(fp)}">'
+            f'<textarea class="docedit" name="text" rows="{rows}" spellcheck="true">{e(value)}</textarea>'
+            f'<div class="btns"><button class="primary" name="do" value="save">Save</button>'
+            f'<button name="do" value="preview">Preview</button>'
+            f'<a href="{base}{"" if line is None else f"#s{line}"}"><button type="button">Cancel</button></a></div>'
+            f'<p class="small muted" style="margin:0"># Heading, ## Subheading, - bullet, **bold**, *italic*. '
+            f'Each line is its own paragraph.{" Script lines: [SC01_010] NAME: Line (context) and [UI_ID] Text." if name == "script" else ""}'
+            f'</p></form>')
+    return page(f"Edit {doclib.title(name)}", [f'<a href="/g/{e(gid)}">{e(g["title"] or gid)}</a>',
+                                              f'<a href="{base}">{e(doclib.title(name))}</a>', "Edit"], body)
 
 
 def attachment_html(gid, x):
@@ -532,6 +703,11 @@ class Handler(BaseHTTPRequestHandler):
                     html_ = edit_page(con, gid)
                 elif len(parts) == 4 and parts[2] == "t":
                     html_ = task_page(con, gid, parts[3])
+                elif len(parts) == 4 and parts[2] == "d":
+                    html_ = doc_page(con, gid, parts[3])
+                elif len(parts) == 5 and parts[2] == "d" and parts[4] == "edit":
+                    s_ = q.get("s", [""])[0]
+                    html_ = doc_edit_page(con, gid, parts[3], int(s_) if s_.isdigit() else None)
                 else:
                     html_ = None
                 return self.send(200, html_) if html_ else self.not_found()
@@ -566,13 +742,72 @@ class Handler(BaseHTTPRequestHandler):
             return urllib.parse.urlparse(origin).netloc == self.headers.get("Host")
         return True
 
+    def post_doc(self, con, parts, form):
+        gid = parts[1]
+        g = con.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
+        if g is None:
+            return self.not_found()
+        root = STORE.game_root(g)
+        if len(parts) == 4 and parts[3] == "new":
+            try:
+                name = doclib.check_name(form.get("name", "").strip().lower().replace(" ", "_"))
+            except ValueError as err:
+                return self.send(400, page("Bad name", [], f"<h1>Can't add that doc</h1><p>{e(str(err))}</p>"
+                                                         f"<p><a href='/g/{e(gid)}?tab=docs'>Back</a></p>"))
+            if not doclib.doc_path(root, name).exists():
+                doclib.write(root, name, doclib.template(name))
+                db.log(con, gid, None, "nate", "doc", f"Added design/{name}.md")
+            return self.redirect(f"/g/{urllib.parse.quote(gid)}/d/{urllib.parse.quote(name)}/edit")
+        if len(parts) != 5 or parts[4] != "edit":
+            return self.not_found()
+        try:
+            name = doclib.check_name(parts[3])
+        except ValueError:
+            return self.not_found()
+        if not doclib.doc_path(root, name).exists():
+            return self.not_found()
+        s_ = form.get("s", "")
+        line = int(s_) if s_.isdigit() else None
+        draft = form.get("text", "").replace("\r\n", "\n")
+        base_fp = form.get("base", "")
+        if form.get("do") == "preview":
+            html_ = doc_edit_page(con, gid, name, line, draft, base_fp)
+            return self.send(200, html_) if html_ else self.not_found()
+        text = doclib.read(root, name)
+        back = f"/g/{urllib.parse.quote(gid)}/d/{urllib.parse.quote(name)}"
+        if line is None:
+            if doclib.fingerprint(text.strip("\n")) != base_fp:
+                return self.doc_conflict(gid, name, draft, back)
+            if not draft.strip():
+                return self.send(400, page("Empty", [], f"<h1>Not saved</h1><p>The doc can't be empty.</p><p><a href='{e(back)}'>Back</a></p>"))
+            new, what, anchor = draft, "whole doc", ""
+        else:
+            # Find the section as it was when the editor opened, even if lines above it moved since.
+            hs = doclib.headings(text)
+            spans = [doclib.section_span(text, i) for i, _, _ in sorted(hs, key=lambda h: abs(h[0] - line))]
+            match = next((sp for sp in spans if doclib.fingerprint(doclib.get_lines(text, *sp)) == base_fp), None)
+            if match is None:
+                return self.doc_conflict(gid, name, draft, back)
+            what = next(h for i, _, h in hs if i == match[0])
+            new, anchor = doclib.splice(text, match[0], match[1], draft), f"#s{match[0]}"
+        doclib.write(root, name, new)
+        db.log(con, gid, None, "nate", "doc", f"{doclib.title(name)} (design/{name}.md): {what}")
+        return self.redirect(back + anchor)
+
+    def doc_conflict(self, gid, name, draft, back):
+        body = (f'<h1>Not saved: the doc changed</h1><div class="card warn"><p style="margin-top:0">Someone (probably an agent) '
+                f'changed this part of {e(doclib.title(name))} after you opened the editor. Your text is below: copy it, '
+                f'then <a href="{e(back)}">open the latest version</a> and edit again.</p>'
+                f'<textarea class="docedit" rows="20">{e(draft)}</textarea></div>')
+        return self.send(409, page("Not saved", [], body))
+
     def do_POST(self):
         if not self.same_origin():
             return self.send(403, "Cross-site request refused", "text/plain")
         url = urllib.parse.urlparse(self.path)
         parts = [urllib.parse.unquote(p) for p in url.path.strip("/").split("/") if p]
         length = int(self.headers.get("Content-Length") or 0)
-        if length > 200_000:
+        if length > 4_000_000:
             return self.send(413, "Too large", "text/plain")
         form = {k: v[0] for k, v in urllib.parse.parse_qs(self.rfile.read(length).decode("utf-8"), keep_blank_values=True).items()}
         con = STORE.con()
@@ -590,6 +825,8 @@ class Handler(BaseHTTPRequestHandler):
                 if changed:
                     db.log(con, gid, None, "nate", "game", "Updated " + ", ".join(changed))
                 return self.redirect(f"/g/{urllib.parse.quote(gid)}")
+            if len(parts) >= 4 and parts[0] == "g" and parts[2] == "d":
+                return self.post_doc(con, parts, form)
             if len(parts) == 5 and parts[0] == "g" and parts[2] == "t":
                 gid, key, action = parts[1], parts[3], parts[4]
                 t = db.get_task(con, gid, key)

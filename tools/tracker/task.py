@@ -17,9 +17,8 @@ Director only:
   python tools/tracker/task.py edit T-012 [--title ..] [--owner ..] [--status ..] [--accept ..] [--needs-nate yes|no] ...
   python tools/tracker/task.py review T-012 approve|changes|nate "comment"   (nate = send to Nate for his decision)
   python tools/tracker/task.py promote T-012 work/T-012/concept/hero/hero_5_1.png art/reference/hero/
-  python tools/tracker/task.py inbox                         Nate's new decisions and comments, tasks waiting for review
+  python tools/tracker/task.py inbox                         Nate's new decisions, comments and doc edits, tasks waiting for review
   python tools/tracker/task.py game [--genre ..] [--setting ..] [--pitch ..] [--pillars ..] [--milestone ..] ...
-  python tools/tracker/task.py import-sheet                  one-time: copy the Google Sheet's tabs into the tracker
 
 Work in progress lives in work/<task-id>/ (ignored by git). Only promoted, approved files enter the repo.
 """
@@ -36,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import db  # noqa: E402
 from common import load_game  # noqa: E402
 
-DIRECTOR_ONLY = {"list", "add", "edit", "review", "promote", "inbox", "game", "import-sheet"}
+DIRECTOR_ONLY = {"list", "add", "edit", "review", "promote", "inbox", "game"}
 
 
 def fmt_time(t):
@@ -114,7 +113,6 @@ def main(argv):
     s = sub.add_parser("game")
     for f in db.GAME_FIELDS:
         s.add_argument(f"--{f.replace('_', '-')}")
-    sub.add_parser("import-sheet")
     a = ap.parse_args(argv)
 
     if a.cmd in DIRECTOR_ONLY and a.actor != "director":
@@ -312,17 +310,23 @@ def main(argv):
 
     elif a.cmd == "inbox":
         revs = con.execute("SELECT * FROM reviews WHERE game=? AND reviewer='nate' AND seen=0 ORDER BY id", (game,)).fetchall()
-        comments = con.execute("SELECT * FROM events WHERE game=? AND actor='nate' AND kind='comment' AND id > "
+        comments = con.execute("SELECT * FROM events WHERE game=? AND actor='nate' AND kind IN ('comment','doc') AND id > "
                                "COALESCE((SELECT CAST(body AS INTEGER) FROM events WHERE game=? AND kind='inbox-read' "
                                "ORDER BY id DESC LIMIT 1), 0) ORDER BY id", (game, game)).fetchall()
         if revs:
             print("Nate's decisions:")
             for r in revs:
                 print(f"  {r['task']}: {r['verdict']}" + (f" - {r['comment']}" if r["comment"] else ""))
+        doc_edits = [e for e in comments if e["kind"] == "doc"]
+        comments = [e for e in comments if e["kind"] == "comment"]
         if comments:
             print("Nate's comments:")
             for e in comments:
                 print(f"  {e['task'] or '(game)'}: {e['body']}")
+        if doc_edits:
+            print("Nate edited docs in the tracker (read the changes with git diff design/, then commit them as \"Docs: Nate's edits\"):")
+            for e in doc_edits:
+                print(f"  {e['body']}")
         waiting = con.execute("SELECT * FROM tasks WHERE game=? AND status='Ready for review' ORDER BY key", (game,)).fetchall()
         if waiting:
             print("Waiting for your review:")
@@ -336,7 +340,7 @@ def main(argv):
         with_nate = con.execute("SELECT key, title FROM tasks WHERE game=? AND status='Needs Nate' ORDER BY key", (game,)).fetchall()
         if with_nate:
             print("Still waiting on Nate: " + ", ".join(t["key"] for t in with_nate))
-        if not (revs or comments or waiting or blocked or with_nate):
+        if not (revs or comments or doc_edits or waiting or blocked or with_nate):
             print("Inbox empty.")
         con.execute("UPDATE reviews SET seen=1 WHERE game=? AND reviewer='nate'", (game,))
         last = con.execute("SELECT MAX(id) FROM events WHERE game=?", (game,)).fetchone()[0] or 0
@@ -351,65 +355,6 @@ def main(argv):
         g = con.execute("SELECT * FROM games WHERE id=?", (game,)).fetchone()
         for f in db.GAME_FIELDS:
             print(f"{f:15} {g[f] or ''}")
-
-    elif a.cmd == "import-sheet":
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sheets"))
-        import sync  # noqa: E402
-        sh, _ = sync.open_sheet()
-        tabs = {ws.title: ws for ws in sh.worksheets()}
-        n = 0
-        if "Task Board" in tabs:
-            rows = tabs["Task Board"].get_all_records()
-            for r in rows:
-                key = str(r.get("ID", "")).strip().upper()
-                if not key or db.get_task(con, game, key):
-                    continue
-                owner = str(r.get("Owner", "")).strip().lower().replace(" ", "-").replace("3d-", "")
-                owner = {"qa": "qa-tester", "qa-tester": "qa-tester", "concept": "concept-artist"}.get(owner, owner)
-                status = str(r.get("Status", "To do")).strip()
-                status = next((s for s in db.STATUSES if status.lower().startswith(s.lower())), "To do")
-                ttype = str(r.get("Type", "other")).strip().lower()
-                con.execute("INSERT INTO tasks (game, key, title, type, owner, status, acceptance, paired, needs_nate, "
-                            "created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                            (game, key, str(r.get("Title", "")), ttype if ttype in db.TASK_TYPES else "other",
-                             owner if owner in db.ROLES else "director", status, str(r.get("Acceptance Criteria", "")),
-                             str(r.get("Paired Task", "")).upper(), int(str(r.get("Needs Nate", "")).upper().startswith("Y")),
-                             db.now(), db.now()))
-                if str(r.get("Notes", "")).strip():
-                    db.log(con, game, key, "director", "note", str(r["Notes"]))
-                db.log(con, game, key, "director", "created", "Imported from the Google Sheet")
-                n += 1
-        print(f"Imported {n} task(s).")
-        for kind, tab, keycol in (("asset", "Asset List", "Asset"), ("cue", "Music Cues", "CUE_ID")):
-            if tab not in tabs:
-                continue
-            m = 0
-            for r in tabs[tab].get_all_records():
-                name = str(r.get(keycol, "")).strip()
-                if not name:
-                    continue
-                fields = {f: str(r.get(f, "")) for f in db.RECORD_KINDS[kind] if str(r.get(f, "")).strip()}
-                con.execute("INSERT OR IGNORE INTO records (game, kind, key, fields, updated) VALUES (?,?,?,?,?)",
-                            (game, kind, name, json.dumps(fields), db.now()))
-                m += 1
-            print(f"Imported {m} row(s) from {tab}.")
-        review = root / "review"
-        if review.is_dir():
-            moved = 0
-            for f in sorted(review.rglob("*")):
-                if not f.is_file() or f.name == ".gitkeep":
-                    continue
-                key = f.name.split("-")[0] + "-" + f.name.split("-")[1] if f.name.upper().startswith("T-") and "-" in f.name[2:] else ""
-                key = key.upper() if key and db.get_task(con, game, key.upper()) else ""
-                dest = root / "work" / (key or "old-review") / f.relative_to(review)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(f, dest)
-                if key:
-                    con.execute("INSERT INTO attachments (game, task, path, label, kind, round, actor, created) VALUES (?,?,?,?,?,?,?,?)",
-                                (game, key, dest.relative_to(root).as_posix(), "From review/", "deliverable", 0, "director", db.now()))
-                moved += 1
-            print(f"Copied {moved} file(s) from review/ into work/. Once you've checked them, untrack review/ "
-                  "(see the tracker README).")
 
 
 if __name__ == "__main__":
