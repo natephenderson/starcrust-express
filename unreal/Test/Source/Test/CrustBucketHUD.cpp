@@ -33,12 +33,14 @@ namespace
 		if (!bLoaded)
 		{
 			bLoaded = true;
-			// Packaged builds: tools/unreal/package_win64.py copies design/ui_text.csv to Content/Data/ and stages it.
-			// Editor: fall back to the source of truth, <repo>/design/ (ProjectDir is <repo>/unreal/<Game>/).
-			FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/ui_text.csv"));
+			// The source of truth, <repo>/design/ui_text.csv, wins whenever it exists (editor and tests; ProjectDir is
+			// <repo>/unreal/<Game>/). A packaged build has no design/ folder, so it reads the copy that
+			// tools/unreal/package_win64.py stages in Content/Data/. That copy is git-ignored and can be stale on a dev
+			// machine, so it must never shadow the source.
+			FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../../design/ui_text.csv")));
 			if (!FPaths::FileExists(Path))
 			{
-				Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../../design/ui_text.csv")));
+				Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/ui_text.csv"));
 			}
 			TArray<FString> Lines;
 			FFileHelper::LoadFileToStringArray(Lines, *Path);

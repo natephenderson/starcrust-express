@@ -13,6 +13,8 @@ struct FShipInput
 	float Roll = 0.f;
 	bool bBoost = false;
 	bool bAirbrake = false;
+	/** A tap (true for even one frame) latches a smooth return of pitch and roll to level, keeping the heading. Pitch steering (Steer.Y != 0) cancels it. */
+	bool bLevelOut = false;
 };
 
 struct TEST_API FShipFlightModel
@@ -32,8 +34,10 @@ struct TEST_API FShipFlightModel
 	float CameraFOVBoost = 100.f;
 	/** The nose never points more than this many degrees above or below the horizon. */
 	float MaxPitchDeg = 70.f;
-	/** Degrees per second that pitch and roll return to level when there is no steering and no roll input. */
-	float AutoLevelRate = 25.f;
+	/** Degrees per second that roll returns to level when there is no steering and no roll input. Pitch never auto-levels. */
+	float AutoLevelRate = 32.5f;
+	/** Degrees per second that pitch and roll each return to level during a latched Level Out. */
+	float LevelOutRate = 120.f;
 
 	/** Advances the model. Dt <= 0 changes nothing. */
 	void Step(float Dt, const FShipInput& In);
@@ -44,6 +48,8 @@ struct TEST_API FShipFlightModel
 	float GetSpeed() const { return Speed; }
 	float GetBoostMeter() const { return BoostMeter; }
 	FVector GetForward() const { return Orientation.GetForwardVector(); }
+	/** True while a Level Out is latched and has not yet finished or been cancelled. */
+	bool IsLevelingOut() const { return bLevelingOut; }
 	FQuat GetOrientation() const { return Orientation; }
 	void SetOrientation(const FQuat& NewOrientation) { Orientation = NewOrientation.GetNormalized(); }
 
@@ -58,8 +64,11 @@ struct TEST_API FShipFlightModel
 private:
 	void ClampPitch();
 	void AutoLevel(float Dt);
+	void LevelOut(float Dt, bool bLevelRoll);
+	void StepRollToLevel(float MaxDeg);
 
 	float Speed = 3000.f;
 	float BoostMeter = 1.f;
+	bool bLevelingOut = false;
 	FQuat Orientation = FQuat::Identity;
 };

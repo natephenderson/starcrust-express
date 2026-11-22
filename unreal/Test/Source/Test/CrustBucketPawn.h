@@ -61,7 +61,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Flight") float AirbrakeSpeed = 1500.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float Accel = 4000.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float MaxPitchDeg = 70.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float AutoLevelRate = 25.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float AutoLevelRate = 32.5f;
+	/** Degrees per second that Level Out returns pitch and roll to flat. */
+	UPROPERTY(EditAnywhere, Category = "Flight") float LevelOutRate = 120.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float TurnRate = 90.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostDrainPerSec = 0.5f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostRefillPerSec = 0.25f;
@@ -108,4 +110,5 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BoostAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> AirbrakeAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> UsePowerUpAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> LevelOutAction;
 };

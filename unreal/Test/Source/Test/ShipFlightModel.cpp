@@ -49,7 +49,23 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	Orientation.Normalize();
 
 	ClampPitch();
-	if (FMath::IsNearlyZero(Steer.X) && FMath::IsNearlyZero(Steer.Y) && FMath::IsNearlyZero(In.Roll))
+
+	// Level Out: a tap latches it, any pitch steering cancels it. Roll input still wins over the roll part.
+	if (In.bLevelOut)
+	{
+		bLevelingOut = true;
+	}
+	if (!FMath::IsNearlyZero(Steer.Y))
+	{
+		bLevelingOut = false;
+	}
+
+	const bool bRollInput = !FMath::IsNearlyZero(In.Roll);
+	if (bLevelingOut)
+	{
+		LevelOut(Dt, !bRollInput);
+	}
+	else if (FMath::IsNearlyZero(Steer.X) && FMath::IsNearlyZero(Steer.Y) && !bRollInput)
 	{
 		AutoLevel(Dt);
 	}
@@ -72,15 +88,29 @@ void FShipFlightModel::ClampPitch()
 	}
 }
 
-void FShipFlightModel::AutoLevel(float Dt)
+void FShipFlightModel::StepRollToLevel(float MaxDeg)
 {
-	const float Step = AutoLevelRate * Dt;
 	const float Roll = GetRollDeg();
 	if (!FMath::IsNearlyZero(Roll, 0.0001f))
 	{
-		const float Delta = FMath::Min(FMath::Abs(Roll), Step);
+		const float Delta = FMath::Min(FMath::Abs(Roll), MaxDeg);
 		Orientation = Orientation * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(static_cast<double>(Delta)) * (Roll > 0.f ? -1.0 : 1.0));
 		Orientation.Normalize();
+	}
+}
+
+void FShipFlightModel::AutoLevel(float Dt)
+{
+	// Roll only: pitch holds until the player steers or taps Level Out.
+	StepRollToLevel(AutoLevelRate * Dt);
+}
+
+void FShipFlightModel::LevelOut(float Dt, bool bLevelRoll)
+{
+	const float Step = LevelOutRate * Dt;
+	if (bLevelRoll)
+	{
+		StepRollToLevel(Step);
 	}
 	const float Pitch = GetPitchDeg();
 	if (!FMath::IsNearlyZero(Pitch, 0.0001f))
@@ -89,10 +119,14 @@ void FShipFlightModel::AutoLevel(float Dt)
 		if (!Horizontal.IsNearlyZero())
 		{
 			const float Delta = FMath::Min(FMath::Abs(Pitch), Step);
-			// Rotating about the right axis by a positive angle lowers the nose.
+			// Rotating about the right axis by a positive angle lowers the nose; the heading is unchanged.
 			Orientation = FQuat(Horizontal, FMath::DegreesToRadians(static_cast<double>(Delta)) * (Pitch > 0.f ? 1.0 : -1.0)) * Orientation;
 			Orientation.Normalize();
 		}
+	}
+	if (FMath::IsNearlyZero(GetPitchDeg(), 0.0001f) && FMath::IsNearlyZero(GetRollDeg(), 0.0001f))
+	{
+		bLevelingOut = false;
 	}
 }
 
