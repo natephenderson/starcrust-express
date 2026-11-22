@@ -1,1 +1,9 @@
 Name,Speaker,Line,Context
+DSP_010,AUTO-PLORZOD,New order! Please deliver it. Quickly. Sorry.,order start
+DSP_020,AUTO-PLORZOD,Your pizza is ready. Probably. Fly now.,"order start, alt"
+DSP_030,AUTO-PLORZOD,Tip has dropped a tier. We are sorry for you.,tier drop
+DSP_040,AUTO-PLORZOD,Hot is now Warm. Warm is not Hot.,"tier drop, alt"
+DSP_050,AUTO-PLORZOD,You are late. The pizza is free. Congratulations.,late
+DSP_060,AUTO-PLORZOD,Free pizza! For them. Not for you. Sorry!,"late, alt"
+DSP_070,AUTO-PLORZOD,Delivered. Thank you for flying Plorzod's.,delivered
+DSP_080,AUTO-PLORZOD,Blazing! That is a real word. Well done.,delivered at Blazing tier
