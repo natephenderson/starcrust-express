@@ -33,8 +33,13 @@ namespace
 		if (!bLoaded)
 		{
 			bLoaded = true;
-			// ProjectDir is <repo>/unreal/<Game>/; the table lives in <repo>/design/.
-			const FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../../design/ui_text.csv")));
+			// Packaged builds: tools/unreal/package_win64.py copies design/ui_text.csv to Content/Data/ and stages it.
+			// Editor: fall back to the source of truth, <repo>/design/ (ProjectDir is <repo>/unreal/<Game>/).
+			FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/ui_text.csv"));
+			if (!FPaths::FileExists(Path))
+			{
+				Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../../design/ui_text.csv")));
+			}
 			TArray<FString> Lines;
 			FFileHelper::LoadFileToStringArray(Lines, *Path);
 			for (int32 i = 1; i < Lines.Num(); ++i)
