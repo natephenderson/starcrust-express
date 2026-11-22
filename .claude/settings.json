@@ -3,6 +3,8 @@
   "permissions": {
     "allow": [
       "Bash(python tools/*)",
+      "Bash(python tools\\*)",
+      "Bash(python -m py_compile *)",
       "Bash(uv run *)",
       "Bash(git status*)",
       "Bash(git diff*)",
@@ -14,13 +16,55 @@
       "Bash(git commit *)",
       "Bash(git merge *)",
       "Bash(git push origin *)",
+      "Bash(git rev-parse *)",
+      "Bash(git ls-files*)",
+      "Bash(ls*)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(find *)",
+      "Bash(grep *)",
+      "Bash(pwd)",
+      "Bash(dir*)",
+      "Bash(type *)",
+      "Bash(echo *)",
+      "PowerShell(python tools/*)",
+      "PowerShell(python tools\\*)",
+      "PowerShell(python -m py_compile *)",
+      "PowerShell(uv run *)",
+      "PowerShell(git status*)",
+      "PowerShell(git diff*)",
+      "PowerShell(git log*)",
+      "PowerShell(git show*)",
+      "PowerShell(git switch *)",
+      "PowerShell(git branch*)",
+      "PowerShell(git add *)",
+      "PowerShell(git commit *)",
+      "PowerShell(git merge *)",
+      "PowerShell(git push origin *)",
+      "PowerShell(git rev-parse *)",
+      "PowerShell(git ls-files*)",
+      "PowerShell(Get-ChildItem*)",
+      "PowerShell(Get-Content *)",
+      "PowerShell(Test-Path *)",
+      "PowerShell(Get-Item *)",
+      "PowerShell(Select-String *)",
+      "PowerShell(Get-Process*)",
+      "PowerShell(Resolve-Path *)",
+      "PowerShell(echo *)",
+      "Read",
+      "Glob",
+      "Grep",
       "mcp__unreal__*"
     ],
     "ask": [
       "WebFetch",
       "Bash(pip install *)",
       "Bash(uv add *)",
-      "Bash(winget *)"
+      "Bash(winget *)",
+      "PowerShell(pip install *)",
+      "PowerShell(uv add *)",
+      "PowerShell(winget *)"
     ],
     "deny": [
       "Bash(git push --force*)",
@@ -33,7 +77,12 @@
       "Read(~/Downloads/**)",
       "Read(~/Pictures/**)",
       "Read(~/Desktop/**)",
-      "Read(~/AppData/**)"
-    ]
+      "Read(~/AppData/**)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git reset --hard*)",
+      "PowerShell(Remove-Item * -Recurse*)"
+    ],
+    "defaultMode": "acceptEdits"
   }
 }

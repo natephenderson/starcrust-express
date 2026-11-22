@@ -3,32 +3,44 @@
   "perspective": "third-person",
   "sheet_id": "",
   "docs": {
-    "design_doc": "",
-    "story_bible": "",
-    "script": ""
+    "design_doc": "1UBm8LNmRzViDu5IZmQaqccXBy0umi7ZbcUa2qjfv5Cs",
+    "story_bible": "1QyKMq1QxtY516VR_qraDlOhjqyFK4fpC6Jbne9_b_-E",
+    "script": "1h8vJJR2Xi5ju35PhNqC99o9nnVm3-C6rBuSZ7bV6G2w"
   },
   "concept": {
     "comfyui_url": "http://127.0.0.1:8188",
-    "comfyui_dir": "",
+    "comfyui_dir": "C:/ComfyUI_windows_portable",
     "checkpoint": "sd_xl_base_1.0.safetensors",
     "workflow": "tools/concept/workflows/sdxl_txt2img.json",
     "style_prefix": "",
     "profiles": {
       "character_sheet": {
-        "checkpoint": "PUT_ILLUSTRIOUS_CHECKPOINT_FILE.safetensors",
+        "checkpoint": "gc_srm_v1.0.safetensors",
         "loras": [
           {
-            "name": "PUT_GC_CHARACTER_SHEET_FILE.safetensors",
-            "strength": 0.8,
-            "trigger": "PUT TRIGGER WORDS FROM THE CIVITAI PAGE"
+            "name": "NoobV065sHyperDmd.safetensors",
+            "strength": 1.0,
+            "trigger": ""
+          },
+          {
+            "name": "charactersheet.safetensors",
+            "strength": 1.0,
+            "trigger": "character sheet"
           }
         ],
-        "style_prefix": "masterpiece, best quality, amazing quality",
+        "style_prefix": "masterpiece, best quality, very aesthetic, absurdres, newest",
         "negative": "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, text, watermark, signature, logo",
-        "size": "landscape",
-        "steps": 28,
-        "cfg": 5.5,
-        "notes": "Illustrious-based: prompt with booru-style tags. Produces multi-view character sheets."
+        "size": "portrait",
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler": "lcm",
+        "scheduler": "sgm_uniform",
+        "hires": {
+          "scale": 2.0,
+          "denoise": 0.4,
+          "steps": 8
+        },
+        "notes": "Illustrious/NoobAI-based with a Hyper DMD speed LoRA: prompt with booru-style tags, keep steps low (6-10) and CFG near 1. Produces multi-view character sheets."
       }
     }
   },
