@@ -11,7 +11,7 @@ One-line hook: "Delivery driving, but the map is the galaxy and the boss is a me
 - Perspective: 3D, single-player, third-person (camera behind the ship).
 - Engine: Unreal Engine.
 - Tone: comedic, bright, cartoony sci-fi. Affectionate satire of fast food chains. No real brands.
-- Target session: a delivery takes 1 to 3 minutes; a shift (5 deliveries) takes about 10 to 15 minutes.
+- Target session: an order (pickup flight, then the timed delivery) takes 2 to 4 minutes; a shift (5 orders) takes about 12 to 18 minutes.
 - Scope target: small team, so one hub, 4 delivery zones, 3 power-ups, one ship chassis with upgrade and cosmetic slots.
 
 ### Working title
@@ -63,19 +63,20 @@ Peppy Plorzod's is a running joke told with affection: bad management, worse piz
 
 # Core Loop
 
-Moment to moment (1 to 3 minutes):
-- Take order: the player picks up a pizza box at the Peppy Plorzod's dock and the order appears with a customer, a destination marker, a timer and a tip meter.
-- Fly: the player flies the ship to the customer through hazards, picking up and using power-ups to cut the route.
+Moment to moment (2 to 4 minutes per order):
+- Get the order: Auto-Plorzod calls in the next order on the radio. An order card names the pickup shop (a Peppy Plorzod's branch in the zone), the customer and the pizza, and shows the par time. The shop is marked on screen. The timer has not started.
+- Pick up: the player flies to that shop and through its pickup hatch to grab the box. This is a fly-through grab, with no stop. The timer starts the moment the box is on board, and the marker swaps from the shop to the customer.
+- Fly: the player flies the loaded ship to the customer through hazards, picking up and using power-ups to cut the route. The timer and tip meter are draining.
 - Deliver: the player reaches the customer's drop zone (a fly-through "toss" with a short animation) and the timer stops.
 - Tip: the customer reacts, the tip is calculated from time remaining and paid in Cheddar. If the player was late, the customer gets the pizza free and there is no tip.
-Session to session (10 to 15 minutes, one shift):
-- A shift is 5 orders. At the end the shift report shows total Cheddar, best delivery and the manager's rating.
+Session to session (12 to 18 minutes, one shift):
+- A shift is 5 orders (3 for a short shift). Each order is a pickup then a delivery, and the next order is called in right after each drop. At the end the shift report shows total Cheddar, best delivery, quick pickups and the manager's rating.
 - Spend: the player visits the hub shop and spends Cheddar on ship upgrades (stats), power-up charges and cosmetics.
 - Harder orders: spending and good ratings unlock further zones and harder orders (longer routes, tighter timers, more hazards, pickier customers who tip more).
 ```
-Take order > Fly > Deliver > Tip > Spend (upgrades / cosmetics / charges) > Harder orders > Take order
+Get order > Fly to shop > Pick up (timer starts) > Fly to customer > Deliver > Tip > Spend > Harder orders > Get order
 ```
-Why it loops: each delivery gives the player a reason to try a faster route, and each purchase makes the next route faster or cooler. The player is always one upgrade or one shortcut away from a better time.
+Why it loops: each delivery gives the player a reason to try a faster route, and each purchase makes the next route faster or cooler. The player is always one upgrade or one shortcut away from a better time. The pickup leg adds a second route to read on every order (the way to the shop, then the way from the shop), and it sends the player across the whole zone instead of straight from a dock to a customer. See Systems, Order pickup at Plorzod's.
 
 # Player Character
 
@@ -101,16 +102,22 @@ Arcade flight, not a sim: no realistic inertia, no manual throttle management, n
 | Action | Gamepad | Keyboard and mouse |
 | --- | --- | --- |
 | Steer (pitch and yaw) | Left stick | Mouse, or W/S (pitch) and A/D (yaw) |
-| Roll / strafe lean | Left bumper, right bumper | Q, E |
+| Roll left / roll right | Left bumper / right bumper | Q (left) / E (right) |
 | Boost (uses boost meter) | Right trigger | Left Shift |
 | Airbrake (slow and tighten turns) | Left trigger | Left Ctrl |
 | Use power-up (selected slot) | A (south face button) | Space |
 | Cycle power-up slot | Y (north face button) or D-pad left/right | Tab or mouse wheel |
 | Look back / honk (the pizza horn) | Right stick click | H |
 | Pause | Start | Esc |
+Flight model (updated after the M1 playtest, 2026-11-22):
+- The ship flies the way it points. Pitch up or down and the ship keeps climbing or diving along that line. This is what makes the game feel three-dimensional.
+- Pitch holds: the ship does NOT auto-level its pitch. When the player lets go of up/down, it keeps its current pitch and direction until the player steers again. Pitch stays limited to 70 degrees up or down (unchanged).
+- Roll auto-levels: with no roll input the ship rolls back to level at 32.5 degrees per second (was 25; 30 percent faster, TUNE). Roll input overrides it. Nate likes that roll returns to level.
+- Q rolls the ship left and E rolls it right (the M1 build had them reversed). The left and right bumpers match.
+- Nothing pulls the ship back toward a "flat" heading.
 Notes:
 - Barrel roll: double-tap a roll button for a quick dodge roll through narrow gaps (cosmetic spin plus a small hitbox shrink). This is optional for M1.
-- Aim-assist style steering: gentle "magnet" help toward the delivery marker is a toggle in options (accessibility).
+- Aim-assist style steering: gentle "magnet" help toward the active marker (the shop before pickup, the customer after) is a toggle in options (accessibility).
 - Menus: standard navigation on the d-pad/stick and mouse.
 - Accessibility: hold or toggle boost, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script).
 
@@ -122,7 +129,7 @@ Third-person chase camera behind and slightly above the ship.
 - Speed feel: FOV widens with speed and boost (from about 75 to 100 degrees), with a subtle radial blur and a tiny shake on boost, each with an option to reduce.
 - Special camera moments: a short pull-back on a warp, a wide swing on a wormhole entry, and a drop-in on delivery. All are quick (under 1.5 seconds) and never take control away for long.
 - Look back: hold to see behind the ship. Camera never clips into planets or hazards (spring arm with collision, and the arm shortens near obstacles).
-- Lock-on helper: the destination marker is always on screen as an edge arrow when off screen, with distance.
+- Lock-on helper: the active marker (the shop before pickup, the customer after) is always on screen as an edge arrow when off screen, with distance.
 - No first-person view in v1 (an optional cockpit view is a stretch goal).
 
 # Systems
@@ -131,11 +138,38 @@ All numbers are first-pass values to tune in the M1 prototype (marked TUNE).
 
 ### Delivery timer
 
-- Each order has a par distance (the shortest safe route to the customer) and a timer set from it.
+- Each order has a par distance (the shortest safe route from the shop's pickup hatch to the customer's drop zone, measured in 3D) and a timer set from it.
+- The timer starts at pickup, when the box is on board, not when the order is called in. The flight to the shop is untimed, so par time stays honest: it measures only the leg the timer covers.
 - Timer = par distance / base cruise speed x 1.0, plus a 10 second grace (TUNE). At base speed with no power-ups and a clean line, the player arrives with about 10 to 20 percent of time left. Using a shortcut, boost and upgrades brings that to 50 percent or more.
-- Typical timers: Easy order 60 to 90 s; Medium 90 to 150 s; Hard 150 to 240 s.
-- The timer is always visible as a pizza-shaped clock that gets burnt-looking as time runs out.
+- Typical timers: Easy order 60 to 90 s; Medium 90 to 150 s; Hard 150 to 240 s. These cover the delivery leg only. The pickup leg adds about 20 to 40 s on top (see Order pickup at Plorzod's).
+- The timer is always visible after pickup as a pizza-shaped clock that gets burnt-looking as time runs out. Before pickup it shows the par time, greyed out.
 - The timer does not pause. Only the delivery drop (a short animation) stops it.
+
+### Order pickup at Plorzod's
+
+Every order starts at a Peppy Plorzod's branch. Each zone has several (3 to 5; the M2 zones have at least 3 each), placed at different heights and distances across the whole zone, so the player is always flying somewhere new. All numbers are TUNE.
+- How orders are offered: Auto-Plorzod assigns the order with a radio call and an order card (shop, customer, pizza, fare, par time). The first call comes when the shift starts and each next call comes right after the previous drop. One order at a time (no stacking). Orders are authored as shop-and-customer pairs from the zone's pool, so the designer controls the route. The next shop is always 15 to 40 seconds of flying from the last drop, at a different height where possible. A choice of two offered orders (an order board) is a stretch idea for M3, not M2.
+- Which shop: only the assigned shop is lit with a beacon. Flying into another branch's hatch does nothing except trigger a joke line ("That is not your shop. It is also ours.").
+- Picking up: each shop has a pickup hatch (a drive-thru ring about 40 m wide). Fly through it at any speed. The box is grabbed in a half-second animation without stopping the ship, then the box appears on the ship's topper, the timer starts, the tip meter begins to drain, the shop marker swaps to the customer marker and the radio says so. Missing the ring or bumping the shop wall is an ordinary hazard (a bounce and speed loss), and the hatch stays open.
+- Shop quirks (lovably terrible, never blocking): each branch has a comic fault that changes how it is approached. Examples: the hatch is on the underside, so the player must dive under and come up; a rotating sign sweeps across the hatch every few seconds; the hatch is at the end of a slow conveyor of identical boxes; a "BACK IN 5 MINUTES" sign slides across it in a cycle (a 2 to 3 second window); the shop is bolted to the inside of an asteroid. A quirk is always a puzzle in the flying, never a wait that costs time.
+- Quick Pickup bonus: each order has a pickup par (the shortest safe route to the shop from where the order was called in). Reaching the hatch within pickup par earns a Quick Pickup bonus of +10% of the fare. A slow pickup just misses the bonus; it never costs anything. This keeps Pillar 1 alive on the first leg while the tip depends only on the timed leg. Cut the bonus first if the HUD gets too busy.
+- Par and tips: tip tiers (Blazing, Hot, Warm, Lukewarm, Late) work exactly as before, as a share of the timer that started at pickup. Fare is set by the delivery leg's par, not by the pickup leg.
+- Power-ups and shops: charges and shortcuts work on the pickup leg too. Each zone should have at least one shortcut on a shop approach, so the way to the shop is also a route (Pillar 2).
+- Shifts: a 5-order shift is 5 pickups and 5 drops. The shift report adds a "Quick pickups" count. Lates and the manager's rating only count the timed leg.
+- Customers: customer modifiers apply from pickup. The Critic counts collisions, and the Big Spender counts barrel rolls and power-up use, only between pickup and drop (bumps on the way to the shop are free). The Hangry Hordes and the Sleepy Hermit are good "short pickup" orders (a branch near their home). The Clock-Watcher and the Cheapskate are good "long pickup" orders (a shop on the far side of the zone). Customers do not change the shop itself.
+- There is no timeout on the pickup leg and no fail state. If the player wanders, the marker's arrow and distance stay on screen (see Camera).
+
+### HUD
+
+Before pickup:
+- Order card (top centre): "Pick Up At" with the shop name, then the customer and pizza. A radio line plays.
+- Shop marker: a lit, pulsing pizza-box icon on the shop, with an edge arrow when off screen. Every marker (shop or customer) shows distance in metres and a height readout, for example "420 m, 80 m above" or "300 m, 150 m below", because the world is fully 3D.
+- Timer and tip meter: idle (timer greyed out and showing the par time, tip meter full at "Blazing" and not draining), with the note "Timer starts at pickup".
+- Quick Pickup bar: a thin bar by the shop marker that drains toward the pickup par. "Quick Pickup" flashes if the hatch is reached in time.
+After pickup:
+- The marker swaps to the customer (same distance and height readout), the timer and tip meter run, and the radio confirms.
+Always:
+- Boost meter: a bar near the bottom centre, beside the power-up slots, always visible so the player can tell when boost is available. Full and bright with "Boost Ready" when boost can be used; it drains while boosting; at empty it shows "Boost Empty", then "Recharging" until it refills to 25% (TUNE), when it flashes once and is usable again. Boost tank upgrades make the bar longer and faster to refill.
 
 ### Tip curve
 
@@ -220,7 +254,7 @@ Zones unlock with a Cheddar milestone and a rating in the previous zone (the man
 
 ### Structure
 
-A hub plus four delivery zones. A shift is one trip from the hub: choose a zone, take up to 5 orders one after another (one at a time), and return to the hub for the shift report. Zones are open flying spaces (not tunnels) with authored order routes.
+A hub plus four delivery zones. A shift is one trip from the hub: choose a zone, take up to 5 orders one after another (one at a time, each picked up at a Peppy Plorzod's branch in the zone and then delivered), and return to the hub for the shift report. Zones are open flying spaces (not tunnels) with authored order routes, and every zone is fully 3D (see Level design rules).
 
 ### The hub: Plorzod Station Prime
 
@@ -244,8 +278,8 @@ Detail in the Story Bible.
 
 1. Clock in at the Counter (pick zone and shift length: 3 orders for a short shift, 5 for a standard shift).
 2. Pre-shift: buy power-up charges at the dispenser.
-3. Deliveries: take an order, fly, deliver, tip. The next order appears right after the drop.
-4. Clock out: the shift report (Cheddar, best time, lates, rating, a note from the manager). Then the shop.
+3. Orders: Auto-Plorzod calls in an order and marks the shop. Fly to the shop and pick up (the timer starts), fly to the customer, deliver, tip. The next order is called in right after the drop.
+4. Clock out: the shift report (Cheddar, best time, quick pickups, lates, rating, a note from the manager). Then the shop.
 The game is not time-of-day based; a shift is the unit of progress.
 
 ### Level design rules
@@ -254,6 +288,16 @@ The game is not time-of-day based; a shift is the unit of progress.
 - A shortcut should save 25 to 40 percent of the time and always have a risk (a tight window, hazard, or a charge cost).
 - Place pickups at the entrances to shortcuts, not randomly.
 - Greybox every zone first and test the tip curve in the greybox before art goes in.
+- Every zone has 3 to 5 Peppy Plorzod's branches (pickup shops) placed across the whole zone. Each has a comic quirk (see Systems, Order pickup at Plorzod's).
+Full 3D layout (added after the M1 playtest, when planets, warps and deliveries all sat at about the same height and the level felt flat):
+- Build each zone as a volume with three height bands (low, middle, high) and use all of them. No band may hold more than half of the shops, customers, power-ups or hazards in a zone, and no band may be empty.
+- Spread shops, customers, power-up pickups, warp lines, wormhole anchors and hazards across height and depth, not only left and right. Planets, moons and asteroid belts sit at different levels so that there is something above and something below the player almost everywhere.
+- Every order needs a real height change between shop and customer: at least a quarter of the straight-line distance should be vertical, and the next shop should be at a different height from the last drop. No two legs in a row at the same height.
+- Every zone has routes that need climbing or diving: a straight line blocked by a belt or a planet that is cleared by going over or under it, a gap in a layered ring or belt, a hatch on the underside of a shop. Shortcuts should use height (a warp line down through a ring's gap, a gravity slingshot up and over a moon).
+- Layer hazards: belts, rings, traffic lanes and gas pockets stack at several heights, so no single flat lane is safe from end to end.
+- The HUD markers show the height of the target ("80 m above"), and add landmarks at each height (a big moon above, a glowing nebula below) so the player can read up and down in motion.
+- Because pitch holds (see Controls), place vertical lanes and open space so a player who dives or climbs and lets go is rewarded, not trapped. Leave a way out near the 70 degree limits.
+- Greybox test: for each zone, fly from the lowest shop to the highest customer and from the highest shop to the lowest. Both must be fun, and both must be shorter with a power-up.
 
 ### Scope note
 
@@ -301,6 +345,10 @@ Goal: prove that flying the ship is fun and that speed-for-tips works.
 - Hub with the Depot (shop), save game and Cheddar.
 - Ship upgrades (6 stats) and basic cosmetics (paint, trails).
 - Gravity Shifter, a second zone (Cheddar Reach plus Sauce Nebula) and a 5-order shift with a report.
+- Order pickup loop: at least 3 Peppy Plorzod's branches per zone, each with a comic quirk; order call-in with a marked shop; timer starting at pickup; shop marker swapping to the customer marker; the Quick Pickup bonus; the shift report's quick pickup count.
+- Fully 3D zone layouts: shops, customers, power-ups and hazards spread over three height bands, with climb and dive routes, height readouts on the HUD markers, and a greybox pass that checks the lowest-to-highest flights.
+- Flight feel as set after the M1 playtest: pitch holds (70 degree limit), roll auto-levels at 32.5 degrees per second, Q rolls left and E rolls right.
+- HUD boost meter (Boost Ready, Boost Empty, Recharging).
 - Customer types and tip modifiers. First art pass in the chosen style. Placeholder music.
 
 ### M3 Content complete (outline)

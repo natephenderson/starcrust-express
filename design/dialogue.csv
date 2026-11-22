@@ -7,3 +7,9 @@ DSP_050,AUTO-PLORZOD,You are late. The pizza is free. Congratulations.,late
 DSP_060,AUTO-PLORZOD,Free pizza! For them. Not for you. Sorry!,"late, alt"
 DSP_070,AUTO-PLORZOD,Delivered. Thank you for flying Plorzod's.,delivered
 DSP_080,AUTO-PLORZOD,Blazing! That is a real word. Well done.,delivered at Blazing tier
+DSP_090,AUTO-PLORZOD,New order! Collect it at the marked shop. Then deliver it. Sorry.,"order offered, pickup leg"
+DSP_100,AUTO-PLORZOD,Another order! The shop is marked. The shop is also sorry.,"order offered, alt"
+DSP_110,AUTO-PLORZOD,Pizza collected. The clock starts now. Good luck.,"pickup, timer starts"
+DSP_120,AUTO-PLORZOD,You have the pizza. Please do not eat it. Fly!,"pickup, alt"
+DSP_130,AUTO-PLORZOD,That is not your shop. It is also ours. Sorry.,wrong shop
+DSP_140,AUTO-PLORZOD,Quick pickup! The kitchen is astonished. Bonus!,quick pickup

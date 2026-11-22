@@ -16,6 +16,12 @@ IDs never change once used. Lines are exported to design/dialogue.csv for Unreal
 [DSP_060] AUTO-PLORZOD: Free pizza! For them. Not for you. Sorry! (late, alt)
 [DSP_070] AUTO-PLORZOD: Delivered. Thank you for flying Plorzod's. (delivered)
 [DSP_080] AUTO-PLORZOD: Blazing! That is a real word. Well done. (delivered at Blazing tier)
+[DSP_090] AUTO-PLORZOD: New order! Collect it at the marked shop. Then deliver it. Sorry. (order offered, pickup leg)
+[DSP_100] AUTO-PLORZOD: Another order! The shop is marked. The shop is also sorry. (order offered, alt)
+[DSP_110] AUTO-PLORZOD: Pizza collected. The clock starts now. Good luck. (pickup, timer starts)
+[DSP_120] AUTO-PLORZOD: You have the pizza. Please do not eat it. Fly! (pickup, alt)
+[DSP_130] AUTO-PLORZOD: That is not your shop. It is also ours. Sorry. (wrong shop)
+[DSP_140] AUTO-PLORZOD: Quick pickup! The kitchen is astonished. Bonus! (quick pickup)
 
 # UI Text
 
@@ -54,3 +60,32 @@ IDs never change once used. Lines are exported to design/dialogue.csv for Unreal
 [UI_PAYOUT_CURRENCY] Cheddar
 [UI_PAYOUT_LATE_NOTE] Late: no fare, no tip.
 [UI_PAYOUT_RESTART] Press R to restart
+
+## M2 HUD: pickup and markers
+
+[UI_HUD_PICKUP] Pick Up
+[UI_HUD_DELIVER] Deliver
+[UI_HUD_TIMER_IDLE] Timer starts at pickup
+[UI_HUD_PAR] Par
+[UI_HUD_QUICK_PICKUP] Quick Pickup!
+[UI_HUD_PICKED_UP] Picked Up!
+[UI_HUD_WRONG_SHOP] Wrong shop
+[UI_HUD_ALT_ABOVE] above
+[UI_HUD_ALT_BELOW] below
+[UI_HUD_ALT_LEVEL] level
+
+## M2 HUD: boost meter
+
+[UI_HUD_BOOST] Boost
+[UI_HUD_BOOST_READY] Boost Ready
+[UI_HUD_BOOST_EMPTY] Boost Empty
+[UI_HUD_BOOST_RECHARGING] Recharging
+
+## M2 order card: pickup
+
+[UI_ORDER_PICKUP] Pick Up At
+
+## M2 payout screen: pickup
+
+[UI_PAYOUT_QUICK] Quick Pickup Bonus
+[UI_REPORT_QUICK_PICKUPS] Quick Pickups
