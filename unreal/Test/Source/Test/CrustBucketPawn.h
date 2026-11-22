@@ -12,6 +12,8 @@ class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
+class UWarpDriveComponent;
+class UPowerUpInventoryComponent;
 
 DECLARE_MULTICAST_DELEGATE(FOnUsePowerUpRequested);
 
@@ -28,6 +30,17 @@ public:
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
 	const FShipFlightModel& GetFlightModel() const { return Flight; }
+
+	// ---- Test-facing API (no input system needed) ----
+	/** Use the held power-up (the Warp Drive). Returns true if it fired. Also broadcasts OnUsePowerUpRequested. */
+	bool UsePowerUp();
+	UWarpDriveComponent* GetWarpDrive() const { return WarpDrive; }
+	UPowerUpInventoryComponent* GetInventory() const { return Inventory; }
+	/** Replaces the steering/boost input the pawn flies with (what the input bindings otherwise set). */
+	void SetDebugInput(const FShipInput& In) { Input = In; }
+	bool IsWarping() const;
+	/** Reports a hazard hit. Ignored while warping (the ship is invulnerable). */
+	void NotifyHazardHit();
 
 	/** Fired when the Use Power-up button is pressed (T-011 hooks in here). */
 	FOnUsePowerUpRequested OnUsePowerUpRequested;
@@ -58,6 +71,12 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> PilotMesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> SpringArm;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UWarpDriveComponent> WarpDrive;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UPowerUpInventoryComponent> Inventory;
+	/** Placeholder warp trail: a long stretched mesh behind the ship, visible only while warping. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> WarpTrail;
+	/** FOV added at the middle of a warp (FOV pop). */
+	UPROPERTY(EditAnywhere, Category = "Warp") float WarpFOVPop = 25.f;
 
 protected:
 	virtual void BeginPlay() override;

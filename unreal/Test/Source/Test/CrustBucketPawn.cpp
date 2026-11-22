@@ -12,6 +12,8 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "InputTriggers.h"
+#include "WarpDriveComponent.h"
+#include "PowerUpInventoryComponent.h"
 
 ACrustBucketPawn::ACrustBucketPawn()
 {
@@ -77,6 +79,39 @@ ACrustBucketPawn::ACrustBucketPawn()
 	Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
 	Camera->SetRelativeRotation(FRotator(CameraLookAheadPitch, 0.f, 0.f)); // look slightly ahead of the ship, not at it
 	Camera->FieldOfView = 75.f;
+
+	WarpDrive = CreateDefaultSubobject<UWarpDriveComponent>(TEXT("WarpDrive"));
+	Inventory = CreateDefaultSubobject<UPowerUpInventoryComponent>(TEXT("Inventory"));
+
+	WarpTrail = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpTrail"));
+	WarpTrail->SetupAttachment(Collision);
+	WarpTrail->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WarpTrail->SetRelativeLocation(FVector(-1200.f, 0.f, 0.f));
+	WarpTrail->SetRelativeScale3D(FVector(24.f, 1.f, 1.f));
+	WarpTrail->SetVisibility(false);
+	if (CubeMesh.Succeeded())
+	{
+		WarpTrail->SetStaticMesh(CubeMesh.Object);
+	}
+}
+
+bool ACrustBucketPawn::IsWarping() const
+{
+	return WarpDrive && WarpDrive->IsWarping();
+}
+
+bool ACrustBucketPawn::UsePowerUp()
+{
+	OnUsePowerUpRequested.Broadcast();
+	return WarpDrive && WarpDrive->TryUse(Flight.GetForward());
+}
+
+void ACrustBucketPawn::NotifyHazardHit()
+{
+	if (!IsWarping())
+	{
+		Flight.OnHazardHit();
+	}
 }
 
 void ACrustBucketPawn::BeginPlay()
@@ -100,6 +135,17 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	if (IsWarping())
+	{
+		// Locked to the warp: steering is ignored, nothing is swept (hazards are passed through), flight speed is untouched.
+		WarpDrive->Advance(DeltaSeconds);
+		const float Pop = FMath::Sin(WarpDrive->GetProgress() * PI);
+		Camera->SetFieldOfView(Flight.GetCameraFOV() + WarpFOVPop * Pop);
+		WarpTrail->SetVisibility(WarpDrive->IsWarping());
+		return;
+	}
+	WarpTrail->SetVisibility(false);
+
 	Flight.Step(DeltaSeconds, Input);
 	HazardCooldownLeft = FMath::Max(0.f, HazardCooldownLeft - DeltaSeconds);
 
@@ -111,7 +157,7 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	{
 		if (HazardCooldownLeft <= 0.f)
 		{
-			Flight.OnHazardHit();
+			NotifyHazardHit();
 			HazardCooldownLeft = HazardCooldown;
 		}
 		// Bounce: reflect heading off the surface, keeping the ship's up vector.
@@ -218,8 +264,7 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(AirbrakeAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bAirbrake = true; });
 		EIC->BindActionInstanceLambda(AirbrakeAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bAirbrake = false; });
 
-		// Wired to nothing yet (T-011): other systems subscribe to OnUsePowerUpRequested.
-		EIC->BindActionInstanceLambda(UsePowerUpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnUsePowerUpRequested.Broadcast(); });
+		EIC->BindActionInstanceLambda(UsePowerUpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { UsePowerUp(); });
 	}
 }
 
