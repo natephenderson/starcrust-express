@@ -22,7 +22,7 @@ namespace CameraTest
 	constexpr float MaxYaw = 120.f;
 	constexpr float MaxUp = 60.f;
 	constexpr float MaxDown = 30.f;
-	constexpr float Slack = 0.05f;
+	constexpr float PanSlack = 0.05f;
 
 	inline float Fwd(const ACrustBucketPawn* P, const FVector& Dir) { return static_cast<float>(FVector::DotProduct(P->Camera->GetForwardVector(), Dir)); }
 
@@ -61,7 +61,7 @@ bool FPanRight::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("Starts centred (%f, %f)"), P->GetCameraPanDeg().X, P->GetCameraPanDeg().Y), P->GetCameraPanDeg().IsNearlyZero(0.01));
 	const FPanRange R = HoldRightStick(W, P, 1.f, 0.f, 4.f);
 	TestTrue(FString::Printf(TEXT("Reaches the limit (max yaw %f, expected about 120)"), R.Max.X), R.Max.X > MaxYaw - 1.f);
-	TestTrue(FString::Printf(TEXT("Never past the limit (max yaw %f)"), R.Max.X), R.Max.X <= MaxYaw + Slack);
+	TestTrue(FString::Printf(TEXT("Never past the limit (max yaw %f)"), R.Max.X), R.Max.X <= MaxYaw + PanSlack);
 	TestTrue(FString::Printf(TEXT("Pure sideways stick does not pitch the pan (%f..%f)"), R.Min.Y, R.Max.Y), FMath::Abs(R.Min.Y) < 1.f && FMath::Abs(R.Max.Y) < 1.f);
 	TestTrue(FString::Printf(TEXT("Never pans the wrong way (min yaw %f)"), R.Min.X), R.Min.X > -0.5f);
 	return true;
@@ -76,7 +76,7 @@ bool FPanLeft::RunTest(const FString&)
 	FReleaseAll Guard(W);
 	const FPanRange R = HoldRightStick(W, P, -1.f, 0.f, 4.f);
 	TestTrue(FString::Printf(TEXT("Reaches the limit (min yaw %f, expected about -120)"), R.Min.X), R.Min.X < -MaxYaw + 1.f);
-	TestTrue(FString::Printf(TEXT("Never past the limit (min yaw %f)"), R.Min.X), R.Min.X >= -MaxYaw - Slack);
+	TestTrue(FString::Printf(TEXT("Never past the limit (min yaw %f)"), R.Min.X), R.Min.X >= -MaxYaw - PanSlack);
 	TestTrue(FString::Printf(TEXT("Never pans the wrong way (max yaw %f)"), R.Max.X), R.Max.X < 0.5f);
 	return true;
 }
@@ -90,7 +90,7 @@ bool FPanUp::RunTest(const FString&)
 	FReleaseAll Guard(W);
 	const FPanRange R = HoldRightStick(W, P, 0.f, 1.f, 4.f);
 	TestTrue(FString::Printf(TEXT("Reaches the limit (max pitch %f, expected about 60)"), R.Max.Y), R.Max.Y > MaxUp - 1.f);
-	TestTrue(FString::Printf(TEXT("Never past the limit (max pitch %f)"), R.Max.Y), R.Max.Y <= MaxUp + Slack);
+	TestTrue(FString::Printf(TEXT("Never past the limit (max pitch %f)"), R.Max.Y), R.Max.Y <= MaxUp + PanSlack);
 	TestTrue(FString::Printf(TEXT("Never pans down (min pitch %f)"), R.Min.Y), R.Min.Y > -0.5f);
 	return true;
 }
@@ -104,7 +104,7 @@ bool FPanDown::RunTest(const FString&)
 	FReleaseAll Guard(W);
 	const FPanRange R = HoldRightStick(W, P, 0.f, -1.f, 4.f);
 	TestTrue(FString::Printf(TEXT("Reaches the limit (min pitch %f, expected about -30)"), R.Min.Y), R.Min.Y < -MaxDown + 1.f);
-	TestTrue(FString::Printf(TEXT("Never past the limit (min pitch %f)"), R.Min.Y), R.Min.Y >= -MaxDown - Slack);
+	TestTrue(FString::Printf(TEXT("Never past the limit (min pitch %f)"), R.Min.Y), R.Min.Y >= -MaxDown - PanSlack);
 	TestTrue(FString::Printf(TEXT("Never pans up (max pitch %f)"), R.Max.Y), R.Max.Y < 0.5f);
 	return true;
 }
@@ -119,8 +119,8 @@ bool FPanDiagonalLimits::RunTest(const FString&)
 	for (const FVector2D S : { FVector2D(1.f, 1.f), FVector2D(-1.f, 1.f), FVector2D(1.f, -1.f), FVector2D(-1.f, -1.f) })
 	{
 		const FPanRange R = HoldRightStick(W, P, S.X, S.Y, 3.f);
-		TestTrue(FString::Printf(TEXT("Stick (%g,%g): yaw within +-120 (%f..%f)"), S.X, S.Y, R.Min.X, R.Max.X), R.Min.X >= -MaxYaw - Slack && R.Max.X <= MaxYaw + Slack);
-		TestTrue(FString::Printf(TEXT("Stick (%g,%g): pitch within -30..60 (%f..%f)"), S.X, S.Y, R.Min.Y, R.Max.Y), R.Min.Y >= -MaxDown - Slack && R.Max.Y <= MaxUp + Slack);
+		TestTrue(FString::Printf(TEXT("Stick (%g,%g): yaw within +-120 (%f..%f)"), S.X, S.Y, R.Min.X, R.Max.X), R.Min.X >= -MaxYaw - PanSlack && R.Max.X <= MaxYaw + PanSlack);
+		TestTrue(FString::Printf(TEXT("Stick (%g,%g): pitch within -30..60 (%f..%f)"), S.X, S.Y, R.Min.Y, R.Max.Y), R.Min.Y >= -MaxDown - PanSlack && R.Max.Y <= MaxUp + PanSlack);
 	}
 	return true;
 }
@@ -222,7 +222,7 @@ bool FPanMouse::RunTest(const FString&)
 	Run(W, S, 1.f);
 	const float Yaw = P->GetCameraPanDeg().X;
 	TestTrue(FString::Printf(TEXT("Mouse right with RMB held pans right (%f)"), Yaw), Yaw > 5.f);
-	TestTrue(FString::Printf(TEXT("Within the limit (%f)"), Yaw), Yaw <= MaxYaw + Slack);
+	TestTrue(FString::Printf(TEXT("Within the limit (%f)"), Yaw), Yaw <= MaxYaw + PanSlack);
 	const FVector F1 = P->GetFlightModel().GetForward();
 	TestTrue(FString::Printf(TEXT("The mouse did not steer while RMB is held (%f deg)"), FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(F0 | F1), -1.f, 1.f)))), (F0 | F1) > 0.99999);
 	W.Release(EKeys::RightMouseButton);
@@ -254,8 +254,8 @@ bool FPanMouseLimits::RunTest(const FString&)
 			MinY = FMath::Min(MinY, Pan.Y); MaxY = FMath::Max(MaxY, Pan.Y);
 		}
 	}
-	TestTrue(FString::Printf(TEXT("Yaw stays within +-120 (%f..%f)"), MinX, MaxX), MinX >= -MaxYaw - Slack && MaxX <= MaxYaw + Slack);
-	TestTrue(FString::Printf(TEXT("Pitch stays within -30..60 (%f..%f)"), MinY, MaxY), MinY >= -MaxDown - Slack && MaxY <= MaxUp + Slack);
+	TestTrue(FString::Printf(TEXT("Yaw stays within +-120 (%f..%f)"), MinX, MaxX), MinX >= -MaxYaw - PanSlack && MaxX <= MaxYaw + PanSlack);
+	TestTrue(FString::Printf(TEXT("Pitch stays within -30..60 (%f..%f)"), MinY, MaxY), MinY >= -MaxDown - PanSlack && MaxY <= MaxUp + PanSlack);
 	TestTrue(FString::Printf(TEXT("The drag did reach far (yaw range %f)"), MaxX - MinX), MaxX - MinX > 150.f);
 	W.Release(EKeys::RightMouseButton);
 	return true;
