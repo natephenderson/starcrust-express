@@ -81,7 +81,7 @@ Why it loops: each delivery gives the player a reason to try a faster route, and
 
 ### The courier
 
-The player is a new hire at Peppy Plorzod's: an underpaid, over-caffeinated delivery pilot. The default name is Pip Calzoni (rename allowed in the first menu). The courier is never seen in a cutscene closeup in v1; they appear as a small figure in the cockpit and in the hub, and on the shift report. Appearance (suit colour, helmet, mascot hat) is customisable. Personality and voice are in the Story Bible. The courier does not speak in v1 (the comedy comes from the radio, Plorzod and the customers).
+The player is a new hire at Peppy Plorzod's: an underpaid, over-caffeinated delivery pilot. The default name is Pip Calzoni (rename allowed in the first menu). The courier is never seen in a cutscene closeup in v1; they appear as a small figure in the cockpit and in the hub, and on the shift report. Appearance (suit colour, visor, headset, mascot hat) is customisable. Personality and voice are in the Story Bible. The courier does not speak in v1 (the comedy comes from the radio, Plorzod and the customers).
 
 ### The ship
 
@@ -204,7 +204,7 @@ Cosmetics have no stats; they are bought with Cheddar and show on the ship in th
 - Decals: stickers on the hull (fake sponsors, mascot faces, "How's My Driving?").
 - Trails: the engine and boost trail (sparks, melted cheese, rainbow, confetti, pepperoni).
 - Toppers: the rooftop sign (shapes and animated signs).
-- Courier wardrobe (stretch): suit, helmet, hat.
+- Courier wardrobe (stretch): suit, visor, headset, hat.
 Prices: 100 to 600 Cheddar for common, 1,000 to 3,000 for prestige items. Each purchase shows a preview on the ship.
 
 ### Progression

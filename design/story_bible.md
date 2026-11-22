@@ -80,7 +80,7 @@ Voices below are binding for the Script. Keep lines short (under about 90 charac
 
 - Name: the default is Pip Calzoni. The player can rename them at the start. The name appears in the shift report, Employee of the Month and customer lines (always "the courier" in Script lines where the name could be changed, unless a line uses a name token).
 - Role: a new hire, level Trainee, a pilot in the Crust Bucket. Silent in play (no voice in v1). Is the player's avatar and the butt of most jokes.
-- Appearance (default): a small, wiry person (species is intentionally unclear) in an orange-and-red uniform that is one size too big, a helmet with a pizza-slice visor and a paper hat clipped on top. Name tag "PIP (ASK ME ABOUT FREE PIZZA)". Wardrobe options come later (suit, helmet, hat).
+- Appearance (default): a man in his mid-20s with dark skin, wearing the bright orange Peppy Plorzod's courier jacket (light-strip trim) with matching orange trousers and boots, an orange visor and a headset with a boom mic. Carries a pizza box. Name tag "PIP (ASK ME ABOUT FREE PIZZA)". Reference: art/reference/pip/r2_B_jacket_visor.png. Wardrobe options come later (suit, visor, headset, hat).
 - Personality (shown by animation and UI text): fast, a bit reckless, determined, cheerfully broke. Wants the tip, loves the speed, quietly proud of the ship.
 - Why they work here: rent. Also, the best tip jar in the Spiral is not here, but Pip does not know that yet.
 - Ship: "the Crust Bucket", a Plorzod's Delivery Pod (see Design Doc). A small, dented flying saucer with a glass cockpit dome (Pip is always visible inside) and a flickering Peppy Plorzod's topper sign on top of the dome. It rattles at high speed and sounds happy about it.
