@@ -40,3 +40,19 @@ UI_HUD_BOOST_RECHARGING,Recharging
 UI_ORDER_PICKUP,Pick Up At
 UI_PAYOUT_QUICK,Quick Pickup Bonus
 UI_REPORT_QUICK_PICKUPS,Quick Pickups
+UI_SHOP_CRATER_NAME,Crater Rim Branch
+UI_SHOP_CRATER_DESC,Bolted into a crater floor. Dive past the rim to find the hatch.
+UI_SHOP_ORBIT_NAME,Hover Hut
+UI_SHOP_ORBIT_DESC,"Floats mid-sky, hatch facing the wrong way. Swing wide, then line up."
+UI_SHOP_SKYLINE_NAME,Skyline Slice
+UI_SHOP_SKYLINE_DESC,"Perched on the tallest rock in town. Climb high, then drop through."
+UI_SHOP_CELLAR_NAME,The Cellar
+UI_SHOP_CELLAR_DESC,"The hatch is on the underside. Dive under it, then pull up through."
+UI_CUST_PENNANT_NAME,The Pennant Family
+UI_CUST_PENNANT_DESC,Live on top of a flagpole. They wave a pizza box like a flag.
+UI_CUST_BASIN_NAME,Madame Snoozle
+UI_CUST_BASIN_DESC,Dozes at the bottom of a deep basin. Dive in quietly. Take a mint.
+UI_CUST_GULLY_NAME,The Blorp Triplets
+UI_CUST_GULLY_DESC,"Three small aliens in a gully, chanting PIZZA! PIZZA! PIZZA!"
+UI_CUST_SPIRE_NAME,Mr. Nix Dobbins
+UI_CUST_SPIRE_DESC,Counts pepperonis from a tall spire. Secretly hopes you are late.
