@@ -17,6 +17,8 @@ namespace
 {
 	// The engine font is small at 1080p; every label is drawn this much larger.
 	const float TextBoost = 1.6f;
+	/** Seconds the ring notice stays up. */
+	const float RingNoticeSec = 1.5f;
 
 	// Palette from docs/art-style.md (linear).
 	const FLinearColor Ink(0.010f, 0.005f, 0.014f);
@@ -195,6 +197,15 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 	{
 		Data.BoostState = Pawn->GetBoostState();
 		Data.BoostFraction = Pawn->GetBoostFraction();
+		Data.bExtraCrispy = Pawn->IsExtraCrispy();
+		Data.bCoolingDown = Pawn->GetFlightModel().IsCoolingDown();
+		Data.ExtraCrispyRemainingSec = Pawn->GetFlightModel().GetExtraCrispyTimeRemaining();
+		if (Data.bExtraCrispy) { Data.ExtraCrispyText = GetUIText(TEXT("UI_HUD_EXTRA_CRISPY")); }
+		else if (Data.bCoolingDown) { Data.ExtraCrispyText = GetUIText(TEXT("UI_HUD_COOLING_DOWN")); }
+		if (Pawn->GetSecondsSinceLastRingHit() < RingNoticeSec)
+		{
+			Data.RingNoticeText = GetUIText(Pawn->DidLastRingExtend() ? TEXT("UI_HUD_EXTRA_CRISPY_EXTENDED") : TEXT("UI_HUD_RING_BOOST"));
+		}
 		switch (Data.BoostState)
 		{
 		case EBoostState::Ready: Data.BoostLabel = GetUIText(TEXT("UI_HUD_BOOST_READY")); break;
@@ -219,6 +230,20 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 	Data.bLate = Data.bHasOrder && !Data.bTimerIdle && Data.Tier == EDeliveryTier::Late;
 	Data.MarkerTarget = Flow.GetState() == EOrderState::Called ? EHudMarkerTarget::Shop : (Data.bHasOrder ? EHudMarkerTarget::Customer : EHudMarkerTarget::None);
 	Data.MarkerTargetId = Flow.GetTargetId();
+	if (Data.MarkerTarget != EHudMarkerTarget::None)
+	{
+		// Layout ids are Shop_<Name> / Cust_<Name>; the rows are UI_SHOP_<NAME>_NAME / UI_CUST_<NAME>_NAME.
+		const FString Id = Flow.GetTargetId().ToString();
+		const bool bShopTarget = Data.MarkerTarget == EHudMarkerTarget::Shop;
+		const FString Prefix = bShopTarget ? TEXT("Shop_") : TEXT("Cust_");
+		FString Row = Id.StartsWith(Prefix) ? Id.RightChop(Prefix.Len()) : Id;
+		Row = (bShopTarget ? TEXT("UI_SHOP_") : TEXT("UI_CUST_")) + Row.ToUpper() + TEXT("_NAME");
+		Data.MarkerTargetName = GetUIText(Row);
+		if (Data.MarkerTargetName == Row)
+		{
+			Data.MarkerTargetName = Id;
+		}
+	}
 	if (Data.bTimerIdle)
 	{
 		const float Par = Flow.GetSpec().PickupParSec;
@@ -310,8 +335,8 @@ void ACrustBucketHUD::DrawHUD()
 		{
 			const bool bPickup = Data.OrderState == EOrderState::Called;
 			const FString Verb = bPickup ? GetUIText(TEXT("UI_ORDER_PICKUP")) : GetUIText(TEXT("UI_HUD_DELIVER"));
-			DrawPlate(SW * 0.5f - 150.f * S, 24.f * S, 300.f * S, 50.f * S, bPickup ? Orange : Yellow);
-			DrawLabel(Verb + TEXT(": ") + Data.MarkerTargetId.ToString(), SW * 0.5f, 31.f * S, Ink, S * 0.8f, true);
+			DrawPlate(SW * 0.5f - 230.f * S, 24.f * S, 460.f * S, 50.f * S, bPickup ? Orange : Yellow);
+			DrawLabel(Verb + TEXT(": ") + Data.MarkerTargetName, SW * 0.5f, 31.f * S, Ink, S * 0.8f, true);
 		}
 		const float TimerY = Dir ? 90.f * S : 24.f * S;
 
@@ -358,6 +383,27 @@ void ACrustBucketHUD::DrawHUD()
 	{
 		const bool bWrong = Dir && Dir->GetLastPickupResult() == EPickupResult::WrongShop;
 		DrawLabel(Data.NoticeText, SW * 0.5f, SH * 0.36f, bWrong ? Orange : Yellow, S * 1.6f, true);
+	}
+
+	// Extra Crispy badge above the boost bar: flames, the hold time left draining, then "Cooling Down".
+	if (!Data.ExtraCrispyText.IsEmpty())
+	{
+		const float BW = 300.f * S, BH = 64.f * S;
+		const float BX = SW * 0.5f - BW * 0.5f, BY = SH - 96.f * S - 140.f * S;
+		const bool bHold = Data.bExtraCrispy;
+		const float Pulse = 0.5f + 0.5f * FMath::Sin((GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) * 14.f);
+		const FLinearColor Flame = bHold ? FMath::Lerp(Orange, Yellow, Pulse) : FLinearColor(0.35f, 0.33f, 0.40f);
+		DrawPlate(BX, BY, BW, BH, Red);
+		DrawRect(Flame, BX + 6.f * S, BY + 6.f * S, BW - 12.f * S, BH - 12.f * S);
+		DrawLabel(Data.ExtraCrispyText, SW * 0.5f, BY + 10.f * S, Ink, S * 1.0f, true);
+		// Hold time left drains from full (Design Doc cap 6 s).
+		const float Frac = bHold ? FMath::Clamp(Data.ExtraCrispyRemainingSec / 6.f, 0.f, 1.f) : 0.f;
+		DrawRect(Ink, BX - 4.f, BY + BH + 6.f, BW + 8.f, 14.f * S);
+		DrawRect(Yellow, BX, BY + BH + 10.f, BW * Frac, 14.f * S - 8.f);
+	}
+	if (!Data.RingNoticeText.IsEmpty())
+	{
+		DrawLabel(Data.RingNoticeText, SW * 0.5f, SH * 0.52f, Yellow, S * 1.3f, true);
 	}
 
 	// Boost meter, bottom centre: always visible.

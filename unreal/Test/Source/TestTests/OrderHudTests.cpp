@@ -319,10 +319,10 @@ bool FOrderHudBoostCycle::RunTest(const FString&)
 	W.Tick(1.f);
 	Hud->UpdateHudData(Pawn, nullptr, nullptr);
 	TestTrue(TEXT("Draining after 1 s of boost"), Hud->GetHudData().BoostState == EBoostState::Draining);
-	TestTrue(FString::Printf(TEXT("About half left (%f)"), Hud->GetHudData().BoostFraction), FMath::IsNearlyEqual(Hud->GetHudData().BoostFraction, 0.5f, 0.06f));
+	TestTrue(FString::Printf(TEXT("About three quarters left (%f)"), Hud->GetHudData().BoostFraction), FMath::IsNearlyEqual(Hud->GetHudData().BoostFraction, 0.75f, 0.06f));
 	TestEqual(TEXT("Label while draining is Boost"), Hud->GetHudData().BoostLabel, Ui(TEXT("UI_HUD_BOOST")));
 
-	W.Tick(2.f);   // dry
+	W.Tick(3.5f);   // dry (4 s of boost in all)
 	Hud->UpdateHudData(Pawn, nullptr, nullptr);
 	TestTrue(TEXT("Empty"), Hud->GetHudData().BoostState == EBoostState::Empty);
 	TestTrue(FString::Printf(TEXT("Fraction 0 (%f)"), Hud->GetHudData().BoostFraction), Hud->GetHudData().BoostFraction < 0.02f);
@@ -334,7 +334,7 @@ bool FOrderHudBoostCycle::RunTest(const FString&)
 	TestTrue(TEXT("Recharging"), Hud->GetHudData().BoostState == EBoostState::Recharging);
 	TestEqual(TEXT("Label is Recharging"), Hud->GetHudData().BoostLabel, Ui(TEXT("UI_HUD_BOOST_RECHARGING")));
 
-	W.Tick(0.7f);   // 0.3 in the meter: past 25%
+	W.Tick(2.2f);   // 0.27 in the meter: past 25%
 	Hud->UpdateHudData(Pawn, nullptr, nullptr);
 	TestTrue(TEXT("Ready again at 25%+, not waiting for full"), Hud->GetHudData().BoostState == EBoostState::Ready);
 	TestTrue(FString::Printf(TEXT("The meter is nowhere near full (%f)"), Hud->GetHudData().BoostFraction), Hud->GetHudData().BoostFraction < 0.5f);

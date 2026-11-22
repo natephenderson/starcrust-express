@@ -1,9 +1,9 @@
 // T-024 (M2): flight model changes from the M1 playtest. Written before T-025.
 //  - Pitch does NOT auto-level (it holds); 70 deg limit unchanged.
-//  - Roll auto-levels at 32.5 deg/s (was 25).
+//  - Roll auto-levels at 32.5 deg/s (was 25). T-032: now 65 deg/s; the roll-rate tests below measure 65.
 // Roll DIRECTION (Q left / E right) is tested through input in GamepadInputTests.cpp, because the fix may live in the
 // pawn's input mapping or in the model's roll sign, and what matters is what the player's key does.
-// ASSUME: FShipFlightModel::AutoLevelRate stays the (now roll-only) auto-level rate and defaults to 32.5; ACrustBucketPawn::AutoLevelRate too.
+// ASSUME: FShipFlightModel::AutoLevelRate stays the (now roll-only) auto-level rate and defaults to 65 (T-032); ACrustBucketPawn::AutoLevelRate too.
 
 #include "Misc/AutomationTest.h"
 #include "ShipFlightModel.h"
@@ -105,28 +105,28 @@ bool FPlaytestPitchLimitStill70::RunTest(const FString&)
 
 // ---------------------------------------------------------------- roll auto-level rate
 
-PLAYTEST_TEST(FPlaytestRollRateDefault, "Test.Playtest.RollLevel.DefaultRateIs32Point5")
+PLAYTEST_TEST(FPlaytestRollRateDefault, "Test.Playtest.RollLevel.DefaultRateIs65")
 bool FPlaytestRollRateDefault::RunTest(const FString&)
 {
 	const FShipFlightModel M;
-	TestEqual(TEXT("Flight model AutoLevelRate"), M.AutoLevelRate, 32.5f);
+	TestEqual(TEXT("Flight model AutoLevelRate"), M.AutoLevelRate, 65.f);
 	return true;
 }
 
-PLAYTEST_TEST(FPlaytestRollRateMeasured, "Test.Playtest.RollLevel.ReturnsAtThirtyTwoPointFiveDegPerSecond")
+PLAYTEST_TEST(FPlaytestRollRateMeasured, "Test.Playtest.RollLevel.ReturnsAtSixtyFiveDegPerSecond")
 bool FPlaytestRollRateMeasured::RunTest(const FString&)
 {
-	// Measured behaviour, independent of the property name: roll 0.5 s at RollRate (~60 deg), release, check the drop over 1 s.
+	// Measured behaviour, independent of the property name: roll 0.7 s at RollRate (~84 deg), release, check the drop over 1 s.
 	for (const float Dir : { 1.f, -1.f })
 	{
 		FShipFlightModel M;
 		Settle(M);
-		Run(M, 0.5f, MakeInput(false, false, FVector2D::ZeroVector, Dir));
+		Run(M, 0.7f, MakeInput(false, false, FVector2D::ZeroVector, Dir));
 		const float R0 = FMath::Abs(M.GetRollDeg());
-		if (!TestTrue(FString::Printf(TEXT("Dir %g: rolled (%f)"), Dir, R0), R0 > 50.f)) { continue; }
+		if (!TestTrue(FString::Printf(TEXT("Dir %g: rolled (%f)"), Dir, R0), R0 > 75.f)) { continue; }
 		Run(M, 1.f, MakeInput());
 		const float Dropped = R0 - FMath::Abs(M.GetRollDeg());
-		TestTrue(FString::Printf(TEXT("Dir %g: leveled %f deg in 1 s, expected 32.5 +- 1"), Dir, Dropped), FMath::Abs(Dropped - 32.5f) < 1.f);
+		TestTrue(FString::Printf(TEXT("Dir %g: leveled %f deg in 1 s, expected 65 +- 1"), Dir, Dropped), FMath::Abs(Dropped - 65.f) < 1.f);
 	}
 	return true;
 }
@@ -138,11 +138,11 @@ bool FPlaytestRollRateReachesLevel::RunTest(const FString&)
 	{
 		FShipFlightModel M;
 		Settle(M);
-		Run(M, 0.5f, MakeInput(false, false, FVector2D::ZeroVector, Dir));
+		Run(M, 0.7f, MakeInput(false, false, FVector2D::ZeroVector, Dir));
 		const float R0 = FMath::Abs(M.GetRollDeg());
-		// ~60 deg at 32.5 deg/s is ~1.85 s: level by 2 s (25 deg/s would still be 10 deg off), and then it stays level.
-		Run(M, 2.f, MakeInput());
-		TestTrue(FString::Printf(TEXT("Dir %g: level within 2 s of %f deg (%f)"), Dir, R0, M.GetRollDeg()), FMath::Abs(M.GetRollDeg()) < 0.5f);
+		// ~84 deg at 65 deg/s is ~1.3 s: level by 1.5 s (32.5 deg/s would still be 35 deg off), and then it stays level.
+		Run(M, 1.5f, MakeInput());
+		TestTrue(FString::Printf(TEXT("Dir %g: level within 1.5 s of %f deg (%f)"), Dir, R0, M.GetRollDeg()), FMath::Abs(M.GetRollDeg()) < 0.5f);
 		float Worst = 0.f;
 		for (int32 i = 0; i < 60 * 3; ++i)
 		{
@@ -166,7 +166,7 @@ bool FPlaytestRollInputOverrides::RunTest(const FString&)
 	return true;
 }
 
-PLAYTEST_TEST(FPlaytestPawnRollRate, "Test.Playtest.RollLevel.PawnUsesThirtyTwoPointFiveToo")
+PLAYTEST_TEST(FPlaytestPawnRollRate, "Test.Playtest.RollLevel.PawnUsesSixtyFiveToo")
 bool FPlaytestPawnRollRate::RunTest(const FString&)
 {
 	// The pawn copies its own AutoLevelRate into the model at BeginPlay, so its default must be updated as well.
@@ -174,18 +174,18 @@ bool FPlaytestPawnRollRate::RunTest(const FString&)
 	if (!TestTrue(TEXT("Test world began play"), W.IsReady())) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>();
 	if (!TestNotNull(TEXT("Pawn spawned"), P)) { return false; }
-	TestEqual(TEXT("Pawn AutoLevelRate default"), P->AutoLevelRate, 32.5f);
+	TestEqual(TEXT("Pawn AutoLevelRate default"), P->AutoLevelRate, 65.f);
 
 	W.Tick(0.2f);
 	FShipInput In;
 	In.Roll = 1.f;
 	P->SetDebugInput(In);
-	W.Tick(0.5f);
+	W.Tick(0.7f);
 	const float R0 = FMath::Abs(P->GetFlightModel().GetRollDeg());
-	TestTrue(FString::Printf(TEXT("Pawn rolled (%f)"), R0), R0 > 50.f);
+	TestTrue(FString::Printf(TEXT("Pawn rolled (%f)"), R0), R0 > 75.f);
 	P->SetDebugInput(FShipInput());
 	W.Tick(1.f);
 	const float Dropped = R0 - FMath::Abs(P->GetFlightModel().GetRollDeg());
-	TestTrue(FString::Printf(TEXT("Pawn leveled %f deg in 1 s, expected 32.5 +- 1.5"), Dropped), FMath::Abs(Dropped - 32.5f) < 1.5f);
+	TestTrue(FString::Printf(TEXT("Pawn leveled %f deg in 1 s, expected 65 +- 1.5"), Dropped), FMath::Abs(Dropped - 65.f) < 1.5f);
 	return true;
 }

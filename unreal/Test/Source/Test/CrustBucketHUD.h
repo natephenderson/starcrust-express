@@ -36,6 +36,8 @@ struct TEST_API FCrustBucketHudData
 	EOrderState OrderState = EOrderState::None;
 	EHudMarkerTarget MarkerTarget = EHudMarkerTarget::None;
 	FName MarkerTargetId;
+	/** Display name of the shop or customer the marker points at (ui_text.csv UI_SHOP_<ID>_NAME / UI_CUST_<ID>_NAME); the raw id if there is no row; empty with no target. */
+	FString MarkerTargetName;
 	/** Target Z minus pawn Z in metres; positive means above. */
 	float HeightDiffMeters = 0.f;
 	/** "80 m above" / "150 m below" / "0 m level", from ui_text.csv. */
@@ -46,6 +48,15 @@ struct TEST_API FCrustBucketHudData
 	float PickupBarFraction = 0.f;
 	/** The line shown right after a hatch pass (wrong shop, picked up, quick pickup); empty otherwise. */
 	FString NoticeText;
+
+	// ---- Extra Crispy ----
+	bool bExtraCrispy = false;
+	bool bCoolingDown = false;
+	float ExtraCrispyRemainingSec = 0.f;
+	/** Badge line (UI_HUD_EXTRA_CRISPY during the hold, UI_HUD_COOLING_DOWN during the ease-down), empty otherwise. */
+	FString ExtraCrispyText;
+	/** About 1.5 s after a Pepperoni Ring: UI_HUD_RING_BOOST, or UI_HUD_EXTRA_CRISPY_EXTENDED if the ring added to a running hold. */
+	FString RingNoticeText;
 
 	// ---- Boost meter (always) ----
 	EBoostState BoostState = EBoostState::Ready;

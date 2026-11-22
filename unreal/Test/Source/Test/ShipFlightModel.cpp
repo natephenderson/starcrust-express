@@ -11,8 +11,37 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	const bool bBoostWanted = In.bBoost && !In.bAirbrake;
 	const bool bBoosting = bBoostWanted && !bBoostLocked && BoostMeter > 0.f;
 	bBoostThrusting = bBoosting;
-	const float Target = In.bAirbrake ? AirbrakeSpeed : (bBoosting ? BoostSpeed : CruiseSpeed);
-	Speed = FMath::FInterpConstantTo(Speed, Target, Dt, Accel);
+	if (In.bAirbrake)
+	{
+		EndExtraCrispy();
+	}
+	if (HoldRemaining > 0.f)
+	{
+		// Extra Crispy hold: boost speed whatever the input; when it runs out the ease-down begins.
+		Speed = BoostSpeed;
+		HoldRemaining -= Dt;
+		if (HoldRemaining <= 0.f)
+		{
+			HoldRemaining = 0.f;
+			EaseRemaining = FMath::Max(ExtraCrispyEaseSec, UE_KINDA_SMALL_NUMBER);
+		}
+	}
+	else if (EaseRemaining > 0.f && !bBoosting)
+	{
+		EaseRemaining = FMath::Max(0.f, EaseRemaining - Dt);
+		Speed = FMath::Lerp(CruiseSpeed, BoostSpeed, EaseRemaining / FMath::Max(ExtraCrispyEaseSec, UE_KINDA_SMALL_NUMBER));
+	}
+	else
+	{
+		// Boosting during the ease hands control back to normal acceleration (and may re-enter below).
+		EaseRemaining = 0.f;
+		const float Target = In.bAirbrake ? AirbrakeSpeed : (bBoosting ? BoostSpeed : CruiseSpeed);
+		Speed = FMath::FInterpConstantTo(Speed, Target, Dt, Accel);
+		if (bBoosting && Speed >= ExtraCrispySpeedFraction * BoostSpeed)
+		{
+			HoldRemaining = ExtraCrispyHoldSec;
+		}
+	}
 
 	if (bBoosting)
 	{
@@ -167,13 +196,37 @@ float FShipFlightModel::GetRollDeg() const
 	return FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(FVector::DotProduct(Right, Up)), static_cast<float>(FVector::DotProduct(Right, Horizontal))));
 }
 
+void FShipFlightModel::OnPepperoniRingHit()
+{
+	BoostMeter = FMath::Min(1.f, BoostMeter + RingMeterBonus);
+	if (bBoostLocked && BoostMeter >= BoostReuseThreshold)
+	{
+		bBoostLocked = false;
+	}
+	if (HoldRemaining > 0.f)
+	{
+		HoldRemaining = FMath::Min(ExtraCrispyMaxHoldSec, HoldRemaining + RingHoldExtendSec);
+	}
+	else
+	{
+		EaseRemaining = 0.f;
+		HoldRemaining = ExtraCrispyHoldSec;
+		Speed = BoostSpeed;
+	}
+}
+
 void FShipFlightModel::OnHazardHit()
 {
+	EndExtraCrispy();
 	Speed = FMath::Max(Speed * 0.5f, FMath::Min(Speed, MinSpeedAfterHazard));
 }
 
 float FShipFlightModel::GetCameraFOV() const
 {
+	if (HoldRemaining > 0.f)
+	{
+		return CameraFOVBoost;
+	}
 	const float Range = BoostSpeed - CruiseSpeed;
 	const float Alpha = Range > UE_KINDA_SMALL_NUMBER ? FMath::Clamp((Speed - CruiseSpeed) / Range, 0.f, 1.f) : (Speed >= BoostSpeed ? 1.f : 0.f);
 	return FMath::Lerp(CameraFOVCruise, CameraFOVBoost, Alpha);

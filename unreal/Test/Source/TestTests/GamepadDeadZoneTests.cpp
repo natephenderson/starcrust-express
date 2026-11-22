@@ -88,7 +88,7 @@ bool FDeadZoneRestingNoSteer::RunTest(const FString&)
 	return true;
 }
 
-DEADZONE_TEST(FDeadZoneLevelsAfterBumperRoll, "Test.Input.DeadZone.RollAutoLevelsAtThirtyTwoPointFiveWithARestingStickAfterABumperRoll")
+DEADZONE_TEST(FDeadZoneLevelsAfterBumperRoll, "Test.Input.DeadZone.RollAutoLevelsAtSixtyFiveWithARestingStickAfterABumperRoll")
 bool FDeadZoneLevelsAfterBumperRoll::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -96,15 +96,15 @@ bool FDeadZoneLevelsAfterBumperRoll::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	Stick(W, 0.08f, -0.06f, 0.1f);                 // the stick is resting, drifting, the whole time
 	W.Press(EKeys::Gamepad_LeftShoulder);
-	Stick(W, 0.08f, -0.06f, 0.4f);
+	Stick(W, 0.08f, -0.06f, 0.7f);   // T-032: ~84 deg, so a full second of 65 deg/s leveling can be measured
 	W.Release(EKeys::Gamepad_LeftShoulder);
 	Stick(W, 0.08f, -0.06f, 0.1f);                 // let the release register
 	const float R0 = AbsRoll(P);
-	TestTrue(FString::Printf(TEXT("Rolled well over 32 deg by the bumper (%f)"), R0), R0 > 33.f);
+	TestTrue(FString::Printf(TEXT("Rolled well over 66 deg by the bumper (%f)"), R0), R0 > 70.f);
 
 	Stick(W, 0.08f, -0.06f, 1.f);
 	const float Dropped = R0 - AbsRoll(P);
-	TestTrue(FString::Printf(TEXT("Levelled %f deg in 1 s with a drifting stick (expected 32.5 +- 2, like the keyboard)"), Dropped), FMath::Abs(Dropped - 32.5f) < 2.f);
+	TestTrue(FString::Printf(TEXT("Levelled %f deg in 1 s with a drifting stick (expected 65 +- 2, like the keyboard)"), Dropped), FMath::Abs(Dropped - 65.f) < 2.f);
 
 	Stick(W, 0.08f, -0.06f, 2.f);
 	TestTrue(FString::Printf(TEXT("Level in the end (%f)"), AbsRoll(P)), AbsRoll(P) < 0.5f);

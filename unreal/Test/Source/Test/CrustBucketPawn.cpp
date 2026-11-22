@@ -84,11 +84,27 @@ ACrustBucketPawn::ACrustBucketPawn()
 	{
 		WarpTrail->SetStaticMesh(CubeMesh.Object);
 	}
+	CrispyTrail = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CrispyTrail"));
+	CrispyTrail->SetupAttachment(Collision);
+	CrispyTrail->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CrispyTrail->SetCastShadow(false);
+	CrispyTrail->SetRelativeLocation(FVector(-1000.f, 0.f, 0.f));
+	CrispyTrail->SetRelativeScale3D(FVector(20.f, 1.4f, 1.4f));
+	CrispyTrail->SetVisibility(false);
+	if (CubeMesh.Succeeded())
+	{
+		CrispyTrail->SetStaticMesh(CubeMesh.Object);
+	}
 	// Glowing palette-blue trail (the instance is created by Scripts/build_m1_greybox.py; without it the plain cube shows).
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TrailMaterial(TEXT("/Game/Art/M1/MI_WarpTrail.MI_WarpTrail"));
 	if (TrailMaterial.Succeeded())
 	{
 		WarpTrail->SetMaterial(0, TrailMaterial.Object);
+	}
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FlameMaterial(TEXT("/Game/Art/M1/MI_CrispyTrail.MI_CrispyTrail"));
+	if (FlameMaterial.Succeeded())
+	{
+		CrispyTrail->SetMaterial(0, FlameMaterial.Object);
 	}
 }
 
@@ -181,6 +197,13 @@ void ACrustBucketPawn::NotifyHazardHit()
 	}
 }
 
+void ACrustBucketPawn::NotifyPepperoniRingHit()
+{
+	bLastRingExtended = Flight.IsExtraCrispy();
+	SecondsSinceRingHit = 0.f;
+	Flight.OnPepperoniRingHit();
+}
+
 void ACrustBucketPawn::BeginPlay()
 {
 	Super::BeginPlay();
@@ -195,6 +218,12 @@ void ACrustBucketPawn::BeginPlay()
 	Flight.LevelOutRate = LevelOutRate;
 	Flight.BoostDrainPerSec = BoostDrainPerSec;
 	Flight.BoostRefillPerSec = BoostRefillPerSec;
+	Flight.ExtraCrispySpeedFraction = ExtraCrispySpeedFraction;
+	Flight.ExtraCrispyHoldSec = ExtraCrispyHoldSec;
+	Flight.ExtraCrispyEaseSec = ExtraCrispyEaseSec;
+	Flight.ExtraCrispyMaxHoldSec = ExtraCrispyMaxHoldSec;
+	Flight.RingMeterBonus = RingMeterBonus;
+	Flight.RingHoldExtendSec = RingHoldExtendSec;
 	Flight.SetOrientation(GetActorQuat());
 
 	SpringArm->TargetArmLength = CameraArmLength;
@@ -204,6 +233,7 @@ void ACrustBucketPawn::BeginPlay()
 void ACrustBucketPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	SecondsSinceRingHit += DeltaSeconds;
 
 	if (IsWarping())
 	{
@@ -243,6 +273,13 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	}
 
 	Camera->SetFieldOfView(Flight.GetCameraFOV());
+	// Extra Crispy flame trail: full length through the hold, shrinking away over the ease-down.
+	{
+		const float Len = Flight.IsExtraCrispy() ? 1.f : (Flight.IsCoolingDown() ? FMath::Clamp((Flight.GetSpeed() - Flight.CruiseSpeed) / FMath::Max(Flight.BoostSpeed - Flight.CruiseSpeed, 1.f), 0.f, 1.f) : 0.f);
+		CrispyTrail->SetVisibility(Len > 0.01f);
+		CrispyTrail->SetRelativeScale3D(FVector(20.f * FMath::Max(Len, 0.01f), 1.4f, 1.4f));
+		CrispyTrail->SetRelativeLocation(FVector(-200.f - 800.f * Len, 0.f, 0.f));
+	}
 	// Swing the camera out into the turn so the player can see where they are heading.
 	const float TargetY = Input.Steer.X * CameraSwingOut;
 	SpringArm->SocketOffset.Y = FMath::FInterpTo(SpringArm->SocketOffset.Y, TargetY, DeltaSeconds, 3.f);
