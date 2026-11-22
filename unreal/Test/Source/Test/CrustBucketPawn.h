@@ -42,6 +42,14 @@ public:
 	/** Replaces the steering/boost input the pawn flies with (what the input bindings otherwise set). */
 	void SetDebugInput(const FShipInput& In) { Input = In; }
 	bool IsWarping() const;
+	/** True while the Extra Crispy hold is active (not during the ease-down). */
+	bool IsExtraCrispy() const { return Flight.IsExtraCrispy(); }
+	/** A Pepperoni Ring was flown through: meter bonus and instant (or extended) Extra Crispy. */
+	void NotifyPepperoniRingHit();
+	/** Seconds since the last ring hit; large before the first. */
+	float GetSecondsSinceLastRingHit() const { return SecondsSinceRingHit; }
+	/** True if the last ring hit landed while Extra Crispy was already running (it added to the hold). */
+	bool DidLastRingExtend() const { return bLastRingExtended; }
 	/** Reports a hazard hit. Ignored while warping (the ship is invulnerable). */
 	void NotifyHazardHit();
 
@@ -70,12 +78,19 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Flight") float AirbrakeSpeed = 1500.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float Accel = 4000.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float MaxPitchDeg = 70.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float AutoLevelRate = 32.5f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float AutoLevelRate = 65.f;
 	/** Degrees per second that Level Out returns pitch and roll to flat. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float LevelOutRate = 120.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float TurnRate = 90.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float BoostDrainPerSec = 0.5f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float BoostRefillPerSec = 0.25f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BoostDrainPerSec = 0.25f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BoostRefillPerSec = 0.10f;
+	/** Extra Crispy and Pepperoni Ring tunables (Design Doc), copied into the flight model at BeginPlay. */
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispySpeedFraction = 0.95f;
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispyHoldSec = 2.5f;
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispyEaseSec = 1.5f;
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispyMaxHoldSec = 6.f;
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float RingMeterBonus = 0.10f;
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float RingHoldExtendSec = 2.5f;
 	/** Seconds between hazard hits counted, so scraping a wall is one hit, not 60. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float HazardCooldown = 0.3f;
 	/** Camera swings out sideways by this much (cm) at full steer. */
@@ -98,6 +113,8 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPowerUpInventoryComponent> Inventory;
 	/** Placeholder warp trail: a long stretched mesh behind the ship, visible only while warping. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> WarpTrail;
+	/** Placeholder Extra Crispy flame trail: a long stretched mesh behind the ship, shown during the hold and shrinking through the ease. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> CrispyTrail;
 	/** FOV added at the middle of a warp (FOV pop). */
 	UPROPERTY(EditAnywhere, Category = "Warp") float WarpFOVPop = 25.f;
 
@@ -112,6 +129,8 @@ private:
 	FShipFlightModel Flight;
 	FShipInput Input;
 	float HazardCooldownLeft = 0.f;
+	float SecondsSinceRingHit = 1.0e6f;
+	bool bLastRingExtended = false;
 
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> MappingContext;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SteerAction;

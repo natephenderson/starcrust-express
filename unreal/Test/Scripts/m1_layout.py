@@ -133,6 +133,36 @@ def pickups():
     return out
 
 
+# ---- Pepperoni Rings (Design Doc: chains 90 to 130 m apart, all three height bands, a few slightly off the line).
+RING_SPACING = 11000.0
+# (order index, fraction along shop -> customer, rings in the chain, [(lateral, vertical) offset in cm per ring]).
+RING_CHAINS = [
+    (0, 0.20, 3, [(0, 0), (0, 0), (2200, 800)]),          # low, leaving the first shop
+    (0, 0.80, 3, [(0, 0), (-2200, 1000), (0, 0)]),        # high, the climb into the Pennant flagpole
+    (1, 0.30, 3, [(0, 0), (0, 0), (0, 0)]),               # middle, the long run out of Hover Hut
+    (1, 0.75, 3, [(0, 0), (1800, -1200), (0, 0)]),        # low, the dive into the basin
+    (2, 0.50, 3, [(0, 0), (-1500, 0), (0, 1500)]),        # middle, across the skyline
+    (3, 0.70, 3, [(0, 0), (0, 0), (2000, 0)]),            # high, the climb to the spire
+]
+
+
+def rings():
+    """[(name, centre, forward unit)] ring chains laid along each order leg; the ring faces the way the ship flies."""
+    out = []
+    for oi, t, n, offs in RING_CHAINS:
+        s, c, _ = ORDERS[oi]
+        a, b = SHOPS[s], CUSTOMERS[c]
+        u = unit(sub(b, a))
+        lat = unit((-u[1], u[0], 0.0))
+        centre = add(a, mul(sub(b, a), t))
+        for k in range(n):
+            d = (k - (n - 1) / 2.0) * RING_SPACING
+            lo, vo = offs[k]
+            p = add(add(add(centre, mul(u, d)), mul(lat, lo)), (0.0, 0.0, vo))
+            out.append((f"Ring_{oi}_{int(t * 100):02d}_{k}", p, u))
+    return out
+
+
 def hazards(seed=1337):
     """Rock list [(centre, radius)]: the cluster on leg 0 plus layered belts at several heights."""
     rng = random.Random(seed)
@@ -235,5 +265,12 @@ if __name__ == "__main__":
             c[band(p[2])] += 1
         return c
 
+    rs = rings()
+    print("rings", len(rs), "bands", counts([p for _, p, _ in rs]))
+    rocks = hazards()
+    for name, p, _ in rs:
+        near = min(dist(p, c) - r for c, r in rocks)
+        if near < 2500:
+            print("ROCK CLEARANCE", name, near)
     print("span", zmax - zmin, "shops", counts(SHOPS.values()), "customers", counts(CUSTOMERS.values()),
           "powerups", counts([p for _, p in pickups()]), "hazards", counts([c for c, _ in hazards()]))

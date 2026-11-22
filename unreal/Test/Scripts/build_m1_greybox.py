@@ -70,6 +70,9 @@ mi_zone = make_instance("MI_DropZone", GLASS, "#FACB2C", opacity=0.30)
 make_instance("MI_ShopFrame", CEL, "#DB570E")
 make_instance("MI_ShopLit", CEL, "#FACB2C", "#FACB2C", 3.0)
 make_instance("MI_ShopDim", CEL, "#3A2A55")
+make_instance("MI_RingLit", CEL, "#D8321E", "#FF7A1A", 3.0)   # pepperoni red with a melted-cheese glow
+make_instance("MI_RingDim", CEL, "#4A2A3A")
+make_instance("MI_CrispyTrail", CEL, "#FF8A1A", "#FFB02E", 2.5)
 mi_moon = make_instance("MI_Moon", CEL, "#EDE3C7")
 mi_nebula = make_instance("MI_Nebula", CEL, "#C0397A", "#C0397A", 1.2)
 
@@ -267,6 +270,10 @@ for name, loc in L.pickups():
     pm = pickup.get_editor_property("mesh")
     pm.set_relative_scale3d(unreal.Vector(5, 5, 5))
     pm.set_material(0, mi_pickup)
+
+# Pepperoni Rings: chains along the order legs in all three height bands.
+for name, loc, f in L.rings():
+    spawn(unreal.PepperoniRing, loc, rot_facing(f), name)
 
 # Route waypoints for order 0 (shop hatch -> customer).
 for i, p in enumerate(L.SAFE):
