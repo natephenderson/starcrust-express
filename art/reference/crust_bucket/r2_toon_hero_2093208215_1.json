@@ -1,0 +1,21 @@
+{
+  "prompt": "cartoon cel-shaded illustration, bold black outlines, a small chunky dented flying saucer spaceship, round silver-and-red disc body, big clear glass dome on top with a tiny pilot in an orange and red uniform and helmet clearly visible inside the dome, a glowing boxy pizza delivery roof sign topper mounted on top of the dome, three-quarter view, flying through colourful purple space with stars, bright saturated colours, comedic",
+  "negative": "text, watermark, signature, logo, blurry, lowres, jpeg artifacts, deformed, extra limbs",
+  "seed": 2093208215,
+  "index": 1,
+  "size": [
+    1216,
+    832
+  ],
+  "steps": 30,
+  "cfg": 6.5,
+  "sampler": "dpmpp_2m",
+  "scheduler": "karras",
+  "checkpoint": "sd_xl_base_1.0.safetensors",
+  "loras": [],
+  "hires": null,
+  "profile": null,
+  "workflow": "tools/concept/workflows/sdxl_txt2img.json",
+  "generator": "ComfyUI (local)",
+  "created": "2026-11-22 05:31:25"
+}

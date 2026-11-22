@@ -1,0 +1,234 @@
+#include "CrustBucketPawn.h"
+#include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/PlayerController.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "InputTriggers.h"
+
+ACrustBucketPawn::ACrustBucketPawn()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
+	Collision->InitSphereRadius(150.f);
+	Collision->SetCollisionProfileName(TEXT("Pawn"));
+	RootComponent = Collision;
+
+	// Placeholder saucer from engine basic shapes (engine shapes are 100 cm across).
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+
+	SaucerMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Saucer"));
+	SaucerMesh->SetupAttachment(Collision);
+	SaucerMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SaucerMesh->SetRelativeScale3D(FVector(3.f, 3.f, 0.8f));
+
+	DomeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Dome"));
+	DomeMesh->SetupAttachment(Collision);
+	DomeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	DomeMesh->SetRelativeLocation(FVector(0.f, 0.f, 40.f));
+	DomeMesh->SetRelativeScale3D(FVector(1.4f, 1.4f, 1.1f));
+
+	PilotMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Pilot"));
+	PilotMesh->SetupAttachment(Collision);
+	PilotMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PilotMesh->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
+	PilotMesh->SetRelativeScale3D(FVector(0.5f, 0.5f, 0.5f));
+
+	// Company topper sign on top of the dome.
+	TopperMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Topper"));
+	TopperMesh->SetupAttachment(Collision);
+	TopperMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	TopperMesh->SetRelativeLocation(FVector(0.f, 0.f, 112.f));
+	TopperMesh->SetRelativeScale3D(FVector(0.5f, 1.2f, 0.3f));
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (SphereMesh.Succeeded())
+	{
+		SaucerMesh->SetStaticMesh(SphereMesh.Object);
+		DomeMesh->SetStaticMesh(SphereMesh.Object);
+		PilotMesh->SetStaticMesh(SphereMesh.Object);
+	}
+	if (CubeMesh.Succeeded())
+	{
+		TopperMesh->SetStaticMesh(CubeMesh.Object);
+	}
+
+	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
+	SpringArm->SetupAttachment(Collision);
+	SpringArm->TargetArmLength = CameraArmLength;
+	SpringArm->SocketOffset = FVector(0.f, 0.f, 200.f);
+	SpringArm->bDoCollisionTest = true;
+	SpringArm->ProbeSize = 20.f;
+	SpringArm->bEnableCameraLag = true;
+	SpringArm->CameraLagSpeed = 8.f;
+	SpringArm->bEnableCameraRotationLag = true;
+	SpringArm->CameraRotationLagSpeed = 6.f;
+	SpringArm->bInheritRoll = false;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
+	Camera->SetRelativeRotation(FRotator(CameraLookAheadPitch, 0.f, 0.f)); // look slightly ahead of the ship, not at it
+	Camera->FieldOfView = 75.f;
+}
+
+void ACrustBucketPawn::BeginPlay()
+{
+	Super::BeginPlay();
+
+	Flight.CruiseSpeed = CruiseSpeed;
+	Flight.BoostSpeed = BoostSpeed;
+	Flight.AirbrakeSpeed = AirbrakeSpeed;
+	Flight.Accel = Accel;
+	Flight.TurnRate = TurnRate;
+	Flight.BoostDrainPerSec = BoostDrainPerSec;
+	Flight.BoostRefillPerSec = BoostRefillPerSec;
+	Flight.SetOrientation(GetActorQuat());
+
+	SpringArm->TargetArmLength = CameraArmLength;
+	Camera->SetRelativeRotation(FRotator(CameraLookAheadPitch, 0.f, 0.f));
+}
+
+void ACrustBucketPawn::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	Flight.Step(DeltaSeconds, Input);
+	HazardCooldownLeft = FMath::Max(0.f, HazardCooldownLeft - DeltaSeconds);
+
+	SetActorRotation(Flight.GetOrientation());
+
+	FHitResult Hit;
+	AddActorWorldOffset(Flight.GetForward() * Flight.GetSpeed() * DeltaSeconds, true, &Hit);
+	if (Hit.bBlockingHit)
+	{
+		if (HazardCooldownLeft <= 0.f)
+		{
+			Flight.OnHazardHit();
+			HazardCooldownLeft = HazardCooldown;
+		}
+		// Bounce: reflect heading off the surface, keeping the ship's up vector.
+		const FVector Fwd = Flight.GetForward();
+		const FVector Reflected = (Fwd - 2.0 * FVector::DotProduct(Fwd, Hit.ImpactNormal) * Hit.ImpactNormal).GetSafeNormal();
+		if (!Reflected.IsNearlyZero())
+		{
+			Flight.SetOrientation(FRotationMatrix::MakeFromXZ(Reflected, GetActorUpVector()).ToQuat());
+			SetActorRotation(Flight.GetOrientation());
+		}
+		AddActorWorldOffset(Hit.ImpactNormal * 10.0);
+	}
+
+	Camera->SetFieldOfView(Flight.GetCameraFOV());
+	// Swing the camera out into the turn so the player can see where they are heading.
+	const float TargetY = Input.Steer.X * CameraSwingOut;
+	SpringArm->SocketOffset.Y = FMath::FInterpTo(SpringArm->SocketOffset.Y, TargetY, DeltaSeconds, 3.f);
+}
+
+void ACrustBucketPawn::BuildInputAssets()
+{
+	MappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_CrustBucket"));
+	SteerAction = NewObject<UInputAction>(this, TEXT("IA_Steer"));
+	SteerAction->ValueType = EInputActionValueType::Axis2D;
+	RollAction = NewObject<UInputAction>(this, TEXT("IA_Roll"));
+	RollAction->ValueType = EInputActionValueType::Axis1D;
+	BoostAction = NewObject<UInputAction>(this, TEXT("IA_Boost"));
+	BoostAction->ValueType = EInputActionValueType::Boolean;
+	AirbrakeAction = NewObject<UInputAction>(this, TEXT("IA_Airbrake"));
+	AirbrakeAction->ValueType = EInputActionValueType::Boolean;
+	UsePowerUpAction = NewObject<UInputAction>(this, TEXT("IA_UsePowerUp"));
+	UsePowerUpAction->ValueType = EInputActionValueType::Boolean;
+
+	auto Add = [this](UInputAction* Action, const FKey& Key, bool bSwizzle, bool bNegate, float Scale = 1.f)
+	{
+		FEnhancedActionKeyMapping& M = MappingContext->MapKey(Action, Key);
+		if (bSwizzle)
+		{
+			UInputModifierSwizzleAxis* Swz = NewObject<UInputModifierSwizzleAxis>(this);
+			Swz->Order = EInputAxisSwizzle::YXZ;
+			M.Modifiers.Add(Swz);
+		}
+		if (bNegate)
+		{
+			UInputModifierNegate* Neg = NewObject<UInputModifierNegate>(this);
+			M.Modifiers.Add(Neg);
+		}
+		if (Scale != 1.f)
+		{
+			UInputModifierScalar* Scl = NewObject<UInputModifierScalar>(this);
+			Scl->Scalar = FVector(Scale);
+			M.Modifiers.Add(Scl);
+		}
+	};
+
+	// Steer: left stick; mouse; W/S pitch, A/D yaw. (Y positive = nose up.)
+	Add(SteerAction, EKeys::Gamepad_Left2D, false, false);
+	Add(SteerAction, EKeys::Mouse2D, false, false, MouseSteerScale);
+	Add(SteerAction, EKeys::W, true, false);
+	Add(SteerAction, EKeys::S, true, true);
+	Add(SteerAction, EKeys::D, false, false);
+	Add(SteerAction, EKeys::A, false, true);
+
+	// Roll / lean: bumpers, Q/E.
+	Add(RollAction, EKeys::Gamepad_RightShoulder, false, false);
+	Add(RollAction, EKeys::Gamepad_LeftShoulder, false, true);
+	Add(RollAction, EKeys::E, false, false);
+	Add(RollAction, EKeys::Q, false, true);
+
+	Add(BoostAction, EKeys::Gamepad_RightTriggerAxis, false, false);
+	Add(BoostAction, EKeys::LeftShift, false, false);
+	Add(AirbrakeAction, EKeys::Gamepad_LeftTriggerAxis, false, false);
+	Add(AirbrakeAction, EKeys::LeftControl, false, false);
+	Add(UsePowerUpAction, EKeys::Gamepad_FaceButton_Bottom, false, false);
+	Add(UsePowerUpAction, EKeys::SpaceBar, false, false);
+}
+
+void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	BuildInputAssets();
+
+	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (ULocalPlayer* LP = PC->GetLocalPlayer())
+		{
+			if (UEnhancedInputLocalPlayerSubsystem* Subsystem = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())
+			{
+				Subsystem->AddMappingContext(MappingContext, 0);
+			}
+		}
+	}
+
+	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent))
+	{
+		EIC->BindAction(SteerAction, ETriggerEvent::Triggered, this, &ACrustBucketPawn::OnSteer);
+		EIC->BindAction(SteerAction, ETriggerEvent::Completed, this, &ACrustBucketPawn::OnSteer);
+		EIC->BindAction(RollAction, ETriggerEvent::Triggered, this, &ACrustBucketPawn::OnRoll);
+		EIC->BindAction(RollAction, ETriggerEvent::Completed, this, &ACrustBucketPawn::OnRoll);
+
+		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bBoost = true; });
+		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bBoost = false; });
+		EIC->BindActionInstanceLambda(AirbrakeAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bAirbrake = true; });
+		EIC->BindActionInstanceLambda(AirbrakeAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bAirbrake = false; });
+
+		// Wired to nothing yet (T-011): other systems subscribe to OnUsePowerUpRequested.
+		EIC->BindActionInstanceLambda(UsePowerUpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnUsePowerUpRequested.Broadcast(); });
+	}
+}
+
+void ACrustBucketPawn::OnSteer(const FInputActionValue& Value)
+{
+	Input.Steer = Value.Get<FVector2D>();
+}
+
+void ACrustBucketPawn::OnRoll(const FInputActionValue& Value)
+{
+	Input.Roll = Value.Get<float>();
+}

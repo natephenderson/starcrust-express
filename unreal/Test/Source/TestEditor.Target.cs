@@ -11,5 +11,6 @@ public class TestEditorTarget : TargetRules
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
 		ExtraModuleNames.Add("Test");
+		ExtraModuleNames.Add("TestTests");
 	}
 }

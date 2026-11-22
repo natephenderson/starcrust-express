@@ -1,0 +1,80 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Pawn.h"
+#include "InputActionValue.h"
+#include "ShipFlightModel.h"
+#include "CrustBucketPawn.generated.h"
+
+class USphereComponent;
+class UStaticMeshComponent;
+class USpringArmComponent;
+class UCameraComponent;
+class UInputAction;
+class UInputMappingContext;
+
+DECLARE_MULTICAST_DELEGATE(FOnUsePowerUpRequested);
+
+/** The Crust Bucket: arcade flight pawn with chase camera. Always flies forward; steer, roll, boost, airbrake. */
+UCLASS()
+class TEST_API ACrustBucketPawn : public APawn
+{
+	GENERATED_BODY()
+
+public:
+	ACrustBucketPawn();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+	const FShipFlightModel& GetFlightModel() const { return Flight; }
+
+	/** Fired when the Use Power-up button is pressed (T-011 hooks in here). */
+	FOnUsePowerUpRequested OnUsePowerUpRequested;
+
+	/** Tunables, copied into the flight model at BeginPlay. */
+	UPROPERTY(EditAnywhere, Category = "Flight") float CruiseSpeed = 3000.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BoostSpeed = 5500.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float AirbrakeSpeed = 1500.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float Accel = 4000.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float TurnRate = 90.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BoostDrainPerSec = 0.5f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BoostRefillPerSec = 0.25f;
+	/** Seconds between hazard hits counted, so scraping a wall is one hit, not 60. */
+	UPROPERTY(EditAnywhere, Category = "Flight") float HazardCooldown = 0.3f;
+	/** Camera swings out sideways by this much (cm) at full steer. */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraSwingOut = 150.f;
+	/** Distance behind the ship (cm). Applied to the spring arm in the constructor and BeginPlay. */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraArmLength = 1600.f;
+	/** Camera pitch in degrees (negative looks down, so the view sits slightly ahead of the ship). */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraLookAheadPitch = -6.f;
+	/** Multiplier on mouse delta for steering. */
+	UPROPERTY(EditAnywhere, Category = "Input") float MouseSteerScale = 0.15f;
+
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> Collision;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> SaucerMesh;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> DomeMesh;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> TopperMesh;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> PilotMesh;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> SpringArm;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	void BuildInputAssets();
+	void OnSteer(const FInputActionValue& Value);
+	void OnRoll(const FInputActionValue& Value);
+
+	FShipFlightModel Flight;
+	FShipInput Input;
+	float HazardCooldownLeft = 0.f;
+
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> MappingContext;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SteerAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> RollAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> BoostAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> AirbrakeAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> UsePowerUpAction;
+};
