@@ -484,7 +484,7 @@ void ACrustBucketHUD::DrawPickupBar(float CenterX, float Y)
 	DrawRect(Ink, CenterX - W * 0.5f - 3.f, Y - 3.f, W + 6.f, H + 6.f);
 	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), CenterX - W * 0.5f, Y, W, H);
 	DrawRect(Yellow, CenterX - W * 0.5f, Y, W * FMath::Clamp(Data.PickupBarFraction, 0.f, 1.f), H);
-	DrawLabel(GetUIText(TEXT("UI_HUD_QUICK_PICKUP")), CenterX, Y + 14.f * S, Data.PickupBarFraction > 0.f ? Yellow : FLinearColor(0.55f, 0.52f, 0.60f), S * 0.45f, true);
+	DrawLabel(GetUIText(TEXT("UI_HUD_PAR")), CenterX, Y + 14.f * S, Data.PickupBarFraction > 0.f ? Yellow : FLinearColor(0.55f, 0.52f, 0.60f), S * 0.45f, true);
 }
 
 void ACrustBucketHUD::DrawStamp(float CenterX, float CenterY)
