@@ -429,6 +429,7 @@ bool FOnceUsePowerUp::RunTest(const FString&)
 		if (!Setup(*this, W, P)) { return false; }
 		FReleaseAll Guard(W);
 		FPawnEvents Ev(*P);
+		P->GetInventory()->Slots = 2;   // default is 1 slot; two charges so a repeat fire would be visible
 		P->GetInventory()->AddCharge();
 		P->GetInventory()->AddCharge();
 		W.Press(K);
