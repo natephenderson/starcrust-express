@@ -2,7 +2,7 @@
 //
 // Map: /Game/Maps/M1_Greybox. Actors and tags the map must use (also in work/T-012/handoff.md):
 //   - exactly one APlayerStart, with actor tag "Dock"
-//   - exactly one ADeliveryDropZone with AutoStartFare = 100 and AutoStartTimerSec = the order's par timer (the zone starts the order itself)
+//   - exactly one ADeliveryDropZone with AutoStartFare = 100 and AutoStartTimerSec = FDeliveryRules::ComputeTimer(safe route length, 3000) within 1 s (the zone starts the order itself)
 //   - at least one AWarpPickup, one within 1500 cm of the "WarpEntry" waypoint
 //   - route waypoints are plain actors (ATargetPoint) tagged:
 //       Route_Safe_00, Route_Safe_01, ...   the long way around the asteroid field, in flight order
@@ -89,6 +89,7 @@ namespace ZoneMap
 	{
 		bool bValid = false;
 		double SafeSec = 0.0;
+		double SafeCm = 0.0;
 		double WarpSec = 0.0;
 		double WarpSegmentCm = 0.0;
 		double TimerSec = 0.0;
@@ -115,7 +116,8 @@ namespace ZoneMap
 		TArray<FVector> SafePts = { Start };
 		for (AActor* A : Safe) { SafePts.Add(A->GetActorLocation()); }
 		SafePts.Add(End);
-		R.SafeSec = PathLength(SafePts) / R.CruiseCmPerSec;
+		R.SafeCm = PathLength(SafePts);
+		R.SafeSec = R.SafeCm / R.CruiseCmPerSec;
 
 		int32 EntryIdx = INDEX_NONE, ExitIdx = INDEX_NONE;
 		for (int32 i = 0; i < Warp.Num(); ++i)
@@ -173,6 +175,19 @@ bool FZoneMapOrder::RunTest(const FString&)
 	return true;
 }
 
+ZONE_MAP_TEST(FZoneMapHonestTimer, "Test.Zone.Map.TimerIsComputeTimerOfTheSafeRoute")
+bool FZoneMapHonestTimer::RunTest(const FString&)
+{
+	UWorld* World = LoadM1(*this);
+	if (!World) { return false; }
+	const FRouteTimes R = ComputeRoutes(*this, World);
+	if (!R.bValid) { return false; }
+	const float Expected = FDeliveryRules::ComputeTimer(static_cast<float>(R.SafeCm), static_cast<float>(R.CruiseCmPerSec));
+	TestTrue(FString::Printf(TEXT("AutoStartTimerSec %f ~ ComputeTimer(safe %f cm, %f) = %f (within 1 s)"), R.TimerSec, R.SafeCm, R.CruiseCmPerSec, Expected),
+		FMath::Abs(R.TimerSec - Expected) <= 1.0);
+	return true;
+}
+
 ZONE_MAP_TEST(FZoneMapPickupAtEntrance, "Test.Zone.Map.WarpPickupIsAtTheShortcutEntrance")
 bool FZoneMapPickupAtEntrance::RunTest(const FString&)
 {
@@ -200,21 +215,22 @@ bool FZoneMapWarpSegment::RunTest(const FString&)
 	return true;
 }
 
-ZONE_MAP_TEST(FZoneMapExitWarpRouteBlazing, "Test.Zone.Map.WarpRouteReachesBlazingAtCruise")
-bool FZoneMapExitWarpRouteBlazing::RunTest(const FString&)
+ZONE_MAP_TEST(FZoneMapExitWarpRouteHot, "Test.Zone.Map.WarpRouteReachesHotOrBetterAtCruise")
+bool FZoneMapExitWarpRouteHot::RunTest(const FString&)
 {
 	UWorld* World = LoadM1(*this);
 	if (!World) { return false; }
 	const FRouteTimes R = ComputeRoutes(*this, World);
 	if (!R.bValid || !TestTrue(TEXT("Timer is set"), R.TimerSec > 0.0)) { return false; }
 	const float Remaining = static_cast<float>(1.0 - R.WarpSec / R.TimerSec);
-	TestEqual(FString::Printf(TEXT("Warp route %f s of %f s timer = %f%% left: tier"), R.WarpSec, R.TimerSec, Remaining * 100.f),
-		static_cast<int32>(FDeliveryRules::GetTier(Remaining)), static_cast<int32>(EDeliveryTier::Blazing));
+	const EDeliveryTier Tier = FDeliveryRules::GetTier(Remaining);
+	TestTrue(FString::Printf(TEXT("Warp route %f s of %f s timer = %f%% left (want >= 40%%: Hot or better)"), R.WarpSec, R.TimerSec, Remaining * 100.f),
+		Remaining >= 0.40f && (Tier == EDeliveryTier::Hot || Tier == EDeliveryTier::Blazing));
 	return true;
 }
 
-ZONE_MAP_TEST(FZoneMapExitSafeRouteNotBlazing, "Test.Zone.Map.SafeRouteDoesNotReachBlazingButIsInTime")
-bool FZoneMapExitSafeRouteNotBlazing::RunTest(const FString&)
+ZONE_MAP_TEST(FZoneMapExitSafeRouteBelowHot, "Test.Zone.Map.SafeRouteEndsBelowHotButBeforeLate")
+bool FZoneMapExitSafeRouteBelowHot::RunTest(const FString&)
 {
 	UWorld* World = LoadM1(*this);
 	if (!World) { return false; }
@@ -222,12 +238,13 @@ bool FZoneMapExitSafeRouteNotBlazing::RunTest(const FString&)
 	if (!R.bValid || !TestTrue(TEXT("Timer is set"), R.TimerSec > 0.0)) { return false; }
 	const float Remaining = static_cast<float>(1.0 - R.SafeSec / R.TimerSec);
 	const EDeliveryTier Tier = FDeliveryRules::GetTier(Remaining);
-	TestTrue(FString::Printf(TEXT("Safe route %f s of %f s timer = %f%% left: not Blazing"), R.SafeSec, R.TimerSec, Remaining * 100.f), Tier != EDeliveryTier::Blazing);
+	TestTrue(FString::Printf(TEXT("Safe route %f s of %f s timer = %f%% left: below Hot (<40%%)"), R.SafeSec, R.TimerSec, Remaining * 100.f),
+		Remaining < 0.40f && Tier != EDeliveryTier::Blazing && Tier != EDeliveryTier::Hot);
 	TestTrue(TEXT("Safe route still beats the timer (not Late)"), Tier != EDeliveryTier::Late);
 	return true;
 }
 
-ZONE_MAP_TEST(FZoneMapShortcutSaving, "Test.Zone.Map.WarpShortcutSaves25To40PercentOfTheSafeTime")
+ZONE_MAP_TEST(FZoneMapShortcutSaving, "Test.Zone.Map.WarpShortcutSaves30To45PercentOfTheSafeTime")
 bool FZoneMapShortcutSaving::RunTest(const FString&)
 {
 	UWorld* World = LoadM1(*this);
@@ -235,6 +252,6 @@ bool FZoneMapShortcutSaving::RunTest(const FString&)
 	const FRouteTimes R = ComputeRoutes(*this, World);
 	if (!R.bValid) { return false; }
 	const double Saving = (R.SafeSec - R.WarpSec) / R.SafeSec;
-	TestTrue(FString::Printf(TEXT("Warp %f s vs safe %f s saves %f%% (want 25..40)"), R.WarpSec, R.SafeSec, Saving * 100.0), Saving >= 0.25 && Saving <= 0.40);
+	TestTrue(FString::Printf(TEXT("Warp %f s vs safe %f s saves %f%% (want 30..45)"), R.WarpSec, R.SafeSec, Saving * 100.0), Saving >= 0.30 && Saving <= 0.45);
 	return true;
 }
