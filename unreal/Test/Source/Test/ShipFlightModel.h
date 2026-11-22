@@ -4,6 +4,19 @@
 
 #include "CoreMinimal.h"
 
+/** What the boost meter is doing, for the HUD. */
+enum class EBoostState : uint8
+{
+	/** Boost can be used. */
+	Ready,
+	/** Boost is held and the ship is thrusting. */
+	Draining,
+	/** The meter ran dry. Stays Empty while the button is held. */
+	Empty,
+	/** Locked out and refilling to BoostReuseThreshold. */
+	Recharging
+};
+
 /** One frame of player intent. */
 struct FShipInput
 {
@@ -28,6 +41,8 @@ struct TEST_API FShipFlightModel
 	float RollRate = 120.f;
 	float BoostDrainPerSec = 0.5f;
 	float BoostRefillPerSec = 0.25f;
+	/** After the meter runs dry, boost is usable again once it refills to this (Design Doc: HUD, boost meter). TUNE. */
+	float BoostReuseThreshold = 0.25f;
 	/** A hazard hit never drops the ship below this (cm/s), so it can never stop. */
 	float MinSpeedAfterHazard = 100.f;
 	float CameraFOVCruise = 75.f;
@@ -47,6 +62,7 @@ struct TEST_API FShipFlightModel
 
 	float GetSpeed() const { return Speed; }
 	float GetBoostMeter() const { return BoostMeter; }
+	EBoostState GetBoostState() const;
 	FVector GetForward() const { return Orientation.GetForwardVector(); }
 	/** True while a Level Out is latched and has not yet finished or been cancelled. */
 	bool IsLevelingOut() const { return bLevelingOut; }
@@ -69,6 +85,9 @@ private:
 
 	float Speed = 3000.f;
 	float BoostMeter = 1.f;
+	/** Set when the meter runs dry; cleared when it refills to BoostReuseThreshold. */
+	bool bBoostLocked = false;
+	bool bBoostThrusting = false;
 	bool bLevelingOut = false;
 	FQuat Orientation = FQuat::Identity;
 };

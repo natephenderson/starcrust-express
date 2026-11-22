@@ -15,7 +15,7 @@ EDeliveryTier FDeliveryRules::GetTier(float RemainingFraction)
 	return EDeliveryTier::Late;
 }
 
-FDeliveryPayout FDeliveryRules::ComputePayout(int32 Fare, EDeliveryTier Tier)
+FDeliveryPayout FDeliveryRules::ComputePayout(int32 Fare, EDeliveryTier Tier, bool bQuickPickup)
 {
 	FDeliveryPayout Out;
 	float Share = 0.f;
@@ -29,5 +29,16 @@ FDeliveryPayout FDeliveryRules::ComputePayout(int32 Fare, EDeliveryTier Tier)
 	}
 	Out.Fare = Fare;
 	Out.Tip = FMath::RoundToInt(static_cast<double>(Fare) * Share);
+	Out.QuickBonus = bQuickPickup ? ComputeQuickPickupBonus(Fare) : 0;
 	return Out;
+}
+
+int32 FDeliveryRules::ComputeQuickPickupBonus(int32 Fare)
+{
+	return FMath::RoundToInt(static_cast<double>(Fare) * 0.1);
+}
+
+bool FDeliveryRules::IsQuickPickup(float ElapsedSec, float ParSec)
+{
+	return ElapsedSec <= ParSec;
 }

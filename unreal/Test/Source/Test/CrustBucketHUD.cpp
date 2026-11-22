@@ -2,6 +2,7 @@
 #include "CrustBucketPawn.h"
 #include "DeliveryDropZone.h"
 #include "DeliveryOrder.h"
+#include "OrderDirector.h"
 #include "PowerUpInventoryComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -107,6 +108,10 @@ void ACrustBucketHUD::BeginPlay()
 	{
 		Z->OnOrderDelivered.AddUObject(this, &ACrustBucketHUD::HandleDelivered);
 	}
+	if (AOrderDirector* D = FindDirector())
+	{
+		D->OnOrderDelivered.AddUObject(this, &ACrustBucketHUD::HandleDelivered);
+	}
 }
 
 void ACrustBucketHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -114,6 +119,10 @@ void ACrustBucketHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (ADeliveryDropZone* Z = Zone.Get())
 	{
 		Z->OnOrderDelivered.RemoveAll(this);
+	}
+	if (AOrderDirector* D = Director.Get())
+	{
+		D->OnOrderDelivered.RemoveAll(this);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -131,6 +140,19 @@ ADeliveryDropZone* ACrustBucketHUD::FindZone()
 	return Zone.Get();
 }
 
+AOrderDirector* ACrustBucketHUD::FindDirector()
+{
+	if (!Director.IsValid() && GetWorld())
+	{
+		for (TActorIterator<AOrderDirector> It(GetWorld()); It; ++It)
+		{
+			Director = *It;
+			break;
+		}
+	}
+	return Director.Get();
+}
+
 void ACrustBucketHUD::HandleDelivered(const FDeliveryPayout& Payout, EDeliveryTier Tier)
 {
 	ShowPayout(Payout, Tier);
@@ -141,9 +163,15 @@ void ACrustBucketHUD::ShowPayout(const FDeliveryPayout& Payout, EDeliveryTier Ti
 	LastPayout = Payout;
 	LastPayoutTier = Tier;
 	bPayoutShown = true;
+	PayoutShownAtSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 }
 
 void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliveryDropZone* InZone)
+{
+	UpdateHudData(Pawn, InZone, nullptr);
+}
+
+void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliveryDropZone* InZone, const AOrderDirector* Dir)
 {
 	Data = FCrustBucketHudData();
 	const UDeliveryOrder* Order = InZone ? InZone->GetActiveOrder() : nullptr;
@@ -162,6 +190,59 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 	{
 		Data.WarpCharges = Pawn->GetInventory()->GetCharges();
 		Data.WarpSlots = Pawn->GetInventory()->Slots;
+	}
+	if (Pawn)
+	{
+		Data.BoostState = Pawn->GetBoostState();
+		Data.BoostFraction = Pawn->GetBoostFraction();
+		switch (Data.BoostState)
+		{
+		case EBoostState::Ready: Data.BoostLabel = GetUIText(TEXT("UI_HUD_BOOST_READY")); break;
+		case EBoostState::Draining: Data.BoostLabel = GetUIText(TEXT("UI_HUD_BOOST")); break;
+		case EBoostState::Empty: Data.BoostLabel = GetUIText(TEXT("UI_HUD_BOOST_EMPTY")); break;
+		default: Data.BoostLabel = GetUIText(TEXT("UI_HUD_BOOST_RECHARGING")); break;
+		}
+	}
+
+	if (!Dir || Dir->GetFlow().GetState() == EOrderState::None)
+	{
+		return;
+	}
+	// The director's order replaces the single-zone order.
+	const FOrderFlow& Flow = Dir->GetFlow();
+	Data.OrderState = Flow.GetState();
+	Data.bHasOrder = Flow.GetState() == EOrderState::Called || Flow.GetState() == EOrderState::PickedUp;
+	Data.bTimerIdle = Flow.GetState() == EOrderState::Called;
+	Data.TimerRemainingSec = Flow.GetDeliveryRemainingSec();
+	const float TimerSec = Flow.GetSpec().TimerSec;
+	Data.Tier = FDeliveryRules::GetTier(TimerSec > 0.f ? Flow.GetDeliveryRemainingSec() / TimerSec : 0.f);
+	Data.bLate = Data.bHasOrder && !Data.bTimerIdle && Data.Tier == EDeliveryTier::Late;
+	Data.MarkerTarget = Flow.GetState() == EOrderState::Called ? EHudMarkerTarget::Shop : (Data.bHasOrder ? EHudMarkerTarget::Customer : EHudMarkerTarget::None);
+	Data.MarkerTargetId = Flow.GetTargetId();
+	if (Data.bTimerIdle)
+	{
+		const float Par = Flow.GetSpec().PickupParSec;
+		Data.PickupBarFraction = Par > 0.f ? FMath::Clamp(1.f - Flow.GetPickupElapsedSec() / Par, 0.f, 1.f) : 0.f;
+	}
+	FVector Target;
+	if (Pawn && Dir->GetMarkerTargetLocation(Target))
+	{
+		const FVector From = Pawn->GetActorLocation();
+		Data.DistanceMeters = static_cast<float>(FVector::Dist(From, Target)) / 100.f;
+		Data.HeightDiffMeters = static_cast<float>(Target.Z - From.Z) / 100.f;
+		const int32 Metres = FMath::RoundToInt(FMath::Abs(Data.HeightDiffMeters));
+		const TCHAR* Word = Metres < 1 ? TEXT("UI_HUD_ALT_LEVEL") : (Data.HeightDiffMeters > 0.f ? TEXT("UI_HUD_ALT_ABOVE") : TEXT("UI_HUD_ALT_BELOW"));
+		Data.HeightText = FString::Printf(TEXT("%d %s %s"), Metres, *GetUIText(TEXT("UI_HUD_DISTANCE_UNIT")), *GetUIText(Word));
+	}
+	if (Dir->GetSecondsSinceLastPickupResult() < 2.f)
+	{
+		switch (Dir->GetLastPickupResult())
+		{
+		case EPickupResult::WrongShop: Data.NoticeText = GetUIText(TEXT("UI_HUD_WRONG_SHOP")); break;
+		case EPickupResult::PickedUp: Data.NoticeText = GetUIText(TEXT("UI_HUD_PICKED_UP")); break;
+		case EPickupResult::PickedUpQuick: Data.NoticeText = GetUIText(TEXT("UI_HUD_QUICK_PICKUP")); break;
+		default: break;
+		}
 	}
 }
 
@@ -206,36 +287,92 @@ void ACrustBucketHUD::DrawHUD()
 	}
 	const ACrustBucketPawn* Pawn = Cast<ACrustBucketPawn>(GetOwningPawn());
 	const ADeliveryDropZone* Z = FindZone();
-	UpdateHudData(Pawn, Z);
+	const AOrderDirector* Dir = FindDirector();
+	UpdateHudData(Pawn, Z, Dir);
 
 	const float SW = Canvas->ClipX;
 	const float SH = Canvas->ClipY;
 	const float S = FMath::Max(0.6f, SH / 1080.f) * 0.9f;
 
+	// Each drop's payout card clears itself, unless it was the last order of the shift (then it stays with the restart prompt).
+	if (bPayoutShown && Dir && !Dir->IsShiftComplete() && GetWorld() && GetWorld()->GetTimeSeconds() - PayoutShownAtSec > PayoutCardSec)
+	{
+		bPayoutShown = false;
+	}
+
 	if (Data.bHasOrder)
 	{
-		// Pizza timer, top centre.
+		const bool bIdle = Data.bTimerIdle;
+		const FLinearColor TimerCol = bIdle ? FLinearColor(0.55f, 0.52f, 0.60f) : (Data.bLate ? Red : Cream);
+
+		// Order card, top centre: where to go next.
+		if (Dir)
+		{
+			const bool bPickup = Data.OrderState == EOrderState::Called;
+			const FString Verb = bPickup ? GetUIText(TEXT("UI_ORDER_PICKUP")) : GetUIText(TEXT("UI_HUD_DELIVER"));
+			DrawPlate(SW * 0.5f - 150.f * S, 24.f * S, 300.f * S, 50.f * S, bPickup ? Orange : Yellow);
+			DrawLabel(Verb + TEXT(": ") + Data.MarkerTargetId.ToString(), SW * 0.5f, 31.f * S, Ink, S * 0.8f, true);
+		}
+		const float TimerY = Dir ? 90.f * S : 24.f * S;
+
+		// Pizza timer. Before pickup it is greyed and shows the par time.
 		const int32 Secs = FMath::CeilToInt(FMath::Abs(Data.TimerRemainingSec));
 		const FString Clock = FString::Printf(TEXT("%d:%02d"), Secs / 60, Secs % 60);
 		const FLinearColor TierCol = TierColor(Data.Tier);
-		DrawPlate(SW * 0.5f - 150.f * S, 24.f * S, 300.f * S, 92.f * S, Purple);
-		DrawLabel(GetUIText(TEXT("UI_HUD_TIMER")), SW * 0.5f - 135.f * S, 30.f * S, Cream, S * 0.7f);
-		DrawLabel((Data.bLate ? FString(TEXT("-")) : FString()) + Clock, SW * 0.5f + 20.f * S, 36.f * S, Data.bLate ? Red : Cream, S * 1.3f);
+		DrawPlate(SW * 0.5f - 150.f * S, TimerY, 300.f * S, 92.f * S, Purple);
+		DrawLabel(GetUIText(bIdle ? TEXT("UI_HUD_PAR") : TEXT("UI_HUD_TIMER")), SW * 0.5f - 135.f * S, TimerY + 6.f * S, Cream, S * 0.7f);
+		DrawLabel((Data.bLate ? FString(TEXT("-")) : FString()) + Clock, SW * 0.5f + 20.f * S, TimerY + 12.f * S, TimerCol, S * 1.3f);
 
 		// Tip tier, under the timer.
-		DrawPlate(SW * 0.5f - 150.f * S, 134.f * S, 300.f * S, 56.f * S, TierCol);
-		DrawLabel(GetUIText(TEXT("UI_HUD_TIP")) + TEXT(": ") + TierText(Data.Tier), SW * 0.5f, 142.f * S, Ink, S * 0.9f, true);
+		const float TipY = TimerY + 110.f * S;
+		DrawPlate(SW * 0.5f - 150.f * S, TipY, 300.f * S, 56.f * S, bIdle ? FLinearColor(0.35f, 0.33f, 0.40f) : TierCol);
+		DrawLabel(GetUIText(TEXT("UI_HUD_TIP")) + TEXT(": ") + TierText(Data.Tier), SW * 0.5f, TipY + 8.f * S, Ink, S * 0.9f, true);
+		if (bIdle)
+		{
+			DrawLabel(GetUIText(TEXT("UI_HUD_TIMER_IDLE")), SW * 0.5f, TipY + 70.f * S, Cream, S * 0.6f, true);
+		}
 
-		// Distance, top right.
-		DrawPlate(SW - 330.f * S, 24.f * S, 300.f * S, 56.f * S, Purple);
+		// Distance and height, top right.
+		DrawPlate(SW - 360.f * S, 24.f * S, 330.f * S, Data.HeightText.IsEmpty() ? 56.f * S : 96.f * S, Purple);
 		DrawLabel(GetUIText(TEXT("UI_HUD_DISTANCE")) + FString::Printf(TEXT(": %d "), FMath::RoundToInt(Data.DistanceMeters)) + GetUIText(TEXT("UI_HUD_DISTANCE_UNIT")),
-			SW - 315.f * S, 32.f * S, Cream, S * 0.8f);
+			SW - 345.f * S, 32.f * S, Cream, S * 0.8f);
+		if (!Data.HeightText.IsEmpty())
+		{
+			DrawLabel(Data.HeightText, SW - 345.f * S, 72.f * S, Blue, S * 0.8f);
+		}
 
-		DrawDestinationArrow(Pawn, Z);
+		FVector Target = Z ? Z->GetActorLocation() : FVector::ZeroVector;
+		const bool bHaveTarget = Dir ? Dir->GetMarkerTargetLocation(Target) : (Z != nullptr);
+		if (bHaveTarget)
+		{
+			DrawDestinationArrow(Pawn, Target);
+		}
 		if (Data.bLate)
 		{
 			DrawStamp(SW * 0.5f, SH * 0.30f);
 		}
+	}
+
+	// Pickup / wrong-shop line, centre screen.
+	if (!Data.NoticeText.IsEmpty())
+	{
+		const bool bWrong = Dir && Dir->GetLastPickupResult() == EPickupResult::WrongShop;
+		DrawLabel(Data.NoticeText, SW * 0.5f, SH * 0.36f, bWrong ? Orange : Yellow, S * 1.6f, true);
+	}
+
+	// Boost meter, bottom centre: always visible.
+	{
+		const float BW = 420.f * S, BH = 30.f * S;
+		const float BX = SW * 0.5f - BW * 0.5f, BY = SH - 96.f * S;
+		FLinearColor Fill = Blue;
+		if (Data.BoostState == EBoostState::Draining) { Fill = Yellow; }
+		else if (Data.BoostState == EBoostState::Empty) { Fill = Red; }
+		else if (Data.BoostState == EBoostState::Recharging) { Fill = Orange; }
+		DrawPlate(BX, BY, BW, BH, FLinearColor(0.1f, 0.05f, 0.2f));
+		DrawRect(Fill, BX, BY, BW * FMath::Clamp(Data.BoostFraction, 0.f, 1.f), BH);
+		// The 25% mark: where boost becomes usable again after running dry.
+		DrawRect(Cream, BX + BW * 0.25f - 2.f * S, BY - 6.f * S, 4.f * S, BH + 12.f * S);
+		DrawLabel(Data.BoostLabel, SW * 0.5f, BY - 38.f * S, Data.BoostState == EBoostState::Ready || Data.BoostState == EBoostState::Draining ? Cream : Fill, S * 0.8f, true);
 	}
 
 	// Warp charges, bottom left.
@@ -251,28 +388,36 @@ void ACrustBucketHUD::DrawHUD()
 
 	if (bPayoutShown)
 	{
-		DrawPayoutScreen();
-		if (APlayerController* PC = GetOwningPlayerController())
+		const bool bFinal = !Dir || Dir->IsShiftComplete();
+		DrawPayoutScreen(bFinal);
+		if (bFinal)
 		{
-			if (PC->WasInputKeyJustPressed(EKeys::R))
+			if (APlayerController* PC = GetOwningPlayerController())
 			{
-				PC->ConsoleCommand(TEXT("RestartLevel"));
+				if (PC->WasInputKeyJustPressed(EKeys::R))
+				{
+					PC->ConsoleCommand(TEXT("RestartLevel"));
+				}
 			}
 		}
 	}
 }
 
-void ACrustBucketHUD::DrawDestinationArrow(const ACrustBucketPawn* Pawn, const ADeliveryDropZone* InZone)
+void ACrustBucketHUD::DrawDestinationArrow(const ACrustBucketPawn* Pawn, const FVector& Target)
 {
 	APlayerController* PC = GetOwningPlayerController();
-	if (!PC || !InZone || !Pawn)
+	if (!PC || !Pawn)
 	{
 		return;
 	}
 	const float SW = Canvas->ClipX;
 	const float SH = Canvas->ClipY;
 	const float S = FMath::Max(0.6f, SH / 1080.f);
-	const FVector Target = InZone->GetActorLocation();
+	const bool bShop = Data.MarkerTarget == EHudMarkerTarget::Shop;
+	const FLinearColor MarkCol = bShop ? Orange : Yellow;
+	// "420 m, 80 m above"
+	const FString Readout = FString::Printf(TEXT("%d %s"), FMath::RoundToInt(Data.DistanceMeters), *GetUIText(TEXT("UI_HUD_DISTANCE_UNIT")))
+		+ (Data.HeightText.IsEmpty() ? FString() : TEXT(", ") + Data.HeightText);
 	FVector CamLoc;
 	FRotator CamRot;
 	PC->GetPlayerViewPoint(CamLoc, CamRot);
@@ -283,9 +428,17 @@ void ACrustBucketHUD::DrawDestinationArrow(const ACrustBucketPawn* Pawn, const A
 	const bool bOnScreen = bInFront && Screen.X > 80.f && Screen.X < SW - 80.f && Screen.Y > 80.f && Screen.Y < SH - 80.f;
 	if (bOnScreen)
 	{
-		// Small marker over the destination.
-		DrawRect(Ink, Screen.X - 20.f * S, Screen.Y - 70.f * S, 40.f * S, 40.f * S);
-		DrawRect(Yellow, Screen.X - 15.f * S, Screen.Y - 65.f * S, 30.f * S, 30.f * S);
+		// Pizza-box marker over the destination, with its distance and height readout.
+		DrawRect(Ink, Screen.X - 24.f * S, Screen.Y - 74.f * S, 48.f * S, 48.f * S);
+		DrawRect(MarkCol, Screen.X - 19.f * S, Screen.Y - 69.f * S, 38.f * S, 38.f * S);
+		DrawRect(Ink, Screen.X - 3.f * S, Screen.Y - 69.f * S, 6.f * S, 38.f * S);
+		DrawRect(Ink, Screen.X - 19.f * S, Screen.Y - 53.f * S, 38.f * S, 6.f * S);
+		DrawLabel(Readout, Screen.X, Screen.Y - 112.f * S, Cream, S * 0.6f, true);
+		DrawLabel(GetUIText(bShop ? TEXT("UI_HUD_PICKUP") : TEXT("UI_HUD_DELIVER")), Screen.X, Screen.Y - 140.f * S, MarkCol, S * 0.7f, true);
+		if (bShop)
+		{
+			DrawPickupBar(Screen.X, Screen.Y - 20.f * S);
+		}
 		return;
 	}
 
@@ -308,15 +461,30 @@ void ACrustBucketHUD::DrawDestinationArrow(const ACrustBucketPawn* Pawn, const A
 	const FVector2D Base = Tip - D * L;
 	const FVector2D WingA = Base + Perp * (L * 0.5f);
 	const FVector2D WingB = Base - Perp * (L * 0.5f);
-	// Dark underlay, then the yellow arrow head.
+	// Dark underlay, then the arrow head.
 	DrawLine(WingA.X, WingA.Y, Tip.X, Tip.Y, Ink, 13.f * S);
 	DrawLine(WingB.X, WingB.Y, Tip.X, Tip.Y, Ink, 13.f * S);
 	DrawLine(WingA.X, WingA.Y, WingB.X, WingB.Y, Ink, 13.f * S);
-	DrawLine(WingA.X, WingA.Y, Tip.X, Tip.Y, Yellow, 7.f * S);
-	DrawLine(WingB.X, WingB.Y, Tip.X, Tip.Y, Yellow, 7.f * S);
-	DrawLine(WingA.X, WingA.Y, WingB.X, WingB.Y, Yellow, 7.f * S);
+	DrawLine(WingA.X, WingA.Y, Tip.X, Tip.Y, MarkCol, 7.f * S);
+	DrawLine(WingB.X, WingB.Y, Tip.X, Tip.Y, MarkCol, 7.f * S);
+	DrawLine(WingA.X, WingA.Y, WingB.X, WingB.Y, MarkCol, 7.f * S);
 	const FVector2D LabelPos = Tip - D * (L + 40.f * S);
-	DrawLabel(FString::Printf(TEXT("%d "), FMath::RoundToInt(Data.DistanceMeters)) + GetUIText(TEXT("UI_HUD_DISTANCE_UNIT")), LabelPos.X, LabelPos.Y - 14.f * S, Cream, S * 0.6f, true);
+	DrawLabel(Readout, LabelPos.X, LabelPos.Y - 14.f * S, Cream, S * 0.6f, true);
+	if (bShop)
+	{
+		DrawPickupBar(LabelPos.X, LabelPos.Y + 16.f * S);
+	}
+}
+
+void ACrustBucketHUD::DrawPickupBar(float CenterX, float Y)
+{
+	// Thin Quick Pickup bar: full at the call, empty at the pickup par.
+	const float S = FMath::Max(0.6f, Canvas->ClipY / 1080.f);
+	const float W = 150.f * S, H = 10.f * S;
+	DrawRect(Ink, CenterX - W * 0.5f - 3.f, Y - 3.f, W + 6.f, H + 6.f);
+	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), CenterX - W * 0.5f, Y, W, H);
+	DrawRect(Yellow, CenterX - W * 0.5f, Y, W * FMath::Clamp(Data.PickupBarFraction, 0.f, 1.f), H);
+	DrawLabel(GetUIText(TEXT("UI_HUD_QUICK_PICKUP")), CenterX, Y + 14.f * S, Data.PickupBarFraction > 0.f ? Yellow : FLinearColor(0.55f, 0.52f, 0.60f), S * 0.45f, true);
 }
 
 void ACrustBucketHUD::DrawStamp(float CenterX, float CenterY)
@@ -334,7 +502,7 @@ void ACrustBucketHUD::DrawStamp(float CenterX, float CenterY)
 	Canvas->Canvas->PopTransform();
 }
 
-void ACrustBucketHUD::DrawPayoutScreen()
+void ACrustBucketHUD::DrawPayoutScreen(bool bShowRestart)
 {
 	const float SW = Canvas->ClipX;
 	const float SH = Canvas->ClipY;
@@ -360,15 +528,22 @@ void ACrustBucketHUD::DrawPayoutScreen()
 		GetTextSize(Value, W, H, GEngine->GetLargeFont(), S * Scale * TextBoost);
 		DrawLabel(Value, Rx - W, Y, Col, S * Scale);
 	};
-	Row(GetUIText(TEXT("UI_PAYOUT_FARE")), LastPayout.Fare, PY + 250.f * S, Cream, 1.2f);
-	Row(GetUIText(TEXT("UI_PAYOUT_TIP")), LastPayout.Tip, PY + 310.f * S, Cream, 1.2f);
-	DrawRect(Cream, Lx, PY + 380.f * S, Rx - Lx, 4.f * S);
-	Row(GetUIText(TEXT("UI_PAYOUT_TOTAL")), LastPayout.Total(), PY + 400.f * S, Yellow, 1.6f);
+	Row(GetUIText(TEXT("UI_PAYOUT_FARE")), LastPayout.Fare, PY + 225.f * S, Cream, 1.2f);
+	Row(GetUIText(TEXT("UI_PAYOUT_TIP")), LastPayout.Tip, PY + 280.f * S, Cream, 1.2f);
+	if (LastPayout.QuickBonus > 0)
+	{
+		Row(GetUIText(TEXT("UI_PAYOUT_QUICK")), LastPayout.QuickBonus, PY + 335.f * S, Yellow, 1.2f);
+	}
+	DrawRect(Cream, Lx, PY + 395.f * S, Rx - Lx, 4.f * S);
+	Row(GetUIText(TEXT("UI_PAYOUT_TOTAL")), LastPayout.Total(), PY + 415.f * S, Yellow, 1.6f);
 
 	if (bLate)
 	{
 		DrawLabel(GetUIText(TEXT("UI_PAYOUT_LATE_NOTE")), SW * 0.5f, PY + 490.f * S, Red, S * 0.9f, true);
 		DrawStamp(SW * 0.5f, PY + PH * 0.62f);
 	}
-	DrawLabel(GetUIText(TEXT("UI_PAYOUT_RESTART")), SW * 0.5f, PY + PH - 90.f * S, Cream, S * 1.0f, true);
+	if (bShowRestart)
+	{
+		DrawLabel(GetUIText(TEXT("UI_PAYOUT_RESTART")), SW * 0.5f, PY + PH - 90.f * S, Cream, S * 1.0f, true);
+	}
 }

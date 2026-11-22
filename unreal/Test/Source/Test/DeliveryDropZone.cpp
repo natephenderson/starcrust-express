@@ -1,5 +1,7 @@
 #include "DeliveryDropZone.h"
 #include "DeliveryOrder.h"
+#include "OrderDirector.h"
+#include "EngineUtils.h"
 #include "CrustBucketPawn.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -49,6 +51,22 @@ void ADeliveryDropZone::Tick(float DeltaSeconds)
 	if (ActiveOrder)
 	{
 		ActiveOrder->Tick(DeltaSeconds);
+	}
+
+	// Shop-and-customer orders: the ship inside the box delivers. Tested by position (not overlap events) so it works in any world.
+	UWorld* World = GetWorld();
+	if (World && !CustomerId.IsNone())
+	{
+		for (TActorIterator<AOrderDirector> Dir(World); Dir; ++Dir)
+		{
+			for (TActorIterator<ACrustBucketPawn> Pawn(World); Pawn; ++Pawn)
+			{
+				if (Trigger->Bounds.GetBox().IsInside(Pawn->GetActorLocation()))
+				{
+					Dir->NotifyCustomerReached(CustomerId);
+				}
+			}
+		}
 	}
 }
 

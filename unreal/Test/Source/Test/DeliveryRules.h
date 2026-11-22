@@ -22,8 +22,10 @@ struct TEST_API FDeliveryPayout
 
 	UPROPERTY(BlueprintReadOnly) int32 Fare = 0;
 	UPROPERTY(BlueprintReadOnly) int32 Tip = 0;
+	/** Quick Pickup bonus (+10% of fare for reaching the shop hatch within the pickup par). */
+	UPROPERTY(BlueprintReadOnly) int32 QuickBonus = 0;
 
-	int32 Total() const { return Fare + Tip; }
+	int32 Total() const { return Fare + Tip + QuickBonus; }
 };
 
 /** Pure delivery rules. */
@@ -35,6 +37,12 @@ struct TEST_API FDeliveryRules
 	/** >=0.70 Blazing, >=0.40 Hot, >=0.15 Warm, >0 Lukewarm, <=0 Late. */
 	static EDeliveryTier GetTier(float RemainingFraction);
 
-	/** Tip share 1.0/0.6/0.3/0.1 of fare. Late pays nothing. */
-	static FDeliveryPayout ComputePayout(int32 Fare, EDeliveryTier Tier);
+	/** Tip share 1.0/0.6/0.3/0.1 of fare, plus the Quick Pickup bonus when earned. Late pays nothing at all. */
+	static FDeliveryPayout ComputePayout(int32 Fare, EDeliveryTier Tier, bool bQuickPickup = false);
+
+	/** 10% of the fare. */
+	static int32 ComputeQuickPickupBonus(int32 Fare);
+
+	/** Reaching the hatch at or before the par counts. */
+	static bool IsQuickPickup(float ElapsedSec, float ParSec);
 };
