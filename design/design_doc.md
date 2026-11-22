@@ -89,7 +89,7 @@ The player is a new hire at Peppy Plorzod's: an underpaid, over-caffeinated deli
 The ship is a Plorzod's Delivery Pod, nicknamed "the Crust Bucket": a small, slightly dented flying saucer with a clear glass dome over the cockpit, so the courier is always visible inside, and a Peppy Plorzod's topper (a lit-up company sign, like a delivery car's roof sign) mounted on top of the dome. (Ship shape per Nate, 2026-11-22.) One chassis for v1 and M2; extra chassis are a post-launch stretch.
 Ship stats (all upgradeable, see Systems):
 - Top speed (cruise)
-- Boost (speed and duration of the boost meter)
+- Boost (speed, meter size and refill; see Boost, Extra Crispy and Pepperoni Rings)
 - Handling (turn rate and drift grip)
 - Brakes / airbrake (how fast the ship sheds speed)
 - Magnet (pickup range for power-ups and Cheddar)
@@ -98,39 +98,56 @@ The ship has no health bar. Hitting hazards costs time (a bounce and a speed los
 
 # Controls
 
-Arcade flight, not a sim: no realistic inertia, no manual throttle management, no roll-pitch-yaw tedium. The ship always moves forward at cruise speed, and the player steers and boosts. Gamepad is the primary scheme; keyboard and mouse is fully supported. All bindings are remappable.
+Arcade flight, not a sim: no realistic inertia, no manual throttle management, no roll-pitch-yaw tedium. The ship always moves forward at cruise speed, and the player steers, boosts and uses thruster maneuvers to line up rings and shortcuts. Gamepad (DualSense or Xbox layout) is the primary scheme; keyboard and mouse is fully supported. All bindings are remappable. Movement is the heart of the loop (Nate, T-027 playtest), so the maneuvers below are core, not optional.
 | Action | Gamepad | Keyboard and mouse |
 | --- | --- | --- |
 | Steer (pitch and yaw) | Left stick | Mouse, or W/S (pitch) and A/D (yaw) |
 | Roll left / roll right | Left bumper / right bumper | Q (left) / E (right) |
+| Barrel roll left / right (sideways dodge) | Double-tap left bumper / right bumper | Double-tap Q / E |
+| Thrust up / thrust down | D-pad up / D-pad down | R (up) / F (down) |
+| Camera pan (look around the ship) | Right stick | Hold right mouse button and move the mouse |
+| Recentre camera | Right stick click (R3) | Middle mouse button |
 | Boost (uses boost meter) | Right trigger | Left Shift |
 | Airbrake (slow and tighten turns) | Left trigger | Left Ctrl |
 | Use power-up (selected slot) | A (south face button) | Space |
 | Cycle power-up slot | Y (north face button) or D-pad left/right | Tab or mouse wheel |
 | Level out (pitch and roll back to flat) | Left stick click (L3) | C |
-| Look back / honk (the pizza horn) | Right stick click | H |
+| Look back (hold) | B (east face button) | V |
+| Honk (the pizza horn) | X (west face button) | H |
 | Pause | Start | Esc |
-Flight model (updated after the M1 playtest, 2026-11-22):
+Binding decisions (T-031):
+- The right stick becomes camera pan, so Look back and Honk leave R3. Look back moves to hold B / V and Honk to X / H (the keyboard Honk stays on H). R3 becomes Recentre camera (middle mouse on keyboard), a tap that snaps the camera back behind the ship.
+- Nothing else moves. D-pad up/down, B, X, V, R, F and the right and middle mouse buttons were all free. The D-pad left/right slot-cycle alias is unchanged.
+- Barrel roll adds no new button: it is a double-tap of a roll button (window 0.25 seconds, TUNE). A single press still rolls normally; the second press converts it into a barrel roll.
+- Thrust up/down is on the D-pad for gamepad and R/F for keyboard. R is also the restart key on the delivery payout screen, which is not in flight, so there is no clash.
+- Open question for Nate: the D-pad means a thumb leaves the left stick mid-turn. The alternative is thrust on the face buttons (B up, X down) with Look back and Honk moving to the D-pad. Left on the D-pad until he has felt it.
+- The right mouse button is free (the mouse otherwise steers). While it is held, mouse movement pans the camera and does not steer; on release the camera eases back and steering returns to normal.
+Flight model (updated after the M1 playtest, 2026-11-22, and the T-027 playtest):
 - The ship flies the way it points. Pitch up or down and the ship keeps climbing or diving along that line. This is what makes the game feel three-dimensional.
 - Pitch holds: the ship does NOT auto-level its pitch. When the player lets go of up/down, it keeps its current pitch and direction until the player steers again. Pitch stays limited to 70 degrees up or down (unchanged).
-- Roll auto-levels: with no roll input the ship rolls back to level at 32.5 degrees per second (was 25; 30 percent faster, TUNE). Roll input overrides it. Nate likes that roll returns to level.
+- Roll auto-levels: with no roll input the ship rolls back to level at 65 degrees per second (was 32.5, doubled after the T-027 playtest: "roll recovery still feels too slow"; TUNE). Roll input overrides it. Nate likes that roll returns to level.
 - Q rolls the ship left and E rolls it right (the M1 build had them reversed). The left and right bumpers match.
 - Nothing pulls the ship back toward a "flat" heading on its own.
 - Level out (Nate, T-023): a tap of L3 / C smoothly returns pitch and roll to flat at 120 degrees per second (TUNE), keeping the current heading. Any pitch input cancels it. It is never automatic.
+Thruster maneuvers (spec for the next code pass):
+- Barrel roll (left or right): a quick 360 degree spin about the ship's long axis in 0.5 seconds (TUNE) that also slides the ship sideways 30 m (TUNE) in the roll direction, relative to the ship, without changing heading, pitch or forward speed. Use it to dodge hazards and to line up a ring that is a little off the line. Cooldown 1.0 second after it ends (TUNE). It costs no boost and does not start, end or extend Extra Crispy. During the roll the hitbox is 30 percent smaller (TUNE), so tight gaps become passable. Roll auto-level does not fight it. The Big Spender customer counts barrel rolls.
+- Thrust up / down: while held, the ship slides along its own up or down axis at 1800 cm/s (TUNE), ramping in and out over 0.15 seconds, without changing pitch, heading or forward speed. It costs no boost. Use it to nudge up or down into a ring or a gap without a full pitch change, so the nose and the player's line stay put.
+- All maneuvers work normally during boost and Extra Crispy. They are the fine steering for rings: rings are big enough to hit, but some are placed so a small sidestep or climb is needed.
 Notes:
-- Barrel roll: double-tap a roll button for a quick dodge roll through narrow gaps (cosmetic spin plus a small hitbox shrink). This is optional for M1.
 - Aim-assist style steering: gentle "magnet" help toward the active marker (the shop before pickup, the customer after) is a toggle in options (accessibility).
 - Menus: standard navigation on the d-pad/stick and mouse.
-- Accessibility: hold or toggle boost, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script).
+- Accessibility: hold or toggle boost, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script). Camera pan can be switched off, and barrel roll can be given its own two buttons (remap option) for players who cannot double-tap.
 
 # Camera
 
 Third-person chase camera behind and slightly above the ship.
 - Default position: about 8 ship-lengths behind and 2 above, looking slightly ahead of the ship, not at it.
 - Lag and lead: the camera follows with a small lag on turns, and swings out slightly into the turn so the player can see where they are heading.
-- Speed feel: FOV widens with speed and boost (from about 75 to 100 degrees), with a subtle radial blur and a tiny shake on boost, each with an option to reduce.
+- Speed feel: FOV widens with speed, boost and Extra Crispy (from about 75 to 100 degrees), with a subtle radial blur and a tiny shake on boost, each with an option to reduce.
 - Special camera moments: a short pull-back on a warp, a wide swing on a wormhole entry, and a drop-in on delivery. All are quick (under 1.5 seconds) and never take control away for long.
-- Look back: hold to see behind the ship. Camera never clips into planets or hazards (spring arm with collision, and the arm shortens near obstacles).
+- Look back: hold B / V to see behind the ship. Camera never clips into planets or hazards (spring arm with collision, and the arm shortens near obstacles).
+- Camera pan (T-027 playtest): the right stick (or holding the right mouse button and moving the mouse) swings the camera around the ship on an orbit, up to 120 degrees left or right, 30 degrees down and 60 degrees up (TUNE), at the chase distance. It only moves the view and never steers the ship. 10 percent dead zone. On release the camera eases back behind the ship over 0.4 seconds (TUNE); R3 or the middle mouse button snaps it back at once. The collision spring arm still applies, so pan never clips into planets or hazards. Pan stays active during warp, boost and Extra Crispy, and can be switched off in options.
+- Extra Crispy camera: the FOV stays at its maximum (100 degrees) while the state lasts and eases back to the cruise FOV as the ship slows.
 - Lock-on helper: the active marker (the shop before pickup, the customer after) is always on screen as an edge arrow when off screen, with distance.
 - No first-person view in v1 (an optional cockpit view is a stretch goal).
 
@@ -171,7 +188,36 @@ Before pickup:
 After pickup:
 - The marker swaps to the customer (same distance and height readout), the timer and tip meter run, and the radio confirms.
 Always:
-- Boost meter: a bar near the bottom centre, beside the power-up slots, always visible so the player can tell when boost is available. Full and bright with "Boost Ready" when boost can be used; it drains while boosting; at empty it shows "Boost Empty", then "Recharging" until it refills to 25% (TUNE), when it flashes once and is usable again. Boost tank upgrades make the bar longer and faster to refill.
+- Boost meter: a bar near the bottom centre, beside the power-up slots, always visible so the player can tell when boost is available. Full and bright with "Boost Ready" when boost can be used; it drains while boosting (0.25 per second); at empty it shows "Boost Empty", then "Recharging" until it refills to 25% (TUNE), when it flashes once and is usable again. It also creeps back on its own (0.10 per second). Boost tank upgrades make the bar longer and faster to refill. A Pepperoni Ring pickup makes the bar pop with a "+10%" tick.
+- Extra Crispy badge: while the held-speed state is active a flaming "Extra Crispy" badge sits above the boost bar with a ring that drains with the hold time left; during the ease-down it changes to "Cooling Down". A flame trail follows the ship (see Boost, Extra Crispy and Pepperoni Rings).
+- Ring markers: Pepperoni Rings within 400 m show a small marker dot. No edge arrows.
+
+
+### Boost, Extra Crispy and Pepperoni Rings
+
+Movement is the core of the loop (Nate, T-027 playtest: "traversal/movement is key to making this gameplay loop feel fun"). In M1 the boost ran out too quickly, so the trip to the next pickup or delivery felt slow and empty. This section replaces that with a boost meter, a held-speed state and rings to chase. All numbers are TUNE.
+Boost meter:
+- Speeds: cruise is 3000 cm/s. Boost accelerates the ship to boost speed, 5500 cm/s.
+- The meter drains at 0.25 per second while boosting (4 seconds from full) and refills at 0.10 per second whenever the player is not boosting (10 seconds from empty). The slow refill is always on, so the meter creeps back as the player flies.
+- At empty the meter shows "Boost Empty", then "Recharging" until it refills to 25 percent, when it flashes once and is usable again (unchanged). Boost tank upgrades make the bar longer and faster to refill.
+Extra Crispy (the held-speed state, Nate's T-027 idea):
+- Entering: when the ship's speed reaches 95 percent of boost speed (5225 cm/s) while boosting, or when it flies through a Pepperoni Ring, the ship goes Extra Crispy.
+- While Extra Crispy the ship holds boost speed (5500 cm/s) for 2.5 seconds, with or without boosting. If the player lets go of boost, the meter stops draining and the speed carries on for free.
+- After the 2.5 seconds the ship eases down to cruise speed over 1.5 seconds, then flies normally.
+- Boosting during the state still drains the meter but does not extend the hold. The best play is to enter, let go, and aim for the next ring.
+- Re-entering: if the player boosts back up to 5225 cm/s while easing down, or flies through a ring, the state starts again with a fresh 2.5 second hold.
+- Ending early: braking with the airbrake, or a collision that costs speed, ends the state at once and the ship eases to its lower speed. Maneuvers (barrel roll, thrust, roll, level out) do not end it.
+- Feedback: the HUD shows an "Extra Crispy" badge with a ring that drains with the remaining hold time, then "Cooling Down" during the ease-down. The ship gets a long flame trail (the cosmetic trail colour is kept, at double length), the FOV stays at its maximum (100 degrees), with a strong whoosh and a short radial blur. Shake and blur follow the existing reduce options. The trail and FOV relax as the ship slows.
+Pepperoni Rings:
+- Large glowing hoops (about 40 m across, TUNE): pepperoni red with a melted-cheese glow, floating along the routes. Flying through the opening collects the ring.
+- Each ring gives two things: +10 percent of the boost meter (capped at full) and an instant Extra Crispy.
+- If the ship is already Extra Crispy, the ring instead adds 2.5 seconds to the remaining hold. The remaining hold is capped at 6 seconds.
+- A ring taken during Recharging counts toward the 25 percent needed to unlock boost.
+- A collected ring dims and respawns after 10 seconds (TUNE), so a route can be flown again within a shift.
+- Placement: rings are part of route design. They run along the main route and the shortcut routes in all three height bands (low, middle, high); no band holds more than half of a zone's rings. Rings are laid in chains spaced so the hold from one just carries the ship to the next (2.5 seconds at 5500 cm/s is about 137 m, so spacing of 90 to 130 m keeps the state alive, TUNE). A few rings sit slightly off the line so they need a barrel roll or a thrust nudge. Rings are not power-ups and are not counted in the power-up placement rules.
+- Rings show a small marker only within 400 m (TUNE) and never as edge arrows, so they do not compete with the shop and customer markers.
+Why it works: the player boosts to enter the state, lets go, and uses the free speed to dive for the next ring, using barrel rolls and thrust to hit it. The meter refills slowly in between and the rings feed it. A skilled player chains rings and stays Extra Crispy for a whole route.
+Tuning notes: the timer formula uses cruise speed and is unchanged, so rings and Extra Crispy are what push the player from Hot toward Blazing. Expose every number above as a tunable.
 
 ### Tip curve
 
@@ -292,7 +338,7 @@ The game is not time-of-day based; a shift is the unit of progress.
 - Greybox every zone first and test the tip curve in the greybox before art goes in.
 - Every zone has 3 to 5 Peppy Plorzod's branches (pickup shops) placed across the whole zone. Each has a comic quirk (see Systems, Order pickup at Plorzod's).
 Full 3D layout (added after the M1 playtest, when planets, warps and deliveries all sat at about the same height and the level felt flat):
-- Build each zone as a volume with three height bands (low, middle, high) and use all of them. No band may hold more than half of the shops, customers, power-ups or hazards in a zone, and no band may be empty.
+- Build each zone as a volume with three height bands (low, middle, high) and use all of them. No band may hold more than half of the shops, customers, power-ups or hazards in a zone, and no band may be empty. Pepperoni Rings follow the same rule: chains run along the main route and shortcuts in every band, and no band holds more than half of a zone's rings (see Boost, Extra Crispy and Pepperoni Rings).
 - Spread shops, customers, power-up pickups, warp lines, wormhole anchors and hazards across height and depth, not only left and right. Planets, moons and asteroid belts sit at different levels so that there is something above and something below the player almost everywhere.
 - Every order needs a real height change between shop and customer: at least a quarter of the straight-line distance should be vertical, and the next shop should be at a different height from the last drop. No two legs in a row at the same height.
 - Every zone has routes that need climbing or diving: a straight line blocked by a belt or a planet that is cleared by going over or under it, a gap in a layered ring or belt, a hatch on the underside of a shop. Shortcuts should use height (a warp line down through a ring's gap, a gravity slingshot up and over a moon).
@@ -349,8 +395,9 @@ Goal: prove that flying the ship is fun and that speed-for-tips works.
 - Gravity Shifter, a second zone (Cheddar Reach plus Sauce Nebula) and a 5-order shift with a report.
 - Order pickup loop: at least 3 Peppy Plorzod's branches per zone, each with a comic quirk; order call-in with a marked shop; timer starting at pickup; shop marker swapping to the customer marker; the Quick Pickup bonus; the shift report's quick pickup count.
 - Fully 3D zone layouts: shops, customers, power-ups and hazards spread over three height bands, with climb and dive routes, height readouts on the HUD markers, and a greybox pass that checks the lowest-to-highest flights.
-- Flight feel as set after the M1 playtest: pitch holds (70 degree limit), roll auto-levels at 32.5 degrees per second, Q rolls left and E rolls right.
+- Flight feel as set after the M1 playtest: pitch holds (70 degree limit), roll auto-levels at 65 degrees per second, Q rolls left and E rolls right.
 - HUD boost meter (Boost Ready, Boost Empty, Recharging).
+- Movement pass (T-027 playtest): boost meter 4 seconds of boost with a slow refill, the Extra Crispy held-speed state, Pepperoni Rings in all three height bands, barrel roll left/right, thrust up/down, and camera pan (right stick or hold right mouse button), with the HUD badge and trail.
 - Customer types and tip modifiers. First art pass in the chosen style. Placeholder music.
 
 ### M3 Content complete (outline)

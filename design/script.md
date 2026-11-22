@@ -111,3 +111,16 @@ IDs never change once used. Lines are exported to design/dialogue.csv for Unreal
 [UI_CUST_GULLY_DESC] Three small aliens in a gully, chanting PIZZA! PIZZA! PIZZA!
 [UI_CUST_SPIRE_NAME] Mr. Nix Dobbins
 [UI_CUST_SPIRE_DESC] Counts pepperonis from a tall spire. Secretly hopes you are late.
+
+## M2 HUD: Extra Crispy and rings
+
+[UI_HUD_EXTRA_CRISPY] Extra Crispy!
+[UI_HUD_EXTRA_CRISPY_EXTENDED] Extra Crispy +2.5s
+[UI_HUD_COOLING_DOWN] Cooling Down
+[UI_HUD_RING_BOOST] +10% Boost
+[UI_HUD_RING] Pepperoni Ring
+[UI_HUD_THRUST_UP] Thrust Up
+[UI_HUD_THRUST_DOWN] Thrust Down
+[UI_HUD_BARREL_ROLL] Barrel Roll!
+[UI_OPT_CAMERA_PAN] Camera Pan
+[UI_OPT_BARREL_ROLL_BUTTONS] Separate Barrel Roll Buttons
