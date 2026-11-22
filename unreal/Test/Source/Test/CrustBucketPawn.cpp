@@ -246,7 +246,15 @@ void ACrustBucketPawn::BuildInputAssets()
 	};
 
 	// Steer: left stick; mouse; W/S pitch, A/D yaw. (Y positive = nose up.)
-	Add(SteerAction, EKeys::Gamepad_Left2D, false, false);
+	{
+		// Radial dead zone so resting stick drift (DualSense) doesn't count as steering. TUNE.
+		FEnhancedActionKeyMapping& Stick = MappingContext->MapKey(SteerAction, EKeys::Gamepad_Left2D);
+		UInputModifierDeadZone* DZ = NewObject<UInputModifierDeadZone>(this);
+		DZ->Type = EDeadZoneType::Radial;
+		DZ->LowerThreshold = 0.2f;
+		DZ->UpperThreshold = 1.0f;
+		Stick.Modifiers.Insert(DZ, 0);
+	}
 	Add(SteerAction, EKeys::Mouse2D, false, false, MouseSteerScale);
 	Add(SteerAction, EKeys::W, true, false);
 	Add(SteerAction, EKeys::S, true, true);
