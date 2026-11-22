@@ -87,7 +87,7 @@ APlorzodShop::APlorzodShop()
 		const float AngleDeg = 360.f * i / RingSegmentCount;
 		const float A = FMath::DegreesToRadians(AngleDeg);
 		UStaticMeshComponent* Seg = MakeBox(*FString::Printf(TEXT("Ring%02d"), i), FVector(Thick * 0.5f, DesignRadius * FMath::Cos(A), DesignRadius * FMath::Sin(A)), FVector(400.f, Tangent, 300.f), false);
-		Seg->SetRelativeRotation(FRotator(0.f, 0.f, AngleDeg - 90.f));
+		Seg->SetRelativeRotation(FRotator(0.f, 0.f, -AngleDeg - 90.f));
 		RingSegments.Add(Seg);
 	}
 
