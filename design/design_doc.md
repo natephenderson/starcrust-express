@@ -1,6 +1,6 @@
 # Pitch
 
-Working title: "Late Is Free" (project name is currently "Test"). Other candidates: "Warp Speed Pepperoni" and "Plorzod's Pizza Hyperdrive".
+Title: "Starcrust Express" (approved by Nate, 2026-11-22). "Late Is Free" stays as the Plorzod Guarantee slogan. The project folder and code module are still named "Test".
 You are a delivery pilot for Peppy Plorzod's, the galaxy's worst pizza chain. Every order has a timer. Get the pizza to the customer before it runs out, or they get it for free and you get no tip. Beat the clock by a wide margin and the tip gets bigger.
 To get there ASAP you use power-ups: warp drives, gravity shifters and wormholes. They are not just speed boosts. They open shortcuts, so the best route is the one you work out and pull off. Tips buy ship upgrades and cosmetics, so you zip across space and time looking cool.
 One-line hook: "Delivery driving, but the map is the galaxy and the boss is a menace."
@@ -294,7 +294,7 @@ Goal: prove that flying the ship is fun and that speed-for-tips works.
 - One delivery: take an order, destination marker, timer, tip meter with the 5-tier tip curve, a delivery drop, a payout screen, a "Late" result.
 - One power-up: Warp Drive (cheapest to build: a forward burst), placed pickups, and one shortcut in the test zone that needs it.
 - Placeholder UI and text from the Script. No art pass, no shop, no cosmetics, no save.
-- Exit test: a player can complete the delivery at "Blazing" with the warp and cannot without it (the shortcut saves 25 to 40 percent).
+- Exit test: at cruise speed the warp route reaches "Hot" or better and the safe route does not (the shortcut saves 30 to 45 percent). Blazing needs warp plus boost (and later upgrades). (Director tuning, 2026-11-22: the original Blazing target conflicted with the timer formula.)
 
 ### M2 Vertical slice (outline)
 

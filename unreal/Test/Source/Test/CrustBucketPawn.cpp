@@ -20,48 +20,33 @@ ACrustBucketPawn::ACrustBucketPawn()
 	PrimaryActorTick.bCanEverTick = true;
 
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
-	Collision->InitSphereRadius(150.f);
+	Collision->InitSphereRadius(160.f);
 	Collision->SetCollisionProfileName(TEXT("Pawn"));
 	RootComponent = Collision;
 
-	// Placeholder saucer from engine basic shapes (engine shapes are 100 cm across).
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-
-	SaucerMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Saucer"));
-	SaucerMesh->SetupAttachment(Collision);
-	SaucerMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	SaucerMesh->SetRelativeScale3D(FVector(3.f, 3.f, 0.8f));
-
-	DomeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Dome"));
-	DomeMesh->SetupAttachment(Collision);
-	DomeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	DomeMesh->SetRelativeLocation(FVector(0.f, 0.f, 40.f));
-	DomeMesh->SetRelativeScale3D(FVector(1.4f, 1.4f, 1.1f));
-
-	PilotMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Pilot"));
-	PilotMesh->SetupAttachment(Collision);
-	PilotMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	PilotMesh->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
-	PilotMesh->SetRelativeScale3D(FVector(0.5f, 0.5f, 0.5f));
-
-	// Company topper sign on top of the dome.
-	TopperMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Topper"));
-	TopperMesh->SetupAttachment(Collision);
-	TopperMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	TopperMesh->SetRelativeLocation(FVector(0.f, 0.f, 112.f));
-	TopperMesh->SetRelativeScale3D(FVector(0.5f, 1.2f, 0.3f));
-
+	// Crust Bucket art (T-016/T-017): four meshes authored on one shared origin, so all four sit at the same relative transform.
+	// The common offset only recentres the saucer on the collision sphere.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HullAsset(TEXT("/Game/Art/CrustBucket/SM_CrustBucket_Hull.SM_CrustBucket_Hull"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DomeAsset(TEXT("/Game/Art/CrustBucket/SM_CrustBucket_Dome.SM_CrustBucket_Dome"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> TopperAsset(TEXT("/Game/Art/CrustBucket/SM_CrustBucket_Topper.SM_CrustBucket_Topper"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PilotAsset(TEXT("/Game/Art/CrustBucket/SM_Pip_Seated.SM_Pip_Seated"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	if (SphereMesh.Succeeded())
+
+	auto MakeMesh = [this](const TCHAR* Name, UStaticMesh* Mesh)
 	{
-		SaucerMesh->SetStaticMesh(SphereMesh.Object);
-		DomeMesh->SetStaticMesh(SphereMesh.Object);
-		PilotMesh->SetStaticMesh(SphereMesh.Object);
-	}
-	if (CubeMesh.Succeeded())
-	{
-		TopperMesh->SetStaticMesh(CubeMesh.Object);
-	}
+		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		C->SetupAttachment(Collision);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetRelativeLocation(FVector(0.f, 0.f, -60.f));
+		C->SetRelativeRotation(FRotator(0.f, 90.f, 0.f)); // models are authored with the thrusters on +Y; the ship flies along +X
+		C->SetStaticMesh(Mesh);
+		return C;
+	};
+	SaucerMesh = MakeMesh(TEXT("Saucer"), HullAsset.Object);
+	DomeMesh = MakeMesh(TEXT("Dome"), DomeAsset.Object);
+	PilotMesh = MakeMesh(TEXT("Pilot"), PilotAsset.Object);
+	// Company topper sign on top of the dome; a separate component so it can be swapped later.
+	TopperMesh = MakeMesh(TEXT("Topper"), TopperAsset.Object);
 
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
 	SpringArm->SetupAttachment(Collision);
