@@ -4,6 +4,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "HAL/PlatformTime.h"
+#include "CoreGlobals.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/WorldSettings.h"
@@ -53,6 +55,8 @@ struct FQaTestWorld
 		const int32 Frames = FMath::RoundToInt(Seconds / Dt);
 		for (int32 i = 0; i < Frames; ++i)
 		{
+			// Actor tick functions skip a frame they already visited, so each manual world tick needs a new frame number.
+			++GFrameCounter;
 			World->Tick(LEVELTICK_All, Dt);
 		}
 	}
