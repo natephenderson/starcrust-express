@@ -1,5 +1,5 @@
 // T-012 / T-013: pitch clamp and auto-level on FShipFlightModel. Written before the implementation exists.
-// T-024 (M2 playtest): pitch NO LONGER auto-levels (it holds); only roll auto-levels, at 32.5 deg/s. Tests below were updated accordingly.
+// T-024 (M2 playtest): pitch NO LONGER auto-levels (it holds); only roll auto-levels, at 32.5 deg/s (T-032: now 65 deg/s; tests here read AutoLevelRate or only need leveling to happen). Tests below were updated accordingly.
 // New API the Programmer must add to FShipFlightModel (see work/T-012/handoff.md):
 //   float MaxPitchDeg = 70.f;        // forward never points more than this many degrees above/below the horizon
 //   float AutoLevelRate = <gentle>;  // max degrees per second that pitch and roll return to level when there is NO steering and NO roll input

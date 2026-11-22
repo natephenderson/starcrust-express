@@ -20,8 +20,9 @@ bool FFlightDefaults::RunTest(const FString&)
 	TestEqual(TEXT("AirbrakeSpeed"), M.AirbrakeSpeed, 1500.f);
 	TestEqual(TEXT("Accel"), M.Accel, 4000.f);
 	TestEqual(TEXT("TurnRate"), M.TurnRate, 90.f);
-	TestEqual(TEXT("BoostDrainPerSec"), M.BoostDrainPerSec, 0.5f);
-	TestEqual(TEXT("BoostRefillPerSec"), M.BoostRefillPerSec, 0.25f);
+	// T-032: drain 0.5 -> 0.25/s, refill 0.25 -> 0.10/s (Design Doc: Boost, Extra Crispy and Pepperoni Rings).
+	TestEqual(TEXT("BoostDrainPerSec"), M.BoostDrainPerSec, 0.25f);
+	TestEqual(TEXT("BoostRefillPerSec"), M.BoostRefillPerSec, 0.10f);
 	TestTrue(TEXT("BoostMeter in 0..1"), M.GetBoostMeter() >= 0.f && M.GetBoostMeter() <= 1.f);
 	TestTrue(TEXT("Forward is unit length"), FMath::IsNearlyEqual(static_cast<float>(M.GetForward().Size()), 1.f, 1e-3f));
 	return true;
@@ -122,10 +123,10 @@ bool FFlightBoostDrains::RunTest(const FString&)
 	TestNearlyEqual(TEXT("Meter is full after settling"), M.GetBoostMeter(), 1.f, 0.001f);
 
 	Run(M, 1.f, MakeInput(true));
-	TestNearlyEqual(TEXT("Meter after 1 s of boost (0.5/s)"), M.GetBoostMeter(), 0.5f, 0.03f);
+	TestNearlyEqual(TEXT("Meter after 1 s of boost (0.25/s)"), M.GetBoostMeter(), 0.75f, 0.03f);
 
-	Run(M, 0.5f, MakeInput(true));
-	TestNearlyEqual(TEXT("Meter after 1.5 s of boost"), M.GetBoostMeter(), 0.25f, 0.03f);
+	Run(M, 1.f, MakeInput(true));
+	TestNearlyEqual(TEXT("Meter after 2 s of boost"), M.GetBoostMeter(), 0.5f, 0.03f);
 	return true;
 }
 
@@ -139,7 +140,7 @@ bool FFlightBoostMeterClamped::RunTest(const FString&)
 		for (const bool bBoost : { true, false })
 		{
 			const FShipInput In = MakeInput(bBoost);
-			const int32 Frames = bBoost ? 300 : 600;
+			const int32 Frames = bBoost ? 300 : 720;   // 5 s of boost empties it (4 s); 12 s released refills it (10 s from empty)
 			for (int32 i = 0; i < Frames; ++i)
 			{
 				M.Step(Dt, In);
@@ -161,14 +162,14 @@ bool FFlightBoostRefills::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 3.f, MakeInput(true));     // 2 s drains it fully
+	Run(M, 5.f, MakeInput(true));     // 4 s drains it fully
 	TestNearlyEqual(TEXT("Meter empty"), M.GetBoostMeter(), 0.f, 0.03f);
 
-	Run(M, 2.f, MakeInput());
-	TestNearlyEqual(TEXT("Meter after 2 s released (0.25/s)"), M.GetBoostMeter(), 0.5f, 0.03f);
+	Run(M, 5.f, MakeInput());
+	TestNearlyEqual(TEXT("Meter after 5 s released (0.10/s)"), M.GetBoostMeter(), 0.5f, 0.03f);
 
-	Run(M, 2.f, MakeInput());
-	TestNearlyEqual(TEXT("Meter after 4 s released"), M.GetBoostMeter(), 1.f, 0.03f);
+	Run(M, 5.f, MakeInput());
+	TestNearlyEqual(TEXT("Meter after 10 s released"), M.GetBoostMeter(), 1.f, 0.03f);
 	return true;
 }
 
@@ -180,10 +181,10 @@ bool FFlightBoostEmpty::RunTest(const FString&)
 	// the refill trickle through while the button is held.
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 3.f, MakeInput(true));
+	Run(M, 5.f, MakeInput(true));
 	TestNearlyEqual(TEXT("Meter empty"), M.GetBoostMeter(), 0.f, 0.03f);
 
-	Run(M, 5.f, MakeInput(true));
+	Run(M, 9.f, MakeInput(true));   // T-032: Extra Crispy may still be holding or easing when the meter runs dry (up to 4 s more)
 	TestTrue(TEXT("Speed is back at or near cruise with boost held on an empty meter"), M.GetSpeed() <= M.CruiseSpeed + 250.f);
 	TestTrue(TEXT("Speed has not collapsed below cruise"), M.GetSpeed() >= M.CruiseSpeed - 1.f);
 	TestTrue(TEXT("Meter never negative"), M.GetBoostMeter() >= 0.f);
@@ -197,8 +198,9 @@ bool FFlightBoostReleaseDecel::RunTest(const FString&)
 	Settle(M);
 	BoostToMax(M);
 	TestNearlyEqual(TEXT("At BoostSpeed"), M.GetSpeed(), M.BoostSpeed, 1.f);
-	Run(M, 3.f, MakeInput());
-	TestNearlyEqual(TEXT("Back at cruise 3 s after release"), M.GetSpeed(), M.CruiseSpeed, 1.f);
+	// T-032: reaching 95% of boost speed is Extra Crispy: 2.5 s hold + 1.5 s ease after release (was 3 s of plain decel).
+	Run(M, 6.f, MakeInput());
+	TestNearlyEqual(TEXT("Back at cruise 6 s after release"), M.GetSpeed(), M.CruiseSpeed, 1.f);
 	return true;
 }
 
