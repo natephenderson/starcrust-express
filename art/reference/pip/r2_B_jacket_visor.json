@@ -1,0 +1,163 @@
+{
+ "note": "Composite of four separately generated views (same seed 777, same prompt, only the view tags differ), one figure cropped from each output and placed side by side: front, side, back, 3/4. Source sidecars embedded.",
+ "seed": 777,
+ "model": "gc_srm_v1.0.safetensors",
+ "loras": [
+  {
+   "name": "NoobV065sHyperDmd.safetensors",
+   "strength": 1.0,
+   "trigger": ""
+  },
+  {
+   "name": "charactersheet.safetensors",
+   "strength": 1.0,
+   "trigger": "character sheet"
+  }
+ ],
+ "sources": {
+  "front": {
+   "prompt": "character sheet, masterpiece, best quality, very aesthetic, absurdres, newest, character sheet, single full body figure, solo, 1boy, adult, young man, dark-skinned male, very dark skin, short black hair, smile, holding closed flat square pizza box in both hands at waist, vivid colors, bright colors, saturated, flat color, cel shading, bold lineart, thick outlines, cartoon, simple background, white background, standing, cropped yellow and orange sci-fi jacket, white light strip trim, orange visor, headset, orange cargo pants, cream tech gloves, orange sleek boots, front view, facing viewer, looking at viewer",
+   "negative": "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, text, watermark, signature, logo, multiple views, multiple girls, female, 1girl, child, realistic, 3d, painterly, muted colors, desaturated, grunge, title, sketch, monochrome, photo, close-up, bust, collar, choker, neck strap, striped shoes, open box, black clothes, helmet, pizza slice, origami",
+   "seed": 777,
+   "index": 1,
+   "size": [
+    832,
+    1216
+   ],
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler": "lcm",
+   "scheduler": "sgm_uniform",
+   "checkpoint": "gc_srm_v1.0.safetensors",
+   "loras": [
+    {
+     "name": "NoobV065sHyperDmd.safetensors",
+     "strength": 1.0,
+     "trigger": ""
+    },
+    {
+     "name": "charactersheet.safetensors",
+     "strength": 1.0,
+     "trigger": "character sheet"
+    }
+   ],
+   "hires": {
+    "scale": 2.0,
+    "denoise": 0.4,
+    "steps": 8
+   },
+   "profile": "character_sheet",
+   "workflow": "tools/concept/workflows/sdxl_txt2img.json",
+   "generator": "ComfyUI (local)",
+   "created": "2026-11-22 13:04:17"
+  },
+  "side": {
+   "prompt": "character sheet, masterpiece, best quality, very aesthetic, absurdres, newest, character sheet, single full body figure, solo, 1boy, adult, young man, dark-skinned male, very dark skin, short black hair, smile, holding closed flat square pizza box in both hands at waist, vivid colors, bright colors, saturated, flat color, cel shading, bold lineart, thick outlines, cartoon, simple background, white background, standing, cropped yellow and orange sci-fi jacket, white light strip trim, orange visor, headset, orange cargo pants, cream tech gloves, orange sleek boots, from side, side view, profile, facing left",
+   "negative": "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, text, watermark, signature, logo, multiple views, multiple girls, female, 1girl, child, realistic, 3d, painterly, muted colors, desaturated, grunge, title, sketch, monochrome, photo, close-up, bust, collar, choker, neck strap, striped shoes, open box, black clothes, helmet, pizza slice, origami",
+   "seed": 777,
+   "index": 1,
+   "size": [
+    832,
+    1216
+   ],
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler": "lcm",
+   "scheduler": "sgm_uniform",
+   "checkpoint": "gc_srm_v1.0.safetensors",
+   "loras": [
+    {
+     "name": "NoobV065sHyperDmd.safetensors",
+     "strength": 1.0,
+     "trigger": ""
+    },
+    {
+     "name": "charactersheet.safetensors",
+     "strength": 1.0,
+     "trigger": "character sheet"
+    }
+   ],
+   "hires": {
+    "scale": 2.0,
+    "denoise": 0.4,
+    "steps": 8
+   },
+   "profile": "character_sheet",
+   "workflow": "tools/concept/workflows/sdxl_txt2img.json",
+   "generator": "ComfyUI (local)",
+   "created": "2026-11-22 13:04:27"
+  },
+  "back": {
+   "prompt": "character sheet, masterpiece, best quality, very aesthetic, absurdres, newest, character sheet, single full body figure, solo, 1boy, adult, young man, dark-skinned male, very dark skin, short black hair, smile, holding closed flat square pizza box in both hands at waist, vivid colors, bright colors, saturated, flat color, cel shading, bold lineart, thick outlines, cartoon, simple background, white background, standing, cropped yellow and orange sci-fi jacket, white light strip trim, orange visor, headset, orange cargo pants, cream tech gloves, orange sleek boots, from behind, back view, facing away",
+   "negative": "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, text, watermark, signature, logo, multiple views, multiple girls, female, 1girl, child, realistic, 3d, painterly, muted colors, desaturated, grunge, title, sketch, monochrome, photo, close-up, bust, collar, choker, neck strap, striped shoes, open box, black clothes, helmet, pizza slice, origami",
+   "seed": 777,
+   "index": 1,
+   "size": [
+    832,
+    1216
+   ],
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler": "lcm",
+   "scheduler": "sgm_uniform",
+   "checkpoint": "gc_srm_v1.0.safetensors",
+   "loras": [
+    {
+     "name": "NoobV065sHyperDmd.safetensors",
+     "strength": 1.0,
+     "trigger": ""
+    },
+    {
+     "name": "charactersheet.safetensors",
+     "strength": 1.0,
+     "trigger": "character sheet"
+    }
+   ],
+   "hires": {
+    "scale": 2.0,
+    "denoise": 0.4,
+    "steps": 8
+   },
+   "profile": "character_sheet",
+   "workflow": "tools/concept/workflows/sdxl_txt2img.json",
+   "generator": "ComfyUI (local)",
+   "created": "2026-11-22 13:03:56"
+  },
+  "q34": {
+   "prompt": "character sheet, masterpiece, best quality, very aesthetic, absurdres, newest, character sheet, single full body figure, solo, 1boy, adult, young man, dark-skinned male, very dark skin, short black hair, smile, holding closed flat square pizza box in both hands at waist, vivid colors, bright colors, saturated, flat color, cel shading, bold lineart, thick outlines, cartoon, simple background, white background, standing, cropped yellow and orange sci-fi jacket, white light strip trim, orange visor, headset, orange cargo pants, cream tech gloves, orange sleek boots, three-quarter view, facing slightly left",
+   "negative": "worst quality, low quality, lowres, bad anatomy, bad hands, extra digits, text, watermark, signature, logo, multiple views, multiple girls, female, 1girl, child, realistic, 3d, painterly, muted colors, desaturated, grunge, title, sketch, monochrome, photo, close-up, bust, collar, choker, neck strap, striped shoes, open box, black clothes, helmet, pizza slice, origami",
+   "seed": 777,
+   "index": 1,
+   "size": [
+    832,
+    1216
+   ],
+   "steps": 8,
+   "cfg": 1.0,
+   "sampler": "lcm",
+   "scheduler": "sgm_uniform",
+   "checkpoint": "gc_srm_v1.0.safetensors",
+   "loras": [
+    {
+     "name": "NoobV065sHyperDmd.safetensors",
+     "strength": 1.0,
+     "trigger": ""
+    },
+    {
+     "name": "charactersheet.safetensors",
+     "strength": 1.0,
+     "trigger": "character sheet"
+    }
+   ],
+   "hires": {
+    "scale": 2.0,
+    "denoise": 0.4,
+    "steps": 8
+   },
+   "profile": "character_sheet",
+   "workflow": "tools/concept/workflows/sdxl_txt2img.json",
+   "generator": "ComfyUI (local)",
+   "created": "2026-11-22 13:04:07"
+  }
+ }
+}
