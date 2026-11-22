@@ -1,4 +1,6 @@
 // T-024 (M2): roll direction (Q left, E right, LB left, RB right) and gamepad input, tested through the player's real input path.
+// T-035: updated to the T-034 control scheme. Boost moved from RT to B (west/east face buttons: B = Gamepad_FaceButton_Right),
+// Use power-up moved from A to X (Gamepad_FaceButton_Left), RT is unbound. See Test.Controls.* for the full binding table.
 // The tests create a local player + player controller in a transient world, possess the Crust Bucket, and inject key events
 // into the controller (APlayerController::InputKey with simulated events, which is what a device or viewport produces).
 // That exercises the pawn's Enhanced Input mapping context, modifiers and bindings, not the SetDebugInput shortcut.
@@ -7,7 +9,7 @@
 //   Q / LB   : roll LEFT  = left wing down = the pawn's right vector Z > 0, flight model GetRollDeg() > 0 ("right wing up positive").
 //   E / RB   : roll RIGHT = right wing down = right vector Z < 0.
 //   Left stick (Gamepad_Left2D, i.e. Gamepad_LeftX / Gamepad_LeftY): steer. Right = yaw right (+Y when facing +X), up = nose up.
-//   Right trigger: boost. Left trigger: airbrake. Face button bottom (A / cross): use power-up.
+//   B (face button right): boost. Left trigger: airbrake. X (face button left): use power-up. A (face button bottom): thruster. RT: unbound.
 //
 // ASSUME: the pawn's Enhanced Input actions keep the names IA_Steer, IA_Roll, IA_Boost, IA_Airbrake, IA_UsePowerUp (as in M1).
 // NOT AUTOMATED: a real controller in a packaged build (device detection, XInput/platform input), see the T-024 handoff.
@@ -20,6 +22,7 @@
 #include "PowerUpInventoryComponent.h"
 #include "WarpDriveComponent.h"
 #include "PlayerWorldHelpers.h"
+#include "ControlsTestHelpers.h"   // T-035: CtlTest::FReleaseAll, so every test lets go of its buttons and axes
 
 #define GAMEPAD_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 #define GAMEPAD_TEST(Class, Name) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, GAMEPAD_FLAGS)
@@ -67,6 +70,7 @@ bool FGamepadHarness::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	TestTrue(TEXT("The pawn added at least one mapping to the player's input"), W.GetEnhancedInput()->GetEnhancedActionMappingsView().Num() > 0);
 	return true;
 }
@@ -79,6 +83,7 @@ bool FGamepadMapSteer::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	const UInputAction* Action = nullptr;
 	const FString Name = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_Left2D, &Action);
 	TestTrue(FString::Printf(TEXT("Gamepad_Left2D maps to the steer action (got '%s')"), *Name), Name.Contains(TEXT("Steer")));
@@ -95,6 +100,7 @@ bool FGamepadMapRoll::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	const FString L = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_LeftShoulder);
 	const FString R = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_RightShoulder);
 	TestTrue(FString::Printf(TEXT("Left shoulder maps to roll (got '%s')"), *L), L.Contains(TEXT("Roll")));
@@ -102,27 +108,43 @@ bool FGamepadMapRoll::RunTest(const FString&)
 	return true;
 }
 
-GAMEPAD_TEST(FGamepadMapTriggers, "Test.Input.Gamepad.MappingContextMapsTriggersToBoostAndAirbrake")
+GAMEPAD_TEST(FGamepadMapTriggers, "Test.Input.Gamepad.MappingContextMapsLeftTriggerToAirbrakeAndLeavesRightTriggerUnbound")
 bool FGamepadMapTriggers::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	const FString RT = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_RightTriggerAxis);
 	const FString LT = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_LeftTriggerAxis);
-	TestTrue(FString::Printf(TEXT("Right trigger maps to boost (got '%s')"), *RT), RT.Contains(TEXT("Boost")));
+	TestTrue(FString::Printf(TEXT("Right trigger is unbound, reserved for shooting (got '%s')"), *RT), RT.IsEmpty());
 	TestTrue(FString::Printf(TEXT("Left trigger maps to airbrake (got '%s')"), *LT), LT.Contains(TEXT("Airbrake")));
 	return true;
 }
 
-GAMEPAD_TEST(FGamepadMapPowerUp, "Test.Input.Gamepad.MappingContextMapsFaceBottomToPowerUp")
+GAMEPAD_TEST(FGamepadMapBoost, "Test.Input.Gamepad.MappingContextMapsFaceRightToBoost")
+bool FGamepadMapBoost::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
+	const FString Name = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Right);
+	TestTrue(FString::Printf(TEXT("Face button right (B / circle) maps to boost (got '%s')"), *Name), Name.Contains(TEXT("Boost")));
+	return true;
+}
+
+GAMEPAD_TEST(FGamepadMapPowerUp, "Test.Input.Gamepad.MappingContextMapsFaceLeftToPowerUp")
 bool FGamepadMapPowerUp::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
-	const FString Name = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Bottom);
-	TestTrue(FString::Printf(TEXT("Face button bottom maps to use power-up (got '%s')"), *Name), Name.Contains(TEXT("PowerUp")));
+	CtlTest::FReleaseAll ReleaseGuard(W);
+	const FString Name = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Left);
+	TestTrue(FString::Printf(TEXT("Face button left (X / square) maps to use power-up (got '%s')"), *Name), Name.Contains(TEXT("UsePowerUp")));
+	const FString A = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Bottom);
+	TestFalse(FString::Printf(TEXT("Face button bottom (A) is the thruster now, not use power-up (got '%s')"), *A), A.Contains(TEXT("PowerUp")));
 	return true;
 }
 
@@ -132,6 +154,7 @@ bool FGamepadMapKeyboardKept::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	for (const FKey& K : { EKeys::Q, EKeys::E })
 	{
 		TestTrue(FString::Printf(TEXT("%s maps to roll"), *K.ToString()), ActionNameForKey(W.GetEnhancedInput(), K).Contains(TEXT("Roll")));
@@ -151,6 +174,7 @@ bool FRollQLeft::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	TestTrue(FString::Printf(TEXT("Starts level (right Z %f)"), RightZ(P)), FMath::Abs(RightZ(P)) < 0.01f);
 	W.Press(EKeys::Q);
 	W.Tick(0.4f);
@@ -165,6 +189,7 @@ bool FRollERight::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.Press(EKeys::E);
 	W.Tick(0.4f);
 	TestTrue(FString::Printf(TEXT("E held: right vector Z %f < 0 (right wing down)"), RightZ(P)), RightZ(P) < -0.3f);
@@ -178,6 +203,7 @@ bool FRollQThenRelease::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.Press(EKeys::Q);
 	W.Tick(0.4f);
 	W.Release(EKeys::Q);
@@ -194,6 +220,7 @@ bool FRollLeftBumper::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.Press(EKeys::Gamepad_LeftShoulder);
 	W.Tick(0.4f);
 	TestTrue(FString::Printf(TEXT("LB held: right vector Z %f > 0 (left wing down)"), RightZ(P)), RightZ(P) > 0.3f);
@@ -206,6 +233,7 @@ bool FRollRightBumper::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.Press(EKeys::Gamepad_RightShoulder);
 	W.Tick(0.4f);
 	TestTrue(FString::Printf(TEXT("RB held: right vector Z %f < 0 (right wing down)"), RightZ(P)), RightZ(P) < -0.3f);
@@ -220,6 +248,7 @@ bool FGamepadStickYawRight::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	TestTrue(TEXT("Faces +X at the start"), P->GetFlightModel().GetForward().X > 0.99);
 	W.HoldAxes(EKeys::Gamepad_LeftX, 1.f, EKeys::Gamepad_LeftY, 0.f, 0.5f);
 	const FVector F = P->GetFlightModel().GetForward();
@@ -234,6 +263,7 @@ bool FGamepadStickYawLeft::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.HoldAxes(EKeys::Gamepad_LeftX, -1.f, EKeys::Gamepad_LeftY, 0.f, 0.5f);
 	TestTrue(FString::Printf(TEXT("Heading turned left (Y %f)"), P->GetFlightModel().GetForward().Y), P->GetFlightModel().GetForward().Y < -0.3);
 	return true;
@@ -246,6 +276,7 @@ bool FGamepadStickPitch::RunTest(const FString&)
 		FQaPlayerWorld W;
 		ACrustBucketPawn* P = nullptr;
 		if (!Setup(*this, W, P)) { return false; }
+		CtlTest::FReleaseAll ReleaseGuard(W);
 		W.HoldAxes(EKeys::Gamepad_LeftX, 0.f, EKeys::Gamepad_LeftY, 1.f, 0.4f);
 		TestTrue(FString::Printf(TEXT("Stick up: nose up (%f deg)"), P->GetFlightModel().GetPitchDeg()), P->GetFlightModel().GetPitchDeg() > 20.f);
 	}
@@ -253,6 +284,7 @@ bool FGamepadStickPitch::RunTest(const FString&)
 		FQaPlayerWorld W;
 		ACrustBucketPawn* P = nullptr;
 		if (!Setup(*this, W, P)) { return false; }
+		CtlTest::FReleaseAll ReleaseGuard(W);
 		W.HoldAxes(EKeys::Gamepad_LeftX, 0.f, EKeys::Gamepad_LeftY, -1.f, 0.4f);
 		TestTrue(FString::Printf(TEXT("Stick down: nose down (%f deg)"), P->GetFlightModel().GetPitchDeg()), P->GetFlightModel().GetPitchDeg() < -20.f);
 	}
@@ -265,6 +297,7 @@ bool FGamepadStickReleaseStops::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.HoldAxes(EKeys::Gamepad_LeftX, 1.f, EKeys::Gamepad_LeftY, 0.f, 0.3f);
 	W.HoldAxes(EKeys::Gamepad_LeftX, 0.f, EKeys::Gamepad_LeftY, 0.f, 0.2f);   // stick returns to centre (zero samples)
 	const FVector F0 = P->GetFlightModel().GetForward();
@@ -274,18 +307,21 @@ bool FGamepadStickReleaseStops::RunTest(const FString&)
 	return true;
 }
 
-GAMEPAD_TEST(FGamepadBoost, "Test.Input.Gamepad.RightTriggerBoosts")
+GAMEPAD_TEST(FGamepadBoost, "Test.Input.Gamepad.FaceRightButtonBoosts")
 bool FGamepadBoost::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.Tick(0.5f);
 	TestTrue(FString::Printf(TEXT("Cruising before boost (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 1.f));
-	W.HoldAxis(EKeys::Gamepad_RightTriggerAxis, 1.f, 0.4f);   // T-032: kept under 0.56 s so the ship does not reach 5225 cm/s (Extra Crispy holds speed after release)
-	TestTrue(FString::Printf(TEXT("Right trigger: speed %f above cruise %f"), P->GetFlightModel().GetSpeed(), P->CruiseSpeed), P->GetFlightModel().GetSpeed() > P->CruiseSpeed + 500.f);
+	W.Press(EKeys::Gamepad_FaceButton_Right);
+	W.Tick(0.4f);   // T-032: kept under 0.56 s so the ship does not reach 5225 cm/s (Extra Crispy holds speed after release)
+	TestTrue(FString::Printf(TEXT("B held: speed %f above cruise %f"), P->GetFlightModel().GetSpeed(), P->CruiseSpeed), P->GetFlightModel().GetSpeed() > P->CruiseSpeed + 500.f);
 	TestTrue(FString::Printf(TEXT("Boost meter drains (%f)"), P->GetFlightModel().GetBoostMeter()), P->GetFlightModel().GetBoostMeter() < 0.97f);
-	W.HoldAxis(EKeys::Gamepad_RightTriggerAxis, 0.f, 2.f);
+	W.Release(EKeys::Gamepad_FaceButton_Right);
+	W.Tick(2.f);
 	TestTrue(FString::Printf(TEXT("Released: back to cruise (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 5.f));
 	return true;
 }
@@ -296,6 +332,7 @@ bool FGamepadAirbrake::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.Tick(0.5f);
 	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 1.f, 0.5f);
 	TestTrue(FString::Printf(TEXT("Left trigger: speed %f below cruise %f"), P->GetFlightModel().GetSpeed(), P->CruiseSpeed), P->GetFlightModel().GetSpeed() < P->CruiseSpeed - 500.f);
@@ -304,18 +341,19 @@ bool FGamepadAirbrake::RunTest(const FString&)
 	return true;
 }
 
-GAMEPAD_TEST(FGamepadPowerUp, "Test.Input.Gamepad.FaceButtonBottomUsesPowerUp")
+GAMEPAD_TEST(FGamepadPowerUp, "Test.Input.Gamepad.FaceButtonLeftUsesPowerUp")
 bool FGamepadPowerUp::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	P->GetInventory()->AddCharge();
 	bool bRequested = false;
 	P->OnUsePowerUpRequested.AddLambda([&bRequested]() { bRequested = true; });
-	W.Press(EKeys::Gamepad_FaceButton_Bottom);
+	W.Press(EKeys::Gamepad_FaceButton_Left);
 	W.Tick(0.1f);
-	W.Release(EKeys::Gamepad_FaceButton_Bottom);
+	W.Release(EKeys::Gamepad_FaceButton_Left);
 	W.Tick(0.05f);
 	TestTrue(TEXT("Use-power-up request fired"), bRequested);
 	TestTrue(TEXT("Warp started"), P->IsWarping());
@@ -323,15 +361,16 @@ bool FGamepadPowerUp::RunTest(const FString&)
 	return true;
 }
 
-GAMEPAD_TEST(FGamepadFaceNoCharge, "Test.Input.Gamepad.FaceButtonWithNoChargeDoesNotWarp")
+GAMEPAD_TEST(FGamepadFaceNoCharge, "Test.Input.Gamepad.FaceButtonLeftWithNoChargeDoesNotWarp")
 bool FGamepadFaceNoCharge::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
-	W.Press(EKeys::Gamepad_FaceButton_Bottom);
+	CtlTest::FReleaseAll ReleaseGuard(W);
+	W.Press(EKeys::Gamepad_FaceButton_Left);
 	W.Tick(0.1f);
-	W.Release(EKeys::Gamepad_FaceButton_Bottom);
+	W.Release(EKeys::Gamepad_FaceButton_Left);
 	W.Tick(0.1f);
 	TestFalse(TEXT("No charge: no warp"), P->IsWarping());
 	return true;

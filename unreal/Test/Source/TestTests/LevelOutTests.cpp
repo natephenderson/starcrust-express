@@ -1,13 +1,15 @@
 // T-024 addition: the Level Out action (Design Doc "Controls"/"Flight model"). Written before T-025.
-// A tap of C or L3 (Gamepad_LeftThumbstick) smoothly returns pitch and roll to 0 at 120 deg/s, keeping the heading.
+// A tap of C, or L3 and R3 pressed together, smoothly returns pitch and roll to 0 at 120 deg/s, keeping the heading.
+// T-035: updated to the T-034 scheme. L3 alone is Recentre camera now (and R3 alone is Look back); level out on the gamepad is the L3 + R3 chord
+// (the chord window, 0.15 s, and the "does not also recentre / look back" rule are in LevelOutChordTests.cpp).
 // Any pitch input cancels it. It is never automatic (pitch still holds with no input).
 //
 // API the Programmer is expected to provide (ASSUME, tell QA if different):
 //   FShipInput::bLevelOut        bool. A tap (true for even a single frame) latches the maneuver in FShipFlightModel until
 //                                level, or until Steer.Y != 0 (pitch input) cancels it. Holding it true also works.
 //   FShipFlightModel::LevelOutRate = 120.f (deg/s, TUNE)   (tests measure behaviour, not the property)
-//   Pawn: an Enhanced Input action named like IA_LevelOut mapped to EKeys::C and EKeys::Gamepad_LeftThumbstick that sets
-//         FShipInput::bLevelOut on press (Started) so a tap is enough.
+//   Pawn: an Enhanced Input action named like IA_LevelOut mapped to EKeys::C that sets FShipInput::bLevelOut on press (Started) so a tap
+//         is enough. The gamepad chord L3 + R3 does the same (timing in LevelOutChordTests.cpp).
 
 #include "Misc/AutomationTest.h"
 #include "ShipFlightModel.h"
@@ -16,6 +18,7 @@
 #include "InputAction.h"
 #include "EnhancedActionKeyMapping.h"
 #include "PlayerWorldHelpers.h"
+#include "ControlsTestHelpers.h"   // T-035: CtlTest::FReleaseAll, so every test lets go of its buttons and axes
 
 #define LEVELOUT_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 #define LEVELOUT_TEST(Class, Name) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, LEVELOUT_FLAGS)
@@ -181,16 +184,19 @@ bool FLevelOutAlreadyLevel::RunTest(const FString&)
 
 // ---------------------------------------------------------------- input path
 
-LEVELOUT_TEST(FLevelOutMapping, "Test.Input.LevelOut.MappingContextMapsCAndLeftThumbstick")
+LEVELOUT_TEST(FLevelOutMapping, "Test.Input.LevelOut.MappingContextMapsCAndNotL3OrR3Alone")
 bool FLevelOutMapping::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!LevelOutTest::Setup(*this, W, P)) { return false; }
-	for (const FKey& K : { EKeys::C, EKeys::Gamepad_LeftThumbstick })
+	CtlTest::FReleaseAll ReleaseGuard(W);
+	const FString C = LevelOutTest::ActionNameForKey(W.GetEnhancedInput(), EKeys::C);
+	TestTrue(FString::Printf(TEXT("C maps to the level-out action (got '%s')"), *C), C.Contains(TEXT("LevelOut")));
+	for (const FKey& K : { EKeys::Gamepad_LeftThumbstick, EKeys::Gamepad_RightThumbstick })
 	{
 		const FString Name = LevelOutTest::ActionNameForKey(W.GetEnhancedInput(), K);
-		TestTrue(FString::Printf(TEXT("%s maps to the level-out action (got '%s')"), *K.ToString(), *Name), Name.Contains(TEXT("LevelOut")));
+		TestFalse(FString::Printf(TEXT("%s alone does not map to level out (got '%s'): it is Recentre / Look back"), *K.ToString(), *Name), Name.Contains(TEXT("LevelOut")));
 	}
 	return true;
 }
@@ -201,6 +207,7 @@ bool FLevelOutKeyC::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!LevelOutTest::Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	LevelOutTest::PitchAndRoll(W);
 	const float P0 = P->GetFlightModel().GetPitchDeg();
 	if (!TestTrue(FString::Printf(TEXT("Pitched up (%f)"), P0), P0 > 20.f)) { return false; }
@@ -218,21 +225,45 @@ bool FLevelOutKeyC::RunTest(const FString&)
 	return true;
 }
 
-LEVELOUT_TEST(FLevelOutL3, "Test.Input.LevelOut.TappingLeftThumbstickLevelsOut")
+LEVELOUT_TEST(FLevelOutL3, "Test.Input.LevelOut.PressingL3AndR3TogetherLevelsOut")
 bool FLevelOutL3::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!LevelOutTest::Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	LevelOutTest::PitchAndRoll(W);
 	const float P0 = P->GetFlightModel().GetPitchDeg();
 	if (!TestTrue(FString::Printf(TEXT("Pitched up (%f)"), P0), P0 > 20.f)) { return false; }
 	W.Press(EKeys::Gamepad_LeftThumbstick);
+	W.Press(EKeys::Gamepad_RightThumbstick);
 	W.Tick(0.05f);
 	W.Release(EKeys::Gamepad_LeftThumbstick);
+	W.Release(EKeys::Gamepad_RightThumbstick);
 	W.Tick(2.f);
 	TestTrue(FString::Printf(TEXT("Pitch level (%f)"), P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg()) < 0.5f);
 	TestTrue(FString::Printf(TEXT("Roll level (%f)"), P->GetFlightModel().GetRollDeg()), FMath::Abs(P->GetFlightModel().GetRollDeg()) < 0.5f);
+	return true;
+}
+
+LEVELOUT_TEST(FLevelOutL3Alone, "Test.Input.LevelOut.L3OrR3AloneDoNotLevelOut")
+bool FLevelOutL3Alone::RunTest(const FString&)
+{
+	for (const FKey& K : { EKeys::Gamepad_LeftThumbstick, EKeys::Gamepad_RightThumbstick })
+	{
+		FQaPlayerWorld W;
+		ACrustBucketPawn* P = nullptr;
+		if (!LevelOutTest::Setup(*this, W, P)) { return false; }
+		CtlTest::FReleaseAll ReleaseGuard(W);
+		LevelOutTest::PitchAndRoll(W);
+		const float P0 = P->GetFlightModel().GetPitchDeg();
+		if (!TestTrue(FString::Printf(TEXT("Pitched up (%f)"), P0), P0 > 20.f)) { return false; }
+		W.Press(K);
+		W.Tick(0.4f);
+		W.Release(K);
+		W.Tick(2.f);
+		TestTrue(FString::Printf(TEXT("%s alone: pitch held (%f -> %f)"), *K.ToString(), P0, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg() - P0) < 0.5f);
+	}
 	return true;
 }
 
@@ -242,6 +273,7 @@ bool FLevelOutNotWithoutPress::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!LevelOutTest::Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	LevelOutTest::PitchAndRoll(W);
 	const float P0 = P->GetFlightModel().GetPitchDeg();
 	W.Tick(5.f);
@@ -255,6 +287,7 @@ bool FLevelOutCancelledByStick::RunTest(const FString&)
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!LevelOutTest::Setup(*this, W, P)) { return false; }
+	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.Press(EKeys::W);
 	W.Tick(0.8f);
 	W.Release(EKeys::W);
