@@ -10,7 +10,7 @@
 //   Collision (the sphere), the actor transform and the flight model orientation never carry the lean.
 //
 // The lean is measured two ways and both must agree: GetVisualLeanDeg(), and the world-space bank of SaucerMesh relative to the actor
-// (asin of minus the mesh right vector dotted with the actor up vector; a baseline taken at rest is subtracted).
+// (asin of minus the sideways component of the mesh up vector in the actor frame, so the mesh's authoring yaw does not matter; a baseline taken at rest is subtracted).
 
 #include "ControlsTestHelpers.h"
 #include "Components/StaticMeshComponent.h"
@@ -20,11 +20,17 @@
 
 namespace LeanT
 {
+	/** Sideways component (actor right axis) of the mesh's up vector, in the actor's frame. Independent of the mesh's authoring yaw (a yaw does not move its up vector).
+	 *  Right side lowered = the mesh's up leans to the actor's left = negative. */
+	inline double MeshUpSideways(const ACrustBucketPawn* P)
+	{
+		return P->GetActorQuat().UnrotateVector(P->SaucerMesh->GetUpVector()).Y;
+	}
+
 	/** Bank of the saucer mesh relative to the actor in degrees: positive = the mesh's right side is lower than the actor's right side. */
 	inline float LeanMeshRaw(const ACrustBucketPawn* P)
 	{
-		const double S = FVector::DotProduct(P->SaucerMesh->GetRightVector(), P->GetActorUpVector());
-		return -FMath::RadiansToDegrees(static_cast<float>(FMath::Asin(FMath::Clamp(S, -1.0, 1.0))));
+		return -FMath::RadiansToDegrees(static_cast<float>(FMath::Asin(FMath::Clamp(MeshUpSideways(P), -1.0, 1.0))));
 	}
 
 	struct FLeanRig
@@ -64,8 +70,8 @@ bool FLeanRight::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("GetVisualLeanDeg is +35 (got %f)"), Reported), Reported > 33.f && Reported <= 35.01f);
 	TestTrue(FString::Printf(TEXT("The saucer mesh is banked right by about 35 deg (got %f)"), Mesh), Mesh > 32.f && Mesh < 36.f);
 	TestTrue(FString::Printf(TEXT("Mesh and reported lean agree (%f vs %f)"), Mesh, Reported), FMath::Abs(Mesh - Reported) < 2.f);
-	const double RightDown = FVector::DotProduct(R.P->SaucerMesh->GetRightVector(), R.P->GetActorUpVector());
-	TestTrue(FString::Printf(TEXT("The right side is the lower one (mesh right . actor up = %f)"), RightDown), RightDown < -0.4);
+	const double Sideways = MeshUpSideways(R.P);
+	TestTrue(FString::Printf(TEXT("The right side is the lower one (mesh up leans left in the actor frame: %f)"), Sideways), Sideways < -0.4);
 	return true;
 }
 
@@ -80,8 +86,8 @@ bool FLeanLeft::RunTest(const FString&)
 	const float Mesh = R.MeshLean();
 	TestTrue(FString::Printf(TEXT("GetVisualLeanDeg is -35 (got %f)"), Reported), Reported < -33.f && Reported >= -35.01f);
 	TestTrue(FString::Printf(TEXT("The saucer mesh is banked left by about 35 deg (got %f)"), Mesh), Mesh < -32.f && Mesh > -36.f);
-	const double RightDown = FVector::DotProduct(R.P->SaucerMesh->GetRightVector(), R.P->GetActorUpVector());
-	TestTrue(FString::Printf(TEXT("The left side is the lower one (mesh right . actor up = %f)"), RightDown), RightDown > 0.4);
+	const double Sideways = MeshUpSideways(R.P);
+	TestTrue(FString::Printf(TEXT("The left side is the lower one (mesh up leans right in the actor frame: %f)"), Sideways), Sideways > 0.4);
 	return true;
 }
 
