@@ -49,8 +49,6 @@ struct TEST_API FShipFlightModel
 	float MinSpeedAfterHazard = 100.f;
 	float CameraFOVCruise = 75.f;
 	float CameraFOVBoost = 100.f;
-	/** The nose never points more than this many degrees above or below the horizon. */
-	float MaxPitchDeg = 70.f;
 	/** Degrees per second that roll returns to level when there is no steering and no roll input. Pitch never auto-levels. */
 	float AutoLevelRate = 65.f;
 	/** Degrees per second that pitch and roll each return to level during a latched Level Out. */
@@ -71,13 +69,14 @@ struct TEST_API FShipFlightModel
 	float RingHoldExtendSec = 2.5f;
 
 	// Thruster maneuvers (Design Doc: Controls, Thruster maneuvers; T-034). All TUNE.
-	/** Thrust up speed along the ship's own up axis (cm/s). */
-	float ThrustUpSpeed = 1800.f;
-	/** Seconds for thrust up to ramp in and out. */
-	float ThrustRampSec = 0.15f;
+	/** Thrust up is a burst along the ship's own up axis: starts at the peak speed (cm/s) and eases out to zero over ThrustBurstSec. Holding does nothing more. */
+	float ThrustBurstSec = 0.35f;
+	float ThrustBurstPeakSpeed = 2500.f;
+	/** Seconds after a thrust press before the next one works. */
+	float ThrustCooldownSec = 1.2f;
 	/** Barrel roll: sideways slide (cm), spin time (s), pause after it ends (s), and the hitbox scale while it spins. */
 	float BarrelRollDistance = 3000.f;
-	float BarrelRollSec = 0.5f;
+	float BarrelRollSec = 0.6f;
 	float BarrelRollCooldownSec = 1.f;
 	float BarrelRollHitboxScale = 0.7f;
 	/** The press reads the stick as left or right past this fraction (and larger than the vertical push). */
@@ -121,14 +120,17 @@ struct TEST_API FShipFlightModel
 	int32 GetLastBarrelRollDirection() const { return RollDirection; }
 	int32 GetBarrelRollCount() const { return RollCount; }
 	float GetHitboxScale() const { return bRolling ? BarrelRollHitboxScale : 1.f; }
-	/** 0..1, how far thrust up has ramped in (for the visual). */
+	/** 0..1, the burst's current speed as a fraction of the peak (for the visual). */
 	float GetThrustLevel() const { return ThrustLevel; }
+	/** True from an accepted thrust press until a new press would work. */
+	bool IsThrustOnCooldown() const { return ThrustCooldownLeft > 0.f; }
 
 	/** CameraFOVCruise at CruiseSpeed rising linearly to CameraFOVBoost at BoostSpeed, clamped. */
 	float GetCameraFOV() const;
 
 private:
-	void ClampPitch();
+	/** The horizontal right for the current heading (Cross(Up, Forward)); falls back to the ship right flattened onto the horizon when the nose is vertical. */
+	FVector HorizontalRight() const;
 	void AutoLevel(float Dt);
 	void LevelOut(float Dt, bool bLevelRoll);
 	void StepRollToLevel(float MaxDeg);
@@ -148,8 +150,9 @@ private:
 
 	// Thruster state.
 	bool bPrevThruster = false;
-	/** This hold is a thrust up hold (decided at the press). */
-	bool bThrustHold = false;
+	bool bThrusting = false;
+	float ThrustTime = 0.f;
+	float ThrustCooldownLeft = 0.f;
 	float ThrustLevel = 0.f;
 	bool bRolling = false;
 	int32 RollDirection = 0;

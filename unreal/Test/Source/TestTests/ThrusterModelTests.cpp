@@ -1,4 +1,9 @@
 // T-035 (code task T-036): thruster maneuvers at model level. Written before the code exists.
+// T-038 (code task T-039) CHANGES, per Design Doc T-037 (all TUNE): thrust up is a BURST, not a hold; barrel roll takes 0.6 s and spins with an ease-out.
+//   FShipFlightModel::ThrustBurstSec = 0.35, ThrustBurstPeakSpeed = 2500 (cm/s, peak at the start, easing out to 0), ThrustCooldownSec = 1.2,
+//   bool IsThrustOnCooldown() const (true from the accepted press until a new press would work again).
+//   BarrelRollSec = 0.6; the spin angle follows ease-out cubic: 360 * (1 - (1 - s)^3), s = elapsed / BarrelRollSec. Slide distance (3000 cm) unchanged.
+//   Thrust cooldown: tests accept it measured from the press or from the end of the burst (they press at about 1 s = must be rejected, and at 1.77 s = must work).
 // Spec: Design Doc "Controls" (binding decisions) and "Thruster maneuvers" (T-034), work/T-034/controls.md.
 //
 // One thruster button plus a direction read from the steer stick at the moment of the press:
@@ -86,9 +91,9 @@ namespace ThrusterModel
 		float MinUpZ = 1.f;
 		float MaxUpZ = -1.f;
 		bool bRollingAt40 = false;    // IsBarrelRolling() at ~0.40 s
-		bool bRollingAt60 = true;     // IsBarrelRolling() at ~0.60 s
+		bool bRollingAt60 = true;     // IsBarrelRolling() at ~0.70 s (the roll is 0.6 s)
 		float ScaleMid = 0.f;         // hitbox scale at ~0.25 s
-		float ScaleAfter = 0.f;       // hitbox scale at ~0.60 s
+		float ScaleAfter = 0.f;       // hitbox scale at ~0.70 s
 		FVector Right0 = FVector::RightVector;
 	};
 
@@ -114,7 +119,7 @@ namespace ThrusterModel
 			T.MaxUpZ = FMath::Max(T.MaxUpZ, UpZ);
 			if (i == 14) { T.ScaleMid = M.GetHitboxScale(); }
 			if (i == 23) { T.bRollingAt40 = M.IsBarrelRolling(); }
-			if (i == 35) { T.bRollingAt60 = M.IsBarrelRolling(); T.ScaleAfter = M.GetHitboxScale(); }
+			if (i == 41) { T.bRollingAt60 = M.IsBarrelRolling(); T.ScaleAfter = M.GetHitboxScale(); }
 		}
 		return T;
 	}
@@ -125,93 +130,188 @@ using namespace ThrusterModel;
 
 // ---------------------------------------------------------------- thrust up
 
-THR_TEST(FThrustUpSpeed, "Test.Thruster.Model.ThrustUpHeldSlidesAlongShipUpAt1800")
-bool FThrustUpSpeed::RunTest(const FString&)
+namespace ThrusterModel
+{
+	struct FBurstTrace
+	{
+		TArray<float> Up;               // velocity along the ship's own up axis, one entry per frame (after the step)
+		FVector Disp = FVector::ZeroVector;
+		float PeakUp = 0.f;
+		int32 PeakFrame = -1;
+		float LastMovingSec = 0.f;      // end of the last frame with a maneuver velocity above 0.5 cm/s
+		float OffAxis = 0.f;            // largest component of the velocity off the up axis
+		bool bNegative = false;
+		int32 Bursts = 0;               // rises from rest to above 1000 cm/s
+	};
+
+	/** Presses on frame 0 and holds the button for the whole trace (bHold) or lets go after that one frame. */
+	inline FBurstTrace TraceBurst(FShipFlightModel& M, float Seconds, bool bHold)
+	{
+		FBurstTrace Tr;
+		const int32 Frames = FMath::RoundToInt(Seconds / Dt);
+		float Prev = 0.f;
+		for (int32 i = 0; i < Frames; ++i)
+		{
+			M.Step(Dt, Thr(bHold || i == 0));
+			const FVector V = M.GetManeuverVelocity();
+			const FVector UpAxis = M.GetOrientation().GetUpVector();
+			const float Along = static_cast<float>(FVector::DotProduct(V, UpAxis));
+			Tr.Up.Add(Along);
+			Tr.Disp += V * Dt;
+			if (Along > Tr.PeakUp) { Tr.PeakUp = Along; Tr.PeakFrame = i; }
+			if (Along < -0.01f) { Tr.bNegative = true; }
+			if (V.Size() > 0.5) { Tr.LastMovingSec = (i + 1) * Dt; }
+			Tr.OffAxis = FMath::Max(Tr.OffAxis, static_cast<float>((V - UpAxis * static_cast<double>(Along)).Size()));
+			if (Prev < 1.f && Along > 1000.f) { ++Tr.Bursts; }
+			Prev = Along;
+		}
+		return Tr;
+	}
+}
+
+THR_TEST(FThrustBurstPeak, "Test.Thruster.Model.ThrustUpBurstPeaksAt2500AlongShipUp")
+bool FThrustBurstPeak::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	HoldFromPress(M, 0.5f);
-	const FVector V = M.GetManeuverVelocity();
-	const FVector Up = M.GetOrientation().GetUpVector();
-	TestTrue(FString::Printf(TEXT("Velocity along ship up is 1800 cm/s (got %f)"), UpVel(M)), Near(UpVel(M), 1800.f, 2.f));
-	TestTrue(FString::Printf(TEXT("Nothing off the up axis (%f)"), (V - Up * FVector::DotProduct(V, Up)).Size()), (V - Up * FVector::DotProduct(V, Up)).Size() < 1.0);
+	const FBurstTrace Tr = TraceBurst(M, 1.f, true);
+	TestTrue(FString::Printf(TEXT("Peak speed along ship up is 2500 cm/s (got %f)"), Tr.PeakUp), Near(Tr.PeakUp, 2500.f, 10.f) && Tr.PeakUp <= 2500.5f);
+	TestTrue(FString::Printf(TEXT("The peak is at the start of the burst (frame %d)"), Tr.PeakFrame), Tr.PeakFrame >= 0 && Tr.PeakFrame <= 2);
+	TestTrue(FString::Printf(TEXT("Nothing off the up axis (%f)"), Tr.OffAxis), Tr.OffAxis < 1.f);
+	TestFalse(TEXT("Never thrusts down"), Tr.bNegative);
 	TestEqual(TEXT("Thrust up is not a barrel roll"), M.GetBarrelRollCount(), 0);
 	TestFalse(TEXT("Not rolling"), M.IsBarrelRolling());
 	return true;
 }
 
-THR_TEST(FThrustUpAlongTiltedUp, "Test.Thruster.Model.ThrustUpFollowsTheShipsOwnUpAxisWhenPitched")
-bool FThrustUpAlongTiltedUp::RunTest(const FString&)
+THR_TEST(FThrustBurstTilted, "Test.Thruster.Model.ThrustUpBurstFollowsTheShipsOwnUpAxisWhenPitched")
+bool FThrustBurstTilted::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
 	Run(M, 0.5f, MakeInput(false, false, FVector2D(0, 1)));   // nose up ~45 deg; pitch holds when the stick is let go
 	const float Pitch = M.GetPitchDeg();
 	if (!TestTrue(FString::Printf(TEXT("Set up: pitched up (%f)"), Pitch), Pitch > 30.f)) { return false; }
 	const FVector Fwd0 = M.GetForward();
-	for (int32 i = 0; i < 30; ++i) { M.Step(Dt, Thr(true)); }
-	const FVector V = M.GetManeuverVelocity();
-	const FVector Up = M.GetOrientation().GetUpVector();
-	TestTrue(FString::Printf(TEXT("Thrust is along the ship's up axis (cos %f)"), FVector::DotProduct(V.GetSafeNormal(), Up)), FVector::DotProduct(V.GetSafeNormal(), Up) > 0.999);
-	TestTrue(FString::Printf(TEXT("Thrust speed 1800 (got %f)"), V.Size()), Near(static_cast<float>(V.Size()), 1800.f, 2.f));
+	const FBurstTrace Tr = TraceBurst(M, 0.6f, false);
+	TestTrue(FString::Printf(TEXT("Burst speed 2500 (got %f)"), Tr.PeakUp), Near(Tr.PeakUp, 2500.f, 10.f));
+	TestTrue(FString::Printf(TEXT("Thrust stays on the ship's up axis (off axis %f cm/s)"), Tr.OffAxis), Tr.OffAxis < 1.f);
 	TestTrue(FString::Printf(TEXT("Pitch and heading kept (%f deg)"), AngleDeg(Fwd0, M.GetForward())), AngleDeg(Fwd0, M.GetForward()) < 0.01f);
 	return true;
 }
 
-THR_TEST(FThrustUpRampIn, "Test.Thruster.Model.ThrustUpRampsInOverAboutPointOneFiveSeconds")
-bool FThrustUpRampIn::RunTest(const FString&)
+THR_TEST(FThrustBurstEasesOut, "Test.Thruster.Model.ThrustUpBurstStartsAtThePeakEasesOutAndEndsAtZeroAfterAbout035Seconds")
+bool FThrustBurstEasesOut::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	M.Step(Dt, Thr(true));
-	TestTrue(FString::Printf(TEXT("First frame is not instant full thrust (%f)"), UpVel(M)), UpVel(M) < 900.f);
-	float Prev = UpVel(M);
-	float AtFiftyMs = 0.f;
-	for (int32 i = 1; i < 30; ++i)
+	const FBurstTrace Tr = TraceBurst(M, 1.f, false);
+	TestTrue(FString::Printf(TEXT("Moving from the first frame, already near the peak (%f)"), Tr.Up[0]), Tr.Up[0] > 1800.f);
+	// Never speeds up again after the peak, never negative: an ease-out.
+	bool bRose = false;
+	for (int32 i = Tr.PeakFrame + 1; i < Tr.Up.Num(); ++i)
 	{
-		M.Step(Dt, Thr(true));
-		const float Cur = UpVel(M);
-		if (Cur < Prev - 0.01f) { AddError(FString::Printf(TEXT("Ramp-in went backwards at frame %d (%f -> %f)"), i, Prev, Cur)); break; }
-		if (Cur > 1800.f + 0.5f) { AddError(FString::Printf(TEXT("Overshoot at frame %d (%f)"), i, Cur)); break; }
-		Prev = Cur;
-		if (i == 2) { AtFiftyMs = Cur; }
+		if (Tr.Up[i] > Tr.Up[i - 1] + 0.01f) { bRose = true; AddError(FString::Printf(TEXT("Speed rose at frame %d (%f -> %f)"), i, Tr.Up[i - 1], Tr.Up[i])); break; }
 	}
-	TestTrue(FString::Printf(TEXT("About 0.05 s in the thrust is still ramping (%f)"), AtFiftyMs), AtFiftyMs < 1500.f && AtFiftyMs > 0.f);
-	TestTrue(FString::Printf(TEXT("By 0.5 s it is at full 1800 (%f)"), Prev), Near(Prev, 1800.f, 1.f));
-	// Full thrust must be reached by about 0.15 s plus a couple of frames.
-	FShipFlightModel M2 = Fresh();
-	for (int32 i = 0; i < 12; ++i) { M2.Step(Dt, Thr(true)); }   // 0.2 s
-	TestTrue(FString::Printf(TEXT("Full thrust by 0.2 s (%f)"), UpVel(M2)), UpVel(M2) > 1799.f);
+	TestFalse(TEXT("Speed only falls after the peak"), bRose);
+	const float At10 = Tr.Up[5], At20 = Tr.Up[11], At30 = Tr.Up[17];   // about 0.1, 0.2, 0.3 s
+	TestTrue(FString::Printf(TEXT("Falls through the burst (%f > %f > %f > 0)"), At10, At20, At30), At10 > At20 && At20 > At30 && At30 > 0.f);
+	TestTrue(FString::Printf(TEXT("Well below the peak by 0.1 s (%f)"), At10), At10 < 2450.f);
+	TestTrue(FString::Printf(TEXT("Burst is over by about 0.35 s: last motion at %f s"), Tr.LastMovingSec), Tr.LastMovingSec >= 0.30f && Tr.LastMovingSec <= 0.42f);
+	TestTrue(TEXT("Exactly zero afterwards"), M.GetManeuverVelocity().Size() == 0.0);
+	TestFalse(TEXT("Never thrusts down"), Tr.bNegative);
 	return true;
 }
 
-THR_TEST(FThrustUpRampOut, "Test.Thruster.Model.ThrustUpRampsOutOverAboutPointOneFiveSecondsAfterRelease")
-bool FThrustUpRampOut::RunTest(const FString&)
+THR_TEST(FThrustBurstDistance, "Test.Thruster.Model.ThrustUpBurstClimbsAFewHundredCmAlongUpWithNoDrift")
+bool FThrustBurstDistance::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	HoldFromPress(M, 1.f);
-	float Prev = UpVel(M);
-	float AtFiftyMs = 0.f;
+	const FBurstTrace Tr = TraceBurst(M, 1.f, false);
+	// 2500 cm/s easing out to 0 over 0.35 s climbs between a quarter and a half of 2500 * 0.35 = 875 cm, depending on the curve.
+	TestTrue(FString::Printf(TEXT("Climb of a few hundred cm (got %f)"), Tr.Disp.Z), Tr.Disp.Z > 150.0 && Tr.Disp.Z < 700.0);
+	TestTrue(FString::Printf(TEXT("No sideways or forward drift (%f, %f)"), Tr.Disp.X, Tr.Disp.Y), FMath::Abs(Tr.Disp.X) < 1.0 && FMath::Abs(Tr.Disp.Y) < 1.0);
+	return true;
+}
+
+THR_TEST(FThrustBurstHoldDoesNothingMore, "Test.Thruster.Model.HoldingTheThrusterButtonGivesNoFurtherThrustAfterTheBurst")
+bool FThrustBurstHoldDoesNothingMore::RunTest(const FString&)
+{
+	FShipFlightModel Tapped = Fresh();
+	FShipFlightModel Held = Fresh();
+	const FBurstTrace A = TraceBurst(Tapped, 5.f, false);
+	const FBurstTrace B = TraceBurst(Held, 5.f, true);   // 5 s held: well past the 1.2 s cooldown
+	TestEqual(TEXT("One burst in 5 s of holding"), B.Bursts, 1);
+	TestTrue(FString::Printf(TEXT("Holding stops moving by about 0.4 s (last motion %f s)"), B.LastMovingSec), B.LastMovingSec <= 0.42f);
+	TestTrue(FString::Printf(TEXT("Same climb held or tapped (%f vs %f)"), B.Disp.Z, A.Disp.Z), Near(static_cast<float>(B.Disp.Z), static_cast<float>(A.Disp.Z), 5.f));
+	TestTrue(TEXT("No velocity left after 5 s of holding"), Held.GetManeuverVelocity().Size() == 0.0);
+	return true;
+}
+
+THR_TEST(FThrustCooldown, "Test.Thruster.Model.SecondThrustPressWithinTheCooldownDoesNothingAndAfterItWorks")
+bool FThrustCooldown::RunTest(const FString&)
+{
+	FShipFlightModel M = Fresh();
+	TestFalse(TEXT("Not on cooldown before the first press"), M.IsThrustOnCooldown());
+	M.Step(Dt, Thr(true));
+	M.Step(Dt, Thr(false));
+	TestTrue(TEXT("On cooldown right after the press"), M.IsThrustOnCooldown());
+	Idle(M, 0.93f);   // t = about 0.97 s
+	TestTrue(TEXT("Still on cooldown at about 1 s"), M.IsThrustOnCooldown());
+	float EarlyMax = 0.f;
+	for (int32 i = 0; i < 18; ++i)   // an early press and a short hold, to about 1.27 s
+	{
+		M.Step(Dt, Thr(i < 6));
+		EarlyMax = FMath::Max(EarlyMax, static_cast<float>(M.GetManeuverVelocity().Size()));
+	}
+	TestTrue(FString::Printf(TEXT("A press inside the cooldown does nothing (max velocity %f)"), EarlyMax), EarlyMax < 0.01f);
+	Idle(M, 0.5f);   // t = about 1.77 s: past 0.35 + 1.2 = 1.55 s
+	TestFalse(TEXT("Cooldown is over by about 1.8 s"), M.IsThrustOnCooldown());
+	float LateMax = 0.f;
 	for (int32 i = 0; i < 30; ++i)
 	{
-		M.Step(Dt, Thr(false));
-		const float Cur = UpVel(M);
-		if (Cur > Prev + 0.01f) { AddError(FString::Printf(TEXT("Ramp-out rose at frame %d (%f -> %f)"), i, Prev, Cur)); break; }
-		if (Cur < -0.01f) { AddError(FString::Printf(TEXT("Ramp-out went negative at frame %d (%f)"), i, Cur)); break; }
-		Prev = Cur;
-		if (i == 2) { AtFiftyMs = Cur; }
+		M.Step(Dt, Thr(true));
+		LateMax = FMath::Max(LateMax, static_cast<float>(M.GetManeuverVelocity().Size()));
 	}
-	TestTrue(FString::Printf(TEXT("0.05 s after release it has not dropped to zero (%f)"), AtFiftyMs), AtFiftyMs > 300.f);
-	TestTrue(FString::Printf(TEXT("0.5 s after release it is zero (%f)"), Prev), FMath::Abs(Prev) < 0.5f);
-	TestTrue(TEXT("No leftover maneuver velocity"), M.GetManeuverVelocity().Size() < 0.5);
+	TestTrue(FString::Printf(TEXT("A press after the cooldown bursts again (peak %f)"), LateMax), Near(LateMax, 2500.f, 10.f));
+	TestTrue(TEXT("And is on cooldown again"), M.IsThrustOnCooldown());
 	return true;
 }
 
-THR_TEST(FThrustUpDistance, "Test.Thruster.Model.ThrustUpOneSecondHoldClimbsAbout1800Cm")
-bool FThrustUpDistance::RunTest(const FString&)
+THR_TEST(FThrustNoAutoRepeat, "Test.Thruster.Model.HoldingTheButtonThroughTheCooldownDoesNotFireAgain")
+bool FThrustNoAutoRepeat::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	FVector D = HoldFromPress(M, 1.f);
-	D += Idle(M, 0.5f);
-	TestTrue(FString::Printf(TEXT("Climb about 1800 cm (got %f)"), D.Z), Near(static_cast<float>(D.Z), 1800.f, 90.f));
-	TestTrue(FString::Printf(TEXT("No sideways or forward drift (%f, %f)"), D.X, D.Y), FMath::Abs(D.X) < 1.0 && FMath::Abs(D.Y) < 1.0);
+	const FBurstTrace Tr = TraceBurst(M, 4.f, true);   // button held for 4 s, the 1.2 s cooldown is long over
+	TestEqual(TEXT("Exactly one burst"), Tr.Bursts, 1);
+	// Release and press again: that works.
+	M.Step(Dt, Thr(false));
+	float Peak = 0.f;
+	for (int32 i = 0; i < 20; ++i)
+	{
+		M.Step(Dt, Thr(true));
+		Peak = FMath::Max(Peak, static_cast<float>(M.GetManeuverVelocity().Size()));
+	}
+	TestTrue(FString::Printf(TEXT("A fresh press bursts (peak %f)"), Peak), Near(Peak, 2500.f, 10.f));
+	return true;
+}
+
+THR_TEST(FThrustBurstWhileBoosting, "Test.Thruster.Model.ThrustUpBurstWorksNormallyDuringBoost")
+bool FThrustBurstWhileBoosting::RunTest(const FString&)
+{
+	FShipFlightModel M = Fresh();
+	FShipFlightModel C = Fresh();
+	float Peak = 0.f;
+	for (int32 i = 0; i < 24; ++i)   // 0.4 s: boosting, below Extra Crispy
+	{
+		FShipInput In = Thr(i == 0);
+		In.bBoost = true;
+		FShipInput InC = Thr(false);
+		InC.bBoost = true;
+		M.Step(Dt, In);
+		C.Step(Dt, InC);
+		Peak = FMath::Max(Peak, UpVel(M));
+	}
+	TestTrue(FString::Printf(TEXT("Burst peaks at 2500 while boosting (%f)"), Peak), Near(Peak, 2500.f, 10.f));
+	TestTrue(FString::Printf(TEXT("Boost unaffected: speed %f vs %f"), M.GetSpeed(), C.GetSpeed()), Near(M.GetSpeed(), C.GetSpeed(), 0.01f));
+	TestTrue(FString::Printf(TEXT("Boost unaffected: meter %f vs %f"), M.GetBoostMeter(), C.GetBoostMeter()), Near(M.GetBoostMeter(), C.GetBoostMeter(), 1.0e-4f));
 	return true;
 }
 
@@ -289,26 +389,6 @@ bool FThrustUpExtraCrispyUntouched::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("Hold time identical (max diff %f)"), MaxHold), MaxHold < 1.0e-3f);
 		TestTrue(FString::Printf(TEXT("Speed identical (max diff %f)"), MaxSpeed), MaxSpeed < 0.01f);
 	}
-	return true;
-}
-
-THR_TEST(FThrustUpWhileBoosting, "Test.Thruster.Model.ThrustUpWorksNormallyDuringBoost")
-bool FThrustUpWhileBoosting::RunTest(const FString&)
-{
-	FShipFlightModel M = Fresh();
-	FShipFlightModel C = Fresh();
-	for (int32 i = 0; i < 24; ++i)   // 0.4 s: boosting, below Extra Crispy
-	{
-		FShipInput In = Thr(true);
-		In.bBoost = true;
-		FShipInput InC = Thr(false);
-		InC.bBoost = true;
-		M.Step(Dt, In);
-		C.Step(Dt, InC);
-	}
-	TestTrue(FString::Printf(TEXT("Thrust is 1800 while boosting (%f)"), UpVel(M)), Near(UpVel(M), 1800.f, 2.f));
-	TestTrue(FString::Printf(TEXT("Boost unaffected: speed %f vs %f"), M.GetSpeed(), C.GetSpeed()), Near(M.GetSpeed(), C.GetSpeed(), 0.01f));
-	TestTrue(FString::Printf(TEXT("Boost unaffected: meter %f vs %f"), M.GetBoostMeter(), C.GetBoostMeter()), Near(M.GetBoostMeter(), C.GetBoostMeter(), 1.0e-4f));
 	return true;
 }
 
@@ -424,7 +504,7 @@ bool FDirectionReadAtPress::RunTest(const FString&)
 		FShipFlightModel M = Fresh();
 		for (int32 i = 0; i < 90; ++i) { M.Step(Dt, Thr(true, i < 10 ? FVector2D::ZeroVector : FVector2D(-1.f, 0.f))); }
 		TestEqual(TEXT("Stick pushed left after the press: no roll"), M.GetBarrelRollCount(), 0);
-		TestTrue(FString::Printf(TEXT("Still thrusting up (%f)"), UpVel(M)), Near(UpVel(M), 1800.f, 2.f));
+		TestTrue(FString::Printf(TEXT("The burst is over by now and nothing else started (%f)"), UpVel(M)), FMath::Abs(UpVel(M)) < 0.5f);
 	}
 	// Pressed with the stick left: roll. Releasing the stick while the button is held does not cancel or repeat it.
 	{
@@ -469,17 +549,53 @@ bool FRollSpin::RunTest(const FString&)
 	return true;
 }
 
-THR_TEST(FRollDuration, "Test.Thruster.Model.BarrelRollTakesHalfASecond")
+THR_TEST(FRollDuration, "Test.Thruster.Model.BarrelRollTakesSixTenthsOfASecond")
 bool FRollDuration::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	const FRollTrace T = TraceRoll(M, 1, 40);
+	const FRollTrace T = TraceRoll(M, 1, 48);
 	TestTrue(TEXT("Still rolling at about 0.40 s"), T.bRollingAt40);
-	TestFalse(TEXT("Not rolling at about 0.60 s"), T.bRollingAt60);
-	// Halfway through (0.25 s) the ship is upside down: the spin is 180 degrees at half the time.
+	TestFalse(TEXT("Not rolling at about 0.70 s"), T.bRollingAt60);
 	FShipFlightModel M2 = Fresh();
-	for (int32 i = 0; i < 15; ++i) { M2.Step(Dt, Thr(i == 0, i == 0 ? FVector2D(1.f, 0.f) : FVector2D::ZeroVector)); }
-	TestTrue(FString::Printf(TEXT("Upside down at 0.25 s (up.Z %f)"), M2.GetOrientation().GetUpVector().Z), M2.GetOrientation().GetUpVector().Z < -0.9);
+	for (int32 i = 0; i < 32; ++i) { M2.Step(Dt, Thr(i == 0, i == 0 ? FVector2D(1.f, 0.f) : FVector2D::ZeroVector)); }   // 0.53 s
+	TestTrue(TEXT("Still rolling at about 0.53 s"), M2.IsBarrelRolling());
+	return true;
+}
+
+THR_TEST(FRollEaseOut, "Test.Thruster.Model.BarrelRollSpinSlowsDownThroughTheRollAndEndsLevelWithNoSnap")
+bool FRollEaseOut::RunTest(const FString&)
+{
+	for (const int32 Dir : { -1, 1 })
+	{
+		FShipFlightModel M = Fresh();
+		TArray<float> Rate;   // degrees turned per frame in the roll direction, frames 1 to 35 (frame 0 also carries the stick's one frame of yaw)
+		float Prev = M.GetRollDeg();
+		float Total = 0.f;
+		float AtHalf = 0.f;
+		for (int32 i = 0; i < 40; ++i)
+		{
+			M.Step(Dt, Thr(i == 0, i == 0 ? FVector2D(Dir, 0.f) : FVector2D::ZeroVector));
+			const float Now = M.GetRollDeg();
+			const float Delta = -Dir * FMath::UnwindDegrees(Now - Prev);   // positive in the roll direction
+			Prev = Now;
+			Total += Delta;
+			if (i >= 1 && i < 36) { Rate.Add(Delta); }
+			if (i == 17) { AtHalf = Total; }   // 0.3 s: half the time
+		}
+		bool bDecreasing = true;
+		for (int32 i = 1; i < Rate.Num(); ++i)
+		{
+			if (Rate[i] > Rate[i - 1] + 0.05f) { bDecreasing = false; AddError(FString::Printf(TEXT("Dir %d: spin sped up at frame %d (%f -> %f deg per frame)"), Dir, i + 1, Rate[i - 1], Rate[i])); break; }
+		}
+		TestTrue(FString::Printf(TEXT("Dir %d: spin rate decreases over the roll"), Dir), bDecreasing);
+		TestTrue(FString::Printf(TEXT("Dir %d: fast start (%f deg per frame, a linear spin would be 10)"), Dir, Rate[0]), Rate[0] > 20.f);
+		TestTrue(FString::Printf(TEXT("Dir %d: slow finish, no snap (last frames %f %f deg per frame)"), Dir, Rate[Rate.Num() - 2], Rate.Last()), Rate.Last() < 2.f && Rate[Rate.Num() - 2] < 4.f);
+		TestTrue(FString::Printf(TEXT("Dir %d: more than half the spin is done at half the time (%f deg at 0.3 s)"), Dir, AtHalf), AtHalf > 270.f && AtHalf < 350.f);
+		TestTrue(FString::Printf(TEXT("Dir %d: a full 360 in total (%f)"), Dir, Total), Near(Total, 360.f, 5.f));
+		Idle(M, 0.2f);
+		TestTrue(FString::Printf(TEXT("Dir %d: ends level (roll %f)"), Dir, M.GetRollDeg()), FMath::Abs(M.GetRollDeg()) < 0.1f);
+		TestTrue(FString::Printf(TEXT("Dir %d: ship up is world up (%f)"), Dir, M.GetOrientation().GetUpVector().Z), M.GetOrientation().GetUpVector().Z > 0.99999);
+	}
 	return true;
 }
 
@@ -559,7 +675,7 @@ bool FRollHitbox::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
 	TestTrue(FString::Printf(TEXT("Normal hitbox before (%f)"), M.GetHitboxScale()), Near(M.GetHitboxScale(), 1.f, 0.001f));
-	const FRollTrace T = TraceRoll(M, -1, 36);
+	const FRollTrace T = TraceRoll(M, -1, 48);
 	TestTrue(FString::Printf(TEXT("Hitbox scale 0.7 mid-roll (%f)"), T.ScaleMid), Near(T.ScaleMid, 0.7f, 0.01f));
 	TestTrue(FString::Printf(TEXT("Hitbox back to 1.0 once the roll ends, during the cooldown (%f)"), T.ScaleAfter), Near(T.ScaleAfter, 1.f, 0.001f));
 	Idle(M, 2.f);
@@ -624,7 +740,7 @@ bool FRollIgnoredDuringRoll::RunTest(const FString&)
 THR_TEST(FRollCooldown, "Test.Thruster.Model.BarrelRollCooldownIsOneSecondAfterTheRollEnds")
 bool FRollCooldown::RunTest(const FString&)
 {
-	// First roll starts at t = 0 and ends at 0.5 s, so the next one may start at 1.5 s. Second press at 1.3 s (0.8 s into the cooldown) and 1.7 s.
+	// First roll starts at t = 0 and ends at 0.6 s, so the next one may start at 1.6 s. Second press at 1.3 s (0.7 s into the cooldown) and 1.8 s.
 	for (const int32 SecondDir : { -1, 1 })
 	{
 		FShipFlightModel M = Fresh();
@@ -636,12 +752,12 @@ bool FRollCooldown::RunTest(const FString&)
 			M.Step(Dt, Thr(i < 4, i == 0 ? FVector2D(SecondDir, 0.f) : FVector2D::ZeroVector));
 			MaxVel = FMath::Max(MaxVel, static_cast<float>(M.GetManeuverVelocity().Size()));
 		}
-		TestEqual(FString::Printf(TEXT("Second dir %d: press 0.8 s into the cooldown does nothing"), SecondDir), M.GetBarrelRollCount(), 1);
+		TestEqual(FString::Printf(TEXT("Second dir %d: press 0.7 s into the cooldown does nothing"), SecondDir), M.GetBarrelRollCount(), 1);
 		TestTrue(FString::Printf(TEXT("No slide and no thrust up from the early press (max velocity %f)"), MaxVel), MaxVel < 0.01f);
 		// Late press: the cooldown is over.
-		Idle(M, 1.7f - 1.3f - 10 * Dt);
+		Idle(M, 1.8f - 1.3f - 10 * Dt);
 		M.Step(Dt, Thr(true, FVector2D(SecondDir, 0.f)));
-		TestEqual(FString::Printf(TEXT("Second dir %d: press 1.2 s after the roll ended rolls again"), SecondDir), M.GetBarrelRollCount(), 2);
+		TestEqual(FString::Printf(TEXT("Second dir %d: press 1.2 s after the roll ended (1.8 s) rolls again"), SecondDir), M.GetBarrelRollCount(), 2);
 	}
 	return true;
 }
@@ -651,7 +767,7 @@ bool FRollCooldownNoThrustUp::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
 	Tap(M, FVector2D(1.f, 0.f));
-	Idle(M, 0.7f);   // 0.2 s into the cooldown
+	Idle(M, 0.7f);   // 0.1 s into the cooldown (the roll lasts 0.6 s)
 	float MaxVel = 0.f;
 	for (int32 i = 0; i < 30; ++i)
 	{
@@ -662,8 +778,9 @@ bool FRollCooldownNoThrustUp::RunTest(const FString&)
 	TestEqual(TEXT("No second roll"), M.GetBarrelRollCount(), 1);
 	M.Step(Dt, Thr(false));
 	// A plain press (no direction) is thrust up and is not blocked by the roll cooldown.
-	for (int32 i = 0; i < 30; ++i) { M.Step(Dt, Thr(true)); }
-	TestTrue(FString::Printf(TEXT("A plain press during the cooldown still thrusts up (%f)"), UpVel(M)), Near(UpVel(M), 1800.f, 2.f));
+	float Peak = 0.f;
+	for (int32 i = 0; i < 30; ++i) { M.Step(Dt, Thr(true)); Peak = FMath::Max(Peak, UpVel(M)); }
+	TestTrue(FString::Printf(TEXT("A plain press during the cooldown still bursts up (peak %f)"), Peak), Near(Peak, 2500.f, 10.f));
 	TestEqual(TEXT("Still one roll"), M.GetBarrelRollCount(), 1);
 	return true;
 }
@@ -675,7 +792,7 @@ bool FRollCountsEachRoll::RunTest(const FString&)
 	for (int32 n = 1; n <= 4; ++n)
 	{
 		Tap(M, FVector2D((n % 2) ? 1.f : -1.f, 0.f));
-		Idle(M, 1.6f);   // roll 0.5 + cooldown 1.0 + margin
+		Idle(M, 1.8f);   // roll 0.6 + cooldown 1.0 + margin
 		TestEqual(FString::Printf(TEXT("%d rolls counted"), n), M.GetBarrelRollCount(), n);
 	}
 	return true;

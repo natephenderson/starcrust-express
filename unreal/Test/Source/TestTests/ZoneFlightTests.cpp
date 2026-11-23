@@ -1,4 +1,6 @@
 // T-012 / T-013: pitch clamp and auto-level on FShipFlightModel. Written before the implementation exists.
+// T-038 (code task T-039, Design Doc T-037): the 70 degree pitch limit is REMOVED (holding up or down flies a full loop). The four clamp tests below were
+// rewritten to assert the opposite (pitch passes vertical, the model stays finite), the MaxPitchDeg default assert was dropped. Full loop tests are in LoopTests.cpp.
 // T-024 (M2 playtest): pitch NO LONGER auto-levels (it holds); only roll auto-levels, at 32.5 deg/s (T-032: now 65 deg/s; tests here read AutoLevelRate or only need leveling to happen). Tests below were updated accordingly.
 // New API the Programmer must add to FShipFlightModel (see work/T-012/handoff.md):
 //   float MaxPitchDeg = 70.f;        // forward never points more than this many degrees above/below the horizon
@@ -33,11 +35,10 @@ using namespace ZoneFlight;
 
 // ---------------------------------------------------------------- defaults
 
-ZONE_FLIGHT_TEST(FZonePitchDefaults, "Test.Zone.Pitch.DefaultsAreSeventyAndGentleAutoLevel")
+ZONE_FLIGHT_TEST(FZonePitchDefaults, "Test.Zone.Pitch.DefaultsHaveAGentleAutoLevel")
 bool FZonePitchDefaults::RunTest(const FString&)
 {
 	const FShipFlightModel M;
-	TestEqual(TEXT("MaxPitchDeg"), M.MaxPitchDeg, 70.f);
 	TestTrue(TEXT("AutoLevelRate > 0"), M.AutoLevelRate > 0.f);
 	TestTrue(TEXT("AutoLevelRate is gentler than the turn rate"), M.AutoLevelRate < M.TurnRate);
 	TestTrue(TEXT("Starts level: pitch 0"), FMath::Abs(M.GetPitchDeg()) < 0.01f);
@@ -62,25 +63,26 @@ bool FZonePitchReadout::RunTest(const FString&)
 
 // ---------------------------------------------------------------- pitch clamp
 
-ZONE_FLIGHT_TEST(FZonePitchClampUp, "Test.Zone.Pitch.ClampsAtPlusSeventyHoldingUp")
+ZONE_FLIGHT_TEST(FZonePitchClampUp, "Test.Zone.Pitch.NoLimitHoldingUpPassesVertical")
 bool FZonePitchClampUp::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
 	const FShipInput In = MakeInput(false, false, FVector2D(0, 1));
 	float Max = -1000.f;
-	for (int32 i = 0; i < 60 * 10; ++i)   // 10 s of holding up: unclamped this would loop 900 deg
+	for (int32 i = 0; i < 60 * 10; ++i)   // 10 s of holding up: 900 deg, two and a half loops
 	{
 		M.Step(Dt, In);
 		Max = FMath::Max(Max, M.GetPitchDeg());
+		if (!IsFiniteVec(M.GetForward())) { AddError(FString::Printf(TEXT("Forward not finite at frame %d"), i)); return false; }
 	}
-	TestTrue(FString::Printf(TEXT("Never above 70 deg (max %f)"), Max), Max <= 70.01f);
-	TestTrue(FString::Printf(TEXT("Reaches the clamp (final %f)"), M.GetPitchDeg()), M.GetPitchDeg() >= 69.f);
-	TestTrue(TEXT("Forward finite and unit length"), IsFiniteVec(M.GetForward()) && FMath::IsNearlyEqual(static_cast<float>(M.GetForward().Size()), 1.f, 0.001f));
+	TestTrue(FString::Printf(TEXT("Pitch passes 70 deg and reaches vertical (max %f)"), Max), Max > 89.f);
+	TestTrue(TEXT("Forward finite and unit length"), FMath::IsNearlyEqual(static_cast<float>(M.GetForward().Size()), 1.f, 0.001f));
+	TestTrue(TEXT("Orientation stays unit length"), FMath::IsNearlyEqual(static_cast<float>(M.GetOrientation().Size()), 1.f, 0.001f));
 	return true;
 }
 
-ZONE_FLIGHT_TEST(FZonePitchClampDown, "Test.Zone.Pitch.ClampsAtMinusSeventyHoldingDown")
+ZONE_FLIGHT_TEST(FZonePitchClampDown, "Test.Zone.Pitch.NoLimitHoldingDownPassesVertical")
 bool FZonePitchClampDown::RunTest(const FString&)
 {
 	FShipFlightModel M;
@@ -92,12 +94,12 @@ bool FZonePitchClampDown::RunTest(const FString&)
 		M.Step(Dt, In);
 		Min = FMath::Min(Min, M.GetPitchDeg());
 	}
-	TestTrue(FString::Printf(TEXT("Never below -70 deg (min %f)"), Min), Min >= -70.01f);
-	TestTrue(FString::Printf(TEXT("Reaches the clamp (final %f)"), M.GetPitchDeg()), M.GetPitchDeg() <= -69.f);
+	TestTrue(FString::Printf(TEXT("Pitch passes -70 deg and reaches straight down (min %f)"), Min), Min < -89.f);
+	TestTrue(TEXT("Forward finite"), IsFiniteVec(M.GetForward()));
 	return true;
 }
 
-ZONE_FLIGHT_TEST(FZonePitchClampDiagonal, "Test.Zone.Pitch.ClampHoldsWithDiagonalAndOverRangeInput")
+ZONE_FLIGHT_TEST(FZonePitchClampDiagonal, "Test.Zone.Pitch.DiagonalAndOverRangeInputWithRollStaysFiniteForTenSeconds")
 bool FZonePitchClampDiagonal::RunTest(const FString&)
 {
 	const FVector2D Steers[] = { FVector2D(1, 1), FVector2D(-1, 1), FVector2D(1, -1), FVector2D(0, 10), FVector2D(-5, -5) };
@@ -106,28 +108,27 @@ bool FZonePitchClampDiagonal::RunTest(const FString&)
 		FShipFlightModel M;
 		Settle(M);
 		const FShipInput In = MakeInput(false, false, Steer, 1.f);   // rolling the whole time as well
-		float Worst = 0.f;
 		for (int32 i = 0; i < 60 * 10; ++i)
 		{
 			M.Step(Dt, In);
-			Worst = FMath::Max(Worst, FMath::Abs(M.GetPitchDeg()));
+			if (!IsFiniteVec(M.GetForward()) || !FMath::IsFinite(M.GetPitchDeg())) { AddError(FString::Printf(TEXT("Steer (%g,%g): not finite at frame %d"), Steer.X, Steer.Y, i)); break; }
 		}
-		TestTrue(FString::Printf(TEXT("Steer (%g,%g): |pitch| max %f <= 70"), Steer.X, Steer.Y, Worst), Worst <= 70.01f);
-		TestTrue(FString::Printf(TEXT("Steer (%g,%g): forward finite"), Steer.X, Steer.Y), IsFiniteVec(M.GetForward()));
+		TestTrue(FString::Printf(TEXT("Steer (%g,%g): orientation unit length"), Steer.X, Steer.Y), FMath::IsNearlyEqual(static_cast<float>(M.GetOrientation().Size()), 1.f, 0.001f));
 	}
 	return true;
 }
 
-ZONE_FLIGHT_TEST(FZonePitchClampStillYaws, "Test.Zone.Pitch.YawStillWorksAtTheClamp")
+ZONE_FLIGHT_TEST(FZonePitchClampStillYaws, "Test.Zone.Pitch.YawStillWorksWhilePitchedUp")
 bool FZonePitchClampStillYaws::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 5.f, MakeInput(false, false, FVector2D(0, 1)));   // pinned at +70
-	const float Yaw0 = HeadingYawDeg(M);
+	Run(M, 0.5f, MakeInput(false, false, FVector2D(0, 1)));   // nose up 45 deg
+	const FVector Fwd0 = M.GetForward();
 	Run(M, 1.f, MakeInput(false, false, FVector2D(1, 0)));
-	TestTrue(FString::Printf(TEXT("Heading turned (%f deg)"), YawDelta(Yaw0, HeadingYawDeg(M))), YawDelta(Yaw0, HeadingYawDeg(M)) > 5.f);
-	TestTrue(FString::Printf(TEXT("Still within the clamp (%f)"), M.GetPitchDeg()), M.GetPitchDeg() <= 70.01f);
+	// Yaw turns the nose about the ship's own up axis, so a pitched ship's nose swings round a cone: it must move a long way.
+	TestTrue(FString::Printf(TEXT("Yaw still turns the nose (%f deg)"), AngleDeg(Fwd0, M.GetForward())), AngleDeg(Fwd0, M.GetForward()) > 40.f);
+	TestTrue(TEXT("Forward finite"), IsFiniteVec(M.GetForward()));
 	return true;
 }
 
