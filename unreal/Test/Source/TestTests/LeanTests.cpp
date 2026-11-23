@@ -88,6 +88,10 @@ bool FLeanLeft::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("The saucer mesh is banked left by about 35 deg (got %f)"), Mesh), Mesh < -32.f && Mesh > -36.f);
 	const double Sideways = MeshUpSideways(R.P);
 	TestTrue(FString::Printf(TEXT("The left side is the lower one (mesh up leans left in the actor frame: %f)"), Sideways), Sideways < -0.4);
+	return true;
+}
+
+LEAN_TEST(FLeanProportional, "Test.Lean.LeanIsInProportionToTheYawInput")
 bool FLeanProportional::RunTest(const FString&)
 {
 	FLeanRig R(*this);
