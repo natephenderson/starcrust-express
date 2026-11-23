@@ -28,6 +28,8 @@ struct FShipInput
 	bool bAirbrake = false;
 	/** A tap (true for even one frame) latches a smooth return of pitch and roll to level, keeping the heading. Pitch steering (Steer.Y != 0) cancels it. */
 	bool bLevelOut = false;
+	/** The thruster button is held this frame. A press (false to true between two Steps) picks the maneuver from Steer on that frame. */
+	bool bThruster = false;
 };
 
 struct TEST_API FShipFlightModel
@@ -68,6 +70,19 @@ struct TEST_API FShipFlightModel
 	/** Seconds a ring adds to a hold already running. */
 	float RingHoldExtendSec = 2.5f;
 
+	// Thruster maneuvers (Design Doc: Controls, Thruster maneuvers; T-034). All TUNE.
+	/** Thrust up speed along the ship's own up axis (cm/s). */
+	float ThrustUpSpeed = 1800.f;
+	/** Seconds for thrust up to ramp in and out. */
+	float ThrustRampSec = 0.15f;
+	/** Barrel roll: sideways slide (cm), spin time (s), pause after it ends (s), and the hitbox scale while it spins. */
+	float BarrelRollDistance = 3000.f;
+	float BarrelRollSec = 0.5f;
+	float BarrelRollCooldownSec = 1.f;
+	float BarrelRollHitboxScale = 0.7f;
+	/** The press reads the stick as left or right past this fraction (and larger than the vertical push). */
+	float ThrusterDirectionThreshold = 0.5f;
+
 	/** Advances the model. Dt <= 0 changes nothing. */
 	void Step(float Dt, const FShipInput& In);
 
@@ -96,6 +111,19 @@ struct TEST_API FShipFlightModel
 	/** Signed bank angle of the right wing relative to the horizon in degrees (right wing up positive). 0 when pointing straight up or down. */
 	float GetRollDeg() const;
 
+	/** Extra world velocity (cm/s) from thruster maneuvers, on top of Forward * Speed. Exactly zero when no maneuver is active. */
+	FVector GetManeuverVelocity() const { return ManeuverVelocity; }
+	/** True during the spin only, not the cooldown. */
+	bool IsBarrelRolling() const { return bRolling; }
+	/** -1 left, +1 right while rolling, otherwise 0. */
+	int32 GetBarrelRollDirection() const { return bRolling ? RollDirection : 0; }
+	/** Direction of the most recent roll (0 before the first), still set after it ends. */
+	int32 GetLastBarrelRollDirection() const { return RollDirection; }
+	int32 GetBarrelRollCount() const { return RollCount; }
+	float GetHitboxScale() const { return bRolling ? BarrelRollHitboxScale : 1.f; }
+	/** 0..1, how far thrust up has ramped in (for the visual). */
+	float GetThrustLevel() const { return ThrustLevel; }
+
 	/** CameraFOVCruise at CruiseSpeed rising linearly to CameraFOVBoost at BoostSpeed, clamped. */
 	float GetCameraFOV() const;
 
@@ -104,6 +132,7 @@ private:
 	void AutoLevel(float Dt);
 	void LevelOut(float Dt, bool bLevelRoll);
 	void StepRollToLevel(float MaxDeg);
+	void StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn);
 
 	void EndExtraCrispy() { HoldRemaining = 0.f; EaseRemaining = 0.f; }
 
@@ -116,4 +145,19 @@ private:
 	bool bBoostThrusting = false;
 	bool bLevelingOut = false;
 	FQuat Orientation = FQuat::Identity;
+
+	// Thruster state.
+	bool bPrevThruster = false;
+	/** This hold is a thrust up hold (decided at the press). */
+	bool bThrustHold = false;
+	float ThrustLevel = 0.f;
+	bool bRolling = false;
+	int32 RollDirection = 0;
+	int32 RollCount = 0;
+	float RollTime = 0.f;
+	float CooldownLeft = 0.f;
+	/** Spin angle in degrees currently applied on top of the steered orientation (0 when not rolling). */
+	float RollSpinDeg = 0.f;
+	FVector RollRight = FVector::RightVector;
+	FVector ManeuverVelocity = FVector::ZeroVector;
 };

@@ -16,6 +16,15 @@ class UWarpDriveComponent;
 class UPowerUpInventoryComponent;
 
 DECLARE_MULTICAST_DELEGATE(FOnUsePowerUpRequested);
+DECLARE_MULTICAST_DELEGATE(FOnCyclePowerUpRequested);
+DECLARE_MULTICAST_DELEGATE(FOnHonkRequested);
+DECLARE_MULTICAST_DELEGATE(FOnPauseRequested);
+/** The camera snapped back behind the ship (L3 after its delay, or the middle mouse button). */
+DECLARE_MULTICAST_DELEGATE(FOnCameraRecentred);
+/** A level out started, from C or from the L3 + R3 chord. */
+DECLARE_MULTICAST_DELEGATE(FOnLevelOutRequested);
+/** A barrel roll started. Direction: -1 left, +1 right. */
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnBarrelRollStarted, int32);
 
 /** The Crust Bucket: arcade flight pawn with chase camera. Always flies forward; steer, roll, boost, airbrake. */
 UCLASS()
@@ -69,6 +78,22 @@ public:
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
 	UFUNCTION(Exec) void CbTeleport(float XMeters, float YMeters, float ZMeters);
 
+	/** Camera pan: X = yaw in degrees (stick right is positive), Y = pitch (stick up is positive). The pan state, not the lagged camera. */
+	FVector2D GetCameraPanDeg() const { return CameraPan; }
+	/** HUD notice: 2 for about a second after a barrel roll starts, 1 while thrusting up, else 0. */
+	int32 GetManeuverNotice() const { return SecondsSinceRoll < 1.f ? 2 : (Flight.GetThrustLevel() > 0.05f ? 1 : 0); }
+	/** Mouse movement (counts) while the right mouse button is held; called by the steer mouse mapping's gate modifier. */
+	void AddMousePan(float Mx, float My);
+	/** True while Look back is held (R3 after its delay, or V). */
+	bool IsLookingBack() const { return bLookBackKey || bLookBackR3; }
+
+	FOnCyclePowerUpRequested OnCyclePowerUpRequested;
+	FOnHonkRequested OnHonkRequested;
+	FOnPauseRequested OnPauseRequested;
+	FOnCameraRecentred OnCameraRecentred;
+	FOnLevelOutRequested OnLevelOutRequested;
+	FOnBarrelRollStarted OnBarrelRollStarted;
+
 	/** Fired when the Use Power-up button is pressed (T-011 hooks in here). */
 	FOnUsePowerUpRequested OnUsePowerUpRequested;
 
@@ -99,6 +124,20 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraArmLength = 1100.f;
 	/** Camera pitch in degrees (negative looks down, so the view sits slightly ahead of the ship). */
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraLookAheadPitch = -6.f;
+	/** Camera pan limits in degrees (Design Doc, Camera). */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMaxYaw = 120.f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMaxUp = 60.f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMaxDown = 30.f;
+	/** Right stick radial dead zone. */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanDeadZone = 0.1f;
+	/** Time constant (s) of the ease back to centre after the stick or right mouse button is released (about 0.4 s to settle). */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanEaseSec = 0.085f;
+	/** Degrees of pan per mouse count while the right mouse button is held. */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMouseScale = 0.25f;
+	/** Accessibility: false switches camera pan off (the stick and right mouse button then do nothing). */
+	UPROPERTY(EditAnywhere, Category = "Camera") bool bCameraPanEnabled = true;
+	/** L3 and R3 each wait this long (s, measured from the first press) for the other one before acting alone. TUNE. */
+	UPROPERTY(EditAnywhere, Category = "Input") float ChordWindowSec = 0.15f;
 	/** Multiplier on mouse delta for steering. */
 	UPROPERTY(EditAnywhere, Category = "Input") float MouseSteerScale = 0.15f;
 
@@ -115,6 +154,10 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> WarpTrail;
 	/** Placeholder Extra Crispy flame trail: a long stretched mesh behind the ship, shown during the hold and shrinking through the ease. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> CrispyTrail;
+	/** Placeholder thrust up jet: a stretched cube under the ship, visible while thrusting up. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ThrustJet;
+	/** Placeholder barrel roll streak: a stretched cube trailing on the side the ship came from, visible during the roll. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> RollStreak;
 	/** FOV added at the middle of a warp (FOV pop). */
 	UPROPERTY(EditAnywhere, Category = "Warp") float WarpFOVPop = 25.f;
 
@@ -125,6 +168,32 @@ private:
 	void BuildInputAssets();
 	void OnSteer(const FInputActionValue& Value);
 	void OnRoll(const FInputActionValue& Value);
+	void OnCameraPanInput(const FInputActionValue& Value);
+	/** Requests a level out (from C or the L3 + R3 chord): latches it in the flight model and tells listeners. */
+	void RequestLevelOut();
+	/** Reads L3 and R3 and runs the chord timing: alone after the window = Recentre / Look back, together inside it = Level out. */
+	void UpdateChord(float DeltaSeconds);
+	void RecentreCamera();
+	/** Pan from the stick or the right mouse button, ease back, and aim the spring arm. */
+	void UpdateCameraPan(float DeltaSeconds);
+
+	struct FChordClick
+	{
+		bool bDown = false;
+		/** Pressed and still waiting out the window for the other click. */
+		bool bPending = false;
+		float Held = 0.f;
+	};
+	FChordClick ChordL3;
+	FChordClick ChordR3;
+	bool bLookBackR3 = false;
+	bool bLookBackKey = false;
+	FVector2D CameraPan = FVector2D::ZeroVector;
+	FVector2D PanStick = FVector2D::ZeroVector;
+	FVector2D MousePanPending = FVector2D::ZeroVector;
+	float BaseCollisionRadius = 160.f;
+	int32 SeenRollCount = 0;
+	float SecondsSinceRoll = 1.0e6f;
 
 	FShipFlightModel Flight;
 	FShipInput Input;
@@ -139,4 +208,11 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> AirbrakeAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> UsePowerUpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LevelOutAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ThrusterAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> CyclePowerUpAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> CameraPanAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> RecentreAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> LookBackAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> HonkAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> PauseAction;
 };
