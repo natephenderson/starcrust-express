@@ -78,6 +78,8 @@ public:
 	UFUNCTION(Exec) void CbToCustomer();
 	/** Presses the thruster with the stick at StickX (-1 left, 0 none, +1 right) for HoldFrames frames (at least 2), like the real button (screenshots and playtests). */
 	UFUNCTION(Exec) void CbThruster(float StickX, int32 HoldFrames);
+	/** Holds the left stick at (X, Y) until called again with 0 0 (screenshots and playtests; real input overrides it next frame). */
+	UFUNCTION(Exec) void CbSteer(float X, float Y);
 	/** Holds the camera pan stick at (X, Y) until called again with 0 0 (screenshots). */
 	UFUNCTION(Exec) void CbPan(float X, float Y);
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
