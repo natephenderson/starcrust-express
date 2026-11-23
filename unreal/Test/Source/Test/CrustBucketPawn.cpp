@@ -207,6 +207,11 @@ void ACrustBucketPawn::CbThruster(float StickX, int32 HoldFrames)
 	DebugThrusterFrames = FMath::Max(HoldFrames, 2);
 }
 
+void ACrustBucketPawn::CbSteer(float X, float Y)
+{
+	Input.Steer = FVector2D(X, Y);
+}
+
 void ACrustBucketPawn::CbPan(float X, float Y)
 {
 	PanStick = FVector2D(X, Y);
