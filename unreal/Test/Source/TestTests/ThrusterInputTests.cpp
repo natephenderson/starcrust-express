@@ -1,6 +1,6 @@
 // T-035 (code task T-036): thruster maneuvers through the pawn's real input path (injected key and axis events on a local player's controller).
-// Spec: Design Doc "Controls" table and "Thruster maneuvers" (T-034). Numbers (TUNE): thrust up 1800 cm/s, barrel roll 30 m in 0.5 s,
-// cooldown 1.0 s after it ends, hitbox 30 percent smaller during the roll.
+// Spec: Design Doc "Controls" table and "Thruster maneuvers" (T-034, changed by T-037 / T-038). Numbers (TUNE): thrust up is a 0.35 s burst peaking at 2500 cm/s
+// (a climb of a few hundred cm) with a 1.2 s cooldown, holding does nothing more; barrel roll 30 m in 0.6 s, cooldown 1.0 s after it ends, hitbox 30 percent smaller during the roll.
 //
 // Gamepad: A (Gamepad_FaceButton_Bottom). Keyboard: Space. Direction from the left stick, or from A / D, read on the press.
 // A stick push is injected on the press frame and the next one, then the stick springs back to centre (a thumb flick); that keeps the
@@ -41,7 +41,7 @@ bool FThrInGamepadA::RunTest(const FString&)
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.5f);
 	const FVector D = Delta(P, Start);
-	TestTrue(FString::Printf(TEXT("Climbed about 1800 cm (got %f)"), D.Z), D.Z > 1500.0 && D.Z < 2100.0);
+	TestTrue(FString::Printf(TEXT("One burst: climbed a few hundred cm (got %f)"), D.Z), D.Z > 150.0 && D.Z < 700.0);
 	TestTrue(FString::Printf(TEXT("Sideways drift is nothing (%f)"), D.Y), FMath::Abs(D.Y) < 50.0);
 	TestEqual(TEXT("No barrel roll"), Ev.Rolls, 0);
 	TestTrue(FString::Printf(TEXT("Heading unchanged (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) < 0.5f);
@@ -64,7 +64,7 @@ bool FThrInSpace::RunTest(const FString&)
 	W.Release(EKeys::SpaceBar);
 	Wait(W, 0.5f);
 	const FVector D = Delta(P, Start);
-	TestTrue(FString::Printf(TEXT("Climbed about 1800 cm (got %f)"), D.Z), D.Z > 1500.0 && D.Z < 2100.0);
+	TestTrue(FString::Printf(TEXT("One burst: climbed a few hundred cm (got %f)"), D.Z), D.Z > 150.0 && D.Z < 700.0);
 	TestEqual(TEXT("No barrel roll"), Ev.Rolls, 0);
 	TestEqual(TEXT("Space does not use the power-up"), Ev.UsePowerUp, 0);
 	return true;
@@ -87,7 +87,7 @@ bool FThrInStopsOnRelease::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FThrInHeldKeepsThrusting, "Test.Thruster.Input.HoldingTheButtonWithNoDirectionKeepsThrustingUp")
+CONTROLS_TEST(FThrInHeldKeepsThrusting, "Test.Thruster.Input.HoldingTheButtonWithNoDirectionGivesOnlyOneBurst")
 bool FThrInHeldKeepsThrusting::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -95,13 +95,44 @@ bool FThrInHeldKeepsThrusting::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
+	const FVector Start = P->GetActorLocation();
 	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.5f);
+	Wait(W, 0.6f);
+	const double BurstGain = P->GetActorLocation().Z - Start.Z;
+	TestTrue(FString::Printf(TEXT("The burst climbed a few hundred cm (%f)"), BurstGain), BurstGain > 150.0 && BurstGain < 700.0);
 	const double Z0 = P->GetActorLocation().Z;
-	Wait(W, 2.f);
-	const double Gain = P->GetActorLocation().Z - Z0;
-	TestTrue(FString::Printf(TEXT("Still climbing at 1800 cm/s after 2.5 s of holding (%f cm in 2 s)"), Gain), Gain > 3200.0 && Gain < 4000.0);
+	Wait(W, 3.f);   // still held, past the 1.2 s cooldown
+	TestTrue(FString::Printf(TEXT("Holding for 3 more seconds climbs nothing more (%f cm)"), P->GetActorLocation().Z - Z0), FMath::Abs(P->GetActorLocation().Z - Z0) < 5.0);
 	TestEqual(TEXT("Holding never rolls"), Ev.Rolls, 0);
+	return true;
+}
+
+CONTROLS_TEST(FThrInCooldown, "Test.Thruster.Input.SecondThrusterPressWithinTheCooldownDoesNothingAndAfterItBurstsAgain")
+bool FThrInCooldown::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	const FVector Start = P->GetActorLocation();
+	W.Press(EKeys::SpaceBar);
+	Wait(W, 0.1f);
+	W.Release(EKeys::SpaceBar);
+	Wait(W, 0.85f);   // t = about 0.95 s: the burst is over, the cooldown is not
+	const double AfterFirst = P->GetActorLocation().Z - Start.Z;
+	TestTrue(FString::Printf(TEXT("First burst climbed (%f)"), AfterFirst), AfterFirst > 150.0 && AfterFirst < 700.0);
+	W.Press(EKeys::SpaceBar);
+	Wait(W, 0.1f);
+	W.Release(EKeys::SpaceBar);
+	Wait(W, 0.4f);   // t = about 1.45 s: still inside 0.35 + 1.2
+	TestTrue(FString::Printf(TEXT("A press inside the cooldown climbs nothing (%f cm)"), P->GetActorLocation().Z - Start.Z - AfterFirst), FMath::Abs(P->GetActorLocation().Z - Start.Z - AfterFirst) < 5.0);
+	Wait(W, 0.4f);    // t = about 1.85 s: cooldown over
+	const double Before = P->GetActorLocation().Z;
+	W.Press(EKeys::SpaceBar);
+	Wait(W, 0.1f);
+	W.Release(EKeys::SpaceBar);
+	Wait(W, 0.5f);
+	TestTrue(FString::Printf(TEXT("A press after the cooldown bursts again (%f cm)"), P->GetActorLocation().Z - Before), P->GetActorLocation().Z - Before > 150.0 && P->GetActorLocation().Z - Before < 700.0);
 	return true;
 }
 
@@ -118,7 +149,7 @@ bool FThrInStickUp::RunTest(const FString&)
 	Wait(W, 1.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.5f);
-	TestTrue(FString::Printf(TEXT("Climbed (%f cm)"), Delta(P, Start).Z), Delta(P, Start).Z > 1500.0);
+	TestTrue(FString::Printf(TEXT("Climbed one burst (%f cm)"), Delta(P, Start).Z), Delta(P, Start).Z > 150.0 && Delta(P, Start).Z < 700.0);
 	TestEqual(TEXT("No roll"), Ev.Rolls, 0);
 	return true;
 }
@@ -137,7 +168,7 @@ bool FThrInWeakStick::RunTest(const FString&)
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.5f);
 	TestEqual(TEXT("A 30 percent push is not a direction: no roll"), Ev.Rolls, 0);
-	TestTrue(FString::Printf(TEXT("Thrust up instead (%f cm)"), Delta(P, Start).Z), Delta(P, Start).Z > 1500.0);
+	TestTrue(FString::Printf(TEXT("Thrust up instead (%f cm)"), Delta(P, Start).Z), Delta(P, Start).Z > 150.0 && Delta(P, Start).Z < 700.0);
 	return true;
 }
 
@@ -158,7 +189,7 @@ bool FThrInSpaceW::RunTest(const FString&)
 	W.Release(EKeys::SpaceBar);
 	Wait(W, 0.5f);
 	TestEqual(TEXT("Space + W is not a roll"), Ev.Rolls, 0);
-	TestTrue(FString::Printf(TEXT("Thrust up (%f cm)"), Delta(P, Start).Z), Delta(P, Start).Z > 1500.0);
+	TestTrue(FString::Printf(TEXT("Thrust up (%f cm)"), Delta(P, Start).Z), Delta(P, Start).Z > 150.0 && Delta(P, Start).Z < 700.0);
 	return true;
 }
 
@@ -179,7 +210,7 @@ bool FThrInStickDown::RunTest(const FString&)
 	Wait(W, 0.5f);
 	const FVector D = Delta(P, Start);
 	TestEqual(TEXT("No roll"), Ev.Rolls, 0);
-	// The two frames of stick-down pitch the nose a few degrees (a dive of a hundred cm or so). No thrust: neither up (+1800) nor down (-1800).
+	// The two frames of stick-down pitch the nose a few degrees (a dive of a hundred cm or so). No thrust: neither up nor down (a burst would be a few hundred cm).
 	TestTrue(FString::Printf(TEXT("No thrust up and no thrust down (Z change %f)"), D.Z), FMath::Abs(D.Z) < 450.0);
 	TestTrue(FString::Printf(TEXT("No sideways slide (%f)"), D.Y), FMath::Abs(D.Y) < 100.0);
 	return true;
@@ -245,7 +276,7 @@ namespace ThrusterInput
 		const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
 		PressWithLeftStick(W, Button, StickX, 0.f);
 		W.Release(Button);
-		Wait(W, 0.9f);   // roll 0.5 s, then settle
+		Wait(W, 0.9f);   // roll 0.6 s, then settle
 		const FVector D = Delta(P, Start);
 		const float Along = LateralAlong(D, Right0, Dir);
 		T.TestEqual(TEXT("One roll started"), Ev.Rolls, 1);
@@ -372,7 +403,7 @@ bool FThrInRollCooldown::RunTest(const FString&)
 	FPawnEvents Ev(*P);
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, -1.f, 0.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.9f);   // t = 0.9 s: roll over, 0.6 s of the cooldown left
+	Wait(W, 0.9f);   // t = 0.9 s: roll over (0.6 s), about 0.7 s of the cooldown left
 	const FVector Before = P->GetActorLocation();
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 1.f, 0.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
@@ -380,7 +411,7 @@ bool FThrInRollCooldown::RunTest(const FString&)
 	TestEqual(TEXT("Press during the cooldown: no second roll"), Ev.Rolls, 1);
 	TestTrue(FString::Printf(TEXT("No slide from it (%f)"), P->GetActorLocation().Y - Before.Y), FMath::Abs(P->GetActorLocation().Y - Before.Y) < 100.0);
 	TestTrue(FString::Printf(TEXT("And no thrust up (%f)"), P->GetActorLocation().Z - Before.Z), FMath::Abs(P->GetActorLocation().Z - Before.Z) < 100.0);
-	Wait(W, 0.6f);   // t = 1.85 s: cooldown over
+	Wait(W, 0.6f);   // t = 1.85 s: cooldown over (1.6 s)
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 1.f, 0.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.2f);

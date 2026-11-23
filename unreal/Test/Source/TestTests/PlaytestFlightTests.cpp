@@ -1,5 +1,5 @@
 // T-024 (M2): flight model changes from the M1 playtest. Written before T-025.
-//  - Pitch does NOT auto-level (it holds); 70 deg limit unchanged.
+//  - Pitch does NOT auto-level (it holds). T-038: the 70 deg limit is gone (Design Doc T-037): see FPlaytestPitchLimitStill70 below, rewritten.
 //  - Roll auto-levels at 32.5 deg/s (was 25). T-032: now 65 deg/s; the roll-rate tests below measure 65.
 // Roll DIRECTION (Q left / E right) is tested through input in GamepadInputTests.cpp, because the fix may live in the
 // pawn's input mapping or in the model's roll sign, and what matters is what the player's key does.
@@ -80,25 +80,23 @@ bool FPlaytestPitchHoldsBoostBrake::RunTest(const FString&)
 	return true;
 }
 
-PLAYTEST_TEST(FPlaytestPitchLimitStill70, "Test.Playtest.Pitch.SeventyDegreeLimitStillEnforcedAndHeld")
+PLAYTEST_TEST(FPlaytestPitchLimitStill70, "Test.Playtest.Pitch.NoLimitAndPitchStillHoldsOnReleaseEvenPastVertical")
 bool FPlaytestPitchLimitStill70::RunTest(const FString&)
 {
 	for (const float Dir : { 1.f, -1.f })
 	{
 		FShipFlightModel M;
 		Settle(M);
-		TestEqual(TEXT("MaxPitchDeg default"), M.MaxPitchDeg, 70.f);
 		float Worst = 0.f;
-		for (int32 i = 0; i < 60 * 10; ++i)
+		for (int32 i = 0; i < 72; ++i)   // 1.2 s of holding: 108 degrees of pitch, over the top
 		{
 			M.Step(Dt, MakeInput(false, false, FVector2D(0, Dir)));
 			Worst = FMath::Max(Worst, FMath::Abs(M.GetPitchDeg()));
 		}
-		TestTrue(FString::Printf(TEXT("Dir %g: never beyond 70 (%f)"), Dir, Worst), Worst <= 70.01f);
-		TestTrue(FString::Printf(TEXT("Dir %g: reaches the limit (%f)"), Dir, M.GetPitchDeg()), FMath::Abs(M.GetPitchDeg()) >= 69.f);
-		const float AtLimit = M.GetPitchDeg();
+		TestTrue(FString::Printf(TEXT("Dir %g: went past 70 (%f)"), Dir, Worst), Worst > 85.f);
+		const FVector Fwd = M.GetForward();
 		Run(M, 5.f, MakeInput());
-		TestTrue(FString::Printf(TEXT("Dir %g: stays at the limit after release (%f -> %f)"), Dir, AtLimit, M.GetPitchDeg()), FMath::Abs(M.GetPitchDeg() - AtLimit) < 0.1f);
+		TestTrue(FString::Printf(TEXT("Dir %g: attitude holds after release, even past vertical (%f deg drift)"), Dir, AngleDeg(Fwd, M.GetForward())), AngleDeg(Fwd, M.GetForward()) < 0.1f);
 	}
 	return true;
 }
