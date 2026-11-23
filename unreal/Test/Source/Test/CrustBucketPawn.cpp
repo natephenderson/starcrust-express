@@ -195,6 +195,18 @@ void ACrustBucketPawn::CbToCustomer()
 	}
 }
 
+void ACrustBucketPawn::CbThruster(float StickX, int32 HoldFrames)
+{
+	Input.Steer = FVector2D(StickX, 0.f);
+	Input.bThruster = true;
+	DebugThrusterFrames = FMath::Max(HoldFrames, 2);
+}
+
+void ACrustBucketPawn::CbPan(float X, float Y)
+{
+	PanStick = FVector2D(X, Y);
+}
+
 void ACrustBucketPawn::CbTeleport(float XMeters, float YMeters, float ZMeters)
 {
 	SetActorLocation(FVector(XMeters, YMeters, ZMeters) * 100.0);
@@ -273,7 +285,17 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	}
 	WarpTrail->SetVisibility(false);
 
-	Flight.Step(DeltaSeconds, Input);
+	if (DebugThrusterFrames > 0 && --DebugThrusterFrames == 0)
+	{
+		// A CbThruster tap ends after its frames (a real button release is handled by the input action).
+		Flight.Step(DeltaSeconds, Input);
+		Input.bThruster = false;
+		Input.Steer = FVector2D::ZeroVector;
+	}
+	else
+	{
+		Flight.Step(DeltaSeconds, Input);
+	}
 	Input.bLevelOut = false; // a tap: consumed (the model latches it)
 	if (Flight.GetBarrelRollCount() != SeenRollCount)
 	{
