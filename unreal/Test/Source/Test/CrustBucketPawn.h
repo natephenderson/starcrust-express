@@ -75,6 +75,10 @@ public:
 	UFUNCTION(Exec) void CbToShop();
 	/** Teleports into the current order's customer zone (delivers if the order is picked up). */
 	UFUNCTION(Exec) void CbToCustomer();
+	/** Presses the thruster with the stick at StickX (-1 left, 0 none, +1 right) for HoldFrames frames (at least 2), like the real button (screenshots and playtests). */
+	UFUNCTION(Exec) void CbThruster(float StickX, int32 HoldFrames);
+	/** Holds the camera pan stick at (X, Y) until called again with 0 0 (screenshots). */
+	UFUNCTION(Exec) void CbPan(float X, float Y);
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
 	UFUNCTION(Exec) void CbTeleport(float XMeters, float YMeters, float ZMeters);
 
@@ -190,6 +194,8 @@ private:
 	bool bLookBackKey = false;
 	FVector2D CameraPan = FVector2D::ZeroVector;
 	FVector2D PanStick = FVector2D::ZeroVector;
+	/** One frame left of a CbThruster press. */
+	int32 DebugThrusterFrames = 0;
 	FVector2D MousePanPending = FVector2D::ZeroVector;
 	float BaseCollisionRadius = 160.f;
 	int32 SeenRollCount = 0;
