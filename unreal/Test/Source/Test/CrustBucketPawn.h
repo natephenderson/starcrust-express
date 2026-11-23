@@ -13,6 +13,7 @@ class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
 class UWarpDriveComponent;
+class UShipLeanComponent;
 class UPowerUpInventoryComponent;
 
 DECLARE_MULTICAST_DELEGATE(FOnUsePowerUpRequested);
@@ -82,6 +83,9 @@ public:
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
 	UFUNCTION(Exec) void CbTeleport(float XMeters, float YMeters, float ZMeters);
 
+	/** Visual lean of the ship meshes in degrees (positive = right side lowered). Cosmetic only. */
+	float GetVisualLeanDeg() const;
+
 	/** Camera pan: X = yaw in degrees (stick right is positive), Y = pitch (stick up is positive). The pan state, not the lagged camera. */
 	FVector2D GetCameraPanDeg() const { return CameraPan; }
 	/** HUD notice: 2 for about a second after a barrel roll starts, 1 while thrusting up, else 0. */
@@ -106,7 +110,6 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostSpeed = 5500.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float AirbrakeSpeed = 1500.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float Accel = 4000.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float MaxPitchDeg = 70.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float AutoLevelRate = 65.f;
 	/** Degrees per second that Level Out returns pitch and roll to flat. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float LevelOutRate = 120.f;
@@ -154,6 +157,7 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UWarpDriveComponent> WarpDrive;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPowerUpInventoryComponent> Inventory;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UShipLeanComponent> Lean;
 	/** Placeholder warp trail: a long stretched mesh behind the ship, visible only while warping. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> WarpTrail;
 	/** Placeholder Extra Crispy flame trail: a long stretched mesh behind the ship, shown during the hold and shrinking through the ease. */

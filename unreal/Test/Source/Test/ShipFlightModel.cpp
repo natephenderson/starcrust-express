@@ -94,8 +94,6 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	}
 	Orientation.Normalize();
 
-	ClampPitch();
-
 	// Level Out: a tap latches it, any pitch steering cancels it. Roll input still wins over the roll part.
 	if (In.bLevelOut)
 	{
@@ -125,6 +123,7 @@ void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVecto
 	const bool bPressed = In.bThruster && !bPrevThruster;
 	bPrevThruster = In.bThruster;
 	CooldownLeft = FMath::Max(0.f, CooldownLeft - Dt);
+	ThrustCooldownLeft = FMath::Max(0.f, ThrustCooldownLeft - Dt);
 
 	if (bPressed && !bRolling)
 	{
@@ -145,23 +144,29 @@ void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVecto
 				RollRight = Orientation.GetRightVector();
 			}
 		}
-		else if (!bDown)
+		else if (!bDown && ThrustCooldownLeft <= 0.f)
 		{
-			bThrustHold = true;
+			bThrusting = true;
+			ThrustTime = 0.f;
+			ThrustCooldownLeft = ThrustCooldownSec;
 		}
 	}
-	if (!In.bThruster)
-	{
-		bThrustHold = false;
-	}
 
-	// Thrust up: linear ramp in and out.
-	const float RampStep = Dt / FMath::Max(ThrustRampSec, UE_KINDA_SMALL_NUMBER);
-	ThrustLevel = FMath::Clamp(ThrustLevel + (bThrustHold ? RampStep : -RampStep), 0.f, 1.f);
+	// Thrust up: a burst that starts at the peak and eases out to zero. Holding the button gives nothing more.
 	FVector Velocity = FVector::ZeroVector;
-	if (ThrustLevel > 0.f)
+	ThrustLevel = 0.f;
+	if (bThrusting)
 	{
-		Velocity += Orientation.GetUpVector() * (ThrustUpSpeed * ThrustLevel);
+		const float Burst = FMath::Max(ThrustBurstSec, UE_KINDA_SMALL_NUMBER);
+		// Speed at the start of this frame, so the first frame is exactly the peak.
+		const float Rest = 1.f - ThrustTime / Burst;
+		ThrustLevel = Rest * Rest;
+		Velocity += Orientation.GetUpVector() * (ThrustBurstPeakSpeed * ThrustLevel);
+		ThrustTime += Dt;
+		if (ThrustTime >= Burst)
+		{
+			bThrusting = false;
+		}
 	}
 
 	// Barrel roll: a linear spin and an eased slide along the right vector the ship had when the roll began.
@@ -182,8 +187,9 @@ void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVecto
 		}
 		else
 		{
-			// Left roll = positive roll angle, like Q.
-			RollSpinDeg = -static_cast<float>(RollDirection) * 360.f * S1;
+			// Left roll = positive roll angle, like Q. Ease-out cubic: fast start, gentle finish.
+			const float Rest = 1.f - S1;
+			RollSpinDeg = -static_cast<float>(RollDirection) * 360.f * (1.f - Rest * Rest * Rest);
 		}
 	}
 	ManeuverVelocity = Velocity;
@@ -204,21 +210,17 @@ EBoostState FShipFlightModel::GetBoostState() const
 	return bBoostThrusting ? EBoostState::Draining : EBoostState::Ready;
 }
 
-void FShipFlightModel::ClampPitch()
+FVector FShipFlightModel::HorizontalRight() const
 {
-	const float Pitch = GetPitchDeg();
-	const float Excess = FMath::Abs(Pitch) - MaxPitchDeg;
-	if (Excess > 0.f)
+	const FVector Cross = FVector::CrossProduct(FVector::UpVector, GetForward());
+	if (Cross.Size() > 1.0e-3)
 	{
-		// Rotate about the horizontal right axis, which changes only the elevation and keeps the heading.
-		const FVector Fwd = GetForward();
-		const FVector Horizontal = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
-		if (!Horizontal.IsNearlyZero())
-		{
-			Orientation = FQuat(Horizontal, FMath::DegreesToRadians(static_cast<double>(Excess)) * (Pitch > 0.f ? 1.0 : -1.0)) * Orientation;
-			Orientation.Normalize();
-		}
+		return Cross.GetSafeNormal();
 	}
+	// Nose (nearly) vertical: the horizon-relative right is undefined, so use the ship right flattened onto the horizon.
+	const FVector Right = Orientation.GetRightVector();
+	const FVector Flat = FVector(Right.X, Right.Y, 0.0).GetSafeNormal();
+	return Flat.IsNearlyZero() ? FVector::RightVector : Flat;
 }
 
 void FShipFlightModel::StepRollToLevel(float MaxDeg)
@@ -248,8 +250,7 @@ void FShipFlightModel::LevelOut(float Dt, bool bLevelRoll)
 	const float Pitch = GetPitchDeg();
 	if (!FMath::IsNearlyZero(Pitch, 0.0001f))
 	{
-		const FVector Horizontal = FVector::CrossProduct(FVector::UpVector, GetForward()).GetSafeNormal();
-		if (!Horizontal.IsNearlyZero())
+		const FVector Horizontal = HorizontalRight();
 		{
 			const float Delta = FMath::Min(FMath::Abs(Pitch), Step);
 			// Rotating about the right axis by a positive angle lowers the nose; the heading is unchanged.
@@ -271,11 +272,7 @@ float FShipFlightModel::GetPitchDeg() const
 float FShipFlightModel::GetRollDeg() const
 {
 	const FVector Fwd = GetForward();
-	const FVector Horizontal = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
-	if (Horizontal.IsNearlyZero())
-	{
-		return 0.f;
-	}
+	const FVector Horizontal = HorizontalRight();
 	const FVector Up = FVector::CrossProduct(Fwd, Horizontal);
 	const FVector Right = Orientation.GetRightVector();
 	return FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(FVector::DotProduct(Right, Up)), static_cast<float>(FVector::DotProduct(Right, Horizontal))));

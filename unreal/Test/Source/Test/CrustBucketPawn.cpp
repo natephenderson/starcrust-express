@@ -17,6 +17,7 @@
 #include "MouseGateModifier.h"
 #include "WarpDriveComponent.h"
 #include "PowerUpInventoryComponent.h"
+#include "ShipLeanComponent.h"
 #include "DeliveryDropZone.h"
 #include "DeliveryOrder.h"
 #include "OrderDirector.h"
@@ -66,7 +67,10 @@ ACrustBucketPawn::ACrustBucketPawn()
 	SpringArm->CameraLagSpeed = 8.f;
 	SpringArm->bEnableCameraRotationLag = true;
 	SpringArm->CameraRotationLagSpeed = 6.f;
-	SpringArm->bInheritRoll = false;
+	// Follow the ship's own roll so the camera stays upright relative to the ship through loops.
+	SpringArm->bInheritPitch = true;
+	SpringArm->bInheritYaw = true;
+	SpringArm->bInheritRoll = true;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
@@ -75,6 +79,7 @@ ACrustBucketPawn::ACrustBucketPawn()
 
 	WarpDrive = CreateDefaultSubobject<UWarpDriveComponent>(TEXT("WarpDrive"));
 	Inventory = CreateDefaultSubobject<UPowerUpInventoryComponent>(TEXT("Inventory"));
+	Lean = CreateDefaultSubobject<UShipLeanComponent>(TEXT("Lean"));
 
 	WarpTrail = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpTrail"));
 	WarpTrail->SetupAttachment(Collision);
@@ -212,6 +217,11 @@ void ACrustBucketPawn::CbTeleport(float XMeters, float YMeters, float ZMeters)
 	SetActorLocation(FVector(XMeters, YMeters, ZMeters) * 100.0);
 }
 
+float ACrustBucketPawn::GetVisualLeanDeg() const
+{
+	return Lean ? Lean->GetLeanDeg() : 0.f;
+}
+
 bool ACrustBucketPawn::IsWarping() const
 {
 	return WarpDrive && WarpDrive->IsWarping();
@@ -247,7 +257,6 @@ void ACrustBucketPawn::BeginPlay()
 	Flight.AirbrakeSpeed = AirbrakeSpeed;
 	Flight.Accel = Accel;
 	Flight.TurnRate = TurnRate;
-	Flight.MaxPitchDeg = MaxPitchDeg;
 	Flight.AutoLevelRate = AutoLevelRate;
 	Flight.LevelOutRate = LevelOutRate;
 	Flight.BoostDrainPerSec = BoostDrainPerSec;
@@ -259,6 +268,7 @@ void ACrustBucketPawn::BeginPlay()
 	Flight.RingMeterBonus = RingMeterBonus;
 	Flight.RingHoldExtendSec = RingHoldExtendSec;
 	Flight.SetOrientation(GetActorQuat());
+	Lean->SetTargets({ SaucerMesh, DomeMesh, TopperMesh, PilotMesh });
 
 	SpringArm->TargetArmLength = CameraArmLength;
 	Camera->SetRelativeRotation(FRotator(CameraLookAheadPitch, 0.f, 0.f));
@@ -273,6 +283,17 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 
 	UpdateChord(DeltaSeconds);
 	UpdateCameraPan(DeltaSeconds);
+
+	// Visual lean: from the yaw input only (a steer vector longer than 1 is scaled down like the flight model does).
+	{
+		FVector2D Steer = Input.Steer.ContainsNaN() ? FVector2D::ZeroVector : Input.Steer;
+		const double Len = Steer.Size();
+		if (Len > 1.0)
+		{
+			Steer /= Len;
+		}
+		Lean->Advance(DeltaSeconds, IsWarping() ? 0.f : static_cast<float>(Steer.X));
+	}
 
 	if (IsWarping())
 	{
