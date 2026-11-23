@@ -206,6 +206,10 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		{
 			Data.RingNoticeText = GetUIText(Pawn->DidLastRingExtend() ? TEXT("UI_HUD_EXTRA_CRISPY_EXTENDED") : TEXT("UI_HUD_RING_BOOST"));
 		}
+		if (const int32 Notice = Pawn->GetManeuverNotice())
+		{
+			Data.ManeuverNoticeText = GetUIText(Notice == 2 ? TEXT("UI_HUD_BARREL_ROLL") : TEXT("UI_HUD_THRUST_UP"));
+		}
 		switch (Data.BoostState)
 		{
 		case EBoostState::Ready: Data.BoostLabel = GetUIText(TEXT("UI_HUD_BOOST_READY")); break;
@@ -404,6 +408,11 @@ void ACrustBucketHUD::DrawHUD()
 	if (!Data.RingNoticeText.IsEmpty())
 	{
 		DrawLabel(Data.RingNoticeText, SW * 0.5f, SH * 0.52f, Yellow, S * 1.3f, true);
+	}
+
+	if (!Data.ManeuverNoticeText.IsEmpty())
+	{
+		DrawLabel(Data.ManeuverNoticeText, SW * 0.5f, SH * 0.60f, Yellow, S * 1.2f, true);
 	}
 
 	// Boost meter, bottom centre: always visible.

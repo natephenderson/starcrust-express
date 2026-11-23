@@ -7,6 +7,13 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 		return;
 	}
 
+	// A barrel roll spins on top of the steered orientation: take the spin off first so steering and auto-level act on the unrolled ship.
+	if (RollSpinDeg != 0.f)
+	{
+		Orientation = Orientation * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-static_cast<double>(RollSpinDeg)));
+		Orientation.Normalize();
+	}
+
 	// Speed and boost meter. Airbrake wins over boost; boost needs meter; ignored boost costs nothing.
 	const bool bBoostWanted = In.bBoost && !In.bAirbrake;
 	const bool bBoosting = bBoostWanted && !bBoostLocked && BoostMeter > 0.f;
@@ -107,6 +114,84 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	else if (FMath::IsNearlyZero(Steer.X) && FMath::IsNearlyZero(Steer.Y) && !bRollInput)
 	{
 		AutoLevel(Dt);
+	}
+
+	StepThruster(Dt, In, Steer);
+}
+
+void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn)
+{
+	const FVector2D Steer = SteerIn.ContainsNaN() ? FVector2D::ZeroVector : SteerIn;
+	const bool bPressed = In.bThruster && !bPrevThruster;
+	bPrevThruster = In.bThruster;
+	CooldownLeft = FMath::Max(0.f, CooldownLeft - Dt);
+
+	if (bPressed && !bRolling)
+	{
+		// The stick on the press frame picks the maneuver: left/right = barrel roll, down = nothing, otherwise thrust up.
+		const float AbsX = FMath::Abs(static_cast<float>(Steer.X));
+		const float AbsY = FMath::Abs(static_cast<float>(Steer.Y));
+		const bool bSideways = AbsX > ThrusterDirectionThreshold && AbsX > AbsY;
+		const bool bDown = !bSideways && Steer.Y < 0.0 && AbsY > ThrusterDirectionThreshold && AbsY > AbsX;
+		if (bSideways)
+		{
+			if (CooldownLeft <= 0.f)
+			{
+				bRolling = true;
+				RollDirection = Steer.X < 0.0 ? -1 : 1;
+				++RollCount;
+				RollTime = 0.f;
+				RollSpinDeg = 0.f;
+				RollRight = Orientation.GetRightVector();
+			}
+		}
+		else if (!bDown)
+		{
+			bThrustHold = true;
+		}
+	}
+	if (!In.bThruster)
+	{
+		bThrustHold = false;
+	}
+
+	// Thrust up: linear ramp in and out.
+	const float RampStep = Dt / FMath::Max(ThrustRampSec, UE_KINDA_SMALL_NUMBER);
+	ThrustLevel = FMath::Clamp(ThrustLevel + (bThrustHold ? RampStep : -RampStep), 0.f, 1.f);
+	FVector Velocity = FVector::ZeroVector;
+	if (ThrustLevel > 0.f)
+	{
+		Velocity += Orientation.GetUpVector() * (ThrustUpSpeed * ThrustLevel);
+	}
+
+	// Barrel roll: a linear spin and an eased slide along the right vector the ship had when the roll began.
+	if (bRolling)
+	{
+		const float Total = FMath::Max(BarrelRollSec, UE_KINDA_SMALL_NUMBER);
+		const float T0 = RollTime;
+		RollTime = FMath::Min(Total, RollTime + Dt);
+		auto Ease = [](float S) { return S * S * (3.f - 2.f * S); };
+		const float S0 = T0 / Total;
+		const float S1 = RollTime / Total;
+		Velocity += RollRight * static_cast<double>(RollDirection) * (BarrelRollDistance * (Ease(S1) - Ease(S0)) / Dt);
+		if (RollTime >= Total)
+		{
+			bRolling = false;
+			RollSpinDeg = 0.f;
+			CooldownLeft = BarrelRollCooldownSec;
+		}
+		else
+		{
+			// Left roll = positive roll angle, like Q.
+			RollSpinDeg = -static_cast<float>(RollDirection) * 360.f * S1;
+		}
+	}
+	ManeuverVelocity = Velocity;
+
+	if (RollSpinDeg != 0.f)
+	{
+		Orientation = Orientation * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(static_cast<double>(RollSpinDeg)));
+		Orientation.Normalize();
 	}
 }
 

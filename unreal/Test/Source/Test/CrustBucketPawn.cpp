@@ -13,6 +13,8 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "InputTriggers.h"
+#include "GameFramework/PlayerInput.h"
+#include "MouseGateModifier.h"
 #include "WarpDriveComponent.h"
 #include "PowerUpInventoryComponent.h"
 #include "DeliveryDropZone.h"
@@ -95,16 +97,36 @@ ACrustBucketPawn::ACrustBucketPawn()
 	{
 		CrispyTrail->SetStaticMesh(CubeMesh.Object);
 	}
+	ThrustJet = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThrustJet"));
+	ThrustJet->SetupAttachment(Collision);
+	ThrustJet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ThrustJet->SetCastShadow(false);
+	ThrustJet->SetRelativeLocation(FVector(0.f, 0.f, -140.f));
+	ThrustJet->SetRelativeScale3D(FVector(0.6f, 0.6f, 0.1f));
+	ThrustJet->SetVisibility(false);
+	RollStreak = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RollStreak"));
+	RollStreak->SetupAttachment(Collision);
+	RollStreak->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RollStreak->SetCastShadow(false);
+	RollStreak->SetRelativeScale3D(FVector(0.4f, 6.f, 0.4f));
+	RollStreak->SetVisibility(false);
+	if (CubeMesh.Succeeded())
+	{
+		ThrustJet->SetStaticMesh(CubeMesh.Object);
+		RollStreak->SetStaticMesh(CubeMesh.Object);
+	}
 	// Glowing palette-blue trail (the instance is created by Scripts/build_m1_greybox.py; without it the plain cube shows).
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TrailMaterial(TEXT("/Game/Art/M1/MI_WarpTrail.MI_WarpTrail"));
 	if (TrailMaterial.Succeeded())
 	{
 		WarpTrail->SetMaterial(0, TrailMaterial.Object);
+		RollStreak->SetMaterial(0, TrailMaterial.Object);
 	}
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FlameMaterial(TEXT("/Game/Art/M1/MI_CrispyTrail.MI_CrispyTrail"));
 	if (FlameMaterial.Succeeded())
 	{
 		CrispyTrail->SetMaterial(0, FlameMaterial.Object);
+		ThrustJet->SetMaterial(0, FlameMaterial.Object);
 	}
 }
 
@@ -228,12 +250,17 @@ void ACrustBucketPawn::BeginPlay()
 
 	SpringArm->TargetArmLength = CameraArmLength;
 	Camera->SetRelativeRotation(FRotator(CameraLookAheadPitch, 0.f, 0.f));
+	BaseCollisionRadius = Collision->GetUnscaledSphereRadius();
 }
 
 void ACrustBucketPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	SecondsSinceRingHit += DeltaSeconds;
+	SecondsSinceRoll += DeltaSeconds;
+
+	UpdateChord(DeltaSeconds);
+	UpdateCameraPan(DeltaSeconds);
 
 	if (IsWarping())
 	{
@@ -248,12 +275,26 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 
 	Flight.Step(DeltaSeconds, Input);
 	Input.bLevelOut = false; // a tap: consumed (the model latches it)
+	if (Flight.GetBarrelRollCount() != SeenRollCount)
+	{
+		SeenRollCount = Flight.GetBarrelRollCount();
+		SecondsSinceRoll = 0.f;
+		OnBarrelRollStarted.Broadcast(Flight.GetLastBarrelRollDirection());
+	}
+	// Hitbox: 30 percent smaller during a barrel roll.
+	{
+		const float Radius = BaseCollisionRadius * Flight.GetHitboxScale();
+		if (!FMath::IsNearlyEqual(Collision->GetUnscaledSphereRadius(), Radius, 0.01f))
+		{
+			Collision->SetSphereRadius(Radius);
+		}
+	}
 	HazardCooldownLeft = FMath::Max(0.f, HazardCooldownLeft - DeltaSeconds);
 
 	SetActorRotation(Flight.GetOrientation());
 
 	FHitResult Hit;
-	AddActorWorldOffset(Flight.GetForward() * Flight.GetSpeed() * DeltaSeconds, true, &Hit);
+	AddActorWorldOffset((Flight.GetForward() * Flight.GetSpeed() + Flight.GetManeuverVelocity()) * DeltaSeconds, true, &Hit);
 	if (Hit.bBlockingHit)
 	{
 		if (HazardCooldownLeft <= 0.f)
@@ -281,6 +322,19 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		CrispyTrail->SetRelativeScale3D(FVector(10.f * FMath::Max(Len, 0.01f), 0.5f, 0.5f));
 		CrispyTrail->SetRelativeLocation(FVector(-160.f - 500.f * Len, 0.f, -40.f));
 	}
+	// Placeholder thrust jet under the ship, and a streak on the side a barrel roll came from.
+	{
+		const float Level = Flight.GetThrustLevel();
+		ThrustJet->SetVisibility(Level > 0.02f);
+		ThrustJet->SetRelativeScale3D(FVector(0.6f, 0.6f, 0.1f + 2.5f * Level));
+		ThrustJet->SetRelativeLocation(FVector(0.f, 0.f, -140.f - 125.f * Level));
+		const bool bRolling = Flight.IsBarrelRolling();
+		RollStreak->SetVisibility(bRolling);
+		if (bRolling)
+		{
+			RollStreak->SetRelativeLocation(FVector(-100.f, -static_cast<float>(Flight.GetBarrelRollDirection()) * 420.f, 0.f));
+		}
+	}
 	// Swing the camera out into the turn so the player can see where they are heading.
 	const float TargetY = Input.Steer.X * CameraSwingOut;
 	SpringArm->SocketOffset.Y = FMath::FInterpTo(SpringArm->SocketOffset.Y, TargetY, DeltaSeconds, 3.f);
@@ -302,6 +356,20 @@ void ACrustBucketPawn::BuildInputAssets()
 	UsePowerUpAction->ValueType = EInputActionValueType::Boolean;
 	LevelOutAction = NewObject<UInputAction>(this, TEXT("IA_LevelOut"));
 	LevelOutAction->ValueType = EInputActionValueType::Boolean;
+	ThrusterAction = NewObject<UInputAction>(this, TEXT("IA_Thruster"));
+	ThrusterAction->ValueType = EInputActionValueType::Boolean;
+	CyclePowerUpAction = NewObject<UInputAction>(this, TEXT("IA_CyclePowerUp"));
+	CyclePowerUpAction->ValueType = EInputActionValueType::Boolean;
+	CameraPanAction = NewObject<UInputAction>(this, TEXT("IA_CameraPan"));
+	CameraPanAction->ValueType = EInputActionValueType::Axis2D;
+	RecentreAction = NewObject<UInputAction>(this, TEXT("IA_Recentre"));
+	RecentreAction->ValueType = EInputActionValueType::Boolean;
+	LookBackAction = NewObject<UInputAction>(this, TEXT("IA_LookBack"));
+	LookBackAction->ValueType = EInputActionValueType::Boolean;
+	HonkAction = NewObject<UInputAction>(this, TEXT("IA_Honk"));
+	HonkAction->ValueType = EInputActionValueType::Boolean;
+	PauseAction = NewObject<UInputAction>(this, TEXT("IA_Pause"));
+	PauseAction->ValueType = EInputActionValueType::Boolean;
 
 	auto Add = [this](UInputAction* Action, const FKey& Key, bool bSwizzle, bool bNegate, float Scale = 1.f)
 	{
@@ -335,7 +403,17 @@ void ACrustBucketPawn::BuildInputAssets()
 		DZ->UpperThreshold = 1.0f;
 		Stick.Modifiers.Insert(DZ, 0);
 	}
-	Add(SteerAction, EKeys::Mouse2D, false, false, MouseSteerScale);
+	{
+		// The mouse steers, except while the right mouse button is held: then the same movement pans the camera (read in UpdateCameraPan).
+		FEnhancedActionKeyMapping& Mouse = MappingContext->MapKey(SteerAction, EKeys::Mouse2D);
+		UInputModifierZeroWhileKeyHeld* Gate = NewObject<UInputModifierZeroWhileKeyHeld>(this);
+		Gate->Key = EKeys::RightMouseButton;
+		Gate->PanTarget = this;
+		Mouse.Modifiers.Add(Gate);
+		UInputModifierScalar* Scl = NewObject<UInputModifierScalar>(this);
+		Scl->Scalar = FVector(MouseSteerScale);
+		Mouse.Modifiers.Add(Scl);
+	}
 	Add(SteerAction, EKeys::W, true, false);
 	Add(SteerAction, EKeys::S, true, true);
 	Add(SteerAction, EKeys::D, false, false);
@@ -348,21 +426,48 @@ void ACrustBucketPawn::BuildInputAssets()
 	Add(RollAction, EKeys::Q, false, false);
 	Add(RollAction, EKeys::E, false, true);
 
-	Add(BoostAction, EKeys::Gamepad_RightTriggerAxis, false, false);
+	// Thruster: one button, the direction held with it picks the maneuver (read by the flight model on the press).
+	Add(ThrusterAction, EKeys::Gamepad_FaceButton_Bottom, false, false);
+	Add(ThrusterAction, EKeys::SpaceBar, false, false);
+	// Boost: B, Left Shift. The right trigger is deliberately unbound (reserved for shooting).
+	Add(BoostAction, EKeys::Gamepad_FaceButton_Right, false, false);
 	Add(BoostAction, EKeys::LeftShift, false, false);
 	Add(AirbrakeAction, EKeys::Gamepad_LeftTriggerAxis, false, false);
 	Add(AirbrakeAction, EKeys::LeftControl, false, false);
+
+	// Camera pan: right stick (radial dead zone, TUNE). Holding the right mouse button pans with the mouse; that key is mapped here so it
+	// shows up as the pan binding, but its value is zeroed: UpdateCameraPan reads the button and the mouse delta directly.
+	{
+		FEnhancedActionKeyMapping& Stick = MappingContext->MapKey(CameraPanAction, EKeys::Gamepad_Right2D);
+		UInputModifierDeadZone* DZ = NewObject<UInputModifierDeadZone>(this);
+		DZ->Type = EDeadZoneType::Radial;
+		DZ->LowerThreshold = CameraPanDeadZone;
+		DZ->UpperThreshold = 1.0f;
+		Stick.Modifiers.Insert(DZ, 0);
+	}
+	MappingContext->MapKey(CameraPanAction, EKeys::RightMouseButton).Modifiers.Add(NewObject<UInputModifierAlwaysZero>(this));
+	// L3 and R3: Recentre and Look back act through the chord timing in UpdateChord (they must wait to see whether the other click follows),
+	// so these two mappings carry a zero value and never fire the actions by themselves. Middle mouse and V act at once.
+	MappingContext->MapKey(RecentreAction, EKeys::Gamepad_LeftThumbstick).Modifiers.Add(NewObject<UInputModifierAlwaysZero>(this));
+	MappingContext->MapKey(LookBackAction, EKeys::Gamepad_RightThumbstick).Modifiers.Add(NewObject<UInputModifierAlwaysZero>(this));
+
 	// Press-once actions: holding the button must not repeat-fire.
 	auto AddPressed = [this](UInputAction* Action, const FKey& Key)
 	{
 		FEnhancedActionKeyMapping& M = MappingContext->MapKey(Action, Key);
 		M.Triggers.Add(NewObject<UInputTriggerPressed>(this));
 	};
-	AddPressed(UsePowerUpAction, EKeys::Gamepad_FaceButton_Bottom);
-	AddPressed(UsePowerUpAction, EKeys::SpaceBar);
-	// Level out: tap C or click the left stick (L3).
+	AddPressed(UsePowerUpAction, EKeys::Gamepad_FaceButton_Left);
+	AddPressed(UsePowerUpAction, EKeys::F);
+	AddPressed(CyclePowerUpAction, EKeys::Gamepad_FaceButton_Top);
+	AddPressed(CyclePowerUpAction, EKeys::MouseWheelAxis);
+	AddPressed(RecentreAction, EKeys::MiddleMouseButton);
+	Add(LookBackAction, EKeys::V, false, false);
 	AddPressed(LevelOutAction, EKeys::C);
-	AddPressed(LevelOutAction, EKeys::Gamepad_LeftThumbstick);
+	AddPressed(HonkAction, EKeys::Gamepad_DPad_Right);
+	AddPressed(HonkAction, EKeys::H);
+	AddPressed(PauseAction, EKeys::Gamepad_Special_Right);
+	AddPressed(PauseAction, EKeys::Escape);
 }
 
 void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -394,8 +499,19 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(AirbrakeAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bAirbrake = true; });
 		EIC->BindActionInstanceLambda(AirbrakeAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bAirbrake = false; });
 
+		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bThruster = true; });
+		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bThruster = false; });
+
 		EIC->BindActionInstanceLambda(UsePowerUpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { UsePowerUp(); });
-		EIC->BindActionInstanceLambda(LevelOutAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { Input.bLevelOut = true; });
+		EIC->BindActionInstanceLambda(CyclePowerUpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnCyclePowerUpRequested.Broadcast(); });
+		EIC->BindActionInstanceLambda(HonkAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnHonkRequested.Broadcast(); });
+		EIC->BindActionInstanceLambda(PauseAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnPauseRequested.Broadcast(); });
+		EIC->BindActionInstanceLambda(LevelOutAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestLevelOut(); });
+		EIC->BindActionInstanceLambda(RecentreAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RecentreCamera(); });
+		EIC->BindActionInstanceLambda(LookBackAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { bLookBackKey = true; });
+		EIC->BindActionInstanceLambda(LookBackAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { bLookBackKey = false; });
+		EIC->BindAction(CameraPanAction, ETriggerEvent::Triggered, this, &ACrustBucketPawn::OnCameraPanInput);
+		EIC->BindAction(CameraPanAction, ETriggerEvent::Completed, this, &ACrustBucketPawn::OnCameraPanInput);
 	}
 }
 
@@ -407,4 +523,122 @@ void ACrustBucketPawn::OnSteer(const FInputActionValue& Value)
 void ACrustBucketPawn::OnRoll(const FInputActionValue& Value)
 {
 	Input.Roll = Value.Get<float>();
+}
+
+void ACrustBucketPawn::OnCameraPanInput(const FInputActionValue& Value)
+{
+	PanStick = Value.Get<FVector2D>();
+}
+
+void ACrustBucketPawn::AddMousePan(float Mx, float My)
+{
+	MousePanPending += FVector2D(Mx, My);
+}
+
+void ACrustBucketPawn::RequestLevelOut()
+{
+	Input.bLevelOut = true;
+	OnLevelOutRequested.Broadcast();
+}
+
+void ACrustBucketPawn::RecentreCamera()
+{
+	CameraPan = FVector2D::ZeroVector;
+	OnCameraRecentred.Broadcast();
+}
+
+void ACrustBucketPawn::UpdateChord(float DeltaSeconds)
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	const bool bL3 = PC && PC->IsInputKeyDown(EKeys::Gamepad_LeftThumbstick);
+	const bool bR3 = PC && PC->IsInputKeyDown(EKeys::Gamepad_RightThumbstick);
+	const bool bL3Pressed = bL3 && !ChordL3.bDown;
+	const bool bR3Pressed = bR3 && !ChordR3.bDown;
+	ChordL3.bDown = bL3;
+	ChordR3.bDown = bR3;
+
+	// Presses: a click that arrives while the other is still waiting out its window makes the chord (level out) and cancels both.
+	auto Press = [this](FChordClick& Click, FChordClick& Other)
+	{
+		if (Other.bPending)
+		{
+			Other.bPending = false;
+			Click.bPending = false;
+			RequestLevelOut();
+		}
+		else
+		{
+			Click.bPending = true;
+			Click.Held = 0.f;
+		}
+	};
+	if (bL3Pressed && bR3Pressed)
+	{
+		RequestLevelOut();
+		ChordL3.bPending = ChordR3.bPending = false;
+	}
+	else if (bL3Pressed)
+	{
+		Press(ChordL3, ChordR3);
+	}
+	else if (bR3Pressed)
+	{
+		Press(ChordR3, ChordL3);
+	}
+
+	// A short R3 tap does nothing (look back lasts while held). A short L3 tap still recentres when its window ends.
+	if (!bR3)
+	{
+		ChordR3.bPending = false;
+		bLookBackR3 = false;
+	}
+
+	if (ChordL3.bPending)
+	{
+		ChordL3.Held += DeltaSeconds;
+		if (ChordL3.Held >= ChordWindowSec)
+		{
+			ChordL3.bPending = false;
+			RecentreCamera();
+		}
+	}
+	if (ChordR3.bPending)
+	{
+		ChordR3.Held += DeltaSeconds;
+		if (ChordR3.Held >= ChordWindowSec)
+		{
+			ChordR3.bPending = false;
+			bLookBackR3 = true;
+		}
+	}
+}
+
+void ACrustBucketPawn::UpdateCameraPan(float DeltaSeconds)
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	const bool bMouseDrag = bCameraPanEnabled && PC && PC->IsInputKeyDown(EKeys::RightMouseButton);
+	const FVector2D Stick = bCameraPanEnabled ? PanStick : FVector2D::ZeroVector;
+
+	if (bMouseDrag)
+	{
+		CameraPan += MousePanPending * CameraPanMouseScale;
+	}
+	else
+	{
+		// Stick at full push = the limit. Let go and it eases back to centre.
+		const FVector2D Target(Stick.X * CameraPanMaxYaw, Stick.Y * (Stick.Y > 0.0 ? CameraPanMaxUp : CameraPanMaxDown));
+		const float Alpha = 1.f - FMath::Exp(-DeltaSeconds / FMath::Max(CameraPanEaseSec, UE_KINDA_SMALL_NUMBER));
+		CameraPan += (Target - CameraPan) * Alpha;
+		if (Target.IsNearlyZero() && CameraPan.IsNearlyZero(0.05))
+		{
+			CameraPan = FVector2D::ZeroVector;
+		}
+	}
+	MousePanPending = FVector2D::ZeroVector;
+	CameraPan.X = FMath::Clamp(CameraPan.X, -CameraPanMaxYaw, CameraPanMaxYaw);
+	CameraPan.Y = FMath::Clamp(CameraPan.Y, -CameraPanMaxDown, CameraPanMaxUp);
+
+	// The spring arm orbits the ship; its own rotation lag smooths the swing. Look back points the arm straight along the tail.
+	const bool bBack = IsLookingBack();
+	SpringArm->SetRelativeRotation(FRotator(bBack ? 0.f : CameraPan.Y, bBack ? 180.f : CameraPan.X, 0.f));
 }
