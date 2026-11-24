@@ -84,6 +84,9 @@ namespace ZoneMap
 	// the layout was designed, so they keep measuring at this fixed reference speed instead of silently re-deriving the layout for a faster ship.
 	// If the Director re-tunes the layout for 5500 later, change this one constant.
 	constexpr double LayoutReferenceSpeed = 3000.0;
+	// T-071: the M1 map's order TIMER was authored with par distance / 5500 (T-042). The M2 round 2 ship cruises at 11000, but the M1 greybox is legacy and not re-timed, so its data
+	// test keeps measuring the timer against the speed it was authored for.
+	constexpr double M1AuthoredCruise = 5500.0;
 
 	struct FRouteTimes
 	{
@@ -126,7 +129,7 @@ namespace ZoneMap
 		if (!T.TestTrue(TEXT("At least 2 Route_Safe_NN waypoints"), Safe.Num() >= 2) || !T.TestTrue(TEXT("At least 2 Route_Warp_NN waypoints"), Warp.Num() >= 2)) { return R; }
 
 		R.CruiseCmPerSec = LayoutReferenceSpeed;
-		R.TopSpeedCmPerSec = GetDefault<ACrustBucketPawn>()->TopSpeed;
+		R.TopSpeedCmPerSec = M1AuthoredCruise;   // T-071: the speed the M1 map's order timer was authored for (the ship now flies at 11000; the M1 map was not re-timed)
 		R.TimerSec = First.TimerSec;
 
 		TArray<FVector> SafePts = { Start };

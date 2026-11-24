@@ -22,9 +22,18 @@
 #define RING_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 #define RING_TEST(Class, Name) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, RING_FLAGS)
 
+// T-071 (M2 round 2): the ship now cruises at 11000 cm/s (was 5500), boosts at 16500, and the hold from a ring or gate is 1.5 s (was 2.5). The distances below were written
+// for 5500 cm/s; D(oldCm) scales them by the cruise speed so every crossing time in these tests is unchanged (a ring at D(11000) is crossed at about 2.0 s). The hold-time
+// assertions use the new 1.5 s (RingHoldSec).
+namespace RingT
+{
+	inline float D(float OldCm) { return OldCm * FlightTest::CruiseScale(); }
+}
+using namespace RingT;
+
 // ---------------------------------------------------------------- the actor in a world
-// T-041: the pawn starts at the origin flying +X at top speed (5500 cm/s, Accelerate held via FlightTest::Fly); a ring 11000 cm down +X is crossed at about 2.0 s
-// (the distances were 6000 cm when the ship cruised at 3000 cm/s; scaled so the timings in these tests stay the same). After a ring the ship flies at 8250 cm/s.
+// T-041: the pawn starts at the origin flying +X at top speed (TopSpeed, hands off via FlightTest::Fly); a ring 11000 cm down +X is crossed at about 2.0 s
+// (the distances were 6000 cm when the ship cruised at 3000 cm/s; scaled so the timings in these tests stay the same). After a ring the ship flies at BoostSpeed.
 
 RING_TEST(FRingDefaults, "Test.Ring.Actor.DefaultsAreFortyMetresWideAndTenSecondRespawn")
 bool FRingDefaults::RunTest(const FString&)
@@ -41,7 +50,7 @@ bool FRingFlyThrough::RunTest(const FString&)
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(FVector::ZeroVector); FlightTest::Fly(P);
-	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(16500, 0, 0));
+	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(D(16500), 0, 0));
 	if (!TestTrue(TEXT("Spawned"), P && Ring)) { return false; }
 
 	W.Tick(0.5f);
@@ -49,12 +58,12 @@ bool FRingFlyThrough::RunTest(const FString&)
 	TestFalse(TEXT("Ring is not collected before anyone flies through"), Ring->IsCollected());
 
 	// Fly to just before the ring (x = 9000), then through it.
-	for (int32 i = 0; i < 600 && P->GetActorLocation().X < 16500.0 - 500.0; ++i) { W.Tick(1.f / 60.f); }
+	for (int32 i = 0; i < 600 && P->GetActorLocation().X < D(16500) - 500.0; ++i) { W.Tick(1.f / 60.f); }
 	const float Meter0 = P->GetBoostFraction();
 	TestFalse(TEXT("Still not Extra Crispy just before the ring"), P->IsExtraCrispy());
 	W.Tick(0.3f);
 	TestTrue(TEXT("Extra Crispy after the ring"), P->IsExtraCrispy());
-	TestTrue(FString::Printf(TEXT("Speed is boost speed 8250 (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() >= P->BoostSpeed - 1.f);
+	TestTrue(FString::Printf(TEXT("Speed is boost speed (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() >= P->BoostSpeed - 1.f);
 	TestTrue(FString::Printf(TEXT("The meter did not drop (%f -> %f); the +0.10 itself is checked in Test.ExtraCrispy.Pawn.RingHitAddsTenPercentOfTheMeter"), Meter0, P->GetBoostFraction()), P->GetBoostFraction() >= Meter0 - 0.001f);
 	TestTrue(TEXT("The ring is collected"), Ring->IsCollected());
 	return true;
@@ -66,11 +75,11 @@ bool FRingOnlyOnce::RunTest(const FString&)
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(FVector::ZeroVector); FlightTest::Fly(P);
-	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(11000, 0, 0));
+	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(D(11000), 0, 0));
 	if (!TestTrue(TEXT("Spawned"), P && Ring)) { return false; }
 	W.Tick(2.3f);   // through the ring at about 2.0 s
 	TestTrue(TEXT("Extra Crispy"), P->IsExtraCrispy());
-	TestTrue(FString::Printf(TEXT("One ring: the hold was 2.5 s, not 5 (%f left)"), P->GetFlightModel().GetExtraCrispyTimeRemaining()), P->GetFlightModel().GetExtraCrispyTimeRemaining() < 2.5f);
+	TestTrue(FString::Printf(TEXT("One ring: the hold was 1.5 s, not 3 (%f left)"), P->GetFlightModel().GetExtraCrispyTimeRemaining()), P->GetFlightModel().GetExtraCrispyTimeRemaining() < 1.5f);
 	return true;
 }
 
@@ -80,7 +89,7 @@ bool FRingMiss::RunTest(const FString&)
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(FVector::ZeroVector); FlightTest::Fly(P);
-	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(11000, 3000, 0));   // 30 m to the side, radius 20 m
+	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(D(11000), 3000, 0));   // 30 m to the side, radius 20 m
 	if (!TestTrue(TEXT("Spawned"), P && Ring)) { return false; }
 	W.Tick(3.f);
 	TestFalse(TEXT("Missed: not Extra Crispy"), P->IsExtraCrispy());
@@ -94,7 +103,7 @@ bool FRingInsideEdge::RunTest(const FString&)
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(FVector::ZeroVector); FlightTest::Fly(P);
-	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(11000, 1500, 0));   // 15 m off centre, inside the 20 m radius
+	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(D(11000), 1500, 0));   // 15 m off centre, inside the 20 m radius
 	if (!TestTrue(TEXT("Spawned"), P && Ring)) { return false; }
 	W.Tick(2.3f);
 	TestTrue(TEXT("Extra Crispy"), P->IsExtraCrispy());
@@ -107,7 +116,7 @@ bool FRingFromBehind::RunTest(const FString&)
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(FVector::ZeroVector); FlightTest::Fly(P);
-	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(11000, 0, 0), FRotator(0, 180, 0));   // faces back at the ship
+	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(D(11000), 0, 0), FRotator(0, 180, 0));   // faces back at the ship
 	if (!TestTrue(TEXT("Spawned"), P && Ring)) { return false; }
 	W.Tick(2.3f);
 	TestTrue(TEXT("Extra Crispy"), P->IsExtraCrispy());
@@ -120,7 +129,7 @@ bool FRingSideOn::RunTest(const FString&)
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(FVector::ZeroVector); FlightTest::Fly(P);
-	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(11000, 0, 0), FRotator(0, 90, 0));   // disc plane contains the flight line
+	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(D(11000), 0, 0), FRotator(0, 90, 0));   // disc plane contains the flight line
 	if (!TestTrue(TEXT("Spawned"), P && Ring)) { return false; }
 	W.Tick(3.f);
 	TestFalse(TEXT("Not Extra Crispy"), P->IsExtraCrispy());
@@ -133,7 +142,7 @@ bool FRingRespawn::RunTest(const FString&)
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ACrustBucketPawn* A = W.Spawn<ACrustBucketPawn>(FVector::ZeroVector); FlightTest::Fly(A);
-	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(11000, 0, 0));
+	APepperoniRing* Ring = W.Spawn<APepperoniRing>(FVector(D(11000), 0, 0));
 	if (!TestTrue(TEXT("Spawned"), A && Ring)) { return false; }
 	W.Tick(2.2f);   // A crosses at about 2.0 s: t = 2.2
 	if (!TestTrue(TEXT("A collected the ring"), Ring->IsCollected())) { return false; }
@@ -162,20 +171,20 @@ bool FRingRespawn::RunTest(const FString&)
 	return true;
 }
 
-RING_TEST(FRingChain, "Test.Ring.Actor.SecondRingWhileExtraCrispyAddsTwoAndAHalfSeconds")
+RING_TEST(FRingChain, "Test.Ring.Actor.SecondRingWhileExtraCrispyAddsTheRingExtension")
 bool FRingChain::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(FVector::ZeroVector); FlightTest::Fly(P);
-	APepperoniRing* R1 = W.Spawn<APepperoniRing>(FVector(11000, 0, 0));
-	APepperoniRing* R2 = W.Spawn<APepperoniRing>(FVector(19250, 0, 0));   // 8250 cm after R1: one second at boost speed (8250 cm/s)
+	APepperoniRing* R1 = W.Spawn<APepperoniRing>(FVector(D(11000), 0, 0));
+	APepperoniRing* R2 = W.Spawn<APepperoniRing>(FVector(D(11000) + P->BoostSpeed, 0, 0));   // one second after R1 at boost speed
 	if (!TestTrue(TEXT("Spawned"), P && R1 && R2)) { return false; }
 	W.Tick(3.3f);   // R1 at about 2.0 s, R2 at about 3.0 s
 	TestTrue(TEXT("Both collected"), R1->IsCollected() && R2->IsCollected());
 	TestTrue(TEXT("Extra Crispy"), P->IsExtraCrispy());
 	const float Left = P->GetFlightModel().GetExtraCrispyTimeRemaining();
-	TestTrue(FString::Printf(TEXT("2.5 - 1.0 + 2.5 - 0.3 = about 3.7 s left (%f)"), Left), Left > 3.4f && Left < 4.0f);
+	TestTrue(FString::Printf(TEXT("1.5 - 1.0 + 1.5 - 0.3 = about 1.7 s left (%f)"), Left), Left > 1.4f && Left < 2.0f);
 	return true;
 }
 

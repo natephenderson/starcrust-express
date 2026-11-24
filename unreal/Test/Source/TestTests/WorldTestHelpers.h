@@ -48,6 +48,20 @@ struct FQaTestWorld
 		return World->SpawnActor<T>(T::StaticClass(), Location, Rotation);
 	}
 
+	// T-071: spawns T with Init(T*) run BEFORE BeginPlay, so tunables the actor copies at BeginPlay (the pawn's flight model tunables) take effect.
+	template <class T, class TInit>
+	T* SpawnWith(TInit&& Init, const FVector& Location = FVector::ZeroVector, const FRotator& Rotation = FRotator::ZeroRotator)
+	{
+		const FTransform Xf(Rotation, Location);
+		T* A = World->SpawnActorDeferred<T>(T::StaticClass(), Xf);
+		if (A)
+		{
+			Init(A);
+			A->FinishSpawning(Xf);
+		}
+		return A;
+	}
+
 	// Ticks the world in fixed 1/60 s frames for (about) Seconds of game time.
 	void Tick(float Seconds)
 	{

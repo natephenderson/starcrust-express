@@ -16,26 +16,39 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 
 	StepSpeed(Dt, In);
 
-	// Steering: one combined rotation whose angle is <= TurnRate * Dt.
+	// Steering: the yaw and pitch rates ramp toward the stick target at TurnRate / TurnRampSec deg/s^2, then one combined rotation of angle <= TurnRate * Dt.
 	FVector2D Steer = In.Steer;
-	if (!Steer.ContainsNaN())
+	if (Steer.ContainsNaN())
 	{
-		const double Len = Steer.Size();
-		if (Len > 1.0)
-		{
-			Steer /= Len;
-		}
-		// LB / RB sharpen the yaw on their own side only (pitch is never sharpened).
-		const bool bSharp = (Steer.X < 0.0 && In.bSharpTurnLeft) || (Steer.X > 0.0 && In.bSharpTurnRight);
-		const double Yaw = Steer.X * (bSharp ? static_cast<double>(SharpTurnMultiplier) : 1.0);
-		// Local axes: X forward, Y right, Z up. Yaw right = rotate about +Z; nose up = rotate about -Y. The vector's length is the turn fraction.
-		const FVector Turn(0.0, -Steer.Y, Yaw);
-		const double Mag = Turn.Size();
-		if (Mag > UE_KINDA_SMALL_NUMBER)
-		{
-			const double Angle = FMath::DegreesToRadians(static_cast<double>(TurnRate) * Dt) * Mag;
-			Orientation = Orientation * FQuat(Turn / Mag, Angle);
-		}
+		Steer = FVector2D::ZeroVector;
+	}
+	const double Len = Steer.Size();
+	if (Len > 1.0)
+	{
+		Steer /= Len;
+	}
+	// LB / RB sharpen the yaw on their own side only (pitch is never sharpened).
+	const bool bSharp = (Steer.X < 0.0 && In.bSharpTurnLeft) || (Steer.X > 0.0 && In.bSharpTurnRight);
+	const double TargetYaw = Steer.X * (bSharp ? static_cast<double>(SharpTurnMultiplier) : 1.0);
+	const double TargetPitch = Steer.Y;
+	if (TurnRampSec > UE_KINDA_SMALL_NUMBER)
+	{
+		const double MaxDelta = static_cast<double>(Dt) / TurnRampSec;
+		YawRate += FMath::Clamp(TargetYaw - YawRate, -MaxDelta, MaxDelta);
+		PitchRate += FMath::Clamp(TargetPitch - PitchRate, -MaxDelta, MaxDelta);
+	}
+	else
+	{
+		YawRate = TargetYaw;
+		PitchRate = TargetPitch;
+	}
+	// Local axes: X forward, Y right, Z up. Yaw right = rotate about +Z; nose up = rotate about -Y. The vector's length is the turn fraction.
+	const FVector Turn(0.0, -PitchRate, YawRate);
+	const double Mag = Turn.Size();
+	if (Mag > UE_KINDA_SMALL_NUMBER)
+	{
+		const double Angle = FMath::DegreesToRadians(static_cast<double>(TurnRate) * Dt) * Mag;
+		Orientation = Orientation * FQuat(Turn / Mag, Angle);
 	}
 
 	const float Roll = FMath::Clamp(In.Roll, -1.f, 1.f);
@@ -63,6 +76,26 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	}
 
 	StepThruster(Dt, In, Steer);
+	StepVelocityDirection(Dt);
+}
+
+void FShipFlightModel::StepVelocityDirection(float Dt)
+{
+	const FVector Fwd = GetForward();
+	if (VelocityLagSec <= UE_KINDA_SMALL_NUMBER)
+	{
+		VelocityDir = Fwd;
+		return;
+	}
+	// Exponential catch-up: the angle between velocity and nose shrinks by exp(-Dt / VelocityLagSec) each frame.
+	const double Keep = FMath::Exp(-static_cast<double>(Dt) / VelocityLagSec);
+	FQuat Rot = FQuat::FindBetweenNormals(VelocityDir, Fwd);
+	Rot = FQuat::Slerp(FQuat::Identity, Rot, 1.0 - Keep);
+	VelocityDir = Rot.RotateVector(VelocityDir).GetSafeNormal();
+	if (VelocityDir.IsNearlyZero())
+	{
+		VelocityDir = Fwd;
+	}
 }
 
 void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
@@ -268,7 +301,7 @@ void FShipFlightModel::OnPepperoniRingHit()
 	else
 	{
 		EaseRemaining = 0.f;
-		HoldRemaining = ExtraCrispyHoldSec;
+		HoldRemaining = RingHoldSec;
 		Speed = BoostSpeed;
 	}
 }

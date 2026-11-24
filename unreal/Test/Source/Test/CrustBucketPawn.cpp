@@ -266,6 +266,11 @@ void ACrustBucketPawn::CbSteer(float X, float Y)
 	Input.Steer = FVector2D(X, Y);
 }
 
+void ACrustBucketPawn::CbBoost(int32 Held)
+{
+	Input.bBoost = Held != 0;
+}
+
 void ACrustBucketPawn::CbBrake(int32 Held)
 {
 	Input.bBrake = Held != 0;
@@ -332,7 +337,7 @@ void ACrustBucketPawn::ApplyTunnelWallResponse(const FVector& NewLocation, const
 	{
 		return;
 	}
-	const FVector OldForward = Flight.GetForward();
+	const FVector OldForward = Flight.GetVelocityDirection();
 	const FVector NewHeading = OldForward * Flight.GetSpeed() + HeadingVelocityDelta;
 	const FVector NewForward = NewHeading.GetSafeNormal();
 	if (NewForward.IsNearlyZero())
@@ -559,6 +564,8 @@ void ACrustBucketPawn::ApplyFlightTunables()
 	Flight.Accel = Accel;
 	Flight.BrakeDecel = BrakeDecel;
 	Flight.TurnRate = TurnRate;
+	Flight.TurnRampSec = TurnRampSec;
+	Flight.VelocityLagSec = VelocityLagSec;
 	Flight.LevelOutRate = LevelOutRate;
 	Flight.BoostDrainPerSec = BoostDrainPerSec;
 	Flight.BoostRefillPerSec = BoostRefillPerSec;
@@ -568,6 +575,7 @@ void ACrustBucketPawn::ApplyFlightTunables()
 	Flight.ExtraCrispyMaxHoldSec = ExtraCrispyMaxHoldSec;
 	Flight.RingMeterBonus = RingMeterBonus;
 	Flight.RingHoldExtendSec = RingHoldExtendSec;
+	Flight.RingHoldSec = RingHoldSec;
 }
 
 void ACrustBucketPawn::BeginPlay()
@@ -709,7 +717,7 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	SetActorRotation(Flight.GetOrientation());
 
 	FHitResult Hit;
-	AddActorWorldOffset((Flight.GetForward() * Flight.GetSpeed() + Flight.GetManeuverVelocity()) * DeltaSeconds, true, &Hit);
+	AddActorWorldOffset(Flight.GetVelocity() * DeltaSeconds, true, &Hit);
 	if (Hit.bBlockingHit)
 	{
 		if (HazardCooldownLeft <= 0.f)

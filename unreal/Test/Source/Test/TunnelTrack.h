@@ -120,7 +120,7 @@ public:
 	/** Timer = par + this. */
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float TimerGraceSec = 15.f;
 	/** Cruise speed used for par, timer and the safe stretch. */
-	UPROPERTY(EditAnywhere, Category = "Tunnel") float CruiseSpeedCmPerSec = 5500.f;
+	UPROPERTY(EditAnywhere, Category = "Tunnel") float CruiseSpeedCmPerSec = 11000.f;
 	/** Seconds between counted wall hits; a scrape that keeps touching is one hit. */
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float WallHitCooldown = 0.3f;
 	/** Hull lost to a counted wall hit (Design Doc: Hull and fail states). */

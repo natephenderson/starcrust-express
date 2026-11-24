@@ -178,7 +178,7 @@ bool FThrInStickDown::RunTest(const FString&)
 	const FVector D = Delta(P, Start);
 	TestEqual(TEXT("No roll"), Ev.Rolls, 0);
 	// The two frames of stick-down pitch the nose a few degrees (a dive of a hundred cm or so). No thrust: neither up nor down (a burst would be a few hundred cm).
-	TestTrue(FString::Printf(TEXT("No thrust up and no thrust down (Z change %f)"), D.Z), FMath::Abs(D.Z) < 450.0);
+	TestTrue(FString::Printf(TEXT("No thrust up and no thrust down (Z change %f)"), D.Z), FMath::Abs(D.Z) < 450.0 * FlightTest::CruiseScale());
 	TestTrue(FString::Printf(TEXT("No sideways slide (%f)"), D.Y), FMath::Abs(D.Y) < 100.0);
 	return true;
 }
@@ -200,7 +200,7 @@ bool FThrInSpaceS::RunTest(const FString&)
 	W.Release(EKeys::SpaceBar);
 	Wait(W, 0.5f);
 	TestEqual(TEXT("No roll"), Ev.Rolls, 0);
-	TestTrue(FString::Printf(TEXT("No thrust up and no thrust down (Z change %f)"), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 450.0);
+	TestTrue(FString::Printf(TEXT("No thrust up and no thrust down (Z change %f)"), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 450.0 * FlightTest::CruiseScale());
 	return true;
 }
 

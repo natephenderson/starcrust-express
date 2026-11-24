@@ -14,6 +14,8 @@ class TEST_API ABoostGate : public APepperoniRing
 	GENERATED_BODY()
 
 public:
+	ABoostGate() { RadiusCm = 900.f; }
+
 	ETunnelLane GetLane() const { return Lane; }
 	float GetDistanceAlongTunnel() const { return DistanceCm; }
 

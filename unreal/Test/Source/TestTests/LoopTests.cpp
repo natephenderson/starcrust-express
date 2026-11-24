@@ -4,7 +4,8 @@
 // T-041 (code task T-042): roll auto-level is REMOVED, so an upside-down ship with no input STAYS upside down (only Level Out rights it). The camera still
 // follows the ship's up in loops and manual rolls; only a BARREL ROLL is excluded (see BarrelRollCameraTests.cpp).
 //
-// Numbers: TurnRate 90 deg/s, so a full loop with the stick held takes 4.0 s (240 frames at 60 Hz).
+// Numbers: TurnRate 63 deg/s (T-071, was 90), so a full loop with the stick held takes 5.7 s (343 frames at 60 Hz). The loop tests run with the instant
+// handling (no turn ramp, no velocity lag: FlightTest::Snappy and the pawn helpers' default) so these numbers stay exact; the ramp is tested in WeightyHandlingTests.cpp.
 //
 // API the Programmer is expected to provide: nothing new for these tests. They use FShipFlightModel::Step, SetOrientation, GetForward, GetOrientation,
 // GetPitchDeg, GetRollDeg, IsLevelingOut, and on the pawn the Camera component (UCameraComponent) and the real input path (W / S keys, left stick Y).
@@ -78,13 +79,14 @@ LOOP_TEST(FLoopModelUp, "Test.Loop.Model.HoldingPitchUpFliesAFullLoopThroughVert
 bool FLoopModelUp::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	FlightTest::Settle(M);
 	const FVector Start = M.GetForward();
 	FLoopAngle Angle;
 	Angle.Start(Start);
 	FLoopStats S;
 	const FShipInput In = FlightTest::MakeInput(false, FVector2D(0, 1));
-	for (int32 i = 0; i < 240; ++i)   // 4.0 s at 90 deg/s
+	for (int32 i = 0; i < 343; ++i)   // 5.7 s at 63 deg/s
 	{
 		M.Step(FlightTest::Dt, In);
 		Angle.Update(M.GetForward());
@@ -105,13 +107,14 @@ LOOP_TEST(FLoopModelDown, "Test.Loop.Model.HoldingPitchDownFliesAFullLoopTheOthe
 bool FLoopModelDown::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	FlightTest::Settle(M);
 	const FVector Start = M.GetForward();
 	FLoopAngle Angle;
 	Angle.Start(Start);
 	FLoopStats S;
 	const FShipInput In = FlightTest::MakeInput(false, FVector2D(0, -1));
-	for (int32 i = 0; i < 240; ++i)
+	for (int32 i = 0; i < 343; ++i)
 	{
 		M.Step(FlightTest::Dt, In);
 		Angle.Update(M.GetForward());
@@ -130,20 +133,21 @@ LOOP_TEST(FLoopModelKeepsGoing, "Test.Loop.Model.PitchKeepsTurningAfterOneLoopWi
 bool FLoopModelKeepsGoing::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	FlightTest::Settle(M);
 	const FVector Start = M.GetForward();
 	FLoopAngle Angle;
 	Angle.Start(Start);
 	const FShipInput In = FlightTest::MakeInput(false, FVector2D(0, 1));
 	float Prev = 0.f;
-	for (int32 i = 0; i < 480; ++i)
+	for (int32 i = 0; i < 686; ++i)   // 11.4 s: two loops
 	{
 		M.Step(FlightTest::Dt, In);
 		Angle.Update(M.GetForward());
 		if (i > 0 && Angle.TotalDeg < Prev - 0.01f) { AddError(FString::Printf(TEXT("The nose turned back at frame %d (%f -> %f)"), i, Prev, Angle.TotalDeg)); break; }
 		Prev = Angle.TotalDeg;
 	}
-	TestTrue(FString::Printf(TEXT("Two full loops in 8 s (%f deg)"), Angle.TotalDeg), Angle.TotalDeg > 715.f && Angle.TotalDeg < 725.f);
+	TestTrue(FString::Printf(TEXT("Two full loops in 11.4 s (%f deg)"), Angle.TotalDeg), Angle.TotalDeg > 715.f && Angle.TotalDeg < 725.f);
 	TestTrue(FString::Printf(TEXT("Back at the start heading (%f deg off)"), FlightTest::AngleDeg(Start, M.GetForward())), FlightTest::AngleDeg(Start, M.GetForward()) < 3.f);
 	return true;
 }
@@ -152,17 +156,18 @@ LOOP_TEST(FLoopModelBoostLoop, "Test.Loop.Model.LoopWorksWhileBoosting")
 bool FLoopModelBoostLoop::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	FlightTest::Settle(M);
 	FLoopAngle Angle;
 	Angle.Start(M.GetForward());
 	const FShipInput In = FlightTest::MakeInput(true, FVector2D(0, 1));
-	for (int32 i = 0; i < 240; ++i)
+	for (int32 i = 0; i < 343; ++i)
 	{
 		M.Step(FlightTest::Dt, In);
 		Angle.Update(M.GetForward());
 	}
 	TestTrue(FString::Printf(TEXT("Full loop while boosting (%f deg)"), Angle.TotalDeg), Angle.TotalDeg > 355.f && Angle.TotalDeg < 365.f);
-	TestTrue(FString::Printf(TEXT("Speed is a boost speed, not clamped by the loop (%f)"), M.GetSpeed()), M.GetSpeed() > M.TopSpeed + 500.f);
+	TestTrue(FString::Printf(TEXT("Speed is a boost speed, not clamped by the loop (%f)"), M.GetSpeed()), M.GetSpeed() > M.TopSpeed + 1000.f);
 	return true;
 }
 
@@ -172,6 +177,7 @@ LOOP_TEST(FLoopAutoLevelNotWhileSteering, "Test.Loop.Model.UpsideDownShipStaysUp
 bool FLoopAutoLevelNotWhileSteering::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	FlightTest::Settle(M);
 	M.SetOrientation(LoopInvertedLevel());
 	float MaxUpZ = -2.f;
@@ -183,10 +189,11 @@ bool FLoopAutoLevelNotWhileSteering::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("Still upside down while yawing (max up.Z %f)"), MaxUpZ), MaxUpZ < -0.99f);
 	// Same with a pitch input.
 	FShipFlightModel P;
+	FlightTest::Snappy(P);   // T-071: instant handling, this test is not about the turn ramp
 	FlightTest::Settle(P);
 	P.SetOrientation(LoopInvertedLevel());
 	float MaxUpZPitch = -2.f;
-	for (int32 i = 0; i < 20; ++i)   // 0.33 s of pitch: 30 degrees, still mostly upside down
+	for (int32 i = 0; i < 20; ++i)   // 0.33 s of pitch: 21 degrees, still mostly upside down
 	{
 		P.Step(FlightTest::Dt, FlightTest::MakeInput(false, FVector2D(0, 1)));
 		MaxUpZPitch = FMath::Max(MaxUpZPitch, static_cast<float>(P.GetOrientation().GetUpVector().Z));
@@ -199,6 +206,7 @@ LOOP_TEST(FLoopAutoLevelFromUpsideDown, "Test.Loop.Model.NoInputKeepsAnUpsideDow
 bool FLoopAutoLevelFromUpsideDown::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	FlightTest::Settle(M);
 	M.SetOrientation(LoopInvertedLevel());
 	const FVector Fwd0 = M.GetForward();
@@ -216,6 +224,7 @@ LOOP_TEST(FLoopLevelOutFromUpsideDown, "Test.Loop.Model.LevelOutStillReturnsToFl
 bool FLoopLevelOutFromUpsideDown::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	FlightTest::Settle(M);
 	M.SetOrientation(LoopInvertedLevel());
 	FShipInput Tap = FlightTest::MakeInput();
@@ -233,8 +242,9 @@ LOOP_TEST(FLoopLevelOutMidLoop, "Test.Loop.Model.LevelOutStillReturnsToFlatFromT
 bool FLoopLevelOutMidLoop::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	FlightTest::Settle(M);
-	FlightTest::Run(M, 2.5f, FlightTest::MakeInput(false, FVector2D(0, 1)));   // 225 degrees round: upside down, nose pointing back and down
+	FlightTest::Run(M, 3.5f, FlightTest::MakeInput(false, FVector2D(0, 1)));   // 220 degrees round: upside down, nose pointing back and down
 	TestTrue(FString::Printf(TEXT("Set up: upside down (up.Z %f)"), M.GetOrientation().GetUpVector().Z), M.GetOrientation().GetUpVector().Z < -0.5);
 	FShipInput Tap = FlightTest::MakeInput();
 	Tap.bLevelOut = true;
@@ -253,6 +263,7 @@ bool FLoopLevelOutStraightUp::RunTest(const FString&)
 	for (const float PitchDegrees : { 90.f, -90.f })
 	{
 		FShipFlightModel M;
+		FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 		FlightTest::Settle(M);
 		// Rotating about the right axis (+Y) by a positive angle lowers the nose, so negate for nose up.
 		M.SetOrientation(FQuat(FVector::RightVector, FMath::DegreesToRadians(-static_cast<double>(PitchDegrees))));
@@ -324,7 +335,7 @@ namespace LoopT
 	inline void CheckLoopResult(FAutomationTestBase& T, const TCHAR* Label, const FPawnLoopResult& R, bool bUp)
 	{
 		T.TestTrue(FString::Printf(TEXT("%s: stayed finite"), Label), R.bFinite);
-		T.TestTrue(FString::Printf(TEXT("%s: completed a full loop within 4.5 s (turned %f deg, frame %d)"), Label, R.TotalDeg, R.FrameAtFullLoop), R.FrameAtFullLoop >= 0 && R.FrameAtFullLoop < 270);
+		T.TestTrue(FString::Printf(TEXT("%s: completed a full loop within 6 s (turned %f deg, frame %d)"), Label, R.TotalDeg, R.FrameAtFullLoop), R.FrameAtFullLoop >= 0 && R.FrameAtFullLoop < 360);
 		T.TestTrue(FString::Printf(TEXT("%s: the nose went through vertical (fwd.Z max %f, min %f)"), Label, R.MaxFwdZ, R.MinFwdZ), bUp ? R.MaxFwdZ > 0.99f : R.MinFwdZ < -0.99f);
 		T.TestTrue(FString::Printf(TEXT("%s: the ship went inverted (min up.Z %f)"), Label, R.MinUpZ), R.MinUpZ < -0.9f);
 		T.TestTrue(FString::Printf(TEXT("%s: back near the start heading when the loop closed (%f deg off)"), Label, R.AngleToStartAtFullLoop), R.AngleToStartAtFullLoop < 10.f);
@@ -343,7 +354,7 @@ bool FLoopPawnKeyboardUp::RunTest(const FString&)
 	if (!CtlTest::Setup(*this, W, P)) { return false; }
 	CtlTest::FReleaseAll Guard(W);
 	W.Press(EKeys::W);
-	const FPawnLoopResult R = FlyLoop(W, P, CtlTest::FSticks(), 4.6f);
+	const FPawnLoopResult R = FlyLoop(W, P, CtlTest::FSticks(), 6.3f);
 	W.Release(EKeys::W);
 	CheckLoopResult(*this, TEXT("W"), R, true);
 	return true;
@@ -357,7 +368,7 @@ bool FLoopPawnKeyboardDown::RunTest(const FString&)
 	if (!CtlTest::Setup(*this, W, P)) { return false; }
 	CtlTest::FReleaseAll Guard(W);
 	W.Press(EKeys::S);
-	const FPawnLoopResult R = FlyLoop(W, P, CtlTest::FSticks(), 4.6f);
+	const FPawnLoopResult R = FlyLoop(W, P, CtlTest::FSticks(), 6.3f);
 	W.Release(EKeys::S);
 	CheckLoopResult(*this, TEXT("S"), R, false);
 	return true;
@@ -372,7 +383,7 @@ bool FLoopPawnStickUp::RunTest(const FString&)
 	CtlTest::FReleaseAll Guard(W);
 	CtlTest::FSticks Up;
 	Up.LY = 1.f;
-	const FPawnLoopResult R = FlyLoop(W, P, Up, 4.6f);
+	const FPawnLoopResult R = FlyLoop(W, P, Up, 6.3f);
 	CtlTest::Feed(W, CtlTest::FSticks());
 	CheckLoopResult(*this, TEXT("Stick up"), R, true);
 	return true;
@@ -387,7 +398,7 @@ bool FLoopPawnStickDown::RunTest(const FString&)
 	CtlTest::FReleaseAll Guard(W);
 	CtlTest::FSticks Down;
 	Down.LY = -1.f;
-	const FPawnLoopResult R = FlyLoop(W, P, Down, 4.6f);
+	const FPawnLoopResult R = FlyLoop(W, P, Down, 6.3f);
 	CtlTest::Feed(W, CtlTest::FSticks());
 	CheckLoopResult(*this, TEXT("Stick down"), R, false);
 	return true;
@@ -401,7 +412,7 @@ bool FLoopPawnCameraKeepsFollowingAfterTheLoop::RunTest(const FString&)
 	if (!CtlTest::Setup(*this, W, P)) { return false; }
 	CtlTest::FReleaseAll Guard(W);
 	W.Press(EKeys::W);
-	FlyLoop(W, P, CtlTest::FSticks(), 4.6f);
+	FlyLoop(W, P, CtlTest::FSticks(), 6.3f);
 	W.Release(EKeys::W);
 	CtlTest::Wait(W, 2.f);
 	TestTrue(FString::Printf(TEXT("Camera up matches the ship up after settling (%f deg)"), FlightTest::AngleDeg(P->Camera->GetUpVector(), P->GetActorUpVector())), FlightTest::AngleDeg(P->Camera->GetUpVector(), P->GetActorUpVector()) < 10.f);

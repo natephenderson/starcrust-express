@@ -89,6 +89,7 @@ bool FLevelOutReachesFlat::RunTest(const FString&)
 		for (const float RollDir : { 1.f, -1.f })
 		{
 			FShipFlightModel M;
+			FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 			LevelOutTest::Attitude(M, PitchDir, RollDir);
 			const float P0 = M.GetPitchDeg();
 			const float R0 = M.GetRollDeg();
@@ -113,8 +114,9 @@ LEVELOUT_TEST(FLevelOutRate, "Test.Playtest.LevelOut.PitchLevelsAtOneHundredTwen
 bool FLevelOutRate::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
-	Run(M, 0.8f, MakeInput(false, FVector2D(0, 1)));   // pinned near 70
+	Run(M, 1.2f, MakeInput(false, FVector2D(0, 1)));   // 76 deg (T-071: TurnRate 63; was 0.8 s to reach 72 at 90)
 	const float P0 = M.GetPitchDeg();
 	if (!TestTrue(FString::Printf(TEXT("Pitched (%f)"), P0), P0 > 60.f)) { return false; }
 	M.Step(Dt, LevelOutTest::Tap());
@@ -140,6 +142,7 @@ bool FLevelOutPitchCancels::RunTest(const FString&)
 	for (const float Dir : { 1.f, -1.f })
 	{
 		FShipFlightModel M;
+		FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 		Settle(M);
 		Run(M, 0.8f, MakeInput(false, FVector2D(0, 1)));
 		M.Step(Dt, LevelOutTest::Tap());
@@ -159,6 +162,7 @@ LEVELOUT_TEST(FLevelOutNotAutomatic, "Test.Playtest.LevelOut.NeverTriggersWithou
 bool FLevelOutNotAutomatic::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	Run(M, 0.5f, MakeInput(false, FVector2D(0, 1)));
 	Run(M, 0.3f, MakeInput(false, FVector2D::ZeroVector, 1.f));
@@ -176,6 +180,7 @@ LEVELOUT_TEST(FLevelOutAlreadyLevel, "Test.Playtest.LevelOut.WhenAlreadyFlatChan
 bool FLevelOutAlreadyLevel::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	FlightTest::Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	const FVector F0 = M.GetForward();
 	M.Step(Dt, LevelOutTest::Tap());

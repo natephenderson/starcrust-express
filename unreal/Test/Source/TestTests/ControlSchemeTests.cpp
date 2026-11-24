@@ -281,8 +281,8 @@ namespace SchemeTest
 		Wait(W, 0.5f);
 		T.TestTrue(FString::Printf(TEXT("%s: flying at top speed before boost (%f)"), Label, P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 		W.Press(Button);
-		Wait(W, 0.4f);   // T-041: from 5500, 0.4 s of boost reaches 7100, under the 7837.5 cm/s Extra Crispy entry (which would hold speed after release)
-		T.TestTrue(FString::Printf(TEXT("%s: speed %f above top speed %f"), Label, P->GetFlightModel().GetSpeed(), P->TopSpeed), P->GetFlightModel().GetSpeed() > P->TopSpeed + 500.f);
+		Wait(W, 0.4f);   // from cruise, 0.4 s of boost reaches top + Accel * 0.4, under the Extra Crispy entry (95 percent of boost: it would hold speed after release)
+		T.TestTrue(FString::Printf(TEXT("%s: speed %f above top speed %f"), Label, P->GetFlightModel().GetSpeed(), P->TopSpeed), P->GetFlightModel().GetSpeed() > P->TopSpeed + 1000.f);
 		T.TestTrue(FString::Printf(TEXT("%s: boost meter drains (%f)"), Label, P->GetFlightModel().GetBoostMeter()), P->GetFlightModel().GetBoostMeter() < 0.97f);
 		W.Release(Button);
 		Wait(W, 2.f);
@@ -335,7 +335,7 @@ namespace SchemeTest
 		return T.TestTrue(FString::Printf(TEXT("Set up: cruising at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 	}
 
-	inline bool AtDrift(const ACrustBucketPawn* P) { return FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), 800.f, 2.f); }
+	inline bool AtDrift(const ACrustBucketPawn* P) { return FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->GetFlightModel().BrakeDriftSpeed, 2.f); }
 	inline bool AtCruise(const ACrustBucketPawn* P) { return FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f); }
 
 	/** Heading change (deg) after Seconds with the stick pushed to StickX and the given keys held. Fresh world each time. */
@@ -366,9 +366,9 @@ bool FAccelerateLT::RunTest(const FString&)
 	FSticks S;
 	S.LT = 1.f;
 	Run(W, S, 0.5f);
-	TestTrue(FString::Printf(TEXT("LT held 0.5 s: slowing (%f, expect about 3500)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 3000.f && P->GetFlightModel().GetSpeed() < 4200.f);
+	TestTrue(FString::Printf(TEXT("LT held 0.5 s: slowing (%f, expect about top - BrakeDecel * 0.5)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed - 0.5f * P->BrakeDecel, 700.f));
 	Run(W, S, 1.5f);
-	TestTrue(FString::Printf(TEXT("LT held 2 s: at the drift speed 800 (%f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
+	TestTrue(FString::Printf(TEXT("LT held 2 s: at the drift speed (%f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
 	Run(W, S, 3.f);
 	TestTrue(FString::Printf(TEXT("LT held 5 s: still drifting, never stopped (%f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
 	Wait(W, 2.f);
@@ -414,7 +414,7 @@ bool FAccelerateCtrl::RunTest(const FString&)
 	FReleaseAll Guard(W);
 	W.Press(EKeys::LeftControl);
 	Wait(W, 0.5f);
-	TestTrue(FString::Printf(TEXT("Left Ctrl held 0.5 s: slowing (%f, expect about 3500)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 3000.f && P->GetFlightModel().GetSpeed() < 4200.f);
+	TestTrue(FString::Printf(TEXT("Left Ctrl held 0.5 s: slowing (%f, expect about top - BrakeDecel * 0.5)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed - 0.5f * P->BrakeDecel, 700.f));
 	Wait(W, 1.5f);
 	TestTrue(FString::Printf(TEXT("Left Ctrl held 2 s: at the drift speed (%f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
 	W.Release(EKeys::LeftControl);
@@ -434,7 +434,7 @@ bool FAutobrakePawn::RunTest(const FString&)
 	Wait(W, 2.f);
 	TestTrue(FString::Printf(TEXT("Still at top speed after 2 s (%f)"), P->GetFlightModel().GetSpeed()), AtCruise(P));
 	const float Flown = static_cast<float>(FVector::Dist(Where, P->GetActorLocation()));
-	TestTrue(FString::Printf(TEXT("Flew about 11000 cm in 2 s (%f cm)"), Flown), FMath::IsNearlyEqual(Flown, 11000.f, 400.f));
+	TestTrue(FString::Printf(TEXT("Flew about 2 s * TopSpeed in 2 s (%f cm)"), Flown), FMath::IsNearlyEqual(Flown, 2.f * P->TopSpeed, 800.f));
 	return true;
 }
 

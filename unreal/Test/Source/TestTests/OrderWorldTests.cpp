@@ -54,9 +54,12 @@ namespace OrderWorld
 		return S;
 	}
 
-	// T-041: the pawn starts at the origin flying +X at top speed (5500 cm/s) with Accelerate held (FlightTest::Fly), so a shop 55000 cm down +X is reached
+	// T-041: the pawn starts at the origin flying +X at top speed with the hands off (FlightTest::Fly), so a shop D(55000) cm down +X is reached
 	// at about 10 s, the same timing the tests used when the cruise speed was 3000 cm/s and the shop 30000 cm away.
+	// T-071: the ship now cruises at 11000 cm/s; D(oldCm) scales a distance written for 5500 cm/s by the cruise speed, so the 10 s timings hold.
 	// Shops default-face +X, so the hatch disc is crossed head-on.
+	inline float D(float OldCm) { return OldCm * FlightTest::CruiseScale(); }
+
 	struct FOrderScene
 	{
 		FQaTestWorld World;
@@ -98,8 +101,8 @@ namespace OrderWorld
 	// Standard layout: shop A straight ahead (10 s away) on the pawn's line, shop B far off to the side, customer 1 far away.
 	inline void Standard(FOrderScene& S)
 	{
-		S.AddShop(TEXT("Shop_A"), FVector(55000, 0, 0));
-		S.AddShop(TEXT("Shop_B"), FVector(55000, 40000, 0));
+		S.AddShop(TEXT("Shop_A"), FVector(D(55000), 0, 0));
+		S.AddShop(TEXT("Shop_B"), FVector(D(55000), 40000, 0));
 		S.AddCustomer(TEXT("Cust_1"), FVector(0, 60000, 20000));
 	}
 }
@@ -182,8 +185,8 @@ bool FOrderWorldWrongShop::RunTest(const FString&)
 	FOrderScene S;
 	if (!TestTrue(TEXT("Scene valid"), S.Valid())) { return false; }
 	// The called shop (A) is far off to the side; the pawn flies straight through shop B's hatch instead.
-	S.AddShop(TEXT("Shop_A"), FVector(55000, 40000, 0));
-	S.AddShop(TEXT("Shop_B"), FVector(55000, 0, 0));
+	S.AddShop(TEXT("Shop_A"), FVector(D(55000), 40000, 0));
+	S.AddShop(TEXT("Shop_B"), FVector(D(55000), 0, 0));
 	S.AddCustomer(TEXT("Cust_1"), FVector(0, 60000, 20000));
 	S.Start({ Spec(TEXT("Shop_A"), TEXT("Cust_1")) });
 
@@ -205,7 +208,7 @@ bool FOrderWorldMissRing::RunTest(const FString&)
 	FOrderScene S;
 	if (!TestTrue(TEXT("Scene valid"), S.Valid())) { return false; }
 	// Shop A's ring centre is 30 m off the flight line: 10 m outside a 20 m radius.
-	APlorzodShop* A = S.AddShop(TEXT("Shop_A"), FVector(55000, 3000, 0));
+	APlorzodShop* A = S.AddShop(TEXT("Shop_A"), FVector(D(55000), 3000, 0));
 	S.AddCustomer(TEXT("Cust_1"), FVector(0, 60000, 20000));
 	S.Start({ Spec(TEXT("Shop_A"), TEXT("Cust_1")) });
 	if (!TestNotNull(TEXT("Shop"), A)) { return false; }
@@ -217,7 +220,7 @@ bool FOrderWorldMissRing::RunTest(const FString&)
 	TestTrue(TEXT("A miss is not a wrong shop either"), S.Director->GetLastPickupResult() != EPickupResult::WrongShop);
 
 	// Come back for a second approach to the (still open) ring. Each relocation is ticked so no single jump crosses the ring's plane.
-	for (const FVector& Step : { FVector(61000, 50000, 0), FVector(52000, 50000, 0), FVector(52000, 3000, 0) })
+	for (const FVector& Step : { FVector(D(61000), 50000, 0), FVector(D(52000), 50000, 0), FVector(D(52000), 3000, 0) })
 	{
 		S.Pawn->SetActorLocation(Step);
 		S.World.Tick(1.f / 60.f);
@@ -233,7 +236,7 @@ bool FOrderWorldInsideRing::RunTest(const FString&)
 {
 	FOrderScene S;
 	if (!TestTrue(TEXT("Scene valid"), S.Valid())) { return false; }
-	APlorzodShop* A = S.AddShop(TEXT("Shop_A"), FVector(55000, 1200, 0));   // 12 m off the line, inside a 20 m radius
+	APlorzodShop* A = S.AddShop(TEXT("Shop_A"), FVector(D(55000), 1200, 0));   // 12 m off the line, inside a 20 m radius
 	S.AddCustomer(TEXT("Cust_1"), FVector(0, 60000, 20000));
 	S.Start({ Spec(TEXT("Shop_A"), TEXT("Cust_1")) });
 	if (!TestNotNull(TEXT("Shop"), A)) { return false; }
@@ -249,8 +252,8 @@ bool FOrderWorldAnySpeed::RunTest(const FString&)
 {
 	struct FCase { const TCHAR* Name; bool bBoost; float Seconds; };
 	const FCase Cases[] = {
-		{ TEXT("top speed (5500 cm/s)"), false, 11.f },
-		{ TEXT("boost (8250 cm/s)"), true, 8.f },
+		{ TEXT("top speed"), false, 11.f },
+		{ TEXT("boost"), true, 8.f },
 	};
 	for (const FCase& C : Cases)
 	{
@@ -282,7 +285,7 @@ bool FOrderWorldNoStop::RunTest(const FString&)
 	S.Pawn->SetDebugInput(FlightTest::MakeInput());
 	TestTrue(TEXT("Picked up on the way"), S.Director->GetFlow().GetState() == EOrderState::PickedUp);
 	TestTrue(FString::Printf(TEXT("Speed %f is not lower than before (%f)"), S.Pawn->GetFlightModel().GetSpeed(), Before), S.Pawn->GetFlightModel().GetSpeed() >= Before - 1.f);
-	TestTrue(FString::Printf(TEXT("Covered the full 3 s at top speed (%f cm)"), S.Pawn->GetActorLocation().X - X0), S.Pawn->GetActorLocation().X - X0 > 15500.0);
+	TestTrue(FString::Printf(TEXT("Covered the full 3 s at top speed (%f cm)"), S.Pawn->GetActorLocation().X - X0), S.Pawn->GetActorLocation().X - X0 > 3.0 * S.Pawn->GetFlightModel().GetSpeed() - 1000.0);
 	return true;
 }
 
@@ -294,7 +297,7 @@ bool FOrderWorldTimerIdle::RunTest(const FString&)
 	FOrderScene S;
 	if (!TestTrue(TEXT("Scene valid"), S.Valid())) { return false; }
 	// Shop A far away to the side, so the pawn just flies for 20 s without reaching it.
-	S.AddShop(TEXT("Shop_A"), FVector(55000, 90000, 0));
+	S.AddShop(TEXT("Shop_A"), FVector(D(55000), 90000, 0));
 	S.AddCustomer(TEXT("Cust_1"), FVector(0, 60000, 20000));
 	S.Start({ Spec(TEXT("Shop_A"), TEXT("Cust_1"), 100, 60.f, 12.f) });
 	S.World.Tick(20.f);
@@ -393,7 +396,7 @@ bool FOrderWorldShift::RunTest(const FString&)
 {
 	FOrderScene S;
 	if (!TestTrue(TEXT("Scene valid"), S.Valid())) { return false; }
-	S.AddShop(TEXT("Shop_A"), FVector(55000, 0, 0));
+	S.AddShop(TEXT("Shop_A"), FVector(D(55000), 0, 0));
 	S.AddCustomer(TEXT("Cust_1"), FVector(0, 60000, 20000));
 	S.Start({ Spec(TEXT("Shop_A"), TEXT("Cust_1")), Spec(TEXT("Shop_A"), TEXT("Cust_1")) });
 
@@ -406,7 +409,7 @@ bool FOrderWorldShift::RunTest(const FString&)
 	TestFalse(TEXT("Shift not complete"), S.Director->IsShiftComplete());
 
 	// Order 2: put the pawn back in front of the same shop and fly through again.
-	S.Pawn->SetActorLocation(FVector(55000 - 6000, 0, 0));
+	S.Pawn->SetActorLocation(FVector(D(55000) - D(6000), 0, 0));
 	S.World.Tick(3.f);
 	S.Pawn->SetDebugInput(FlightTest::MakeInput());
 	TestTrue(TEXT("Order 2 picked up"), S.Director->GetFlow().GetState() == EOrderState::PickedUp);
@@ -443,7 +446,7 @@ bool FOrderWorldTargetLocation::RunTest(const FString&)
 	S.Start({ Spec(TEXT("Shop_A"), TEXT("Cust_1")) });
 	FVector T;
 	if (!TestTrue(TEXT("A target exists while Called"), S.Director->GetMarkerTargetLocation(T))) { return false; }
-	TestTrue(FString::Printf(TEXT("Target is Shop_A's hatch (%s)"), *T.ToString()), T.Equals(FVector(55000, 0, 0), 1.0));
+	TestTrue(FString::Printf(TEXT("Target is Shop_A's hatch (%s)"), *T.ToString()), T.Equals(FVector(D(55000), 0, 0), 1.0));
 
 	TestTrue(TEXT("Direct hatch pass picks up"), S.Director->NotifyHatchPassed(N(TEXT("Shop_A"))) != EPickupResult::Ignored);
 	if (!TestTrue(TEXT("A target exists while PickedUp"), S.Director->GetMarkerTargetLocation(T))) { return false; }

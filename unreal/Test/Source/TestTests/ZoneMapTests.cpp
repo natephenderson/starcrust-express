@@ -63,7 +63,7 @@ bool FZoneMapHonestTimer::RunTest(const FString&)
 	const FRouteTimes R = ComputeRoutes(*this, World);
 	if (!R.bValid) { return false; }
 	const float Expected = FDeliveryRules::ComputeTimer(static_cast<float>(R.SafeCm), static_cast<float>(R.TopSpeedCmPerSec));
-	TestEqual(TEXT("The timer base speed is the pawn's TopSpeed, 5500 cm/s"), static_cast<float>(R.TopSpeedCmPerSec), 5500.f);
+	TestEqual(TEXT("The M1 map's timer was authored with a 5500 cm/s base speed (T-071: the ship now cruises at 11000; the legacy M1 map is not re-timed)"), static_cast<float>(R.TopSpeedCmPerSec), 5500.f);
 	TestTrue(FString::Printf(TEXT("Order 0 TimerSec %f ~ ComputeTimer(safe %f cm, %f) = %f (within 1 s)"), R.TimerSec, R.SafeCm, R.TopSpeedCmPerSec, Expected),
 		FMath::Abs(R.TimerSec - Expected) <= 1.0);
 	return true;

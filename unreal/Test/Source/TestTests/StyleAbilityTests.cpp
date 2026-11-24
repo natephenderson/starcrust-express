@@ -206,7 +206,7 @@ bool FShieldBeam::RunTest(const FString&)
 
 // ================================================================ Warp
 
-STYLE_TEST(FWarpStraight, "Test.Style.Warp.JumpsAboutFourHundredMetresAlongTheTunnel")
+STYLE_TEST(FWarpStraight, "Test.Style.Warp.JumpsAboutEightHundredMetresAlongTheTunnel")
 bool FWarpStraight::RunTest(const FString&)
 {
 	FStyleRig R;
@@ -216,7 +216,7 @@ bool FWarpStraight::RunTest(const FString&)
 	TestTrue(TEXT("The jump ends within 5 s"), R.WaitForAbilityEnd());
 	R.W.Tick(Frame);
 	const float Jumped = R.Dist() - S0;
-	TestTrue(FString::Printf(TEXT("About 400 m ahead along the tunnel (%f cm)"), Jumped), Jumped > 36000.f && Jumped < 44000.f);
+	TestTrue(FString::Printf(TEXT("About 800 m ahead along the tunnel (%f cm; T-071: was 400 m)"), Jumped), Jumped > 72000.f && Jumped < 88000.f);
 	TestTrue(TEXT("Inside the tube"), R.T->IsInside(R.P->GetActorLocation(), 0.f));
 	TestEqual(TEXT("No hull damage on the way"), R.P->GetHull(), R.P->GetMaxHull());
 	return true;
@@ -225,7 +225,7 @@ bool FWarpStraight::RunTest(const FString&)
 STYLE_TEST(FWarpCurve, "Test.Style.Warp.FollowsTheTunnelCurveAndLandsInsideTheTube")
 bool FWarpCurve::RunTest(const FString&)
 {
-	FStyleRig R(6000.f, true);   // a 400 m radius bend: flying 400 m straight on would end far outside the 60 m radius tube
+	FStyleRig R(6000.f, true);   // a 400 m radius bend: flying 800 m straight on would end far outside the 60 m radius tube
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
 	const float S0 = R.Dist();
 	TestTrue(TEXT("Warp fires"), R.Fire(EStyleAbility::Warp));
@@ -233,7 +233,7 @@ bool FWarpCurve::RunTest(const FString&)
 	R.W.Tick(Frame);
 	const float S1 = R.Dist();
 	const FVector L = R.P->GetActorLocation();
-	TestTrue(FString::Printf(TEXT("400 m along the CURVE, not along the old heading (%f cm along the tunnel)"), S1 - S0), S1 - S0 > 36000.f && S1 - S0 < 44000.f);
+	TestTrue(FString::Printf(TEXT("800 m along the CURVE, not along the old heading (%f cm along the tunnel)"), S1 - S0), S1 - S0 > 72000.f && S1 - S0 < 88000.f);
 	TestTrue(TEXT("Lands inside the tube"), R.T->IsInside(L, 0.f));
 	const FTunnelFrame F = R.T->GetTunnelFrameAt(S1);
 	TestTrue(FString::Printf(TEXT("Lands near the centre line (%f cm off it)"), FVector::Dist(L, F.Center)), FVector::Dist(L, F.Center) < 3000.f);

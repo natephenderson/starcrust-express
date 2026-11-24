@@ -83,7 +83,7 @@ bool FXchBadge::RunTest(const FString&)
 	TestFalse(TEXT("Not cooling down"), D.bCoolingDown);
 	TestEqual(TEXT("Text comes from UI_HUD_EXTRA_CRISPY"), D.ExtraCrispyText, Ui(TEXT("UI_HUD_EXTRA_CRISPY")));
 	TestFalse(TEXT("The row exists (not the raw id)"), D.ExtraCrispyText.IsEmpty() || D.ExtraCrispyText == TEXT("UI_HUD_EXTRA_CRISPY"));
-	TestTrue(FString::Printf(TEXT("About 2.0 s of hold left (%f)"), D.ExtraCrispyRemainingSec), D.ExtraCrispyRemainingSec > 1.8f && D.ExtraCrispyRemainingSec < 2.2f);
+	TestTrue(FString::Printf(TEXT("About 1.0 s of hold left (1.5 s ring hold, 0.5 s ago: %f)"), D.ExtraCrispyRemainingSec), D.ExtraCrispyRemainingSec > 0.8f && D.ExtraCrispyRemainingSec < 1.2f);
 	return true;
 }
 
@@ -93,7 +93,7 @@ bool FXchCooling::RunTest(const FString&)
 	FXcHudScene S;
 	if (!TestTrue(TEXT("Scene"), S.Valid())) { return false; }
 	S.Pawn->NotifyPepperoniRingHit();
-	S.World.Tick(3.f);   // 2.5 s hold, then 0.5 s into the ease
+	S.World.Tick(2.f);   // 1.5 s ring hold, then 0.5 s into the ease
 	const FCrustBucketHudData& D = S.Update();
 	TestFalse(TEXT("Not Extra Crispy any more"), D.bExtraCrispy);
 	TestTrue(TEXT("Cooling down"), D.bCoolingDown);
@@ -131,7 +131,7 @@ bool FXchRingExtendNotice::RunTest(const FString&)
 	S.Pawn->NotifyPepperoniRingHit();
 	TestTrue(TEXT("The second ring extended"), S.Pawn->DidLastRingExtend());
 	TestEqual(TEXT("Notice is UI_HUD_EXTRA_CRISPY_EXTENDED"), S.Update().RingNoticeText, Ui(TEXT("UI_HUD_EXTRA_CRISPY_EXTENDED")));
-	TestTrue(FString::Printf(TEXT("About 4.5 s of hold left (%f)"), S.Update().ExtraCrispyRemainingSec), S.Update().ExtraCrispyRemainingSec > 4.2f && S.Update().ExtraCrispyRemainingSec < 4.8f);
+	TestTrue(FString::Printf(TEXT("About 2.5 s of hold left (1.0 left + 1.5 extension: %f)"), S.Update().ExtraCrispyRemainingSec), S.Update().ExtraCrispyRemainingSec > 2.2f && S.Update().ExtraCrispyRemainingSec < 2.8f);
 	return true;
 }
 

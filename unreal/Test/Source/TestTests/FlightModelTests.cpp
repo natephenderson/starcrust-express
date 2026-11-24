@@ -11,6 +11,10 @@
 //   Unchanged: TopSpeed 5500, BoostSpeed 8250, Accel 4000, boost meter 0.125 / 0.05, MinSpeedAfterHazard 100, TurnRate 90.
 //   A fresh FShipFlightModel starts with Speed == TopSpeed.
 //
+// T-071 (code task T-072, M2 round 2, work/T-069/m2_round2_spec.md sections 1-3) CHANGES: every speed doubled (cruise 11000, boost 16500, accel and brake decel 8000,
+// brake drift 1600: the new defaults are pinned in HighOctaneTests.cpp), top yaw and pitch rate 63 deg/s (70 percent of 90), and the turn ramp and velocity lag
+// (WeightyHandlingTests.cpp). The tests below read the tunables instead of the old numbers, and the steering tests measure the ramped response.
+//
 // Behaviour pinned here (the Extra Crispy, boost meter, thruster and level tests are in their own files):
 //   target speed = BoostSpeed while boosting (needs meter, not locked out); else BrakeDriftSpeed while Brake is held; else TopSpeed (auto-cruise).
 //   Boost does NOT need any other input. Steering, roll and pitch work at any speed.
@@ -30,14 +34,10 @@ FLIGHT_TEST(FFlightDefaults, "Test.Flight.Defaults")
 bool FFlightDefaults::RunTest(const FString&)
 {
 	const FShipFlightModel M;
-	TestEqual(TEXT("TopSpeed"), M.TopSpeed, 5500.f);
-	TestEqual(TEXT("BoostSpeed"), M.BoostSpeed, 8250.f);
-	TestEqual(TEXT("Accel"), M.Accel, 4000.f);
-	TestEqual(TEXT("BrakeDecel"), M.BrakeDecel, 4000.f);
-	TestEqual(TEXT("BrakeDriftSpeed"), M.BrakeDriftSpeed, 800.f);
+	// The speed numbers themselves (11000, 16500, 8000, 8000, 1600, TurnRate 63) are pinned once in HighOctaneTests.cpp and WeightyHandlingTests.cpp.
+	TestTrue(TEXT("Speeds are ordered: drift < top < boost"), M.BrakeDriftSpeed > 0.f && M.BrakeDriftSpeed < M.TopSpeed && M.TopSpeed < M.BoostSpeed);
 	TestEqual(TEXT("SharpTurnMultiplier"), M.SharpTurnMultiplier, 1.75f);
 	TestEqual(TEXT("BarrelRollCooldownSec"), M.BarrelRollCooldownSec, 0.6f);
-	TestEqual(TEXT("TurnRate"), M.TurnRate, 90.f);
 	TestEqual(TEXT("BoostDrainPerSec"), M.BoostDrainPerSec, 0.125f);
 	TestEqual(TEXT("BoostRefillPerSec"), M.BoostRefillPerSec, 0.05f);
 	TestEqual(TEXT("BoostReuseThreshold"), M.BoostReuseThreshold, 0.25f);
@@ -54,13 +54,13 @@ bool FFlightAccelRises::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	SlowToDrift(M);
-	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), 800.f, 1.f);
+	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), M.BrakeDriftSpeed, 1.f);
 	Run(M, 0.5f, MakeInput());
-	TestNearlyEqual(TEXT("0.5 s at Accel 4000: 800 + 2000"), M.GetSpeed(), 2800.f, 5.f);
+	TestNearlyEqual(TEXT("0.5 s at Accel: drift + Accel * 0.5"), M.GetSpeed(), M.BrakeDriftSpeed + M.Accel * 0.5f, 10.f);
 	Run(M, 0.5f, MakeInput());
-	TestNearlyEqual(TEXT("1.0 s: 800 + 4000"), M.GetSpeed(), 4800.f, 5.f);
+	TestNearlyEqual(TEXT("1.0 s: drift + Accel"), M.GetSpeed(), M.BrakeDriftSpeed + M.Accel, 10.f);
 	Run(M, 0.5f, MakeInput());
-	TestNearlyEqual(TEXT("1.5 s: reached the top speed"), M.GetSpeed(), 5500.f, 1.f);
+	TestNearlyEqual(TEXT("1.5 s: reached the top speed"), M.GetSpeed(), M.TopSpeed, 1.f);
 	return true;
 }
 
@@ -78,7 +78,7 @@ bool FFlightAccelNeverExceeds::RunTest(const FString&)
 			break;
 		}
 	}
-	TestNearlyEqual(TEXT("Stays at TopSpeed"), M.GetSpeed(), 5500.f, 1.f);
+	TestNearlyEqual(TEXT("Stays at TopSpeed"), M.GetSpeed(), M.TopSpeed, 1.f);
 	return true;
 }
 
@@ -90,7 +90,7 @@ bool FFlightAccelStays::RunTest(const FString&)
 	for (int32 i = 0; i < 600; ++i)
 	{
 		M.Step(Dt, MakeInput());
-		if (!FMath::IsNearlyEqual(M.GetSpeed(), 5500.f, 1.f))
+		if (!FMath::IsNearlyEqual(M.GetSpeed(), M.TopSpeed, 1.f))
 		{
 			AddError(FString::Printf(TEXT("Speed drifted to %f at frame %d"), M.GetSpeed(), i));
 			break;
@@ -111,19 +111,19 @@ bool FFlightAccelNoMeter::RunTest(const FString&)
 
 // ---------------------------------------------------------------- brake
 
-FLIGHT_TEST(FFlightAutobrakeDecel, "Test.Flight.Brake.SlowsAtFourThousandPerSecondDownToTheDriftSpeed")
+FLIGHT_TEST(FFlightAutobrakeDecel, "Test.Flight.Brake.SlowsAtBrakeDecelDownToTheDriftSpeed")
 bool FFlightAutobrakeDecel::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
 	Run(M, 0.5f, MakeBrake());
-	TestNearlyEqual(TEXT("0.5 s of brake: 5500 - 2000"), M.GetSpeed(), 3500.f, 5.f);
+	TestNearlyEqual(TEXT("0.5 s of brake: top - BrakeDecel * 0.5"), M.GetSpeed(), M.TopSpeed - M.BrakeDecel * 0.5f, 10.f);
 	const float Prev = M.GetSpeed();
 	Run(M, 0.5f, MakeBrake());
-	TestNearlyEqual(TEXT("1.0 s of brake: 5500 - 4000"), M.GetSpeed(), 1500.f, 5.f);
+	TestNearlyEqual(TEXT("1.0 s of brake: top - BrakeDecel"), M.GetSpeed(), M.TopSpeed - M.BrakeDecel, 10.f);
 	TestTrue(TEXT("Falling"), M.GetSpeed() < Prev);
 	Run(M, 0.5f, MakeBrake());
-	TestNearlyEqual(TEXT("1.5 s of brake: at the drift speed, not below"), M.GetSpeed(), 800.f, 1.f);
+	TestNearlyEqual(TEXT("1.5 s of brake: at the drift speed, not below"), M.GetSpeed(), M.BrakeDriftSpeed, 1.f);
 	return true;
 }
 
@@ -135,18 +135,18 @@ bool FFlightAutobrakeStays::RunTest(const FString&)
 	for (int32 i = 0; i < 60 * 10; ++i)
 	{
 		M.Step(Dt, MakeBrake());
-		if (!FMath::IsFinite(M.GetSpeed()) || M.GetSpeed() < 800.f - 0.5f)
+		if (!FMath::IsFinite(M.GetSpeed()) || M.GetSpeed() < M.BrakeDriftSpeed - 0.5f)
 		{
 			AddError(FString::Printf(TEXT("Speed %f below the drift speed at frame %d"), M.GetSpeed(), i));
 			return true;
 		}
-		if (i > 120 && !FMath::IsNearlyEqual(M.GetSpeed(), 800.f, 0.5f))
+		if (i > 120 && !FMath::IsNearlyEqual(M.GetSpeed(), M.BrakeDriftSpeed, 0.5f))
 		{
 			AddError(FString::Printf(TEXT("Not at the drift speed: %f at frame %d"), M.GetSpeed(), i));
 			return true;
 		}
 	}
-	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), 800.f, 0.5f);
+	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), M.BrakeDriftSpeed, 0.5f);
 	return true;
 }
 
@@ -174,11 +174,12 @@ bool FFlightAutobrakeReaccel::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.5f, MakeBrake());   // 3500
-	Run(M, 0.25f, MakeInput());   // + 1000
-	TestNearlyEqual(TEXT("3500 + 1000"), M.GetSpeed(), 4500.f, 10.f);
+	Run(M, 0.5f, MakeBrake());   // top - BrakeDecel * 0.5
+	const float Mid = M.GetSpeed();
+	Run(M, 0.25f, MakeInput());
+	TestNearlyEqual(TEXT("Mid + Accel * 0.25"), M.GetSpeed(), Mid + M.Accel * 0.25f, 20.f);
 	Run(M, 2.f, MakeInput());
-	TestNearlyEqual(TEXT("Back at cruise"), M.GetSpeed(), 5500.f, 1.f);
+	TestNearlyEqual(TEXT("Back at cruise"), M.GetSpeed(), M.TopSpeed, 1.f);
 	return true;
 }
 
@@ -188,9 +189,9 @@ bool FFlightBrakeReleaseFromDrift::RunTest(const FString&)
 	FShipFlightModel M;
 	SlowToDrift(M);
 	Run(M, 1.f, MakeInput());
-	TestNearlyEqual(TEXT("1 s after release: 800 + 4000"), M.GetSpeed(), 4800.f, 5.f);
+	TestNearlyEqual(TEXT("1 s after release: drift + Accel"), M.GetSpeed(), M.BrakeDriftSpeed + M.Accel, 10.f);
 	Run(M, 1.f, MakeInput());
-	TestNearlyEqual(TEXT("Cruising again"), M.GetSpeed(), 5500.f, 1.f);
+	TestNearlyEqual(TEXT("Cruising again"), M.GetSpeed(), M.TopSpeed, 1.f);
 	return true;
 }
 
@@ -214,9 +215,10 @@ bool FFlightStoppedCanSteer::RunTest(const FString&)
 		SlowToDrift(M);
 		const FVector Start = M.GetForward();
 		Run(M, 0.5f, MakeBrake(false, Steer));
-		TestNearlyEqual(TEXT("Still drifting"), M.GetSpeed(), 800.f, 1.f);
+		TestNearlyEqual(TEXT("Still drifting"), M.GetSpeed(), M.BrakeDriftSpeed, 1.f);
 		const float Angle = AngleDeg(Start, M.GetForward());
-		TestTrue(FString::Printf(TEXT("Heading changed for steer (%g,%g) at drift speed: %f deg"), Steer.X, Steer.Y, Angle), Angle > 40.f);
+		// T-071: 0.5 s of full stick on the ramp turns RampedTurnDeg (about 20 deg), not the instant 45.
+		TestTrue(FString::Printf(TEXT("Heading changed for steer (%g,%g) at drift speed: %f deg"), Steer.X, Steer.Y, Angle), Angle > 0.7f * RampedTurnDeg(M.TurnRate, M.TurnRampSec, 0.5f));
 	}
 	for (const float Dir : { 1.f, -1.f })
 	{
@@ -225,7 +227,7 @@ bool FFlightStoppedCanSteer::RunTest(const FString&)
 		const float Roll0 = M.GetRollDeg();
 		Run(M, 0.5f, MakeBrake(false, FVector2D::ZeroVector, Dir));
 		TestTrue(FString::Printf(TEXT("Roll input %g at drift speed rolled the ship (%f -> %f)"), Dir, Roll0, M.GetRollDeg()), FMath::Abs(M.GetRollDeg() - Roll0) > 40.f);
-		TestNearlyEqual(TEXT("Still drifting"), M.GetSpeed(), 800.f, 1.f);
+		TestNearlyEqual(TEXT("Still drifting"), M.GetSpeed(), M.BrakeDriftSpeed, 1.f);
 	}
 	return true;
 }
@@ -247,7 +249,9 @@ bool FFlightStoppedBarrelRolls::RunTest(const FString&)
 
 namespace
 {
-	// Heading change in degrees after Seconds of steering, with the given bumper flags. Steer is pure yaw so pitch plays no part.
+	// T-071: heading change in degrees over Seconds at the STEADY yaw rate (after the turn ramp has finished), with the given bumper flags. Steer is pure yaw
+	// so pitch plays no part. The old tests measured the first 0.5 s of turning, which now includes the spin-up; the multipliers under test (1.75, half
+	// stick, the opposite bumper) are unchanged, so they are measured on the steady rate.
 	float YawAfter(float SteerX, float Seconds, bool bLeft, bool bRight)
 	{
 		FShipFlightModel M;
@@ -255,9 +259,7 @@ namespace
 		FShipInput In = MakeInput(false, FVector2D(SteerX, 0));
 		In.bSharpTurnLeft = bLeft;
 		In.bSharpTurnRight = bRight;
-		const FVector Start = M.GetForward();
-		Run(M, Seconds, In);
-		return AngleDeg(Start, M.GetForward());
+		return SteadyTurnRate(M, In, 1.5f, Seconds) * Seconds;
 	}
 }
 
@@ -266,8 +268,9 @@ bool FFlightSharpRight::RunTest(const FString&)
 {
 	const float Plain = YawAfter(1.f, 0.5f, false, false);
 	const float Sharp = YawAfter(1.f, 0.5f, false, true);
-	TestNearlyEqual(TEXT("Plain 0.5 s of full right steer: 90 deg/s * 0.5"), Plain, 45.f, 0.5f);
-	TestNearlyEqual(TEXT("Sharp: 1.75x"), Sharp, 45.f * 1.75f, 0.5f);
+	const float Rate = FShipFlightModel().TurnRate;
+	TestNearlyEqual(TEXT("Plain steady rate over 0.5 s of full right steer: TurnRate * 0.5"), Plain, Rate * 0.5f, 0.5f);
+	TestNearlyEqual(TEXT("Sharp: 1.75x"), Sharp, Rate * 0.5f * 1.75f, 0.5f);
 	return true;
 }
 
@@ -276,16 +279,18 @@ bool FFlightSharpLeft::RunTest(const FString&)
 {
 	const float Plain = YawAfter(-1.f, 0.5f, false, false);
 	const float Sharp = YawAfter(-1.f, 0.5f, true, false);
-	TestNearlyEqual(TEXT("Plain left"), Plain, 45.f, 0.5f);
-	TestNearlyEqual(TEXT("Sharp left: 1.75x"), Sharp, 45.f * 1.75f, 0.5f);
+	const float Rate = FShipFlightModel().TurnRate;
+	TestNearlyEqual(TEXT("Plain left"), Plain, Rate * 0.5f, 0.5f);
+	TestNearlyEqual(TEXT("Sharp left: 1.75x"), Sharp, Rate * 0.5f * 1.75f, 0.5f);
 	return true;
 }
 
 FLIGHT_TEST(FFlightSharpOpposite, "Test.Flight.SharpTurn.TheBumperOnTheOppositeSideChangesNothing")
 bool FFlightSharpOpposite::RunTest(const FString&)
 {
-	TestNearlyEqual(TEXT("LB held, steering right"), YawAfter(1.f, 0.5f, true, false), 45.f, 0.5f);
-	TestNearlyEqual(TEXT("RB held, steering left"), YawAfter(-1.f, 0.5f, false, true), 45.f, 0.5f);
+	const float Rate = FShipFlightModel().TurnRate;
+	TestNearlyEqual(TEXT("LB held, steering right"), YawAfter(1.f, 0.5f, true, false), Rate * 0.5f, 0.5f);
+	TestNearlyEqual(TEXT("RB held, steering left"), YawAfter(-1.f, 0.5f, false, true), Rate * 0.5f, 0.5f);
 	return true;
 }
 
@@ -300,8 +305,9 @@ bool FFlightSharpNoSteer::RunTest(const FString&)
 FLIGHT_TEST(FFlightSharpHalfStick, "Test.Flight.SharpTurn.ScalesAHalfStickDeflectionToo")
 bool FFlightSharpHalfStick::RunTest(const FString&)
 {
-	TestNearlyEqual(TEXT("Half right stick plain"), YawAfter(0.5f, 0.5f, false, false), 22.5f, 0.5f);
-	TestNearlyEqual(TEXT("Half right stick with RB"), YawAfter(0.5f, 0.5f, false, true), 22.5f * 1.75f, 0.5f);
+	const float Rate = FShipFlightModel().TurnRate;
+	TestNearlyEqual(TEXT("Half right stick plain"), YawAfter(0.5f, 0.5f, false, false), Rate * 0.25f, 0.5f);
+	TestNearlyEqual(TEXT("Half right stick with RB"), YawAfter(0.5f, 0.5f, false, true), Rate * 0.25f * 1.75f, 0.5f);
 	return true;
 }
 
@@ -334,8 +340,7 @@ bool FFlightSharpPitchUnchanged::RunTest(const FString&)
 	FShipInput In = MakeInput(false, FVector2D(0, 1));
 	In.bSharpTurnLeft = true;
 	In.bSharpTurnRight = true;
-	Run(M, 0.5f, In);
-	TestNearlyEqual(TEXT("Pitch 90 deg/s * 0.5 s"), M.GetPitchDeg(), 45.f, 0.5f);
+	TestNearlyEqual(TEXT("Steady pitch rate (the bumpers do not sharpen pitch): TurnRate"), SteadyTurnRate(M, In, 0.6f, 0.2f), M.TurnRate, 0.6f);
 	return true;
 }
 
@@ -356,16 +361,16 @@ bool FFlightSharpNoSpeedChange::RunTest(const FString&)
 
 // ---------------------------------------------------------------- boost
 
-FLIGHT_TEST(FFlightBoostRaisesSpeed, "Test.Flight.Boost.RaisesSpeedFromTopSpeedToBoostSpeedAt8250")
+FLIGHT_TEST(FFlightBoostRaisesSpeed, "Test.Flight.Boost.RaisesSpeedFromTopSpeedToBoostSpeed")
 bool FFlightBoostRaisesSpeed::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
 	const FShipInput Boost = MakeInput(true);
 	Run(M, 0.25f, Boost);
-	TestNearlyEqual(TEXT("0.25 s of boost: 5500 + 1000"), M.GetSpeed(), 6500.f, 10.f);
+	TestNearlyEqual(TEXT("0.25 s of boost: top + Accel * 0.25"), M.GetSpeed(), M.TopSpeed + M.Accel * 0.25f, 20.f);
 	Run(M, 0.75f, Boost);
-	TestNearlyEqual(TEXT("Speed reaches BoostSpeed within 1 s"), M.GetSpeed(), 8250.f, 1.f);
+	TestNearlyEqual(TEXT("Speed reaches BoostSpeed within 1 s"), M.GetSpeed(), M.BoostSpeed, 1.f);
 	return true;
 }
 
@@ -376,9 +381,9 @@ bool FFlightBoostNoAccelerate::RunTest(const FString&)
 	SlowToDrift(M);
 	const FShipInput Boost = MakeInput(true);
 	Run(M, 0.5f, Boost);
-	TestNearlyEqual(TEXT("Boost from the drift, 0.5 s: 800 + 2000"), M.GetSpeed(), 2800.f, 10.f);
+	TestNearlyEqual(TEXT("Boost from the drift, 0.5 s: drift + Accel * 0.5"), M.GetSpeed(), M.BrakeDriftSpeed + M.Accel * 0.5f, 20.f);
 	Run(M, 2.f, Boost);
-	TestNearlyEqual(TEXT("Boost reaches 8250"), M.GetSpeed(), 8250.f, 1.f);
+	TestNearlyEqual(TEXT("Boost reaches BoostSpeed"), M.GetSpeed(), M.BoostSpeed, 1.f);
 	TestTrue(TEXT("Meter drains while boosting"), M.GetBoostMeter() < 0.75f);
 	return true;
 }
@@ -465,9 +470,9 @@ bool FFlightBoostReleaseDecelAccel::RunTest(const FString&)
 	M.ExtraCrispySpeedFraction = 2.f;   // plain boost, no Extra Crispy hold
 	Settle(M);
 	BoostToMax(M);
-	TestNearlyEqual(TEXT("At BoostSpeed"), M.GetSpeed(), 8250.f, 1.f);
+	TestNearlyEqual(TEXT("At BoostSpeed"), M.GetSpeed(), M.BoostSpeed, 1.f);
 	Run(M, 3.f, MakeInput());
-	TestNearlyEqual(TEXT("Back at TopSpeed with no input"), M.GetSpeed(), 5500.f, 1.f);
+	TestNearlyEqual(TEXT("Back at TopSpeed with no input"), M.GetSpeed(), M.TopSpeed, 1.f);
 	return true;
 }
 
@@ -479,9 +484,9 @@ bool FFlightBoostReleaseDecelCoast::RunTest(const FString&)
 	Settle(M);
 	BoostToMax(M);
 	Run(M, 1.f, MakeBrake());
-	TestTrue(FString::Printf(TEXT("Slowing (%f)"), M.GetSpeed()), M.GetSpeed() < 8250.f - 3000.f);
+	TestTrue(FString::Printf(TEXT("Slowing (%f)"), M.GetSpeed()), M.GetSpeed() < M.BoostSpeed - 0.75f * M.BrakeDecel);
 	Run(M, 3.f, MakeBrake());
-	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), 800.f, 0.5f);
+	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), M.BrakeDriftSpeed, 0.5f);
 	return true;
 }
 
@@ -494,7 +499,7 @@ bool FFlightHazardHalves::RunTest(const FString&)
 		FShipFlightModel M;
 		Settle(M);
 		M.OnHazardHit();
-		TestNearlyEqual(TEXT("Top speed 5500 -> 2750"), M.GetSpeed(), M.TopSpeed * 0.5f, 1.f);
+		TestNearlyEqual(TEXT("Top speed halved"), M.GetSpeed(), M.TopSpeed * 0.5f, 1.f);
 	}
 	{
 		FShipFlightModel M;
@@ -531,9 +536,10 @@ bool FFlightHazardSlow::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.5f, MakeBrake());   // 3500
+	Run(M, 0.5f, MakeBrake());   // top - BrakeDecel * 0.5
+	const float Slowed = M.GetSpeed();
 	M.OnHazardHit();
-	TestNearlyEqual(TEXT("3500 -> 1750"), M.GetSpeed(), 1750.f, 10.f);
+	TestNearlyEqual(TEXT("Halved"), M.GetSpeed(), Slowed * 0.5f, 10.f);
 	TestTrue(TEXT("Still moving"), M.GetSpeed() > 0.f);
 	return true;
 }
@@ -563,7 +569,7 @@ bool FFlightSteerChangesHeading::RunTest(const FString&)
 		const FVector Start = M.GetForward();
 		Run(M, 0.5f, MakeInput(false, Steer));
 		const float Angle = AngleDeg(Start, M.GetForward());
-		TestTrue(FString::Printf(TEXT("Heading changed for steer (%g,%g): %f deg"), Steer.X, Steer.Y, Angle), Angle > 5.f);
+		TestTrue(FString::Printf(TEXT("Heading changed for steer (%g,%g): %f deg"), Steer.X, Steer.Y, Angle), Angle > 5.f);   // T-071: the ramp still gives about 20 deg in 0.5 s
 	}
 	return true;
 }
@@ -625,7 +631,7 @@ bool FFlightSteerRateAtAnySpeed::RunTest(const FString&)
 		const FVector Start = M.GetForward();
 		Run(M, 1.f, (Mode == 2 ? MakeBrake(false, FVector2D(1, 0), 1.f) : MakeInput(Mode == 0, FVector2D(1, 0), 1.f)));
 		TestTrue(FString::Printf(TEXT("Mode %d: <= TurnRate deg in 1 s"), Mode), AngleDeg(Start, M.GetForward()) <= M.TurnRate + 0.01f);
-		TestTrue(FString::Printf(TEXT("Mode %d: and it did turn"), Mode), AngleDeg(Start, M.GetForward()) > 30.f);
+		TestTrue(FString::Printf(TEXT("Mode %d: and it did turn (the ramp gives at least TurnRate * (1 - RampSec / 2) = about 52 deg of 63)"), Mode), AngleDeg(Start, M.GetForward()) > 0.7f * M.TurnRate);
 	}
 	return true;
 }
@@ -774,7 +780,7 @@ bool FFlightFovClampLow::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.5f, MakeBrake());   // 3500
+	Run(M, 0.5f, MakeBrake());   // top - BrakeDecel * 0.5
 	TestNearlyEqual(TEXT("FOV while braking"), M.GetCameraFOV(), 75.f, 0.01f);
 	Run(M, 3.f, MakeBrake());
 	TestNearlyEqual(TEXT("FOV when drifting"), M.GetCameraFOV(), 75.f, 0.01f);
@@ -790,7 +796,7 @@ bool FFlightFovClampHigh::RunTest(const FString&)
 	FShipFlightModel M;
 	Settle(M);
 	BoostToMax(M);
-	M.BoostSpeed = 7000.f;
+	M.BoostSpeed = M.TopSpeed * 1.2f;   // below the speed the ship is flying at
 	TestNearlyEqual(TEXT("FOV capped at 100 above BoostSpeed"), M.GetCameraFOV(), 100.f, 0.05f);
 	return true;
 }
@@ -838,8 +844,8 @@ bool FFlightEdgeHugeDt::RunTest(const FString&)
 		{	// Brake: lands on the drift speed, not below.
 			FShipFlightModel M;
 			M.Step(BigDt, MakeBrake());
-			if (BigDt >= 2.f) { TestNearlyEqual(Ctx + TEXT(" brake: speed at the drift speed"), M.GetSpeed(), 800.f, 0.5f); }
-			TestTrue(Ctx + TEXT(" brake: speed in [drift, TopSpeed]"), M.GetSpeed() >= 800.f - 0.5f && M.GetSpeed() <= M.TopSpeed);
+			if (BigDt >= 2.f) { TestNearlyEqual(Ctx + TEXT(" brake: speed at the drift speed"), M.GetSpeed(), M.BrakeDriftSpeed, 0.5f); }
+			TestTrue(Ctx + TEXT(" brake: speed in [drift, TopSpeed]"), M.GetSpeed() >= M.BrakeDriftSpeed - 0.5f && M.GetSpeed() <= M.TopSpeed);
 		}
 		{	// Cruise: lands on the top speed, not overshooting.
 			FShipFlightModel M;
@@ -878,9 +884,9 @@ bool FFlightEdgeHazardWhileStopped::RunTest(const FString&)
 	FShipFlightModel M;
 	SlowToDrift(M);
 	M.OnHazardHit();
-	TestTrue(FString::Printf(TEXT("Still moving (%f)"), M.GetSpeed()), M.GetSpeed() >= 100.f - 0.5f && M.GetSpeed() <= 800.f);
+	TestTrue(FString::Printf(TEXT("Still moving (%f)"), M.GetSpeed()), M.GetSpeed() >= 100.f - 0.5f && M.GetSpeed() <= M.BrakeDriftSpeed);
 	Run(M, 3.f, MakeInput());
-	TestNearlyEqual(TEXT("Recovers to cruise"), M.GetSpeed(), 5500.f, 1.f);
+	TestNearlyEqual(TEXT("Recovers to cruise"), M.GetSpeed(), M.TopSpeed, 1.f);
 	return true;
 }
 

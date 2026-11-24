@@ -24,8 +24,8 @@
 //     float GetRadiusAt(float DistanceCm) const;                // clamped
 //     bool  IsInside(const FVector& Location, float MarginCm = 0.f) const;   // radial distance from the centre line < radius - margin
 //     FTransform GetStartTransform() const;                     // location = frame(0).Center, rotation faces frame(0).Forward with frame(0).Up
-//     float GetSafeStartLengthCm() const;                       // SafeStartSeconds * 5500
-//     float GetParSeconds() const;                              // Length / 5500
+//     float GetSafeStartLengthCm() const;                       // SafeStartSeconds * cruise speed (T-071: 11000)
+//     float GetParSeconds() const;                              // Length / cruise speed (T-071: 11000)
 //     float GetTimerSeconds() const;                            // par + TimerGraceSec
 //     FTunnelWallContact ResolveWall(const FVector& Location, const FVector& Velocity, float ShipRadiusCm) const;
 //         // PURE (no state change). Touching = radial distance + ShipRadius > radius. If touching: Location pushed back inside so radial distance
@@ -73,6 +73,9 @@
 namespace TunnelTest
 {
 	constexpr float ShipR = 160.f;
+
+	// T-071: a tunnel length written for the old 5500 cm/s cruise, scaled to the ship's cruise speed so the par and timer seconds in these tests are unchanged.
+	inline float D(float OldCm) { return OldCm * FlightTest::CruiseScale(); }
 
 	// A straight run of points from Origin along Dir: 10 segments of Length / 10 each.
 	inline TArray<FVector> StraightPoints(const FVector& Origin, const FVector& Dir, int32 Segments, float SegLen)
@@ -433,12 +436,13 @@ bool FTunnelTimer::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = SpawnStraight(W, 82500.f, 6000.f);   // 15 s at 5500 cm/s
+	ATunnelTrack* T = SpawnStraight(W, D(82500.f), 6000.f);   // 15 s at the cruise speed (T-071: 165000 cm at 11000; the same 825 m would be 7.5 s: Test.HighOctane.Timer)
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
+	const float Cruise = GetDefault<ACrustBucketPawn>()->TopSpeed;
 	TestNearlyEqual(TEXT("Par"), T->GetParSeconds(), 15.f, 0.05f);
 	TestNearlyEqual(TEXT("Timer = par + 15"), T->GetTimerSeconds(), 30.f, 0.05f);
-	TestNearlyEqual(TEXT("Matches FDeliveryRules::ComputeTimer"), T->GetTimerSeconds(), FDeliveryRules::ComputeTimer(T->GetLengthCm(), 5500.f, 15.f), 0.01f);
-	TestNearlyEqual(TEXT("Safe start stretch is 5 s of cruise"), T->GetSafeStartLengthCm(), 27500.f, 1.f);
+	TestNearlyEqual(TEXT("Matches FDeliveryRules::ComputeTimer"), T->GetTimerSeconds(), FDeliveryRules::ComputeTimer(T->GetLengthCm(), Cruise, 15.f), 0.01f);
+	TestNearlyEqual(TEXT("Safe start stretch is 5 s of cruise"), T->GetSafeStartLengthCm(), 5.f * Cruise, 1.f);
 	return true;
 }
 
@@ -475,7 +479,7 @@ bool FShipAtStartFliesDownTheTunnel::RunTest(const FString&)
 	if (!TestNotNull(TEXT("Pawn"), P)) { return false; }
 	FlightTest::Fly(P);
 	W.Tick(1.f);
-	TestNearlyEqual(TEXT("About 5500 cm of tunnel in 1 s"), T->GetClosestDistanceAlongTunnel(P->GetActorLocation()), 5500.f, 400.f);
+	TestNearlyEqual(TEXT("About one cruise second of tunnel in 1 s"), T->GetClosestDistanceAlongTunnel(P->GetActorLocation()), P->TopSpeed, 800.f);
 	TestTrue(TEXT("Still flying down the tunnel"), FlightTest::AngleDeg(P->GetFlightModel().GetForward(), Dir) < 2.f);
 	TestTrue(TEXT("Inside"), T->IsInside(P->GetActorLocation()));
 	TestEqual(TEXT("No wall hits on the start stretch"), T->GetWallHitCount(), 0);
@@ -579,7 +583,7 @@ bool FShipGlancingBlow::RunTest(const FString&)
 	}
 	TestEqual(TEXT("Never outside"), Outside, 0);
 	TestTrue(TEXT("Hit the wall"), T->GetWallHitCount() >= 1);
-	TestTrue(FString::Printf(TEXT("Made progress down the tunnel (%f cm in 10 s)"), P->GetActorLocation().X - 5000.0), P->GetActorLocation().X - 5000.0 > 20000.0);
+	TestTrue(FString::Printf(TEXT("Made progress down the tunnel (%f cm in 10 s)"), P->GetActorLocation().X - 5000.0), P->GetActorLocation().X - 5000.0 > 20000.0 * FlightTest::CruiseScale());
 	return true;
 }
 
@@ -606,7 +610,7 @@ bool FStartRunTimer::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = SpawnStraight(W, 82500.f, 6000.f);
+	ATunnelTrack* T = SpawnStraight(W, D(82500.f), 6000.f);
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
 	UDeliveryOrder* O = T->StartRun(120);
 	if (!TestNotNull(TEXT("Order"), O)) { return false; }
@@ -623,7 +627,7 @@ bool FDropRingDelivers::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = SpawnStraight(W, 55000.f, 6000.f);   // par 10 s, timer 25 s
+	ATunnelTrack* T = SpawnStraight(W, D(55000.f), 6000.f);   // par 10 s, timer 25 s
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(T->GetStartTransform().GetLocation(), T->GetStartTransform().Rotator());
 	if (!TestNotNull(TEXT("Pawn"), P)) { return false; }
@@ -648,7 +652,7 @@ bool FDropRingOnce::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = SpawnStraight(W, 27500.f, 6000.f);   // 5 s
+	ATunnelTrack* T = SpawnStraight(W, D(27500.f), 6000.f);   // 5 s
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(T->GetStartTransform().GetLocation(), T->GetStartTransform().Rotator());
 	if (!TestNotNull(TEXT("Pawn"), P)) { return false; }
@@ -730,7 +734,9 @@ bool FT2MapLength::RunTest(const FString&)
 	ATunnelTrack* T = nullptr;
 	for (TActorIterator<ATunnelTrack> It(World); It; ++It) { T = *It; break; }
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
-	TestTrue(FString::Printf(TEXT("Par %f s within 100..140 s (about 2 min)"), T->GetParSeconds()), T->GetParSeconds() >= 100.f && T->GetParSeconds() <= 140.f);
+	// T-071: the T2 map was authored as two minutes at the old 5500 cm/s cruise; at 11000 its par is half. T-077 re-authors it; then this reads the tunable.
+	const float AuthoredPar = T->GetLengthCm() / 5500.f;
+	TestTrue(FString::Printf(TEXT("Authored length is about 2 min at 5500 cm/s (%f s)"), AuthoredPar), AuthoredPar >= 100.f && AuthoredPar <= 140.f);
 	TestNearlyEqual(TEXT("Timer = par + 15"), T->GetTimerSeconds(), T->GetParSeconds() + 15.f, 0.05f);
 
 	// Width 100..150 m everywhere, smooth heading, and it actually winds.

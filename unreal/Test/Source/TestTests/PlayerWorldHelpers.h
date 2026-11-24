@@ -49,11 +49,22 @@ struct FQaPlayerWorld : FQaTestWorld
 		}
 	}
 
-	/** Spawns T at the origin and has the local player possess it (which makes the pawn set up its input). */
+	/**
+	 * Spawns T at the origin and has the local player possess it (which makes the pawn set up its input).
+	 * T-071: by default the pawn gets the OLD instant handling (TurnRampSec and VelocityLagSec 0): the control, camera and level-out tests steer and measure the
+	 * turn, and they are not about the weighty handling. Pass bWeighty = true for the real defaults (WeightyHandlingTests.cpp does).
+	 */
 	template <class T>
-	T* SpawnAndPossess()
+	T* SpawnAndPossess(bool bWeighty = false)
 	{
-		T* P = Spawn<T>();
+		T* P = SpawnWith<T>([bWeighty](T* Pawn)
+		{
+			if (!bWeighty)
+			{
+				Pawn->TurnRampSec = 0.f;
+				Pawn->VelocityLagSec = 0.f;
+			}
+		});
 		if (P && PC)
 		{
 			PC->Possess(P);

@@ -32,16 +32,18 @@ bool FDeliveryTimerDefaultGrace::RunTest(const FString&)
 	return true;
 }
 
-DELIVERY_TEST(FDeliveryTimerTopSpeedBase, "Test.Delivery.Timer.BaseSpeedIsTheThrottleTopSpeed5500")
+DELIVERY_TEST(FDeliveryTimerTopSpeedBase, "Test.Delivery.Timer.BaseSpeedIsTheThrottleTopSpeed")
 bool FDeliveryTimerTopSpeedBase::RunTest(const FString&)
 {
-	// T-041 (T-040 spec section 5): the timer is par distance / 5500 + 10 s grace. ComputeTimer takes the speed as an argument, so this pins the maths the
+	// T-041 (T-040 spec section 5): the timer is par distance / cruise speed + 10 s grace (T-071: the cruise speed is now 11000, so the same distance has half the par;
+	// the pawn line below reads the tunable). ComputeTimer takes the speed as an argument, so this pins the maths the
 	// map data and the rest of the game use with the pawn's TopSpeed; the map side is Test.Zone.Map.TimerIsComputeTimerOfTheSafeDeliveryLeg.
 	TestNearlyEqual(TEXT("55000 cm at 5500 cm/s = 10 s + 10 s grace"), FDeliveryRules::ComputeTimer(55000.f, 5500.f), 20.f, 1e-3f);
 	TestNearlyEqual(TEXT("Zero distance is just the grace"), FDeliveryRules::ComputeTimer(0.f, 5500.f), 10.f, 1e-3f);
 	TestNearlyEqual(TEXT("110000 cm = 20 s + 10 s grace"), FDeliveryRules::ComputeTimer(110000.f, 5500.f), 30.f, 1e-3f);
 	const ACrustBucketPawn* P = GetDefault<ACrustBucketPawn>();
-	TestNearlyEqual(TEXT("The pawn's TopSpeed is the base speed"), FDeliveryRules::ComputeTimer(55000.f, P->TopSpeed), 20.f, 1e-3f);
+	TestNearlyEqual(TEXT("The pawn's TopSpeed is the base speed: 10 s of flight is 10 * TopSpeed cm"), FDeliveryRules::ComputeTimer(10.f * P->TopSpeed, P->TopSpeed), 20.f, 1e-3f);
+	TestNearlyEqual(TEXT("The same 55000 cm tunnel now has half the par (T-071)"), FDeliveryRules::ComputeTimer(55000.f, P->TopSpeed, 0.f), 5.f, 1e-3f);
 	return true;
 }
 

@@ -87,6 +87,9 @@ namespace HullTest
 		return T;
 	}
 
+	/** T-071: a distance written for the old 5500 cm/s cruise, scaled to the ship's cruise speed so the seconds in these tests (par, timer, arrival at traffic) are unchanged. */
+	inline float D(float OldCm) { return OldCm * FlightTest::CruiseScale(); }
+
 	/** The pawn at the tunnel start, hands off. */
 	inline ACrustBucketPawn* PawnAtStart(FQaTestWorld& W, ATunnelTrack* T)
 	{
@@ -175,7 +178,7 @@ bool FDamageTable::RunTest(const FString&)
 		ACrustBucketPawn* P = T ? PawnAtStart(W, T) : nullptr;
 		ATrafficObject* O = W.Spawn<ATrafficObject>();
 		if (!TestTrue(TEXT("Spawned"), T && P && O)) { return false; }
-		O->InitOnTrack(T, R.Type, ETunnelLane::Centre, 16000.f, 0.f);
+		O->InitOnTrack(T, R.Type, ETunnelLane::Centre, D(16000.f), 0.f);
 		W.Tick(2.f);
 		TestEqual(*FString::Printf(TEXT("%s: no damage before the ship arrives"), R.Name), P->GetHull(), 100.f);
 		W.Tick(2.f);
@@ -192,7 +195,7 @@ bool FDamageSource::RunTest(const FString&)
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ATunnelTrack* T = Straight(W, 120000.f);
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
-	FTunnelTrafficPlacement Pl; Pl.Type = ETrafficType::LargeAsteroid; Pl.DistanceCm = 40000.f; Pl.Lane = ETunnelLane::Centre; Pl.SpeedCmPerSec = 0.f;
+	FTunnelTrafficPlacement Pl; Pl.Type = ETrafficType::LargeAsteroid; Pl.DistanceCm = D(40000.f); Pl.Lane = ETunnelLane::Centre; Pl.SpeedCmPerSec = 0.f;
 	T->TrafficPlacements.Add(Pl);
 	T->SpawnPlacements();
 	ACrustBucketPawn* P = PawnAtStart(W, T);
@@ -278,7 +281,7 @@ bool FInvulnTraffic::RunTest(const FString&)
 	ACrustBucketPawn* P = T ? PawnAtStart(W, T) : nullptr;
 	if (!TestTrue(TEXT("Spawned"), T && P)) { return false; }
 	// Debris at 16000, a large asteroid behind it (its edge is reached about 0.8 s after the debris), a medium asteroid much later.
-	struct { ETrafficType Type; float Dist; } Objs[3] = { { ETrafficType::SmallDebris, 16000.f }, { ETrafficType::LargeAsteroid, 21500.f }, { ETrafficType::MediumAsteroid, 60000.f } };
+	struct { ETrafficType Type; float Dist; } Objs[3] = { { ETrafficType::SmallDebris, D(16000.f) }, { ETrafficType::LargeAsteroid, D(21500.f) }, { ETrafficType::MediumAsteroid, D(60000.f) } };
 	for (const auto& O : Objs)
 	{
 		ATrafficObject* A = W.Spawn<ATrafficObject>();
@@ -372,7 +375,7 @@ bool FBlownUpTraffic::RunTest(const FString&)
 	{
 		ATrafficObject* A = W.Spawn<ATrafficObject>();
 		if (!TestNotNull(TEXT("Asteroid"), A)) { return false; }
-		A->InitOnTrack(T, ETrafficType::LargeAsteroid, ETunnelLane::Centre, 40000.f + 20000.f * i, 0.f);
+		A->InitOnTrack(T, ETrafficType::LargeAsteroid, ETunnelLane::Centre, D(40000.f + 20000.f * i), 0.f);
 	}
 	W.Tick(9.f);   // first at about 7 s, second at about 10.6 s
 	TestEqual(TEXT("After the first asteroid hull is 60"), P->GetHull(), 60.f);
@@ -426,7 +429,7 @@ bool FOutOfTime::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = Straight(W, 55000.f);   // par 10 s, timer 25 s
+	ATunnelTrack* T = Straight(W, D(55000.f));   // par 10 s, timer 25 s
 	ACrustBucketPawn* P = T ? PawnAtStart(W, T) : nullptr;
 	if (!TestTrue(TEXT("Spawned"), T && P)) { return false; }
 	P->SetDebugInput(FlightTest::MakeBrake());   // crawls: never reaches the ring in time
@@ -456,7 +459,7 @@ bool FDeliveredInTime::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = Straight(W, 55000.f);   // par 10 s, timer 25 s
+	ATunnelTrack* T = Straight(W, D(55000.f));   // par 10 s, timer 25 s
 	ACrustBucketPawn* P = T ? PawnAtStart(W, T) : nullptr;
 	if (!TestTrue(TEXT("Spawned"), T && P)) { return false; }
 	T->StartRun(100);
@@ -508,7 +511,7 @@ bool FOutcomeOneStar::RunTest(const FString&)
 	{
 		FQaTestWorld W;
 		if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-		ATunnelTrack* T = Straight(W, 55000.f);
+		ATunnelTrack* T = Straight(W, D(55000.f));
 		ACrustBucketPawn* P = T ? PawnAtStart(W, T) : nullptr;
 		if (!TestTrue(TEXT("Spawned"), T && P)) { return false; }
 		T->StartRun(250);
@@ -537,7 +540,7 @@ bool FHudHull::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = Straight(W, 55000.f);
+	ATunnelTrack* T = Straight(W, D(55000.f));
 	ACrustBucketPawn* P = T ? PawnAtStart(W, T) : nullptr;
 	ACrustBucketHUD* Hud = W.Spawn<ACrustBucketHUD>();
 	if (!TestTrue(TEXT("Spawned"), T && P && Hud)) { return false; }
@@ -566,7 +569,7 @@ bool FHudOutOfTime::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = Straight(W, 55000.f);
+	ATunnelTrack* T = Straight(W, D(55000.f));
 	ACrustBucketPawn* P = T ? PawnAtStart(W, T) : nullptr;
 	ACrustBucketHUD* Hud = W.Spawn<ACrustBucketHUD>();
 	if (!TestTrue(TEXT("Spawned"), T && P && Hud)) { return false; }
@@ -586,12 +589,12 @@ namespace HullTest
 	/** A tunnel with a civilian driving on the Left lane, a large asteroid on the Right lane and a gate on the centre line the ship will fly through. */
 	inline ATunnelTrack* RetryTunnel(FQaTestWorld& W)
 	{
-		ATunnelTrack* T = Straight(W, 120000.f);
+		ATunnelTrack* T = Straight(W, D(120000.f));
 		if (!T) { return nullptr; }
-		FTunnelTrafficPlacement A; A.Type = ETrafficType::Civilian; A.DistanceCm = 30000.f; A.Lane = ETunnelLane::Left; A.SpeedCmPerSec = 2500.f;
-		FTunnelTrafficPlacement B; B.Type = ETrafficType::LargeAsteroid; B.DistanceCm = 40000.f; B.Lane = ETunnelLane::Right; B.SpeedCmPerSec = 0.f;
+		FTunnelTrafficPlacement A; A.Type = ETrafficType::Civilian; A.DistanceCm = D(30000.f); A.Lane = ETunnelLane::Left; A.SpeedCmPerSec = 2500.f * FlightTest::CruiseScale();
+		FTunnelTrafficPlacement B; B.Type = ETrafficType::LargeAsteroid; B.DistanceCm = D(40000.f); B.Lane = ETunnelLane::Right; B.SpeedCmPerSec = 0.f;
 		T->TrafficPlacements.Add(A); T->TrafficPlacements.Add(B);
-		FTunnelGatePlacement G; G.DistanceCm = 12000.f; G.Lane = ETunnelLane::Centre;
+		FTunnelGatePlacement G; G.DistanceCm = D(12000.f); G.Lane = ETunnelLane::Centre;
 		T->GatePlacements.Add(G);
 		T->SpawnPlacements();
 		return T;
@@ -601,7 +604,7 @@ namespace HullTest
 	inline void WearOut(FQaTestWorld& W, ATunnelTrack* T, ACrustBucketPawn* P)
 	{
 		T->StartRun(100);
-		W.Tick(3.f);   // passes the gate at about 2.2 s
+		W.Tick(3.f);   // passes the gate at about 2.2 s (the gate is at D(12000))
 		P->ApplyHullDamage(30.f);
 		P->NotifyPepperoniRingHit();   // ring first so its meter refill cannot mask the boost spend
 		P->SetDebugInput(FlightTest::MakeInput(true));   // boost
@@ -642,7 +645,7 @@ namespace HullTest
 		for (ATrafficObject* O : T->GetSpawnedTraffic())
 		{
 			if (!O) { continue; }
-			const float Want = O->GetTrafficType() == ETrafficType::Civilian ? 30000.f : 40000.f;
+			const float Want = O->GetTrafficType() == ETrafficType::Civilian ? D(30000.f) : D(40000.f);
 			Test.TestNearlyEqual(*(N + TEXT(": traffic back at its placement distance")), O->GetDistanceAlongTunnel(), Want, 5.f);
 		}
 		for (ABoostGate* G : T->GetSpawnedGates())
@@ -671,7 +674,7 @@ bool FRetryResets::RunTest(const FString&)
 	TestTrue(TEXT("The ship moved down the tunnel"), T->GetClosestDistanceAlongTunnel(P->GetActorLocation()) > 15000.f);
 	TestTrue(TEXT("The gate was collected"), T->GetSpawnedGates().Num() == 1 && T->GetSpawnedGates()[0] && T->GetSpawnedGates()[0]->IsCollected());
 	bool bMoved = false;
-	for (ATrafficObject* O : T->GetSpawnedTraffic()) { if (O && O->GetTrafficType() == ETrafficType::Civilian) { bMoved = O->GetDistanceAlongTunnel() > 33000.f; } }
+	for (ATrafficObject* O : T->GetSpawnedTraffic()) { if (O && O->GetTrafficType() == ETrafficType::Civilian) { bMoved = O->GetDistanceAlongTunnel() > D(33000.f); } }
 	TestTrue(TEXT("The civilian drove on"), bMoved);
 	TestTrue(TEXT("The timer ran down"), T->GetActiveOrder() && T->GetActiveOrder()->GetRemaining() < T->GetTimerSeconds() - 3.f);
 
@@ -730,7 +733,7 @@ bool FRetryAfterTimeout::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = Straight(W, 55000.f);   // par 10 s, timer 25 s
+	ATunnelTrack* T = Straight(W, D(55000.f));   // par 10 s, timer 25 s
 	ACrustBucketPawn* P = T ? PawnAtStart(W, T) : nullptr;
 	if (!TestTrue(TEXT("Spawned"), T && P)) { return false; }
 	P->SetDebugInput(FlightTest::MakeBrake());
