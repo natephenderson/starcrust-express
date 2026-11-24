@@ -9,6 +9,7 @@
 
 class UDeliveryOrder;
 class UDynamicMeshComponent;
+class UHierarchicalInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UStaticMeshComponent;
 class ATunnelTrack;
@@ -127,6 +128,47 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float MinCountedImpactSpeed = 100.f;
 	/** Opacity of the translucent shell (material parameter Opacity on M_TunnelShell), 0..1. Must stay readable in bends: at least 0.2. */
 	UPROPERTY(EditAnywhere, Category = "Tunnel", meta = (ClampMin = "0.0", ClampMax = "1.0")) float ShellOpacity = 0.25f;
+	// ---- Warp tunnel look (T-068, approved concept r2_*; sizes in tube radii R, colours linear). Visual only: no collision, no flight change. ----
+	/** One rib every this many R along the centre line. */
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") float RibSpacingR = 0.5f;
+	/** Every Nth rib is a major rib. */
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs", meta = (ClampMin = "1")) int32 MajorRibEvery = 6;
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") float MinorRibThicknessR = 0.07f;
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") float MinorRibDepthR = 0.06f;
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") float MajorRibThicknessR = 0.12f;
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") float MajorRibDepthR = 0.10f;
+	/** Box segments around each ring. */
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs", meta = (ClampMin = "12", ClampMax = "96")) int32 RibSides = 40;
+	/** Emissive multiplier (bloom feed). */
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") float RibGlow = 2.2f;
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") FLinearColor MinorRibColor = FLinearColor::FromSRGBColor(FColor(0xFF, 0x4F, 0xA8));
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") FLinearColor MajorRibColor = FLinearColor::FromSRGBColor(FColor(0xFF, 0x8A, 0x2A));
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") FLinearColor RibCoreColor = FLinearColor::FromSRGBColor(FColor(0xFF, 0xF0, 0xC8));
+	UPROPERTY(EditAnywhere, Category = "Look|Ribs") FLinearColor RibOutlineColor = FLinearColor::FromSRGBColor(FColor(0x1A, 0x10, 0x20));
+	/** Glass shell tint (opacity is ShellOpacity) and the longitudinal rails. */
+	UPROPERTY(EditAnywhere, Category = "Look|Shell") FLinearColor ShellTint = FLinearColor::FromSRGBColor(FColor(0x8C, 0x78, 0xE6));
+	/** Extra opacity added at grazing angles so the tube silhouette reads. */
+	UPROPERTY(EditAnywhere, Category = "Look|Shell") float ShellFresnelBoost = 0.1f;
+	/** Brightness of the shell tint (translucent unlit: tint * glow * opacity is added to the sky behind it). */
+	UPROPERTY(EditAnywhere, Category = "Look|Shell") float ShellGlow = 0.35f;
+	UPROPERTY(EditAnywhere, Category = "Look|Shell", meta = (ClampMin = "0")) int32 RailCount = 6;
+	UPROPERTY(EditAnywhere, Category = "Look|Shell") float RailWidthR = 0.03f;
+	/** Lane deck (visual only): sits DeckDropR below the centre, DeckWidthR wide, 4 lanes. */
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") bool bShowDeck = true;
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") float DeckDropR = 0.58f;
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") float DeckWidthR = 1.62f;
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") float DeckEdgeWidthR = 0.14f;
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") float DividerWidthR = 0.05f;
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") float DashLengthR = 0.75f;
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") FLinearColor DeckColor = FLinearColor::FromSRGBColor(FColor(0x3A, 0x1F, 0x5C));
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") FLinearColor DeckAltColor = FLinearColor::FromSRGBColor(FColor(0x4A, 0x28, 0x70));
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") FLinearColor DeckEdgeColor = FLinearColor::FromSRGBColor(FColor(0x27, 0xE6, 0xD6));
+	UPROPERTY(EditAnywhere, Category = "Look|Deck") FLinearColor DeckDividerColor = FLinearColor::FromSRGBColor(FColor(0xFF, 0x4F, 0xA8));
+	/** Distance haze: blends toward HazeColor, up to HazeStrength at HazeDistanceR radii from the camera. */
+	UPROPERTY(EditAnywhere, Category = "Look|Haze") FLinearColor HazeColor = FLinearColor::FromSRGBColor(FColor(0xFF, 0xBE, 0xDC));
+	UPROPERTY(EditAnywhere, Category = "Look|Haze", meta = (ClampMin = "0", ClampMax = "1")) float HazeStrength = 0.55f;
+	UPROPERTY(EditAnywhere, Category = "Look|Haze") float HazeDistanceR = 40.f;
+
 	/** The map starts the delivery order at BeginPlay with DefaultFare. */
 	UPROPERTY(EditAnywhere, Category = "Delivery") bool bAutoStartRun = false;
 	UPROPERTY(EditAnywhere, Category = "Delivery") int32 DefaultFare = 100;
@@ -223,7 +265,14 @@ private:
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UDynamicMeshComponent> Shell;
+	/** Longitudinal rails (T-068). */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UDynamicMeshComponent> Markings;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> RibsMinor;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> RibsMajor;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> RibCores;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> RibOutlines;
+	/** Deck pieces: base lanes, alternate lanes, cyan edges, pink dashes. */
+	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UDynamicMeshComponent>> DeckParts;
 	UPROPERTY(Transient) TObjectPtr<UDeliveryOrder> ActiveOrder;
 
 	UPROPERTY(Transient) TArray<ATrafficObject*> SpawnedTraffic;

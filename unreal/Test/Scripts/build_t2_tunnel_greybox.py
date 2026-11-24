@@ -2,7 +2,7 @@
 
 The tunnel is generated from a heading and pitch profile (cm, +X at the start, Z up), sampled every 100 m into the ATunnelTrack control points
 with a radius profile of 50 to 75 m (100 to 150 m across). The track builds its own shell from those points. Around it: a galaxy skybox
-(M_Skybox from M1), a few planets and nebulae outside the shell, a PlayerStart at the tunnel start and the drop ring at the exit.
+(procedural M_T2Sky: approved magenta nebula palette, planets, stars), a few planets and nebulae outside the shell, a PlayerStart at the tunnel start and the drop ring at the exit.
 Run: python tools/unreal/run_python.py unreal/Test/Scripts/build_t2_tunnel_greybox.py --render
 """
 import math
@@ -46,7 +46,6 @@ def make_material(name, translucent, color, opacity=None):
 
 
 EAL.make_directory(ZDIR)
-make_material("M_TunnelShell", True, unreal.LinearColor(0.25, 0.55, 1.0, 1.0), 0.25)
 make_material("M_TunnelMarking", False, unreal.LinearColor(0.57, 0.86, 0.94, 1.0))
 make_material("M_TrafficColour", False, unreal.LinearColor(0.8, 0.8, 0.8, 1.0))   # per-object Color set by ATrafficObject (T-050)
 
@@ -119,6 +118,206 @@ def make_stripe_material(name):
 make_stripe_material("M_TrafficStripe")
 
 
+# ------------------------------------------------------------------ T-068 warp tunnel look materials (approved concept r2_*, README colours)
+def hexcol(h, a=1.0):
+    h = h.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+    lin = lambda c: ((c + 0.055) / 1.055) ** 2.4 if c > 0.04045 else c / 12.92
+    return unreal.LinearColor(lin(r), lin(g), lin(b), a)
+
+
+def hlsl_col(h):
+    c = hexcol(h)
+    return f"float3({c.r:.5f},{c.g:.5f},{c.b:.5f})"
+
+
+def fresh_material(name, translucent=False):
+    """Loads or creates the material and clears its graph, so the script reproduces the look every run."""
+    path = f"{ZDIR}/{name}"
+    if EAL.does_asset_exist(path):
+        m = unreal.load_asset(path)
+        MEL.delete_all_material_expressions(m)
+    else:
+        m = AT.create_asset(name, ZDIR, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT if translucent else unreal.BlendMode.BLEND_OPAQUE)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    return m, path
+
+
+def node(m, cls, x=0, y=0, **props):
+    e = MEL.create_material_expression(m, cls, x, y)
+    for k, v in props.items():
+        e.set_editor_property(k, v)
+    return e
+
+
+def link(a, b, to="", frm=""):
+    MEL.connect_material_expressions(a, frm, b, to)
+
+
+def hazed_colour(m):
+    """Colour * Glow, blended toward HazeColor by saturate(PixelDepth / HazeDistance) * HazeStrength. Returns the final node."""
+    col = node(m, unreal.MaterialExpressionVectorParameter, -900, -200, parameter_name="Color", default_value=unreal.LinearColor(1, 1, 1, 1))
+    glow = node(m, unreal.MaterialExpressionScalarParameter, -900, -60, parameter_name="Glow", default_value=1.0)
+    lit = node(m, unreal.MaterialExpressionMultiply, -700, -150)
+    link(col, lit, "A")
+    link(glow, lit, "B")
+    haze_col = node(m, unreal.MaterialExpressionVectorParameter, -900, 60, parameter_name="HazeColor", default_value=hexcol("#FFBEDC"))
+    haze_str = node(m, unreal.MaterialExpressionScalarParameter, -900, 200, parameter_name="HazeStrength", default_value=0.55)
+    haze_dist = node(m, unreal.MaterialExpressionScalarParameter, -900, 320, parameter_name="HazeDistance", default_value=240000.0)
+    depth = node(m, unreal.MaterialExpressionPixelDepth, -900, 440)
+    div = node(m, unreal.MaterialExpressionDivide, -700, 380)
+    link(depth, div, "A")
+    link(haze_dist, div, "B")
+    sat = node(m, unreal.MaterialExpressionSaturate, -550, 380)
+    link(div, sat)
+    amt = node(m, unreal.MaterialExpressionMultiply, -400, 380)
+    link(sat, amt, "A")
+    link(haze_str, amt, "B")
+    mix = node(m, unreal.MaterialExpressionLinearInterpolate, -200, 0)
+    link(lit, mix, "A")
+    link(haze_col, mix, "B")
+    link(amt, mix, "Alpha")
+    return mix
+
+
+def build_lit_material():
+    m, path = fresh_material("M_TunnelLit")
+    MEL.connect_material_property(hazed_colour(m), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    EAL.save_asset(path)
+
+
+def build_shell_material():
+    m, path = fresh_material("M_TunnelShell", translucent=True)
+    MEL.connect_material_property(hazed_colour(m), "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    op = node(m, unreal.MaterialExpressionScalarParameter, -700, 600, parameter_name="Opacity", default_value=0.25)
+    boost = node(m, unreal.MaterialExpressionScalarParameter, -700, 760, parameter_name="FresnelBoost", default_value=0.1)
+    fres = node(m, unreal.MaterialExpressionFresnel, -700, 900, exponent=6.0, base_reflect_fraction=0.0)
+    fb = node(m, unreal.MaterialExpressionMultiply, -450, 820)
+    link(fres, fb, "A")
+    link(boost, fb, "B")
+    total = node(m, unreal.MaterialExpressionAdd, -250, 700)
+    link(op, total, "A")
+    link(fb, total, "B")
+    sat = node(m, unreal.MaterialExpressionSaturate, -100, 700)
+    link(total, sat)
+    MEL.connect_material_property(sat, "", unreal.MaterialProperty.MP_OPACITY)
+    MEL.recompile_material(m)
+    EAL.save_asset(path)
+
+
+def build_sky_material():
+    """Procedural galaxy: dark starfield bands, magenta nebula clouds, cream/teal/pink planets, hard-edged stars (palette from the approved r2_sky plates)."""
+    m, path = fresh_material("M_T2Sky")
+    wp = node(m, unreal.MaterialExpressionWorldPosition, -1400, 0)
+    op = node(m, unreal.MaterialExpressionObjectPositionWS, -1400, 120)
+    sub = node(m, unreal.MaterialExpressionSubtract, -1200, 0)
+    link(wp, sub, "A")
+    link(op, sub, "B")
+    dirn = node(m, unreal.MaterialExpressionNormalize, -1000, 0)
+    link(sub, dirn)
+    code = f"""
+    float3 bg = {hlsl_col('#130A20')};
+    float3 bg2 = {hlsl_col('#20132E')};
+    // two value-noise fields (5 octaves) for cloud presence and colour
+    float n1 = 0.0; float n2 = 0.0;
+    for (int fld = 0; fld < 2; fld++)
+    {{
+        float amp = 0.5; float tot = 0.0;
+        float3 q = Dir * (fld == 0 ? 2.1 : 3.7) + float3(3.1, 1.7, 5.3) * (fld + 1);
+        for (int o = 0; o < 5; o++)
+        {{
+            float3 i0 = floor(q); float3 f = frac(q); f = f * f * (3.0 - 2.0 * f);
+            float v = 0.0;
+            for (int c = 0; c < 8; c++)
+            {{
+                float3 o3 = float3(c & 1, (c >> 1) & 1, (c >> 2) & 1);
+                float3 cell = i0 + o3;
+                float hv = frac(sin(dot(cell, float3(12.9898, 78.233, 45.164))) * 43758.5453);
+                float3 w = lerp(1.0 - f, f, o3);
+                v += hv * w.x * w.y * w.z;
+            }}
+            tot += v * amp; amp *= 0.5; q = q * 2.03 + 11.7;
+        }}
+        if (fld == 0) n1 = tot; else n2 = tot;
+    }}
+    // dark starfield bands between the clouds
+    float band = smoothstep(-0.35, 0.25, sin(Dir.z * 5.0 + n2 * 4.0));
+    float cloud = smoothstep(0.30, 0.60, n1) * band;
+    float3 cloudCol = lerp({hlsl_col('#5D1853')}, {hlsl_col('#972274')}, smoothstep(0.35, 0.6, n2));
+    cloudCol = lerp(cloudCol, {hlsl_col('#D9399D')}, smoothstep(0.55, 0.8, n2) * smoothstep(0.55, 0.9, n1));
+    cloudCol = lerp(cloudCol, {hlsl_col('#E361B0')}, smoothstep(0.7, 0.9, n1 * n2 * 1.6));
+    float3 col = lerp(lerp(bg, bg2, n2), cloudCol, cloud);
+    // planets: one jittered disc per cell of the direction grid
+    float3 pq = Dir * 2.6;
+    for (int pz = 0; pz < 1; pz++)
+    {{
+        float3 cell = floor(pq);
+        float h1 = frac(sin(dot(cell, float3(127.1, 311.7, 74.7))) * 43758.5453);
+        float h2 = frac(sin(dot(cell, float3(269.5, 183.3, 246.1))) * 43758.5453);
+        float h3 = frac(sin(dot(cell, float3(113.5, 271.9, 124.6))) * 43758.5453);
+        float h4 = frac(sin(dot(cell, float3(419.2, 371.9, 33.3))) * 43758.5453);
+        float3 centre = cell + 0.25 + 0.5 * float3(h1, h2, h3);
+        float r = 0.10 + 0.10 * h4;
+        float3 d = pq - centre;
+        float dist = length(d);
+        if (h4 > 0.35 && dist < r)
+        {{
+            float3 pc = lerp({hlsl_col('#EAC6B9')}, {hlsl_col('#6CB8BA')}, step(0.5, h1));
+            pc = lerp(pc, {hlsl_col('#E361B0')}, step(0.85, h2));
+            float shade = 0.45 + 0.55 * saturate(dot(normalize(d), normalize(float3(-0.5, 0.4, 0.75))));
+            col = pc * shade;
+        }}
+    }}
+    // stars
+    float stars = 0.0;
+    for (int k = 0; k < 2; k++)
+    {{
+        float scale = (k == 0) ? 70.0 : 150.0;
+        float3 q = Dir * scale;
+        float3 cell = floor(q);
+        float h = frac(sin(dot(cell, float3(12.9898, 78.233, 45.164))) * 43758.5453);
+        float3 f = frac(q) - 0.5;
+        float keep = (k == 0) ? 0.93 : 0.96;
+        stars += step(keep, h) * step(length(f), (k == 0) ? 0.18 : 0.13);
+    }}
+    col = lerp(col, float3(1.0, 1.0, 1.0), saturate(stars));
+    return col;
+    """
+    cust = node(m, unreal.MaterialExpressionCustom, -600, 0)
+    cust.set_editor_property("code", code)
+    cust.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    ci = unreal.CustomInput()
+    ci.set_editor_property("input_name", "Dir")
+    cust.set_editor_property("inputs", [ci])
+    link(dirn, cust, "Dir")
+    MEL.connect_material_property(cust, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    EAL.save_asset(path)
+
+
+def make_planet_instance(name, base_hex, emissive_hex=None, strength=0.0):
+    path = f"{ZDIR}/{name}"
+    mi = unreal.load_asset(path) if EAL.does_asset_exist(path) else AT.create_asset(name, ZDIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, unreal.load_asset("/Game/Art/CrustBucket/Materials/M_Cel"))
+    MEL.set_material_instance_vector_parameter_value(mi, "BaseColor", hexcol(base_hex))
+    if emissive_hex:
+        MEL.set_material_instance_vector_parameter_value(mi, "EmissiveColor", hexcol(emissive_hex))
+        MEL.set_material_instance_scalar_parameter_value(mi, "EmissiveStrength", strength)
+    EAL.save_asset(path)
+    return mi
+
+
+build_lit_material()
+build_shell_material()
+build_sky_material()
+PLANETS = [make_planet_instance("MI_T2_PlanetCream", "#EAC6B9"), make_planet_instance("MI_T2_PlanetTeal", "#6CB8BA"),
+           make_planet_instance("MI_T2_Nebula", "#D9399D", "#D9399D", 1.2)]
+
+
 # ------------------------------------------------------------------ the path
 # (start index, end index, total turn in degrees, positive = left). Straights in between.
 TURNS = [(6, 16, 110.0), (22, 30, -80.0), (34, 46, 160.0), (50, 58, -100.0), (60, 66, 70.0)]
@@ -184,15 +383,15 @@ sphere = unreal.load_asset("/Engine/BasicShapes/Sphere")
 sky = spawn(unreal.StaticMeshActor, (cx, cy, 0), label="Skybox")
 sky.static_mesh_component.set_static_mesh(sphere)
 sky.set_actor_scale3d(unreal.Vector(40000, 40000, 40000))
-sky.static_mesh_component.set_material(0, unreal.load_asset("/Game/Art/M1/M_Skybox"))
+sky.static_mesh_component.set_material(0, unreal.load_asset(f"{ZDIR}/M_T2Sky"))
 sky.static_mesh_component.set_collision_profile_name("NoCollision")
 sky.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
 sky.static_mesh_component.set_editor_property("generate_overlap_events", False)
 sky.static_mesh_component.set_cast_shadow(False)
 
 # Planets and nebulae outside the shell (decoration only, no collision), at a distance so they read through the transparent tube.
-moon_mat = unreal.load_asset("/Game/Art/M1/MI_Moon")
-neb_mat = unreal.load_asset("/Game/Art/M1/MI_Nebula")
+moon_mats = [PLANETS[0], PLANETS[1]]
+neb_mat = PLANETS[2]
 decor = [(1, 14000, 0), (-1, 22000, 1), (1, 9000, 0), (-1, 30000, 1), (1, 12000, 0), (-1, 18000, 0), (1, 26000, 1), (-1, 10000, 0)]
 for k, (side, radius, kind) in enumerate(decor):
     i = (k * 8 + 5) % len(pts)
@@ -208,7 +407,7 @@ for k, (side, radius, kind) in enumerate(decor):
     a = spawn(unreal.StaticMeshActor, pos, label=f"Decor_{k}")
     a.static_mesh_component.set_static_mesh(sphere)
     a.set_actor_scale3d(unreal.Vector(radius / 50.0, radius / 50.0, radius / 50.0))
-    a.static_mesh_component.set_material(0, neb_mat if kind else moon_mat)
+    a.static_mesh_component.set_material(0, neb_mat if kind else moon_mats[k % 2])
     a.static_mesh_component.set_collision_profile_name("NoCollision")
     a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     a.static_mesh_component.set_cast_shadow(False)
@@ -224,7 +423,7 @@ for d, r in PROFILE:
     keys.append(k)
 track.set_editor_property("radius_profile", keys)
 track.set_editor_property("auto_start_run", True)
-track.set_editor_property("shell_opacity", 0.25)
+track.set_editor_property("shell_opacity", 0.25)   # look tunables (T-068) keep their class defaults: see TunnelTrack.h, category Look
 # ------------------------------------------------------------------ traffic, obstacles and gates (T-050 first pass)
 import random
 
