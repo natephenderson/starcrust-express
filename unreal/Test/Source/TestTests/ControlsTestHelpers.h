@@ -7,8 +7,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "CrustBucketPawn.h"
-#include "PowerUpInventoryComponent.h"
-#include "WarpDriveComponent.h"
+#include "StyleDriveComponent.h"
 #include "ShipFlightModel.h"
 #include "FlightTestHelpers.h"
 #include "InputAction.h"
@@ -144,8 +143,8 @@ namespace CtlTest
 	/** Counts what the pawn reports through its delegates (ASSUME names in the T-035 handoff). */
 	struct FPawnEvents
 	{
-		int32 UsePowerUp = 0;
-		int32 Cycle = 0;
+		/** Style abilities fired (T-057: replaces the retired UsePowerUp and Cycle counters). */
+		int32 StyleFired = 0;
 		int32 Honk = 0;
 		int32 Recentre = 0;
 		int32 LevelOut = 0;
@@ -154,8 +153,7 @@ namespace CtlTest
 
 		explicit FPawnEvents(ACrustBucketPawn& P)
 		{
-			P.OnUsePowerUpRequested.AddLambda([this]() { ++UsePowerUp; });
-			P.OnCyclePowerUpRequested.AddLambda([this]() { ++Cycle; });
+			if (P.StyleDrive) { P.StyleDrive->OnAbilityFired.AddLambda([this](EStyleAbility) { ++StyleFired; }); }
 			P.OnHonkRequested.AddLambda([this]() { ++Honk; });
 			P.OnCameraRecentred.AddLambda([this]() { ++Recentre; });
 			P.OnLevelOutRequested.AddLambda([this]() { ++LevelOut; });

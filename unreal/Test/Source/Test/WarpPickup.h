@@ -7,7 +7,7 @@
 class USphereComponent;
 class UStaticMeshComponent;
 
-/** Floating Warp Drive charge. Consumed only if the pawn's inventory accepts it; respawns after RespawnSec. */
+/** Floating style pickup (the M1 zone's old Warp Drive charge; v2 retired the power-up slot). Charges the style meter by StyleCharge if it is not full; respawns after RespawnSec. */
 UCLASS()
 class TEST_API AWarpPickup : public AActor
 {
@@ -20,6 +20,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	UPROPERTY(EditAnywhere, Category = "Pickup") float RespawnSec = 10.f;
+	UPROPERTY(EditAnywhere, Category = "Pickup") float StyleCharge = 25.f;
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USphereComponent> Trigger;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Mesh;

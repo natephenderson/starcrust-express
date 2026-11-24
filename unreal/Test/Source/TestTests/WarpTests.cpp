@@ -1,9 +1,8 @@
-// Tests for FWarpDriveModel and UPowerUpInventoryComponent (T-011 API). Written before the implementation exists.
+// Tests for FWarpDriveModel (T-011 API). T-057: the UPowerUpInventoryComponent tests are retired (the power-up slot is gone in v2); the pure model tests stay. Written before the implementation exists.
 // Defaults and behaviour come from the T-011 acceptance criteria. Assumptions are marked ASSUME.
 
 #include "Misc/AutomationTest.h"
 #include "WarpDriveModel.h"             // FWarpDriveModel
-#include "PowerUpInventoryComponent.h"  // UPowerUpInventoryComponent
 
 #define WARP_TEST_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 #define WARP_TEST(Class, Name) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, WARP_TEST_FLAGS)
@@ -11,11 +10,6 @@
 namespace WarpTest
 {
 	constexpr float PosTol = 0.01f;   // cm
-
-	inline UPowerUpInventoryComponent* MakeInventory()
-	{
-		return NewObject<UPowerUpInventoryComponent>(GetTransientPackage());
-	}
 
 	// Steps with a fixed Dt until the warp ends (bounded). Returns the last position; OutSteps gets the step count.
 	inline FVector RunToEnd(FWarpDriveModel& M, float Dt, int32& OutSteps)
@@ -188,71 +182,5 @@ bool FWarpLinearAnyDt::RunTest(const FString&)
 	}
 	TestTrue(TEXT("Big step == 6 small steps"), Big.Equals(Small, 0.5f));
 	TestTrue(TEXT("Both at 40000"), Big.Equals(FVector(40000, 0, 0), 0.5f));
-	return true;
-}
-
-// ---------------------------------------------------------------- power-up inventory
-
-WARP_TEST(FInvDefaults, "Test.Warp.Inventory.Defaults")
-bool FInvDefaults::RunTest(const FString&)
-{
-	const UPowerUpInventoryComponent* Inv = MakeInventory();
-	TestEqual(TEXT("Slots"), Inv->Slots, 1);
-	TestEqual(TEXT("Starts with 0 charges"), Inv->GetCharges(), 0);   // ASSUME: empty at construction
-	return true;
-}
-
-WARP_TEST(FInvAddUpToSlots, "Test.Warp.Inventory.AddChargeUpToSlotsThenFalse")
-bool FInvAddUpToSlots::RunTest(const FString&)
-{
-	UPowerUpInventoryComponent* Inv = MakeInventory();
-	TestTrue(TEXT("First add fits the single default slot"), Inv->AddCharge());
-	TestEqual(TEXT("1 charge"), Inv->GetCharges(), 1);
-	TestFalse(TEXT("Second add fails when full"), Inv->AddCharge());
-	TestEqual(TEXT("Still 1 charge"), Inv->GetCharges(), 1);
-
-	UPowerUpInventoryComponent* Three = MakeInventory();
-	Three->Slots = 3;
-	TestTrue(TEXT("Add 1 of 3"), Three->AddCharge());
-	TestTrue(TEXT("Add 2 of 3"), Three->AddCharge());
-	TestTrue(TEXT("Add 3 of 3"), Three->AddCharge());
-	TestEqual(TEXT("3 charges"), Three->GetCharges(), 3);
-	TestFalse(TEXT("Add 4 of 3 fails"), Three->AddCharge());
-	TestEqual(TEXT("Still 3 charges"), Three->GetCharges(), 3);
-	return true;
-}
-
-WARP_TEST(FInvConsume, "Test.Warp.Inventory.ConsumeChargeFalseAtZero")
-bool FInvConsume::RunTest(const FString&)
-{
-	UPowerUpInventoryComponent* Inv = MakeInventory();
-	TestFalse(TEXT("Consume on empty fails"), Inv->ConsumeCharge());
-	TestEqual(TEXT("Still 0"), Inv->GetCharges(), 0);
-
-	Inv->AddCharge();
-	TestTrue(TEXT("Consume with 1 charge"), Inv->ConsumeCharge());
-	TestEqual(TEXT("0 after consume"), Inv->GetCharges(), 0);
-	TestFalse(TEXT("Consume again fails"), Inv->ConsumeCharge());
-	TestEqual(TEXT("Never negative"), Inv->GetCharges(), 0);
-	return true;
-}
-
-WARP_TEST(FInvRefill, "Test.Warp.Inventory.AddAfterConsumeSucceeds")
-bool FInvRefill::RunTest(const FString&)
-{
-	UPowerUpInventoryComponent* Inv = MakeInventory();
-	Inv->AddCharge();
-	Inv->ConsumeCharge();
-	TestTrue(TEXT("Slot freed by consume"), Inv->AddCharge());
-	TestEqual(TEXT("1 charge"), Inv->GetCharges(), 1);
-
-	UPowerUpInventoryComponent* Two = MakeInventory();
-	Two->Slots = 2;
-	Two->AddCharge();
-	Two->AddCharge();
-	Two->ConsumeCharge();
-	TestEqual(TEXT("1 left of 2"), Two->GetCharges(), 1);
-	TestTrue(TEXT("Room for one more"), Two->AddCharge());
-	TestFalse(TEXT("Full again"), Two->AddCharge());
 	return true;
 }

@@ -3,7 +3,7 @@
 #include "DeliveryDropZone.h"
 #include "DeliveryOrder.h"
 #include "OrderDirector.h"
-#include "PowerUpInventoryComponent.h"
+#include "StyleDriveComponent.h"
 #include "HeatComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -20,6 +20,8 @@ namespace
 	const float TextBoost = 1.6f;
 	/** Seconds the ring notice stays up. */
 	const float RingNoticeSec = 1.5f;
+	/** Seconds the style pop text stays up. */
+	const float StylePopSec = 1.5f;
 
 	// Palette from docs/art-style.md (linear).
 	const FLinearColor Ink(0.010f, 0.005f, 0.014f);
@@ -189,13 +191,41 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 	{
 		Data.DistanceMeters = static_cast<float>(FVector::Dist(Pawn->GetActorLocation(), InZone->GetActorLocation())) / 100.f;
 	}
-	if (Pawn && Pawn->GetInventory())
-	{
-		Data.WarpCharges = Pawn->GetInventory()->GetCharges();
-		Data.WarpSlots = Pawn->GetInventory()->Slots;
-	}
 	if (Pawn)
 	{
+		if (const UStyleDriveComponent* Style = Pawn->StyleDrive)
+		{
+			Data.StyleFraction = Style->GetStyleFraction();
+			Data.bStyleReady = Style->IsStyleFull();
+			Data.StyleLabel = GetUIText(TEXT("UI_HUD_STYLE"));
+			Data.StyleStateText = GetUIText(Data.bStyleReady ? TEXT("UI_HUD_STYLE_READY") : TEXT("UI_HUD_STYLE_CHARGING"));
+			auto NameOf = [](EStyleAbility A)
+			{
+				switch (A)
+				{
+				case EStyleAbility::Blink: return GetUIText(TEXT("UI_ABILITY_BLINK_NAME"));
+				case EStyleAbility::CrustShield: return GetUIText(TEXT("UI_ABILITY_CRUST_SHIELD_NAME"));
+				default: return GetUIText(TEXT("UI_ABILITY_WARP_NAME"));
+				}
+			};
+			Data.StyleSelectedName = NameOf(Style->GetSelectedAbility());
+			if (Style->IsAbilityActive())
+			{
+				Data.StyleActiveName = NameOf(Style->GetActiveAbility());
+				Data.StyleActiveFraction = 1.f - Style->GetActiveProgress();
+			}
+			Data.StyleSecondsSinceEvent = Style->GetSecondsSinceEvent();
+			if (Style->GetSecondsSinceEvent() < StylePopSec && Style->GetLastEvent() != EStyleEvent::None)
+			{
+				const TCHAR* Id = Style->GetLastEvent() == EStyleEvent::Gate ? TEXT("UI_HUD_GATE_STYLE")
+					: (Style->GetLastEvent() == EStyleEvent::RollGap ? TEXT("UI_HUD_BARREL_ROLL_STYLE") : TEXT("UI_HUD_NEAR_MISS"));
+				Data.StylePopText = FString::Printf(TEXT("%s +%d"), *GetUIText(Id), FMath::RoundToInt(Style->GetLastEventCharge()));
+				if (Style->GetLastChainLength() >= 2)
+				{
+					Data.StyleChainText = FString::Printf(TEXT("%s x%d"), *GetUIText(TEXT("UI_HUD_CHAIN")), Style->GetLastChainLength());
+				}
+			}
+		}
 		Data.BoostState = Pawn->GetBoostState();
 		Data.BoostFraction = Pawn->GetBoostFraction();
 		Data.bExtraCrispy = Pawn->IsExtraCrispy();
@@ -469,16 +499,8 @@ void ACrustBucketHUD::DrawHUD()
 		DrawLabel(Data.BoostLabel, SW * 0.5f, BY - 38.f * S, Data.BoostState == EBoostState::Ready || Data.BoostState == EBoostState::Draining ? Cream : Fill, S * 0.8f, true);
 	}
 
-	// Warp charges, bottom left.
-	DrawPlate(30.f * S, SH - 110.f * S, 360.f * S, 70.f * S, Purple);
-	DrawLabel(GetUIText(TEXT("UI_HUD_WARP")), 45.f * S, SH - 100.f * S, Cream, S * 0.7f);
-	for (int32 i = 0; i < FMath::Max(Data.WarpSlots, 1); ++i)
-	{
-		const float Px = (250.f + i * 44.f) * S;
-		DrawRect(Ink, Px - 3.f, SH - 97.f * S - 3.f, 34.f * S + 6.f, 34.f * S + 6.f);
-		DrawRect(i < Data.WarpCharges ? Blue : FLinearColor(0.1f, 0.05f, 0.2f), Px, SH - 97.f * S, 34.f * S, 34.f * S);
-	}
-	DrawLabel(GetUIText(Data.WarpCharges > 0 ? TEXT("UI_HUD_WARP_READY") : TEXT("UI_HUD_WARP_EMPTY")), 45.f * S, SH - 66.f * S, Data.WarpCharges > 0 ? Blue : Orange, S * 0.55f);
+	DrawStylePanel(S);
+	DrawStylePop(S);
 
 	DrawHullBar(S);
 	if (!Data.bFailed)
@@ -528,6 +550,54 @@ void ACrustBucketHUD::DrawHullBar(float S)
 	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
 	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
 	DrawRect(Fill, BX, BY, BW * Data.HullFraction, BH);
+}
+
+void ACrustBucketHUD::DrawStylePanel(float S)
+{
+	// Bottom left (where the Warp Charge panel was): the style meter, Ready when full, and the selected (or running) ability.
+	const float SH = Canvas->ClipY;
+	const float PW = 360.f * S, PH = 100.f * S;
+	const float PX = 30.f * S, PY = SH - 140.f * S;
+	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	const bool bPulse = Data.bStyleReady && FMath::Fmod(Time, 0.6f) < 0.3f;
+	const FLinearColor Fill = Data.bStyleReady ? (bPulse ? Yellow : Orange) : Blue;
+	DrawPlate(PX, PY, PW, PH, Purple);
+	DrawLabel(Data.StyleLabel, PX + 15.f * S, PY + 8.f * S, Cream, S * 0.7f);
+	float W = 0.f, H = 0.f;
+	GetTextSize(Data.StyleStateText, W, H, GEngine->GetLargeFont(), S * 0.7f * TextBoost);
+	DrawLabel(Data.StyleStateText, PX + PW - 15.f * S - W, PY + 8.f * S, Data.bStyleReady ? Yellow : Cream, S * 0.7f);
+	const float BX = PX + 15.f * S, BY = PY + 44.f * S, BW = PW - 30.f * S, BH = 16.f * S;
+	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
+	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
+	DrawRect(Fill, BX, BY, BW * FMath::Clamp(Data.StyleFraction, 0.f, 1.f), BH);
+	// Selected ability, or the running one with its time left as a thin bar.
+	if (!Data.StyleActiveName.IsEmpty())
+	{
+		DrawLabel(Data.StyleActiveName, PX + PW * 0.5f, PY + 68.f * S, Yellow, S * 0.7f, true);
+		DrawRect(Yellow, BX, PY + PH - 6.f * S, BW * FMath::Clamp(Data.StyleActiveFraction, 0.f, 1.f), 4.f * S);
+	}
+	else
+	{
+		DrawLabel(TEXT("< ") + Data.StyleSelectedName + TEXT(" >"), PX + PW * 0.5f, PY + 68.f * S, Data.bStyleReady ? Yellow : Cream, S * 0.7f, true);
+	}
+}
+
+void ACrustBucketHUD::DrawStylePop(float S)
+{
+	// A short pop near the ship (screen centre, a bit below) for the last charge, and the chain line under it. It drifts up and is gone after a moment.
+	if (Data.StylePopText.IsEmpty())
+	{
+		return;
+	}
+	const float SW = Canvas->ClipX;
+	const float SH = Canvas->ClipY;
+	const float Rise = FMath::Clamp(Data.StyleSecondsSinceEvent / StylePopSec, 0.f, 1.f) * 40.f * S;
+	const float Y = SH * 0.66f - Rise;
+	DrawLabel(Data.StylePopText, SW * 0.5f, Y, Blue, S * 1.1f, true);
+	if (!Data.StyleChainText.IsEmpty())
+	{
+		DrawLabel(Data.StyleChainText, SW * 0.5f, Y + 36.f * S, Yellow, S * 1.0f, true);
+	}
 }
 
 void ACrustBucketHUD::DrawLaserCoilBar(float S)

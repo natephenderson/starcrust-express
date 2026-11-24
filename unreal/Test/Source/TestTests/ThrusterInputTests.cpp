@@ -79,7 +79,7 @@ bool FThrInSpace::RunTest(const FString&)
 	TestEqual(TEXT("No maneuver velocity at any frame"), Max, 0.f);
 	TestTrue(FString::Printf(TEXT("Did not climb (%f cm)"), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 1.0);
 	TestEqual(TEXT("No barrel roll"), Ev.Rolls, 0);
-	TestEqual(TEXT("Space does not use the power-up"), Ev.UsePowerUp, 0);
+	TestEqual(TEXT("Space does not fire a style ability"), Ev.StyleFired, 0);
 	return true;
 }
 

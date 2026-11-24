@@ -6,6 +6,7 @@
 
 class UStaticMeshComponent;
 class UMaterialInterface;
+class ACrustBucketPawn;
 
 /**
  * A Pepperoni Ring (placeholder blockout): a large hoop, about 40 m across. Flying through the disc at the actor's location (facing its
@@ -27,6 +28,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ring") float RadiusCm = 2000.f;
 	/** Seconds a collected ring stays dim before it can be collected again. */
 	UPROPERTY(EditAnywhere, Category = "Ring") float RespawnSec = 10.f;
+
+	/** A ship flew through the disc. The ring boosts it; a Boost Gate also charges the style meter. */
+	virtual void OnFlownThrough(ACrustBucketPawn* Pawn);
 
 	/** True from the moment a ship flies through until the ring respawns. */
 	bool IsCollected() const { return bCollected; }

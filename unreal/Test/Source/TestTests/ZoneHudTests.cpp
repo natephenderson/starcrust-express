@@ -2,7 +2,7 @@
 // API the Programmer must provide in unreal/Test/Source/Test/CrustBucketHUD.h (see work/T-012/handoff.md):
 //
 //   struct FCrustBucketHudData {
-//       bool bHasOrder; float TimerRemainingSec; EDeliveryTier Tier; float DistanceMeters; int32 WarpCharges; int32 WarpSlots; bool bLate;
+//       bool bHasOrder; float TimerRemainingSec; EDeliveryTier Tier; float DistanceMeters; bool bLate;   (T-057: WarpCharges and WarpSlots are retired with the power-up panel)
 //   };
 //   class TEST_API ACrustBucketHUD : public AHUD {
 //       void UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliveryDropZone* Zone);  // null-safe; also called from DrawHUD
@@ -23,7 +23,6 @@
 #include "CrustBucketPawn.h"
 #include "DeliveryDropZone.h"
 #include "DeliveryRules.h"
-#include "PowerUpInventoryComponent.h"
 #include "WorldTestHelpers.h"
 #include "FlightTestHelpers.h"
 
@@ -144,25 +143,6 @@ bool FZoneHudDistance::RunTest(const FString&)
 	return true;
 }
 
-ZONE_HUD_TEST(FZoneHudWarpCharges, "Test.Zone.Hud.ExposesWarpCharges")
-bool FZoneHudWarpCharges::RunTest(const FString&)
-{
-	FHudScene S(100, 60.f);
-	if (!TestTrue(TEXT("Scene spawned"), S.Valid())) { return false; }
-	S.Hud->UpdateHudData(S.Pawn, S.Zone);
-	TestEqual(TEXT("0 charges at start"), S.Hud->GetHudData().WarpCharges, 0);
-	TestEqual(TEXT("Slots mirror the inventory"), S.Hud->GetHudData().WarpSlots, S.Pawn->GetInventory()->Slots);
-
-	S.Pawn->GetInventory()->AddCharge();
-	S.Hud->UpdateHudData(S.Pawn, S.Zone);
-	TestEqual(TEXT("1 charge after pickup"), S.Hud->GetHudData().WarpCharges, 1);
-
-	S.Pawn->UsePowerUp();
-	S.Hud->UpdateHudData(S.Pawn, S.Zone);
-	TestEqual(TEXT("0 charges after using it"), S.Hud->GetHudData().WarpCharges, 0);
-	return true;
-}
-
 ZONE_HUD_TEST(FZoneHudNoOrderAndNulls, "Test.Zone.Hud.HandlesNoOrderAndNullsWithoutCrashing")
 bool FZoneHudNoOrderAndNulls::RunTest(const FString&)
 {
@@ -176,7 +156,6 @@ bool FZoneHudNoOrderAndNulls::RunTest(const FString&)
 	S.Hud->UpdateHudData(S.Pawn, nullptr);
 	S.Hud->UpdateHudData(nullptr, nullptr);
 	TestFalse(TEXT("Null zone: bHasOrder false"), S.Hud->GetHudData().bHasOrder);
-	TestEqual(TEXT("Null pawn: 0 charges"), S.Hud->GetHudData().WarpCharges, 0);
 	return true;
 }
 
@@ -253,7 +232,7 @@ bool FZoneHudNoHardCodedStrings::RunTest(const FString&)
 	TestTrue(TEXT("Scanned the gameplay sources"), Scanned > 5);
 
 	// The HUD must look up at least these IDs by name.
-	for (const TCHAR* Id : { TEXT("UI_HUD_TIMER"), TEXT("UI_HUD_TIP"), TEXT("UI_HUD_DISTANCE"), TEXT("UI_HUD_WARP"), TEXT("UI_STAMP_FREE_PIZZA"),
+	for (const TCHAR* Id : { TEXT("UI_HUD_TIMER"), TEXT("UI_HUD_TIP"), TEXT("UI_HUD_DISTANCE"), TEXT("UI_HUD_STYLE"), TEXT("UI_HUD_STYLE_READY"), TEXT("UI_HUD_STYLE_CHARGING"), TEXT("UI_ABILITY_BLINK_NAME"), TEXT("UI_ABILITY_CRUST_SHIELD_NAME"), TEXT("UI_ABILITY_WARP_NAME"), TEXT("UI_STAMP_FREE_PIZZA"),
 		TEXT("UI_PAYOUT_TITLE"), TEXT("UI_PAYOUT_TOTAL"), TEXT("UI_PAYOUT_RESTART"), TEXT("UI_TIER_BLAZING"), TEXT("UI_TIER_LATE") })
 	{
 		TestTrue(FString::Printf(TEXT("Source references %s"), Id), All.Contains(Id, ESearchCase::CaseSensitive));

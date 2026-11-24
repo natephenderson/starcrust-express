@@ -68,8 +68,8 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
 {
 	// Boost needs meter and no run-dry lockout; it works with or without Brake.
-	const bool bBoosting = In.bBoost && !bBoostLocked && BoostMeter > 0.f;
-	bBoostThrusting = bBoosting;
+	const bool bBoosting = bForceBoostSpeed || (In.bBoost && !bBoostLocked && BoostMeter > 0.f);
+	bBoostThrusting = bBoosting && !bForceBoostSpeed;
 	const float Normal = In.bBrake ? BrakeDriftSpeed : TopSpeed;
 	if (HoldRemaining > 0.f && In.bBrake)
 	{
@@ -99,14 +99,14 @@ void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
 		EaseRemaining = 0.f;
 		const float Target = bBoosting ? BoostSpeed : Normal;
 		Speed = FMath::FInterpConstantTo(Speed, Target, Dt, Speed > Target ? BrakeDecel : Accel);
-		if (bBoosting && Speed >= ExtraCrispySpeedFraction * BoostSpeed)
+		if (bBoosting && !bForceBoostSpeed && Speed >= ExtraCrispySpeedFraction * BoostSpeed)
 		{
 			HoldRemaining = ExtraCrispyHoldSec;
 		}
 	}
 	Speed = FMath::Max(Speed, 0.f);
 
-	if (bBoosting)
+	if (bBoosting && !bForceBoostSpeed)
 	{
 		BoostMeter = FMath::Max(0.f, BoostMeter - BoostDrainPerSec * Dt);
 		if (BoostMeter <= 0.f)

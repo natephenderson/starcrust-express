@@ -29,8 +29,6 @@ struct TEST_API FCrustBucketHudData
 	EDeliveryTier Tier = EDeliveryTier::Blazing;
 	/** Distance from the pawn to the drop zone in metres (cm / 100). */
 	float DistanceMeters = 0.f;
-	int32 WarpCharges = 0;
-	int32 WarpSlots = 0;
 	bool bLate = false;
 
 	// ---- Order pickup loop (set when a director has an order) ----
@@ -110,9 +108,31 @@ struct TEST_API FCrustBucketHudData
 	FString CaptureLabel;
 	/** UI_HUD_CAPTURE_WARNING while a beam is on, else empty. */
 	FString CaptureWarningText;
+
+	// ---- Style drive (T-058) ----
+	/** The style meter, 0..1. */
+	float StyleFraction = 0.f;
+	/** The meter is full: an ability can be fired. */
+	bool bStyleReady = false;
+	/** UI_HUD_STYLE. */
+	FString StyleLabel;
+	/** UI_HUD_STYLE_READY when full, else UI_HUD_STYLE_CHARGING. */
+	FString StyleStateText;
+	/** Name of the selected ability (UI_ABILITY_*_NAME). */
+	FString StyleSelectedName;
+	/** Name of the running ability, empty when none. */
+	FString StyleActiveName;
+	/** Seconds the active ability has left to run as a 0..1 fraction (1 at the start), 0 when none. */
+	float StyleActiveFraction = 0.f;
+	/** Pop text for the last charge: "Near Miss! +10" (UI_HUD_NEAR_MISS, UI_HUD_GATE_STYLE or UI_HUD_BARREL_ROLL_STYLE plus the charge), empty after about a second and a half. */
+	FString StylePopText;
+	/** "Chain! x3" (UI_HUD_CHAIN) while the last charge was the 2nd or later link of a chain, else empty. */
+	FString StyleChainText;
+	/** Seconds since the last charge. */
+	float StyleSecondsSinceEvent = 1.0e6f;
 };
 
-/** Canvas HUD: pizza timer, tip tier, destination arrow and distance, warp charges, late stamp and the payout screen. */
+/** Canvas HUD: pizza timer, tip tier, destination arrow and distance, style meter, late stamp and the payout screen. */
 UCLASS()
 class TEST_API ACrustBucketHUD : public AHUD
 {
@@ -155,6 +175,8 @@ private:
 	void DrawHullBar(float S);
 	void DrawFailPanel(float S);
 	void DrawLaserCoilBar(float S);
+	void DrawStylePanel(float S);
+	void DrawStylePop(float S);
 	void DrawHeatPanel(float S);
 	void DrawCaptureRing(const ACrustBucketPawn* Pawn, float S);
 	void DrawStar(float CX, float CY, float Radius, const FLinearColor& Fill);

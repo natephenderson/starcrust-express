@@ -1,5 +1,16 @@
 #include "BoostGate.h"
 #include "TunnelTrack.h"
+#include "CrustBucketPawn.h"
+#include "StyleDriveComponent.h"
+
+void ABoostGate::OnFlownThrough(ACrustBucketPawn* Pawn)
+{
+	Super::OnFlownThrough(Pawn);
+	if (Pawn && Pawn->StyleDrive)
+	{
+		Pawn->StyleDrive->NotifyGateFlown();
+	}
+}
 
 void ABoostGate::InitOnTrack(ATunnelTrack* Track, ETunnelLane InLane, float InDistanceCm, FVector2D InOffsetCm)
 {
