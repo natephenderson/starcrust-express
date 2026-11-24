@@ -27,11 +27,9 @@ namespace CtlTest
 
 	/**
 	 * World, local player, possessed pawn, one settled frame. Returns false (after reporting) if setup failed.
-	 * T-041 (code task T-042): the ship only holds top speed while Accelerate is held, otherwise it autobrakes to a stop. So by default the pawn's
-	 * debug input has Accelerate held (the real key events then only change the fields they own). Pass bAccelerate = false for hands-off tests
-	 * (autobrake, the Accelerate bindings): the ship then starts at top speed (see FShipFlightModel) and brakes from there.
+	 * T-043 (code task T-044): the ship auto-accelerates to top speed with no input, so no debug input is needed to keep it flying.
 	 */
-	inline bool Setup(FAutomationTestBase& T, FQaPlayerWorld& W, ACrustBucketPawn*& OutPawn, bool bAccelerate = true)
+	inline bool Setup(FAutomationTestBase& T, FQaPlayerWorld& W, ACrustBucketPawn*& OutPawn)
 	{
 		if (!T.TestTrue(TEXT("Test world began play"), W.IsReady())) { return false; }
 		if (!T.TestNotNull(TEXT("Local player created"), W.LocalPlayer)) { return false; }
@@ -39,10 +37,6 @@ namespace CtlTest
 		OutPawn = W.SpawnAndPossess<ACrustBucketPawn>();
 		if (!T.TestNotNull(TEXT("Pawn spawned"), OutPawn)) { return false; }
 		if (!T.TestNotNull(TEXT("Player input is Enhanced Player Input"), W.GetEnhancedInput())) { return false; }
-		if (bAccelerate)
-		{
-			OutPawn->SetDebugInput(FlightTest::MakeInput());
-		}
 		W.Tick(0.1f);
 		return true;
 	}

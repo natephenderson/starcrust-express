@@ -2,10 +2,10 @@
 //
 //   Action                       Gamepad                         Keyboard and mouse
 //   Steer (pitch and yaw)        Left stick                      Mouse, or W/S and A/D
-//   Roll left / right            LB / RB                         Q / E
+//   Roll left / right            LB / RB                         Q / E           (T-043: held with same-side steer they also sharpen the turn)
 //   Thruster                     A                               Space           (with left/right = barrel roll; alone it does nothing)
 //   Boost                        B                               Left Shift
-//   Accelerate                   LT (held past 30 percent)       Left Ctrl       (T-041: replaces the airbrake, which is removed)
+//   Brake                        LT (held past 30 percent)       Left Ctrl       (T-043: was Accelerate (T-041); the ship auto-accelerates to top speed now)
 //   Use power-up                 Y / Triangle                    F               (T-041: was X)
 //   Cycle power-up slot          X / Square                      Mouse wheel     (T-041: was Y)
 //   Camera pan                   Right stick                     Hold right mouse button and move the mouse
@@ -19,9 +19,10 @@
 // Part 1: mapping context checks, one test per row. Part 2: unbound keys. Part 3: behaviour through injected input
 // (boost, airbrake, power-up, cycle, honk), including "a held button fires once per press".
 //
-// NEW for T-042: the action IA_Accelerate (name contains "Accelerate"; Boolean, held; the left trigger counts as held past 30 percent pull, TUNE)
-// and its FShipInput::bAccelerate. IA_Airbrake is REMOVED: no mapping may use an action with "Airbrake" in its name.
-// ASSUME action names (the tests match on a part of the name, so IA_Foo or IA_FooAction both work): Steer, Roll, Thruster, Boost, Accelerate,
+// NEW for T-044: the action IA_Brake (name contains "Brake"; Boolean, held; the left trigger counts as held past 30 percent pull, TUNE)
+// and its FShipInput::bBrake. IA_Accelerate is REMOVED (no mapping, no FShipInput::bAccelerate). IA_Airbrake stays removed.
+// LB / RB / Q / E keep the Roll action and may ALSO map a sharp-turn action (the tests match on a part of the name, so those four rows are not exclusive).
+// ASSUME action names (the tests match on a part of the name, so IA_Foo or IA_FooAction both work): Steer, Roll, Thruster, Boost, Brake,
 // UsePowerUp, CyclePowerUp, CameraPan, Recentre, LookBack, LevelOut, Honk, Pause.
 // ASSUME pawn delegates (all TMulticastDelegate<void()>): OnUsePowerUpRequested (exists), OnCyclePowerUpRequested, OnHonkRequested.
 // NOT AUTOMATED: a real controller (DualSense / Xbox device detection, glyphs), the mouse wheel notch (needs a device event), the Pause menu.
@@ -89,10 +90,10 @@ CONTROLS_TEST(FMapRoll, "Test.Controls.Map.RollBumpersAndQE")
 bool FMapRoll::RunTest(const FString&)
 {
 	CheckRows(*this, {
-		{ TEXT("Roll left"), EKeys::Gamepad_LeftShoulder, TEXT("Roll"), true },
-		{ TEXT("Roll right"), EKeys::Gamepad_RightShoulder, TEXT("Roll"), true },
-		{ TEXT("Roll left"), EKeys::Q, TEXT("Roll"), true },
-		{ TEXT("Roll right"), EKeys::E, TEXT("Roll"), true } });
+		{ TEXT("Roll left"), EKeys::Gamepad_LeftShoulder, TEXT("Roll"), false },
+		{ TEXT("Roll right"), EKeys::Gamepad_RightShoulder, TEXT("Roll"), false },
+		{ TEXT("Roll left"), EKeys::Q, TEXT("Roll"), false },
+		{ TEXT("Roll right"), EKeys::E, TEXT("Roll"), false } });
 	return true;
 }
 
@@ -114,12 +115,39 @@ bool FMapBoost::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FMapAccelerate, "Test.Controls.Map.AccelerateIsLeftTriggerAndLeftCtrl")
+CONTROLS_TEST(FMapAccelerate, "Test.Controls.Map.BrakeIsLeftTriggerAndLeftCtrl")
 bool FMapAccelerate::RunTest(const FString&)
 {
 	CheckRows(*this, {
-		{ TEXT("Accelerate"), EKeys::Gamepad_LeftTriggerAxis, TEXT("Accelerate"), true },
-		{ TEXT("Accelerate"), EKeys::LeftControl, TEXT("Accelerate"), true } });
+		{ TEXT("Brake"), EKeys::Gamepad_LeftTriggerAxis, TEXT("Brake"), true },
+		{ TEXT("Brake"), EKeys::LeftControl, TEXT("Brake"), true } });
+	return true;
+}
+
+namespace SchemeTest
+{
+	// Compile-time probe: true if FShipInput still has a member called bAccelerate.
+	template <class T, class = void> struct THasAccelerateField : std::false_type {};
+	template <class T> struct THasAccelerateField<T, std::void_t<decltype(std::declval<T&>().bAccelerate)>> : std::true_type {};
+}
+
+CONTROLS_TEST(FMapAccelerateRemoved, "Test.Controls.Map.NoAccelerateInputActionOrShipInputFieldExists")
+bool FMapAccelerateRemoved::RunTest(const FString&)
+{
+	TestFalse(TEXT("FShipInput has no bAccelerate field (it was renamed bBrake)"), THasAccelerateField<FShipInput>::value);
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	int32 Count = 0;
+	for (const FEnhancedActionKeyMapping& M : W.GetEnhancedInput()->GetEnhancedActionMappingsView())
+	{
+		if (M.Action)
+		{
+			++Count;
+			TestFalse(FString::Printf(TEXT("%s on %s is not an accelerate action"), *M.Action->GetName(), *M.Key.ToString()), M.Action->GetName().Contains(TEXT("Accelerate")));
+		}
+	}
+	TestTrue(TEXT("There are mappings to look at"), Count > 10);
 	return true;
 }
 
@@ -357,111 +385,222 @@ bool FBoostRTDoesNothing::RunTest(const FString&)
 
 namespace SchemeTest
 {
-	/** Setup with Accelerate NOT held, then lets the ship brake to a standstill. */
-	inline bool SetupStopped(FAutomationTestBase& T, FQaPlayerWorld& W, ACrustBucketPawn*& P)
+	/** Setup, then lets the ship cruise (it starts at top speed anyway). */
+	inline bool SetupCruising(FAutomationTestBase& T, FQaPlayerWorld& W, ACrustBucketPawn*& P)
 	{
-		if (!Setup(T, W, P, false)) { return false; }
-		Wait(W, 2.f);   // 1.4 s to stop from top speed
-		return T.TestTrue(FString::Printf(TEXT("Set up: stopped (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+		if (!Setup(T, W, P)) { return false; }
+		Wait(W, 1.f);
+		return T.TestTrue(FString::Printf(TEXT("Set up: cruising at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 	}
+
+	inline bool AtDrift(const ACrustBucketPawn* P) { return FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), 800.f, 2.f); }
+	inline bool AtCruise(const ACrustBucketPawn* P) { return FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f); }
+
+	/** Heading change (deg) after Seconds with the stick pushed to StickX and the given keys held. Fresh world each time. */
+	inline float YawWithKeys(FAutomationTestBase& T, float StickX, float Seconds, const TArray<FKey>& Keys)
+	{
+		FQaPlayerWorld W;
+		ACrustBucketPawn* P = nullptr;
+		if (!Setup(T, W, P)) { return 0.f; }
+		FReleaseAll Guard(W);
+		const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
+		for (const FKey& K : Keys) { W.Press(K); }
+		FSticks S;
+		S.LX = StickX;
+		Run(W, S, Seconds);
+		return YawDeltaDeg(P, Yaw0);
+	}
+
+	inline float Ratio(float Sharp, float Plain) { return Sharp / FMath::Max(Plain, 0.001f); }
 }
 
-CONTROLS_TEST(FAccelerateLT, "Test.Controls.Accelerate.HoldingTheLeftTriggerAcceleratesToTopSpeedAndReleasingBrakesToAStop")
+CONTROLS_TEST(FAccelerateLT, "Test.Controls.Brake.HoldingTheLeftTriggerSlowsToTheDriftAndReleasingReturnsToTopSpeed")
 bool FAccelerateLT::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
-	if (!SetupStopped(*this, W, P)) { return false; }
+	if (!SetupCruising(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FSticks S;
 	S.LT = 1.f;
 	Run(W, S, 0.5f);
-	TestTrue(FString::Printf(TEXT("LT held 0.5 s: speeding up (%f, expect about 2000)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 1200.f && P->GetFlightModel().GetSpeed() < 2600.f);
+	TestTrue(FString::Printf(TEXT("LT held 0.5 s: slowing (%f, expect about 3500)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 3000.f && P->GetFlightModel().GetSpeed() < 4200.f);
 	Run(W, S, 1.5f);
-	TestTrue(FString::Printf(TEXT("LT held 2 s: at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
+	TestTrue(FString::Printf(TEXT("LT held 2 s: at the drift speed 800 (%f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
+	Run(W, S, 3.f);
+	TestTrue(FString::Printf(TEXT("LT held 5 s: still drifting, never stopped (%f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
 	Wait(W, 2.f);
-	TestTrue(FString::Printf(TEXT("Released: stopped (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+	TestTrue(FString::Printf(TEXT("Released: back at top speed (%f)"), P->GetFlightModel().GetSpeed()), AtCruise(P));
 	return true;
 }
 
-CONTROLS_TEST(FAccelerateLTThreshold, "Test.Controls.Accelerate.TheLeftTriggerCountsAsHeldPastThirtyPercentOnly")
+CONTROLS_TEST(FAccelerateLTThreshold, "Test.Controls.Brake.TheLeftTriggerCountsAsHeldPastThirtyPercentOnly")
 bool FAccelerateLTThreshold::RunTest(const FString&)
 {
 	{
 		FQaPlayerWorld W;
 		ACrustBucketPawn* P = nullptr;
-		if (!SetupStopped(*this, W, P)) { return false; }
+		if (!SetupCruising(*this, W, P)) { return false; }
 		FReleaseAll Guard(W);
 		FSticks S;
 		S.LT = 0.2f;
 		Run(W, S, 1.f);
-		TestTrue(FString::Printf(TEXT("A 20 percent pull is not Accelerate (speed %f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+		TestTrue(FString::Printf(TEXT("A 20 percent pull is not Brake (speed %f)"), P->GetFlightModel().GetSpeed()), AtCruise(P));
 	}
 	{
 		FQaPlayerWorld W;
 		ACrustBucketPawn* P = nullptr;
-		if (!SetupStopped(*this, W, P)) { return false; }
+		if (!SetupCruising(*this, W, P)) { return false; }
 		FReleaseAll Guard(W);
 		FSticks S;
 		S.LT = 0.45f;
-		Run(W, S, 1.f);
-		TestTrue(FString::Printf(TEXT("A 45 percent pull is Accelerate (speed %f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 1500.f);
+		Run(W, S, 2.f);
+		TestTrue(FString::Printf(TEXT("A 45 percent pull is Brake (speed %f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
 		S.LT = 0.1f;
 		Run(W, S, 2.f);
-		TestTrue(FString::Printf(TEXT("Easing the trigger back under 30 percent releases it (speed %f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+		TestTrue(FString::Printf(TEXT("Easing the trigger back under 30 percent releases it (speed %f)"), P->GetFlightModel().GetSpeed()), AtCruise(P));
 	}
 	return true;
 }
 
-CONTROLS_TEST(FAccelerateCtrl, "Test.Controls.Accelerate.HoldingLeftCtrlAcceleratesToTopSpeedAndReleasingBrakesToAStop")
+CONTROLS_TEST(FAccelerateCtrl, "Test.Controls.Brake.HoldingLeftCtrlSlowsToTheDriftAndReleasingReturnsToTopSpeed")
 bool FAccelerateCtrl::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
-	if (!SetupStopped(*this, W, P)) { return false; }
+	if (!SetupCruising(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	W.Press(EKeys::LeftControl);
 	Wait(W, 0.5f);
-	TestTrue(FString::Printf(TEXT("Left Ctrl held 0.5 s: speeding up (%f, expect about 2000)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 1200.f && P->GetFlightModel().GetSpeed() < 2600.f);
+	TestTrue(FString::Printf(TEXT("Left Ctrl held 0.5 s: slowing (%f, expect about 3500)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 3000.f && P->GetFlightModel().GetSpeed() < 4200.f);
 	Wait(W, 1.5f);
-	TestTrue(FString::Printf(TEXT("Left Ctrl held 2 s: at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
+	TestTrue(FString::Printf(TEXT("Left Ctrl held 2 s: at the drift speed (%f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
 	W.Release(EKeys::LeftControl);
 	Wait(W, 2.f);
-	TestTrue(FString::Printf(TEXT("Released: stopped (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+	TestTrue(FString::Printf(TEXT("Released: back at top speed (%f)"), P->GetFlightModel().GetSpeed()), AtCruise(P));
 	return true;
 }
 
-CONTROLS_TEST(FAutobrakePawn, "Test.Controls.Accelerate.WithNothingHeldTheShipBrakesToAStopAndHovers")
+CONTROLS_TEST(FAutobrakePawn, "Test.Controls.Cruise.WithNothingHeldTheShipHoldsTopSpeedAndKeepsMoving")
 bool FAutobrakePawn::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
-	if (!SetupStopped(*this, W, P)) { return false; }
+	if (!SetupCruising(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	const FVector Where = P->GetActorLocation();
 	Wait(W, 2.f);
-	TestTrue(FString::Printf(TEXT("Hovering: did not move in 2 s (%f cm)"), FVector::Dist(Where, P->GetActorLocation())), FVector::Dist(Where, P->GetActorLocation()) < 1.0);
-	// It can still steer while stopped.
+	TestTrue(FString::Printf(TEXT("Still at top speed after 2 s (%f)"), P->GetFlightModel().GetSpeed()), AtCruise(P));
+	const float Flown = static_cast<float>(FVector::Dist(Where, P->GetActorLocation()));
+	TestTrue(FString::Printf(TEXT("Flew about 11000 cm in 2 s (%f cm)"), Flown), FMath::IsNearlyEqual(Flown, 11000.f, 400.f));
+	return true;
+}
+
+CONTROLS_TEST(FBrakeDriftStillSteers, "Test.Controls.Brake.AtTheDriftSpeedSteeringStillTurnsTheShip")
+bool FBrakeDriftStillSteers::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!SetupCruising(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	W.Press(EKeys::LeftControl);
+	Wait(W, 2.f);
+	TestTrue(FString::Printf(TEXT("Set up: drifting (%f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
 	const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
 	W.Press(EKeys::D);
 	Wait(W, 0.5f);
 	W.Release(EKeys::D);
-	TestTrue(FString::Printf(TEXT("Steering at a standstill turns the ship (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) > 20.f);
-	TestTrue(FString::Printf(TEXT("And it is still not moving (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+	TestTrue(FString::Printf(TEXT("Steering while braking turns the ship (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) > 20.f);
+	TestTrue(FString::Printf(TEXT("Still drifting (%f)"), P->GetFlightModel().GetSpeed()), AtDrift(P));
 	return true;
 }
 
-CONTROLS_TEST(FBoostWithoutAccelerate, "Test.Controls.Boost.BoostAloneWorksWithoutAcceleratePastTopSpeed")
+CONTROLS_TEST(FBoostWithoutAccelerate, "Test.Controls.Boost.BoostFromCruisePastTopSpeed")
 bool FBoostWithoutAccelerate::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
-	if (!SetupStopped(*this, W, P)) { return false; }
+	if (!SetupCruising(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	W.Press(EKeys::Gamepad_FaceButton_Right);
 	Wait(W, 3.f);
 	TestTrue(FString::Printf(TEXT("B held alone for 3 s: boost speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->BoostSpeed, 1.f));
 	TestTrue(TEXT("Extra Crispy"), P->IsExtraCrispy());
+	return true;
+}
+
+// ---------------------------------------------------------------- LB / RB sharp turn (T-043)
+// 0.15 s runs: the bumpers also roll the ship, which tilts the yaw axis a little, so the ratio is a band around 1.75, not exact (the exact check is in FlightModelTests).
+
+CONTROLS_TEST(FSharpTurnRight, "Test.Controls.SharpTurn.HoldingRBWithRightSteerYawsAboutOnePointSevenFiveTimesFaster")
+bool FSharpTurnRight::RunTest(const FString&)
+{
+	const float Plain = YawWithKeys(*this, 1.f, 0.15f, {});
+	const float Sharp = YawWithKeys(*this, 1.f, 0.15f, { EKeys::Gamepad_RightShoulder });
+	TestTrue(FString::Printf(TEXT("Plain turn works (%f deg)"), Plain), Plain > 3.f);
+	TestTrue(FString::Printf(TEXT("RB + right steer: %f deg vs %f plain, ratio %f (expect about 1.75)"), Sharp, Plain, Ratio(Sharp, Plain)), Ratio(Sharp, Plain) > 1.5f && Ratio(Sharp, Plain) < 1.95f);
+	return true;
+}
+
+CONTROLS_TEST(FSharpTurnLeft, "Test.Controls.SharpTurn.HoldingLBWithLeftSteerYawsAboutOnePointSevenFiveTimesFaster")
+bool FSharpTurnLeft::RunTest(const FString&)
+{
+	const float Plain = YawWithKeys(*this, -1.f, 0.15f, {});
+	const float Sharp = YawWithKeys(*this, -1.f, 0.15f, { EKeys::Gamepad_LeftShoulder });
+	TestTrue(FString::Printf(TEXT("Plain turn works (%f deg)"), Plain), Plain > 3.f);
+	TestTrue(FString::Printf(TEXT("LB + left steer: %f deg vs %f plain, ratio %f (expect about 1.75)"), Sharp, Plain, Ratio(Sharp, Plain)), Ratio(Sharp, Plain) > 1.5f && Ratio(Sharp, Plain) < 1.95f);
+	return true;
+}
+
+CONTROLS_TEST(FSharpTurnKeyboard, "Test.Controls.SharpTurn.EWithRightSteerAndQWithLeftSteerSharpenTheTurnOnTheKeyboardToo")
+bool FSharpTurnKeyboard::RunTest(const FString&)
+{
+	const float PlainR = YawWithKeys(*this, 1.f, 0.15f, {});
+	const float SharpR = YawWithKeys(*this, 1.f, 0.15f, { EKeys::E });
+	TestTrue(FString::Printf(TEXT("E + right steer: ratio %f (expect about 1.75)"), Ratio(SharpR, PlainR)), Ratio(SharpR, PlainR) > 1.5f && Ratio(SharpR, PlainR) < 1.95f);
+	const float PlainL = YawWithKeys(*this, -1.f, 0.15f, {});
+	const float SharpL = YawWithKeys(*this, -1.f, 0.15f, { EKeys::Q });
+	TestTrue(FString::Printf(TEXT("Q + left steer: ratio %f (expect about 1.75)"), Ratio(SharpL, PlainL)), Ratio(SharpL, PlainL) > 1.5f && Ratio(SharpL, PlainL) < 1.95f);
+	return true;
+}
+
+CONTROLS_TEST(FSharpTurnOppositeSide, "Test.Controls.SharpTurn.TheBumperOnTheOtherSideDoesNotChangeTheYawRate")
+bool FSharpTurnOppositeSide::RunTest(const FString&)
+{
+	const float Plain = YawWithKeys(*this, 1.f, 0.15f, {});
+	const float LbRight = YawWithKeys(*this, 1.f, 0.15f, { EKeys::Gamepad_LeftShoulder });
+	TestTrue(FString::Printf(TEXT("LB + right steer: ratio %f (expect about 1.0)"), Ratio(LbRight, Plain)), Ratio(LbRight, Plain) > 0.88f && Ratio(LbRight, Plain) < 1.08f);
+	const float PlainL = YawWithKeys(*this, -1.f, 0.15f, {});
+	const float RbLeft = YawWithKeys(*this, -1.f, 0.15f, { EKeys::Gamepad_RightShoulder });
+	TestTrue(FString::Printf(TEXT("RB + left steer: ratio %f (expect about 1.0)"), Ratio(RbLeft, PlainL)), Ratio(RbLeft, PlainL) > 0.88f && Ratio(RbLeft, PlainL) < 1.08f);
+	return true;
+}
+
+CONTROLS_TEST(FSharpTurnStillRolls, "Test.Controls.SharpTurn.TheBumpersStillRollTheShipWhileSharpening")
+bool FSharpTurnStillRolls::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	W.Press(EKeys::Gamepad_RightShoulder);
+	FSticks S;
+	S.LX = 1.f;
+	Run(W, S, 0.4f);
+	TestTrue(FString::Printf(TEXT("RB + right steer for 0.4 s: rolled right (%f deg, expect about -48)"), P->GetFlightModel().GetRollDeg()), P->GetFlightModel().GetRollDeg() < -25.f);
+	return true;
+}
+
+CONTROLS_TEST(FSharpTurnNoSpeedChange, "Test.Controls.SharpTurn.HoldingABumperDoesNotChangeTheSpeed")
+bool FSharpTurnNoSpeedChange::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!SetupCruising(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	W.Press(EKeys::Gamepad_LeftShoulder);
+	Wait(W, 1.f);
+	TestTrue(FString::Printf(TEXT("LB held: still at top speed (%f)"), P->GetFlightModel().GetSpeed()), AtCruise(P));
 	return true;
 }
 

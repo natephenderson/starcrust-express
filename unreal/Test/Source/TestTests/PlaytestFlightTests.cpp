@@ -30,7 +30,7 @@ bool FPlaytestPitchHolds::RunTest(const FString&)
 		{
 			FShipFlightModel M;
 			Settle(M);
-			Run(M, T, MakeInput(false, true, FVector2D(0, Dir)));
+			Run(M, T, MakeInput(false, FVector2D(0, Dir)));
 			const float P0 = M.GetPitchDeg();
 			const FVector Fwd0 = M.GetForward();
 			float MaxDrift = 0.f;
@@ -51,8 +51,8 @@ bool FPlaytestPitchHoldsWithRoll::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.5f, MakeInput(false, true, FVector2D(0, 1)));
-	Run(M, 0.5f, MakeInput(false, true, FVector2D::ZeroVector, 1.f));
+	Run(M, 0.5f, MakeInput(false, FVector2D(0, 1)));
+	Run(M, 0.5f, MakeInput(false, FVector2D::ZeroVector, 1.f));
 	const float P0 = M.GetPitchDeg();
 	const float R0 = M.GetRollDeg();
 	TestTrue(FString::Printf(TEXT("Pitched (%f) and rolled (%f)"), P0, M.GetRollDeg()), P0 > 20.f && FMath::Abs(M.GetRollDeg()) > 20.f);
@@ -67,17 +67,17 @@ bool FPlaytestPitchHoldsWithRoll::RunTest(const FString&)
 	return true;
 }
 
-PLAYTEST_TEST(FPlaytestPitchHoldsBoostBrake, "Test.Playtest.Pitch.HoldsWhileBoostingAcceleratingOrAutobraking")
+PLAYTEST_TEST(FPlaytestPitchHoldsBoostBrake, "Test.Playtest.Pitch.HoldsWhileBoostingCruisingOrBraking")
 bool FPlaytestPitchHoldsBoostBrake::RunTest(const FString&)
 {
-	struct FMode { const TCHAR* Name; bool bBoost; bool bAccelerate; };
-	for (const FMode& Mode : { FMode{ TEXT("Boost"), true, false }, FMode{ TEXT("Accelerate"), false, true }, FMode{ TEXT("Autobrake"), false, false } })
+	struct FMode { const TCHAR* Name; bool bBoost; bool bBrake; };
+	for (const FMode& Mode : { FMode{ TEXT("Boost"), true, false }, FMode{ TEXT("Cruise"), false, false }, FMode{ TEXT("Brake"), false, true } })
 	{
 		FShipFlightModel M;
 		Settle(M);
-		Run(M, 0.5f, MakeInput(false, true, FVector2D(0, -1)));
+		Run(M, 0.5f, MakeInput(false, FVector2D(0, -1)));
 		const float P0 = M.GetPitchDeg();
-		Run(M, 5.f, MakeInput(Mode.bBoost, Mode.bAccelerate));
+		Run(M, 5.f, (Mode.bBrake ? MakeBrake(Mode.bBoost) : MakeInput(Mode.bBoost)));
 		TestTrue(FString::Printf(TEXT("%s: pitch %f -> %f"), Mode.Name, P0, M.GetPitchDeg()), FMath::Abs(M.GetPitchDeg() - P0) < 0.1f);
 	}
 	return true;
@@ -93,7 +93,7 @@ bool FPlaytestPitchLimitStill70::RunTest(const FString&)
 		float Worst = 0.f;
 		for (int32 i = 0; i < 72; ++i)   // 1.2 s of holding: 108 degrees of pitch, over the top
 		{
-			M.Step(Dt, MakeInput(false, true, FVector2D(0, Dir)));
+			M.Step(Dt, MakeInput(false, FVector2D(0, Dir)));
 			Worst = FMath::Max(Worst, FMath::Abs(M.GetPitchDeg()));
 		}
 		TestTrue(FString::Printf(TEXT("Dir %g: went past 70 (%f)"), Dir, Worst), Worst > 85.f);
@@ -115,7 +115,7 @@ bool FPlaytestRollHolds::RunTest(const FString&)
 		{
 			FShipFlightModel M;
 			Settle(M);
-			Run(M, T, MakeInput(false, true, FVector2D::ZeroVector, Dir));
+			Run(M, T, MakeInput(false, FVector2D::ZeroVector, Dir));
 			const float R0 = M.GetRollDeg();
 			float MaxDrift = 0.f;
 			for (int32 i = 0; i < 60 * 5; ++i)
@@ -134,9 +134,9 @@ bool FPlaytestRollInputRolls::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.3f, MakeInput(false, true, FVector2D::ZeroVector, 1.f));
+	Run(M, 0.3f, MakeInput(false, FVector2D::ZeroVector, 1.f));
 	const float R0 = FMath::Abs(M.GetRollDeg());
-	Run(M, 0.2f, MakeInput(false, true, FVector2D::ZeroVector, 1.f));
+	Run(M, 0.2f, MakeInput(false, FVector2D::ZeroVector, 1.f));
 	TestTrue(FString::Printf(TEXT("Held roll keeps rolling (%f -> %f)"), R0, FMath::Abs(M.GetRollDeg())), FMath::Abs(M.GetRollDeg()) > R0 + 15.f);
 	return true;
 }
@@ -152,7 +152,6 @@ bool FPlaytestPawnRollHolds::RunTest(const FString&)
 	W.Tick(0.2f);
 	FShipInput In;
 	In.Roll = 1.f;
-	In.bAccelerate = true;
 	P->SetDebugInput(In);
 	W.Tick(0.7f);
 	const float R0 = P->GetFlightModel().GetRollDeg();

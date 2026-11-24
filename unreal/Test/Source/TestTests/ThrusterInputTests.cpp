@@ -1,6 +1,6 @@
 // T-035 (code task T-036): thruster maneuvers through the pawn's real input path (injected key and axis events on a local player's controller).
 // T-041 (code task T-042): THRUST UP IS REMOVED. The thruster button with no direction, up or down does nothing; barrel roll left/right is unchanged.
-// Numbers (TUNE): barrel roll 30 m in 0.6 s, cooldown 1.0 s after it ends, hitbox 30 percent smaller during the roll.
+// Numbers (TUNE): barrel roll 30 m in 0.6 s, cooldown 0.6 s after it ends (T-043; was 1.0 s), hitbox 30 percent smaller during the roll.
 //
 // Gamepad: A (Gamepad_FaceButton_Bottom). Keyboard: Space. Direction from the left stick, or from A / D, read on the press.
 // A stick push is injected on the press frame and the next one, then the stick springs back to centre (a thumb flick).
@@ -370,15 +370,15 @@ bool FThrInRollCooldown::RunTest(const FString&)
 	FPawnEvents Ev(*P);
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, -1.f, 0.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.9f);   // t = 0.9 s: roll over (0.6 s), about 0.7 s of the cooldown left
+	Wait(W, 0.9f);   // t = 0.9 s: roll over (0.6 s), about 0.3 s of the cooldown left (ends at 1.2 s)
 	const FVector Before = P->GetActorLocation();
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 1.f, 0.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.3f);   // t = 1.25 s: still inside the cooldown
+	Wait(W, 0.1f);   // t = 1.05 s: still inside the cooldown
 	TestEqual(TEXT("Press during the cooldown: no second roll"), Ev.Rolls, 1);
 	TestTrue(FString::Printf(TEXT("No slide from it (%f)"), P->GetActorLocation().Y - Before.Y), FMath::Abs(P->GetActorLocation().Y - Before.Y) < 100.0);
 	TestTrue(FString::Printf(TEXT("And no thrust up (%f)"), P->GetActorLocation().Z - Before.Z), FMath::Abs(P->GetActorLocation().Z - Before.Z) < 100.0);
-	Wait(W, 0.6f);   // t = 1.85 s: cooldown over (1.6 s)
+	Wait(W, 0.4f);   // t = 1.45 s: cooldown over (1.2 s); the old 1.0 s cooldown would still block until 1.6 s
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 1.f, 0.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.2f);

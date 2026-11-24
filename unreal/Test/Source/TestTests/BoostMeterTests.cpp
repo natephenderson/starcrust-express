@@ -40,7 +40,7 @@ namespace BoostState
 		return M;
 	}
 
-	/** Holds boost (and Accelerate) frame by frame until the meter is empty. Leaves the model on the frame it ran dry. Returns false if it never did (12 s). */
+	/** Holds boost frame by frame until the meter is empty. Leaves the model on the frame it ran dry. Returns false if it never did (12 s). */
 	inline bool DrainToEmpty(FShipFlightModel& M)
 	{
 		const FShipInput Boost = MakeInput(true);
@@ -221,15 +221,15 @@ bool FBoostReusableAt25::RunTest(const FString&)
 	return true;
 }
 
-BOOST_TEST(FBoostRefillsWhileAccelerating, "Test.Boost.State.AcceleratingWithoutBoostingRefillsTheMeter")
+BOOST_TEST(FBoostRefillsWhileAccelerating, "Test.Boost.State.CruisingWithoutBoostingRefillsTheMeter")
 bool FBoostRefillsWhileAccelerating::RunTest(const FString&)
 {
 	FShipFlightModel M = Make();
 	Run(M, 4.f, MakeInput(true));   // 0.5
-	Run(M, 2.f, MakeInput());       // Accelerate held, no boost: +0.1
+	Run(M, 2.f, MakeInput());       // cruising, no boost: +0.1
 	TestNearlyEqual(TEXT("Refilled at 0.05 per second"), M.GetBoostMeter(), 0.6f, 0.01f);
-	Run(M, 2.f, Coast());           // and while braking: +0.1
-	TestNearlyEqual(TEXT("Also while autobraking"), M.GetBoostMeter(), 0.7f, 0.01f);
+	Run(M, 2.f, MakeBrake());        // and while braking: +0.1
+	TestNearlyEqual(TEXT("Also while braking"), M.GetBoostMeter(), 0.7f, 0.01f);
 	return true;
 }
 
@@ -247,13 +247,13 @@ bool FBoostSecondRun::RunTest(const FString&)
 	return true;
 }
 
-BOOST_TEST(FBoostBoostWithoutAccelerateDrains, "Test.Boost.State.BoostAloneWithoutAccelerateDrainsAndRefillsTheSameWay")
-bool FBoostBoostWithoutAccelerateDrains::RunTest(const FString&)
+BOOST_TEST(FBoostBoostFromDriftDrains, "Test.Boost.State.BoostFromTheDriftSpeedDrainsTheSameWay")
+bool FBoostBoostFromDriftDrains::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	M.ExtraCrispySpeedFraction = 2.f;
-	Stop(M);
-	Run(M, 2.f, MakeInput(true, false));
+	SlowToDrift(M);
+	Run(M, 2.f, MakeInput(true));
 	TestNearlyEqual(TEXT("Boost alone: 0.25 spent in 2 s"), M.GetBoostMeter(), 0.75f, 0.01f);
 	TestTrue(TEXT("Draining"), Is(M, EBoostState::Draining));
 	return true;
