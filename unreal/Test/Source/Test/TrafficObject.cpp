@@ -90,6 +90,12 @@ void ATrafficObject::Tick(float DeltaSeconds)
 		PlaceOnTrack();
 	}
 
+	if (bDestroyed)
+	{
+		TickPop(DeltaSeconds);
+		return;
+	}
+
 	// Sphere distance, no physics. One event per overlap episode per ship.
 	for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
 	{
@@ -184,5 +190,96 @@ void ATrafficObject::BuildLook()
 		AddPart(ConePath, FVector::ZeroVector, FVector(1.0f * U, 1.0f * U, 1.9f * U), FRotator(-90.f, 0.f, 0.f), FLinearColor(0.15f, 0.2f, 0.45f), false);
 		AddPart(CubePath, FVector(-0.4f * R, 0, 0), FVector(0.4f * U, 1.8f * U, 0.2f * U), FRotator::ZeroRotator, FLinearColor::White, true);
 		break;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ laser
+
+bool ATrafficObject::ApplyLaserHit()
+{
+	if (bDestroyed || IsIndestructible())
+	{
+		return false;
+	}
+	++LaserHitsTaken;
+	if (LaserHitsTaken < Spec.Toughness)
+	{
+		return false;
+	}
+	bDestroyed = true;
+	Overlapping.Reset();
+	SetActorEnableCollision(false);
+	StartPop();
+	SetLifeSpan(PopLifeSec);
+	return true;
+}
+
+void ATrafficObject::StartPop()
+{
+	// The shapes vanish in a burst of coloured chunks. Ships also launch a small escape pod: everybody got out.
+	for (UStaticMeshComponent* P : Parts)
+	{
+		if (P) { P->SetVisibility(false); }
+	}
+	UStaticMesh* Sphere = LoadQuietly<UStaticMesh>(SpherePath);
+	UStaticMesh* Cube = LoadQuietly<UStaticMesh>(CubePath);
+	UMaterialInterface* Base = LoadQuietly<UMaterialInterface>(ColourMatPath);
+	const float U = Spec.RadiusCm / 100.f;
+	FLinearColor Palette[4];
+	switch (Type)
+	{
+	case ETrafficType::Civilian: Palette[0] = FLinearColor(0.1f, 0.85f, 0.7f); Palette[1] = FLinearColor(1.f, 0.55f, 0.1f); Palette[2] = FLinearColor(0.7f, 0.95f, 1.f); Palette[3] = FLinearColor(1.f, 0.9f, 0.2f); break;
+	case ETrafficType::Cargo: Palette[0] = FLinearColor(1.f, 0.6f, 0.1f); Palette[1] = FLinearColor(0.5f, 0.8f, 0.3f); Palette[2] = FLinearColor(0.6f, 0.35f, 0.8f); Palette[3] = FLinearColor(0.85f, 0.6f, 0.2f); break;
+	case ETrafficType::MediumAsteroid: Palette[0] = FLinearColor(0.45f, 0.36f, 0.32f); Palette[1] = FLinearColor(0.35f, 0.28f, 0.26f); Palette[2] = FLinearColor(0.6f, 0.5f, 0.45f); Palette[3] = FLinearColor(0.3f, 0.25f, 0.25f); break;
+	default: Palette[0] = FLinearColor(0.75f, 0.5f, 0.2f); Palette[1] = FLinearColor(0.35f, 0.25f, 0.12f); Palette[2] = FLinearColor(0.9f, 0.7f, 0.4f); Palette[3] = FLinearColor(0.5f, 0.4f, 0.3f); break;
+	}
+	const bool bShip = Spec.bCivilian;
+	FRandomStream Rng(static_cast<int32>(GetUniqueID()));
+	const int32 Count = bShip ? 6 : 5;
+	// Index 0 is a bright flash; 1..Count chunks; for ships one more: the escape pod.
+	for (int32 i = 0; i <= Count + (bShip ? 1 : 0); ++i)
+	{
+		const bool bFlash = i == 0;
+		const bool bPod = bShip && i == Count + 1;
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh((bFlash || bPod || (i % 2 == 0)) ? Sphere : Cube);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->SetupAttachment(Root);
+		const float Size = bFlash ? 0.8f * U : (bPod ? 0.45f * U : Rng.FRandRange(0.25f, 0.55f) * U);
+		C->SetRelativeScale3D(FVector(Size));
+		if (Base)
+		{
+			if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
+			{
+				MID->SetVectorParameterValue(TEXT("Color"), bFlash ? FLinearColor(1.f, 0.95f, 0.6f) : (bPod ? FLinearColor(0.9f, 0.95f, 1.f) : Palette[i % 4]));
+				C->SetMaterial(0, MID);
+			}
+		}
+		C->RegisterComponent();
+		PopParts.Add(C);
+		FVector Vel = bFlash ? FVector::ZeroVector : Rng.VRand() * Rng.FRandRange(500.f, 1400.f);
+		if (bPod) { Vel = FVector(0.f, 0.f, 1.f) * 1700.f + FVector(0.f, Rng.FRandRange(-1.f, 1.f), 0.f) * 700.f; }
+		PopVelocity.Add(Vel);
+	}
+	PopAge = 0.f;
+}
+
+void ATrafficObject::TickPop(float DeltaSeconds)
+{
+	PopAge += DeltaSeconds;
+	for (int32 i = 0; i < PopParts.Num(); ++i)
+	{
+		UStaticMeshComponent* C = PopParts[i];
+		if (!C) { continue; }
+		if (i == 0)
+		{
+			const float T = FMath::Clamp(PopAge / 0.3f, 0.f, 1.f);
+			C->SetRelativeScale3D(FVector((0.8f + 1.8f * T) * Spec.RadiusCm / 100.f));
+			C->SetVisibility(T < 1.f);
+			continue;
+		}
+		C->AddRelativeLocation(PopVelocity[i] * DeltaSeconds);
+		C->AddRelativeRotation(FRotator(300.f, 200.f, 100.f) * DeltaSeconds);
 	}
 }

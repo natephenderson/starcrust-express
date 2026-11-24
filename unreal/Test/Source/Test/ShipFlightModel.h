@@ -35,6 +35,8 @@ struct FShipInput
 	bool bLevelOut = false;
 	/** The thruster button is held this frame. A press (false to true between two Steps) picks the maneuver from Steer on that frame. */
 	bool bThruster = false;
+	/** The laser fire button is held (RT past 30 percent, left mouse). Read by the pawn, not the flight model. */
+	bool bLaser = false;
 };
 
 struct TEST_API FShipFlightModel

@@ -210,6 +210,12 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		{
 			Data.ManeuverNoticeText = GetUIText(TEXT("UI_HUD_BARREL_ROLL"));
 		}
+		Data.LaserCoilFraction = Pawn->GetLaserCoil();
+		Data.bLaserOverheated = Pawn->IsLaserOverheated();
+		Data.LaserCoilLabel = GetUIText(TEXT("UI_HUD_LASER_COIL"));
+		if (Data.bLaserOverheated) { Data.LaserOverheatedText = GetUIText(TEXT("UI_HUD_LASER_OVERHEATED")); }
+		Data.SecondsSinceLaserKill = Pawn->GetSecondsSinceLaserKill();
+		Data.bLastKillRaisedHeat = Pawn->DidLastKillRaiseHeat();
 		Data.HullValue = Pawn->GetHull();
 		Data.HullMax = Pawn->GetMaxHull();
 		Data.HullFraction = Data.HullMax > 0.f ? FMath::Clamp(Data.HullValue / Data.HullMax, 0.f, 1.f) : 0.f;
@@ -225,8 +231,7 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		}
 		if (Data.bFailed)
 		{
-			// Greybox: the keys are not in ui_text.csv yet.
-			Data.FailRetryText = GetUIText(TEXT("UI_FAIL_RETRY")) + TEXT(" (R / Back)");
+			Data.FailRetryText = GetUIText(TEXT("UI_FAIL_RETRY_HINT"));
 		}
 		switch (Data.BoostState)
 		{
@@ -460,6 +465,11 @@ void ACrustBucketHUD::DrawHUD()
 	DrawLabel(GetUIText(Data.WarpCharges > 0 ? TEXT("UI_HUD_WARP_READY") : TEXT("UI_HUD_WARP_EMPTY")), 45.f * S, SH - 66.f * S, Data.WarpCharges > 0 ? Blue : Orange, S * 0.55f);
 
 	DrawHullBar(S);
+	if (!Data.bFailed)
+	{
+		DrawLaserCoilBar(S);
+		DrawCrosshair(Pawn, S);
+	}
 	if (Data.bFailed && !bPayoutShown)
 	{
 		DrawFailPanel(S);
@@ -502,6 +512,57 @@ void ACrustBucketHUD::DrawHullBar(float S)
 	DrawRect(Fill, BX, BY, BW * Data.HullFraction, BH);
 }
 
+void ACrustBucketHUD::DrawLaserCoilBar(float S)
+{
+	const float SW = Canvas->ClipX;
+	const float SH = Canvas->ClipY;
+	const float PW = 360.f * S, PH = 70.f * S;
+	const float PX = SW - PW - 30.f * S, PY = SH - 110.f * S - PH - 14.f * S;   // above the hull bar
+	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	const bool bBlink = Data.bLaserOverheated && FMath::Fmod(Time, 0.4f) < 0.2f;
+	FLinearColor Fill = Blue;
+	if (Data.bLaserOverheated) { Fill = bBlink ? Orange : Red; }
+	else if (Data.LaserCoilFraction >= 0.75f) { Fill = Orange; }
+	else if (Data.LaserCoilFraction >= 0.5f) { Fill = Yellow; }
+	DrawPlate(PX, PY, PW, PH, Purple);
+	DrawLabel(Data.bLaserOverheated ? Data.LaserOverheatedText : Data.LaserCoilLabel, PX + 15.f * S, PY + 8.f * S, Data.bLaserOverheated ? Orange : Cream, S * 0.7f);
+	const float BX = PX + 15.f * S, BY = PY + 44.f * S, BW = PW - 30.f * S, BH = 16.f * S;
+	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
+	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
+	DrawRect(Fill, BX, BY, BW * FMath::Clamp(Data.LaserCoilFraction, 0.f, 1.f), BH);
+}
+
+void ACrustBucketHUD::DrawCrosshair(const ACrustBucketPawn* Pawn, float S)
+{
+	if (!Pawn || Pawn->IsBlownUp()) { return; }
+	// Where the nose points, a good way ahead, projected to the screen.
+	const FVector Aim = Pawn->GetActorLocation() + Pawn->GetFlightModel().GetForward() * 6000.0;
+	const FVector P = Project(Aim);
+	if (P.Z <= 0.0) { return; }
+	const float X = static_cast<float>(P.X), Y = static_cast<float>(P.Y);
+	const float KillT = Data.SecondsSinceLaserKill;
+	const bool bFlash = KillT < 0.25f;
+	const FLinearColor Col = bFlash ? (Data.bLastKillRaisedHeat ? FLinearColor(1.f, 0.1f, 0.05f) : Yellow) : FLinearColor(Cream.R, Cream.G, Cream.B, 0.8f);
+	const float Open = (bFlash ? 14.f : 22.f) * S, Arm = (bFlash ? 28.f : 14.f) * S, Th = (bFlash ? 6.f : 3.f) * S;
+	DrawRect(Ink, X - Th * 0.5f - 1.f, Y - Th * 0.5f - 1.f, Th + 2.f, Th + 2.f);
+	DrawRect(Col, X - Th * 0.5f, Y - Th * 0.5f, Th, Th);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const bool bHoriz = i < 2;
+		const float Sign = (i % 2 == 0) ? -1.f : 1.f;
+		const float W = bHoriz ? Arm : Th, H = bHoriz ? Th : Arm;
+		const float CX = bHoriz ? X + Sign * (Open + Arm * 0.5f) : X;
+		const float CY = bHoriz ? Y : Y + Sign * (Open + Arm * 0.5f);
+		DrawRect(Ink, CX - W * 0.5f - 1.f, CY - H * 0.5f - 1.f, W + 2.f, H + 2.f);
+		DrawRect(Col, CX - W * 0.5f, CY - H * 0.5f, W, H);
+	}
+	// A civilian or cargo kill that raises heat also tints the screen red for a moment.
+	if (Data.bLastKillRaisedHeat && KillT < 0.4f)
+	{
+		DrawRect(FLinearColor(0.9f, 0.05f, 0.02f, 0.28f * (1.f - KillT / 0.4f)), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	}
+}
+
 void ACrustBucketHUD::DrawFailPanel(float S)
 {
 	const float SW = Canvas->ClipX;
@@ -513,7 +574,7 @@ void ACrustBucketHUD::DrawFailPanel(float S)
 	DrawRect(Red, PX, PY, PW, 100.f * S);
 	DrawLabel(Data.FailTitle, SW * 0.5f, PY + 18.f * S, Cream, S * 1.8f, true);
 	DrawLabel(Data.FailSubtitle, SW * 0.5f, PY + 140.f * S, Cream, S * 0.8f, true);
-	DrawPlate(SW * 0.5f - 200.f * S, PY + PH - 120.f * S, 400.f * S, 70.f * S, Yellow);
+	DrawPlate(SW * 0.5f - 300.f * S, PY + PH - 120.f * S, 600.f * S, 70.f * S, Yellow);
 	DrawLabel(Data.FailRetryText, SW * 0.5f, PY + PH - 108.f * S, Ink, S * 1.0f, true);
 }
 

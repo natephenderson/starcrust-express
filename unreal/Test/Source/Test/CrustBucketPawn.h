@@ -5,6 +5,7 @@
 #include "InputActionValue.h"
 #include "ShipFlightModel.h"
 #include "RunTypes.h"
+#include "TrafficTypes.h"
 #include "CrustBucketPawn.generated.h"
 
 class USphereComponent;
@@ -16,6 +17,7 @@ class UInputMappingContext;
 class UWarpDriveComponent;
 class UShipLeanComponent;
 class UPowerUpInventoryComponent;
+class ATrafficObject;
 
 DECLARE_MULTICAST_DELEGATE(FOnUsePowerUpRequested);
 DECLARE_MULTICAST_DELEGATE(FOnCyclePowerUpRequested);
@@ -27,6 +29,26 @@ DECLARE_MULTICAST_DELEGATE(FOnCameraRecentred);
 DECLARE_MULTICAST_DELEGATE(FOnLevelOutRequested);
 /** A barrel roll started. Direction: -1 left, +1 right. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnBarrelRollStarted, int32);
+
+/** One laser bolt (T-054). Target is the first live object hit, null when the bolt hit nothing in range. */
+struct FLaserBoltEvent
+{
+	ATrafficObject* Target = nullptr;
+	/** Target is indestructible: the bolt sparks off it. */
+	bool bBlocked = false;
+	/** This bolt destroyed Target. */
+	bool bKilled = false;
+};
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnLaserBolt, const FLaserBoltEvent&);
+
+/** The laser destroyed a traffic object. bRaisesHeat: a civilian or cargo ship, an offence for the heat system. */
+struct FLaserKillEvent
+{
+	ETrafficType Type = ETrafficType::SmallDebris;
+	bool bRaisesHeat = false;
+	ATrafficObject* Object = nullptr;
+};
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnLaserKill, const FLaserKillEvent&);
 
 /** The Crust Bucket: arcade flight pawn with chase camera. Steer, roll, auto-cruise (brake slows to a drift), LB/RB sharp turn, boost. */
 UCLASS()
@@ -90,6 +112,35 @@ public:
 	/** Seconds the ship stays invulnerable after a hit. */
 	UPROPERTY(EditAnywhere, Category = "Hull") float InvulnerabilitySec = 1.f;
 	UPROPERTY(EditAnywhere, Category = "Hull") float MaxHull = 100.f;
+
+	// ---- Laser (T-054): hold fire, hitscan along the nose, laser coil overheat ----
+	/** Bolts per second while fire is held. */
+	UPROPERTY(EditAnywhere, Category = "Laser") float LaserFireRate = 5.f;
+	/** Hitscan range from the ship along its nose (cm). */
+	UPROPERTY(EditAnywhere, Category = "Laser") float LaserRangeCm = 15000.f;
+	/** Continuous fire fills the coil in this long: heat per bolt = 1 / (LaserFireRate * LaserFullSeconds). */
+	UPROPERTY(EditAnywhere, Category = "Laser") float LaserFullSeconds = 4.f;
+	/** Coil cooling per second while not firing (also while locked out with fire held). */
+	UPROPERTY(EditAnywhere, Category = "Laser") float LaserCoolPerSec = 0.25f;
+	/** Locked out until the coil cools to this. */
+	UPROPERTY(EditAnywhere, Category = "Laser") float LaserResumeFraction = 0.4f;
+	/** 0..1, the laser coil. */
+	float GetLaserCoil() const { return LaserCoil; }
+	/** Locked out: the coil hit full and has not cooled to the resume level yet. */
+	bool IsLaserOverheated() const { return bLaserOverheated; }
+	/** Civilian and cargo ships destroyed by the laser this run (the offence count). */
+	int32 GetCivilianKills() const { return CivilianKills; }
+	/** Seconds since the last kill (large before the first), and whether it raised heat. HUD flashes. */
+	float GetSecondsSinceLaserKill() const { return SecondsSinceKill; }
+	bool DidLastKillRaiseHeat() const { return bLastKillRaisedHeat; }
+	/** Broadcast for every bolt, hit or miss. */
+	FOnLaserBolt OnLaserBolt;
+	/** Broadcast once per destroyed object. The heat system listens to it. */
+	FOnLaserKill OnLaserKill;
+	/** Holds fire (1) or lets go (0) until the real input changes it (screenshots and playtests). */
+	UFUNCTION(Exec) void CbFire(int32 Held);
+	/** Spawns a traffic object AheadMeters in front of the ship on the tunnel. Type is the ETrafficType number (0 debris, 1 civilian, 2 medium asteroid, 3 cargo, 4 large asteroid, 5 star cruiser, 6 enforcer); Lane 0 centre, 1 left, 2 right, 3 top, 4 bottom; Speed in cm/s along the tunnel (screenshots and playtests). */
+	UFUNCTION(Exec) void CbSpawnTraffic(int32 Type, int32 Lane, float AheadMeters, float Speed);
 
 	// ---- Console commands (used by the screenshot scripts and for playtesting) ----
 	/** Adds one Warp Drive charge. */
@@ -210,6 +261,11 @@ protected:
 
 private:
 	void BuildInputAssets();
+	void TickLaser(float DeltaSeconds, bool bWantFire);
+	void FireLaserBolt();
+	void SpawnLaserFx(const FVector& WorldPos, float StartScale, float EndScale, float Life, const FLinearColor& Colour, const FVector& WorldVel = FVector::ZeroVector, bool bCube = false);
+	void TickLaserFx(float DeltaSeconds);
+	void ClearLaserFx();
 	void ApplyFlightTunables();
 	void BlowUp();
 	void SetShipVisible(bool bVisible);
@@ -261,6 +317,28 @@ private:
 	float SecondsSinceRingHit = 1.0e6f;
 	bool bLastRingExtended = false;
 
+	float LaserCoil = 0.f;
+	bool bLaserOverheated = false;
+	/** Seconds until the next bolt may fire; may dip one frame below zero so the average rate holds. */
+	float LaserCooldown = 0.f;
+	int32 CivilianKills = 0;
+	float SecondsSinceKill = 1.0e6f;
+	bool bLastKillRaisedHeat = false;
+	/** The bolt line from the topper (greybox) and its local-space end. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LaserBeam;
+	FVector BeamEndLocal = FVector::ZeroVector;
+	float BeamAge = 1.0e6f;
+	struct FLaserFx
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Comp;
+		FVector LocalVel = FVector::ZeroVector;
+		float StartScale = 1.f;
+		float EndScale = 1.f;
+		float Age = 0.f;
+		float Life = 0.2f;
+	};
+	TArray<FLaserFx> LaserFx;
+
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> MappingContext;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SteerAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RollAction;
@@ -278,4 +356,5 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> HonkAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> PauseAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RetryAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> LaserAction;
 };

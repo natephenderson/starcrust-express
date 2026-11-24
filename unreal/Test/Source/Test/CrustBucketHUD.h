@@ -78,6 +78,18 @@ struct TEST_API FCrustBucketHudData
 	FString FailTitle;
 	FString FailSubtitle;
 	FString FailRetryText;
+
+	// ---- Laser coil (T-054) ----
+	/** The pawn's laser coil, 0..1. */
+	float LaserCoilFraction = 0.f;
+	bool bLaserOverheated = false;
+	/** UI_HUD_LASER_COIL. */
+	FString LaserCoilLabel;
+	/** UI_HUD_LASER_OVERHEATED while locked out, else empty. */
+	FString LaserOverheatedText;
+	/** Seconds since the laser last destroyed something (large before the first) and whether it raised heat: the crosshair and screen flash. */
+	float SecondsSinceLaserKill = 1.0e6f;
+	bool bLastKillRaisedHeat = false;
 };
 
 /** Canvas HUD: pizza timer, tip tier, destination arrow and distance, warp charges, late stamp and the payout screen. */
@@ -122,6 +134,8 @@ private:
 	void DrawPayoutScreen(bool bShowRestart);
 	void DrawHullBar(float S);
 	void DrawFailPanel(float S);
+	void DrawLaserCoilBar(float S);
+	void DrawCrosshair(const ACrustBucketPawn* Pawn, float S);
 	static FLinearColor TierColor(EDeliveryTier Tier);
 	static FString TierText(EDeliveryTier Tier);
 
