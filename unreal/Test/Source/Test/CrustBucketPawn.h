@@ -6,6 +6,7 @@
 #include "ShipFlightModel.h"
 #include "RunTypes.h"
 #include "TrafficTypes.h"
+#include "StyleDriveComponent.h"
 #include "CrustBucketPawn.generated.h"
 
 class USphereComponent;
@@ -14,14 +15,11 @@ class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
-class UWarpDriveComponent;
+class UStyleDriveComponent;
 class UShipLeanComponent;
-class UPowerUpInventoryComponent;
 class UHeatComponent;
 class ATrafficObject;
 
-DECLARE_MULTICAST_DELEGATE(FOnUsePowerUpRequested);
-DECLARE_MULTICAST_DELEGATE(FOnCyclePowerUpRequested);
 DECLARE_MULTICAST_DELEGATE(FOnHonkRequested);
 DECLARE_MULTICAST_DELEGATE(FOnPauseRequested);
 /** The camera snapped back behind the ship (L3 after its delay, or the middle mouse button). */
@@ -69,13 +67,16 @@ public:
 	float GetBoostFraction() const { return Flight.GetBoostMeter(); }
 
 	// ---- Test-facing API (no input system needed) ----
-	/** Use the held power-up (the Warp Drive). Returns true if it fired. Also broadcasts OnUsePowerUpRequested. */
-	bool UsePowerUp();
-	UWarpDriveComponent* GetWarpDrive() const { return WarpDrive; }
-	UPowerUpInventoryComponent* GetInventory() const { return Inventory; }
 	/** Replaces the steering/boost input the pawn flies with (what the input bindings otherwise set). */
 	void SetDebugInput(const FShipInput& In) { Input = In; }
+	/** The input the ship flies with this frame (the stick at the moment of a Blink is read from it). */
+	const FShipInput& GetShipInput() const { return Input; }
+	/** A Warp jump is running: steering is ignored and the ship is carried along the tunnel. */
 	bool IsWarping() const;
+	/** Flying through traffic without a collision (Blink window, Warp jump): no hull damage, no ram heat. */
+	bool IsPhasing() const;
+	/** Style abilities (Blink, Warp) move the ship: no sweep. NewOrientation is applied when bSetOrientation. */
+	void StyleMoveShip(const FVector& NewLocation, const FQuat& NewOrientation, bool bSetOrientation);
 	/** True while the Extra Crispy hold is active (not during the ease-down). */
 	bool IsExtraCrispy() const { return Flight.IsExtraCrispy(); }
 	/** A Pepperoni Ring was flown through: meter bonus and instant (or extended) Extra Crispy. */
@@ -144,10 +145,14 @@ public:
 	UFUNCTION(Exec) void CbSpawnTraffic(int32 Type, int32 Lane, float AheadMeters, float Speed);
 
 	// ---- Console commands (used by the screenshot scripts and for playtesting) ----
-	/** Adds one Warp Drive charge. */
-	UFUNCTION(Exec) void CbGiveWarp();
-	/** Uses the held power-up. */
-	UFUNCTION(Exec) void CbWarp();
+	/** Sets the style meter to Value (0 to 100; playtest and screenshots). */
+	UFUNCTION(Exec) void CbStyle(float Value);
+	/** Spawns a debris object AheadMeters in front, with the ship stepped 1.5 m (surface to surface) aside of its line: a near miss (screenshots and playtests). */
+	UFUNCTION(Exec) void CbSpawnNearMiss(float AheadMeters);
+	/** Selects the style ability by number (0 Blink, 1 Crust Shield, 2 Warp). */
+	UFUNCTION(Exec) void CbStyleSelect(int32 Ability);
+	/** Fills the meter and fires the selected style ability (playtest and screenshots). */
+	UFUNCTION(Exec) void CbStyleFire();
 	/** Advances the active order's timer by Seconds without moving. */
 	UFUNCTION(Exec) void CbSkipTime(float Seconds);
 	/** Teleports onto the drop zone (completes the order). */
@@ -185,15 +190,11 @@ public:
 	/** True while Look back is held (R3 after its delay, or V). */
 	bool IsLookingBack() const { return bLookBackKey || bLookBackR3; }
 
-	FOnCyclePowerUpRequested OnCyclePowerUpRequested;
 	FOnHonkRequested OnHonkRequested;
 	FOnPauseRequested OnPauseRequested;
 	FOnCameraRecentred OnCameraRecentred;
 	FOnLevelOutRequested OnLevelOutRequested;
 	FOnBarrelRollStarted OnBarrelRollStarted;
-
-	/** Fired when the Use Power-up button is pressed (T-011 hooks in here). */
-	FOnUsePowerUpRequested OnUsePowerUpRequested;
 
 	/** Tunables, copied into the flight model at BeginPlay. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float TopSpeed = 5500.f;
@@ -247,8 +248,8 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> PilotMesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> SpringArm;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UWarpDriveComponent> WarpDrive;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UPowerUpInventoryComponent> Inventory;
+	/** The style drive: meter, near miss and chain charging, and the Blink, Crust Shield and Warp abilities (T-058). */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStyleDriveComponent> StyleDrive;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UShipLeanComponent> Lean;
 	/** Heat, the chasing Enforcers and the tractor beam capture (T-056). */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UHeatComponent> HeatComp;
@@ -258,6 +259,8 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> CrispyTrail;
 	/** Placeholder barrel roll streak: a stretched cube trailing on the side the ship came from, visible during the roll. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> RollStreak;
+	/** Placeholder Crust Shield bubble: a glass sphere around the ship while the shield runs. */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ShieldBubble;
 	/** FOV added at the middle of a warp (FOV pop). */
 	UPROPERTY(EditAnywhere, Category = "Warp") float WarpFOVPop = 25.f;
 
@@ -275,6 +278,10 @@ private:
 	void BlowUp();
 	void SetShipVisible(bool bVisible);
 	void TickBurst(float DeltaSeconds);
+	/** Greybox look of the style abilities: Blink flash and trail, shield bubble, warp streak. */
+	void TickStyleFx(float DeltaSeconds);
+	void SpawnBlinkFx();
+	void ClearStyleFx();
 	void ClearBurst();
 	void OnSteer(const FInputActionValue& Value);
 	void OnRoll(const FInputActionValue& Value);
@@ -343,6 +350,18 @@ private:
 		float Life = 0.2f;
 	};
 	TArray<FLaserFx> LaserFx;
+	/** The Blink flash and trail in world space. */
+	struct FBlinkFx
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Comp;
+		float Age = 0.f;
+		float Life = 0.4f;
+		FVector Scale0 = FVector::OneVector;
+		FVector Scale1 = FVector::OneVector;
+	};
+	TArray<FBlinkFx> BlinkFx;
+	bool bBlinkFxSeen = false;
+	float SeenSinceFire = 1.0e6f;
 
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> MappingContext;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SteerAction;
@@ -351,10 +370,14 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BrakeAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SharpTurnLeftAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SharpTurnRightAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> UsePowerUpAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleAbilityAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LevelOutAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ThrusterAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> CyclePowerUpAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectLeftAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectRightAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectBlinkAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectShieldAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectWarpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> CameraPanAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RecentreAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookBackAction;

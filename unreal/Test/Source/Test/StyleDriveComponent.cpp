@@ -1,0 +1,345 @@
+#include "StyleDriveComponent.h"
+#include "CrustBucketPawn.h"
+#include "HeatComponent.h"
+#include "TunnelTrack.h"
+#include "TrafficObject.h"
+#include "EnforcerShip.h"
+#include "EngineUtils.h"
+
+UStyleDriveComponent::UStyleDriveComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+}
+
+ACrustBucketPawn* UStyleDriveComponent::GetPawn() const
+{
+	return Cast<ACrustBucketPawn>(GetOwner());
+}
+
+ATunnelTrack* UStyleDriveComponent::GetTrack()
+{
+	if (!Track.IsValid())
+	{
+		if (UWorld* World = GetWorld())
+		{
+			for (TActorIterator<ATunnelTrack> It(World); It; ++It)
+			{
+				Track = *It;
+				break;
+			}
+		}
+	}
+	return Track.Get();
+}
+
+// ------------------------------------------------------------------------------------------------ meter
+
+void UStyleDriveComponent::AddStyleCharge(float Amount)
+{
+	if (Amount > 0.f)
+	{
+		Style = FMath::Clamp(Style + Amount, 0.f, MaxStyle);
+	}
+}
+
+void UStyleDriveComponent::SetStyle(float Value)
+{
+	Style = FMath::Clamp(Value, 0.f, MaxStyle);
+}
+
+void UStyleDriveComponent::Charge(EStyleEvent Event, float Base)
+{
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	if (bHasLastEvent && Now - LastEventTime <= ChainWindowSec)
+	{
+		++ChainLength;
+	}
+	else
+	{
+		ChainLength = 1;
+	}
+	bHasLastEvent = true;
+	LastEventTime = Now;
+	const float Amount = Base + ChainBonus * static_cast<float>(ChainLength - 1);
+	AddStyleCharge(Amount);
+	LastEvent = Event;
+	LastEventCharge = Amount;
+	SinceEvent = 0.f;
+}
+
+void UStyleDriveComponent::NotifyGateFlown()
+{
+	Charge(EStyleEvent::Gate, GateCharge);
+}
+
+// ------------------------------------------------------------------------------------------------ selection
+
+bool UStyleDriveComponent::IsAbilityOwned(EStyleAbility Ability) const
+{
+	return bPrototypeUnlockAllAbilities || Ability == EStyleAbility::Blink;
+}
+
+bool UStyleDriveComponent::SelectAbility(EStyleAbility Ability)
+{
+	if (!IsAbilityOwned(Ability))
+	{
+		return false;
+	}
+	Selected = Ability;
+	return true;
+}
+
+void UStyleDriveComponent::CycleSelection(int32 Direction)
+{
+	const int32 Step = Direction < 0 ? -1 : 1;
+	int32 Index = static_cast<int32>(Selected);
+	for (int32 i = 0; i < 3; ++i)
+	{
+		Index = (Index + Step + 3) % 3;
+		if (IsAbilityOwned(static_cast<EStyleAbility>(Index)))
+		{
+			Selected = static_cast<EStyleAbility>(Index);
+			return;
+		}
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ abilities
+
+bool UStyleDriveComponent::FireSelectedAbility()
+{
+	ACrustBucketPawn* Pawn = GetPawn();
+	if (!Pawn || Pawn->IsBlownUp() || !IsStyleFull() || bActive || !IsAbilityOwned(Selected))
+	{
+		return false;
+	}
+	Style = 0.f;
+	StartAbility(Selected);
+	OnAbilityFired.Broadcast(Selected);
+	return true;
+}
+
+void UStyleDriveComponent::StartAbility(EStyleAbility Ability)
+{
+	ACrustBucketPawn* Pawn = GetPawn();
+	bActive = true;
+	ActiveAbility = Ability;
+	SinceFire = 0.f;
+	Passing.Reset();   // nothing being passed counts across a jump
+	switch (Ability)
+	{
+	case EStyleAbility::Blink:
+		ActiveTotal = ActiveLeft = FMath::Max(BlinkInvulnSec, UE_KINDA_SMALL_NUMBER);
+		DoBlink();
+		break;
+	case EStyleAbility::CrustShield:
+		ActiveTotal = ActiveLeft = FMath::Max(CrustShieldSec, UE_KINDA_SMALL_NUMBER);
+		break;
+	default:
+		ActiveTotal = FMath::Max(WarpJumpSec, UE_KINDA_SMALL_NUMBER);
+		ActiveLeft = ActiveTotal;
+		SteerLockLeft = WarpSteerLockSec;
+		StartWarp();
+		break;
+	}
+	if (Pawn && Pawn->HeatComp && Ability != EStyleAbility::CrustShield)
+	{
+		Pawn->HeatComp->BreakTractorBeams();
+	}
+}
+
+void UStyleDriveComponent::EndAbility()
+{
+	bActive = false;
+	ActiveLeft = 0.f;
+}
+
+void UStyleDriveComponent::DoBlink()
+{
+	ACrustBucketPawn* Pawn = GetPawn();
+	if (!Pawn)
+	{
+		return;
+	}
+	const FQuat Q = Pawn->GetFlightModel().GetOrientation();
+	FVector2D Stick = Pawn->GetShipInput().Steer;
+	if (Stick.ContainsNaN()) { Stick = FVector2D::ZeroVector; }
+	// The stick at the moment of firing: right is pure sideways, up is straight up; no stick is the nose direction.
+	FVector Dir = Q.GetForwardVector();
+	if (Stick.Size() > 0.2)
+	{
+		Dir = (Q.GetRightVector() * Stick.X + Q.GetUpVector() * Stick.Y).GetSafeNormal();
+	}
+	BlinkFrom = Pawn->GetActorLocation();
+	FVector To = BlinkFrom + Dir * BlinkDistanceCm;
+	if (const ATunnelTrack* T = GetTrack())
+	{
+		To = T->ClampInside(To, Pawn->GetShipRadius());
+	}
+	Pawn->StyleMoveShip(To, Q, false);
+}
+
+void UStyleDriveComponent::StartWarp()
+{
+	ACrustBucketPawn* Pawn = GetPawn();
+	if (!Pawn)
+	{
+		EndAbility();
+		return;
+	}
+	WarpElapsed = 0.f;
+	WarpStartLocation = Pawn->GetActorLocation();
+	WarpStartOrientation = Pawn->GetFlightModel().GetOrientation();
+	WarpForward = WarpStartOrientation.GetForwardVector();
+	if (const ATunnelTrack* T = GetTrack())
+	{
+		WarpStartDist = T->GetClosestDistanceAlongTunnel(WarpStartLocation);
+		const FTunnelFrame F = T->GetTunnelFrameAt(WarpStartDist);
+		const FVector Rel = WarpStartLocation - F.Center;
+		WarpOffset = FVector2D(FVector::DotProduct(Rel, F.Right), FVector::DotProduct(Rel, F.Up));
+		WarpTravel = FMath::Clamp(WarpDistanceCm, 0.f, FMath::Max(0.f, T->GetLengthCm() - WarpStartDist));
+	}
+	else
+	{
+		WarpTravel = WarpDistanceCm;
+	}
+}
+
+void UStyleDriveComponent::AdvanceWarp(float DeltaSeconds)
+{
+	ACrustBucketPawn* Pawn = GetPawn();
+	if (!Pawn || !IsWarpJumping())
+	{
+		return;
+	}
+	WarpElapsed += DeltaSeconds;
+	const float T = FMath::Clamp(WarpElapsed / ActiveTotal, 0.f, 1.f);
+	const float E = T * T * (3.f - 2.f * T);
+	FVector Location;
+	FQuat Orientation = WarpStartOrientation;
+	if (const ATunnelTrack* Tunnel = GetTrack())
+	{
+		const float Dist = WarpStartDist + WarpTravel * E;
+		const FTunnelFrame F = Tunnel->GetTunnelFrameAt(Dist);
+		Location = Tunnel->ClampInside(F.Center + F.Right * WarpOffset.X + F.Up * WarpOffset.Y, Pawn->GetShipRadius());
+		const FQuat Target = FRotationMatrix::MakeFromXZ(F.Forward, F.Up).ToQuat();
+		Orientation = FQuat::Slerp(WarpStartOrientation, Target, E);
+	}
+	else
+	{
+		Location = WarpStartLocation + WarpForward * (WarpTravel * E);
+	}
+	Pawn->StyleMoveShip(Location, Orientation, true);
+	if (T >= 1.f)
+	{
+		EndAbility();
+	}
+}
+
+float UStyleDriveComponent::GetActiveProgress() const
+{
+	if (!bActive) { return 0.f; }
+	if (ActiveAbility == EStyleAbility::Warp)
+	{
+		return FMath::Clamp(WarpElapsed / ActiveTotal, 0.f, 1.f);
+	}
+	return FMath::Clamp(1.f - ActiveLeft / ActiveTotal, 0.f, 1.f);
+}
+
+void UStyleDriveComponent::ResetForRetry()
+{
+	Style = 0.f;
+	EndAbility();
+	SteerLockLeft = 0.f;
+	SinceFire = 1.0e6f;
+	bHasLastEvent = false;
+	ChainLength = 0;
+	LastEvent = EStyleEvent::None;
+	LastEventCharge = 0.f;
+	SinceEvent = 1.0e6f;
+	Passing.Reset();
+	Judged.Reset();
+}
+
+// ------------------------------------------------------------------------------------------------ tick and near misses
+
+void UStyleDriveComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	SinceFire += DeltaTime;
+	SinceEvent += DeltaTime;
+	SteerLockLeft = FMath::Max(0.f, SteerLockLeft - DeltaTime);
+	if (bActive && ActiveAbility != EStyleAbility::Warp)
+	{
+		ActiveLeft -= DeltaTime;
+		if (ActiveLeft <= 0.f)
+		{
+			EndAbility();
+		}
+	}
+	TickNearMisses();
+}
+
+void UStyleDriveComponent::TickNearMisses()
+{
+	const ACrustBucketPawn* Pawn = GetPawn();
+	UWorld* World = GetWorld();
+	if (!Pawn || !World || Pawn->IsBlownUp() || IsWarpJumping())
+	{
+		return;
+	}
+	for (auto It = Judged.CreateIterator(); It; ++It)
+	{
+		if (!It->IsValid()) { It.RemoveCurrent(); }
+	}
+	for (auto It = Passing.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || It.Key()->IsDestroyed()) { It.RemoveCurrent(); }
+	}
+
+	const FVector ShipLoc = Pawn->GetActorLocation();
+	const FVector Fwd = Pawn->GetFlightModel().GetForward();
+	const float ShipRadius = Pawn->GetShipRadius();
+	const bool bRolling = Pawn->GetFlightModel().IsBarrelRolling();
+	for (TActorIterator<ATrafficObject> It(World); It; ++It)
+	{
+		ATrafficObject* O = *It;
+		if (!IsValid(O) || O->IsDestroyed() || O->IsA<AEnforcerShip>())
+		{
+			continue;
+		}
+		const TWeakObjectPtr<ATrafficObject> Key(O);
+		if (Judged.Contains(Key))
+		{
+			continue;
+		}
+		const FVector ToObj = O->GetActorLocation() - ShipLoc;
+		const float Along = static_cast<float>(FVector::DotProduct(ToObj, Fwd));
+		const float Gap = static_cast<float>(ToObj.Size()) - ShipRadius - O->GetCollisionRadius();
+		FPassState* State = Passing.Find(Key);
+		if (!State)
+		{
+			if (Gap > NearMissDistanceCm) { continue; }
+			if (Along < 0.f)
+			{
+				// First seen already behind the ship (jumped over, or spawned there): not a pass.
+				Judged.Add(Key);
+				continue;
+			}
+			State = &Passing.Add(Key);
+		}
+		State->MinGap = FMath::Min(State->MinGap, Gap);
+		if (Gap <= 0.f) { State->bTouched = true; }
+		if (Gap <= NearMissDistanceCm && bRolling) { State->bRolled = true; }
+		if (Along < 0.f || Gap > NearMissDistanceCm)
+		{
+			const FPassState Done = *State;
+			Passing.Remove(Key);
+			Judged.Add(Key);
+			if (!Done.bTouched && Done.MinGap <= NearMissDistanceCm)
+			{
+				Charge(Done.bRolled ? EStyleEvent::RollGap : EStyleEvent::NearMiss, Done.bRolled ? RollGapCharge : NearMissCharge);
+			}
+		}
+	}
+}

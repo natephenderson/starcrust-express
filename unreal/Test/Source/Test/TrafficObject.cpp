@@ -119,8 +119,8 @@ void ATrafficObject::Tick(float DeltaSeconds)
 			E.Pawn = Pawn;
 			OnPlayerCollision.Broadcast(E);
 			Pawn->ApplyHullDamage(Spec.HullDamage);
-			// Ramming a civilian or cargo ship is an offence (not while warping, which flies through traffic).
-			if (Spec.bCivilian && Pawn->HeatComp && !Pawn->IsWarping())
+			// Ramming a civilian or cargo ship is an offence (not while Blinking or Warping, which fly through traffic).
+			if (Spec.bCivilian && Pawn->HeatComp && !Pawn->IsPhasing())
 			{
 				Pawn->HeatComp->AddHeat(Pawn->HeatComp->OffenceHeat);
 			}

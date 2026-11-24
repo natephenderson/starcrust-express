@@ -1,5 +1,5 @@
 #include "WarpPickup.h"
-#include "PowerUpInventoryComponent.h"
+#include "StyleDriveComponent.h"
 #include "CrustBucketPawn.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -51,9 +51,10 @@ void AWarpPickup::NotifyActorBeginOverlap(AActor* OtherActor)
 	{
 		return;
 	}
-	UPowerUpInventoryComponent* Inv = OtherActor->FindComponentByClass<UPowerUpInventoryComponent>();
-	if (Inv && Inv->AddCharge())
+	UStyleDriveComponent* Style = OtherActor->FindComponentByClass<UStyleDriveComponent>();
+	if (Style && !Style->IsStyleFull())
 	{
+		Style->AddStyleCharge(StyleCharge);
 		SetAvailable(false);
 		GetWorldTimerManager().SetTimer(RespawnTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { SetAvailable(true); }), RespawnSec, false);
 	}

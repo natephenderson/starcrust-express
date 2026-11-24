@@ -17,8 +17,7 @@
 #include "InputTriggers.h"
 #include "GameFramework/PlayerInput.h"
 #include "MouseGateModifier.h"
-#include "WarpDriveComponent.h"
-#include "PowerUpInventoryComponent.h"
+#include "StyleDriveComponent.h"
 #include "HeatComponent.h"
 #include "ShipLeanComponent.h"
 #include "DeliveryDropZone.h"
@@ -84,8 +83,7 @@ ACrustBucketPawn::ACrustBucketPawn()
 	Camera->SetRelativeRotation(FRotator(CameraLookAheadPitch, 0.f, 0.f)); // look slightly ahead of the ship, not at it
 	Camera->FieldOfView = 75.f;
 
-	WarpDrive = CreateDefaultSubobject<UWarpDriveComponent>(TEXT("WarpDrive"));
-	Inventory = CreateDefaultSubobject<UPowerUpInventoryComponent>(TEXT("Inventory"));
+	StyleDrive = CreateDefaultSubobject<UStyleDriveComponent>(TEXT("StyleDrive"));
 	Lean = CreateDefaultSubobject<UShipLeanComponent>(TEXT("Lean"));
 	HeatComp = CreateDefaultSubobject<UHeatComponent>(TEXT("HeatComp"));
 
@@ -120,6 +118,17 @@ ACrustBucketPawn::ACrustBucketPawn()
 	{
 		RollStreak->SetStaticMesh(CubeMesh.Object);
 	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	ShieldBubble = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShieldBubble"));
+	ShieldBubble->SetupAttachment(Collision);
+	ShieldBubble->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ShieldBubble->SetCastShadow(false);
+	ShieldBubble->SetRelativeScale3D(FVector(3.8f));
+	ShieldBubble->SetVisibility(false);
+	if (SphereMesh.Succeeded())
+	{
+		ShieldBubble->SetStaticMesh(SphereMesh.Object);
+	}
 	LaserBeam = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LaserBeam"));
 	LaserBeam->SetupAttachment(Collision);
 	LaserBeam->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -148,14 +157,36 @@ void ACrustBucketPawn::CbFire(int32 Held)
 	Input.bLaser = Held != 0;
 }
 
-void ACrustBucketPawn::CbGiveWarp()
+void ACrustBucketPawn::CbStyle(float Value)
 {
-	Inventory->AddCharge();
+	StyleDrive->SetStyle(Value);
 }
 
-void ACrustBucketPawn::CbWarp()
+void ACrustBucketPawn::CbSpawnNearMiss(float AheadMeters)
 {
-	UsePowerUp();
+	ATunnelTrack* Tunnel = nullptr;
+	for (TActorIterator<ATunnelTrack> It(GetWorld()); It; ++It) { Tunnel = *It; break; }
+	if (!Tunnel) { return; }
+	if (ATrafficObject* O = GetWorld()->SpawnActor<ATrafficObject>())
+	{
+		const float Dist = Tunnel->GetClosestDistanceAlongTunnel(GetActorLocation()) + AheadMeters * 100.f;
+		O->InitOnTrack(Tunnel, ETrafficType::SmallDebris, ETunnelLane::Centre, Dist, 0.f);
+		// The object rides its lane, so the ship steps aside instead: it ends 1.5 m (surface to surface) from the object's line.
+		const FTunnelFrame F = Tunnel->GetTunnelFrameAt(Dist);
+		const FVector Rel = GetActorLocation() - O->GetActorLocation();
+		SetActorLocation(O->GetActorLocation() + F.Forward * FVector::DotProduct(Rel, F.Forward) + F.Right * (GetShipRadius() + O->GetCollisionRadius() + 150.f));
+	}
+}
+
+void ACrustBucketPawn::CbStyleSelect(int32 Ability)
+{
+	StyleDrive->SelectAbility(static_cast<EStyleAbility>(FMath::Clamp(Ability, 0, 2)));
+}
+
+void ACrustBucketPawn::CbStyleFire()
+{
+	StyleDrive->AddStyleCharge(StyleDrive->MaxStyle);
+	StyleDrive->FireSelectedAbility();
 }
 
 void ACrustBucketPawn::CbSkipTime(float Seconds)
@@ -255,13 +286,25 @@ float ACrustBucketPawn::GetVisualLeanDeg() const
 
 bool ACrustBucketPawn::IsWarping() const
 {
-	return WarpDrive && WarpDrive->IsWarping();
+	return StyleDrive && StyleDrive->IsWarpJumping();
 }
 
-bool ACrustBucketPawn::UsePowerUp()
+bool ACrustBucketPawn::IsPhasing() const
 {
-	OnUsePowerUpRequested.Broadcast();
-	return WarpDrive && WarpDrive->TryUse(Flight.GetForward());
+	return StyleDrive && StyleDrive->IsPhasing();
+}
+
+void ACrustBucketPawn::StyleMoveShip(const FVector& NewLocation, const FQuat& NewOrientation, bool bSetOrientation)
+{
+	if (bSetOrientation)
+	{
+		Flight.SetOrientation(NewOrientation);
+		SetActorLocationAndRotation(NewLocation, Flight.GetOrientation(), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	else
+	{
+		SetActorLocation(NewLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	}
 }
 
 void ACrustBucketPawn::CbToTunnel(float DistanceMeters)
@@ -319,7 +362,7 @@ namespace
 
 bool ACrustBucketPawn::ApplyHullDamage(float Amount)
 {
-	if (!(Amount > 0.f) || bBlownUp || InvulnLeft > 0.f || IsWarping())
+	if (!(Amount > 0.f) || bBlownUp || InvulnLeft > 0.f || (StyleDrive && StyleDrive->GrantsInvulnerability()))
 	{
 		return false;
 	}
@@ -364,7 +407,7 @@ void ACrustBucketPawn::SetShipVisible(bool bVisible)
 	}
 	if (!bVisible)
 	{
-		for (UStaticMeshComponent* C : { WarpTrail.Get(), CrispyTrail.Get(), RollStreak.Get() })
+		for (UStaticMeshComponent* C : { WarpTrail.Get(), CrispyTrail.Get(), RollStreak.Get(), ShieldBubble.Get() })
 		{
 			if (C) { C->SetVisibility(false); }
 		}
@@ -476,6 +519,8 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	SecondsSinceKill = 1.0e6f;
 	bLastKillRaisedHeat = false;
 	if (HeatComp) { HeatComp->ResetForRetry(); }
+	if (StyleDrive) { StyleDrive->ResetForRetry(); }
+	ClearStyleFx();
 	ClearLaserFx();
 	UpdateCameraAim();
 }
@@ -559,7 +604,7 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		{
 			Steer /= Len;
 		}
-		Lean->Advance(DeltaSeconds, IsWarping() ? 0.f : static_cast<float>(Steer.X));
+		Lean->Advance(DeltaSeconds, (IsWarping() || StyleDrive->IsSteeringLocked()) ? 0.f : static_cast<float>(Steer.X));
 	}
 
 	TickLaser(DeltaSeconds, Input.bLaser && !IsWarping());
@@ -567,25 +612,36 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	if (IsWarping())
 	{
 		// Locked to the warp: steering is ignored, nothing is swept (hazards are passed through), flight speed is untouched.
-		WarpDrive->Advance(DeltaSeconds);
-		const float Pop = FMath::Sin(WarpDrive->GetProgress() * PI);
+		StyleDrive->AdvanceWarp(DeltaSeconds);
+		const float Pop = FMath::Sin(StyleDrive->GetActiveProgress() * PI);
 		Camera->SetFieldOfView(Flight.GetCameraFOV() + WarpFOVPop * Pop);
-		WarpTrail->SetVisibility(WarpDrive->IsWarping());
+		TickStyleFx(DeltaSeconds);
 		UpdateCameraAim();
 		return;
 	}
-	WarpTrail->SetVisibility(false);
+	TickStyleFx(DeltaSeconds);
+
+	// The Warp steering lock: stick, roll, thruster and sharp turns are ignored. Crust Shield flies at boost speed without the meter.
+	FShipInput Eff = Input;
+	if (StyleDrive->IsSteeringLocked())
+	{
+		Eff.Steer = FVector2D::ZeroVector;
+		Eff.Roll = 0.f;
+		Eff.bThruster = false;
+		Eff.bSharpTurnLeft = Eff.bSharpTurnRight = false;
+	}
+	Flight.bForceBoostSpeed = StyleDrive->IsShieldActive();
 
 	if (DebugThrusterFrames > 0 && --DebugThrusterFrames == 0)
 	{
 		// A CbThruster tap ends after its frames (a real button release is handled by the input action).
-		Flight.Step(DeltaSeconds, Input);
+		Flight.Step(DeltaSeconds, Eff);
 		Input.bThruster = false;
 		Input.Steer = FVector2D::ZeroVector;
 	}
 	else
 	{
-		Flight.Step(DeltaSeconds, Input);
+		Flight.Step(DeltaSeconds, Eff);
 	}
 	Input.bLevelOut = false; // a tap: consumed (the model latches it)
 	if (Flight.GetBarrelRollCount() != SeenRollCount)
@@ -668,14 +724,22 @@ void ACrustBucketPawn::BuildInputAssets()
 	SharpTurnLeftAction->ValueType = EInputActionValueType::Boolean;
 	SharpTurnRightAction = NewObject<UInputAction>(this, TEXT("IA_SharpTurnRight"));
 	SharpTurnRightAction->ValueType = EInputActionValueType::Boolean;
-	UsePowerUpAction = NewObject<UInputAction>(this, TEXT("IA_UsePowerUp"));
-	UsePowerUpAction->ValueType = EInputActionValueType::Boolean;
+	StyleAbilityAction = NewObject<UInputAction>(this, TEXT("IA_StyleAbility"));
+	StyleAbilityAction->ValueType = EInputActionValueType::Boolean;
 	LevelOutAction = NewObject<UInputAction>(this, TEXT("IA_LevelOut"));
 	LevelOutAction->ValueType = EInputActionValueType::Boolean;
 	ThrusterAction = NewObject<UInputAction>(this, TEXT("IA_Thruster"));
 	ThrusterAction->ValueType = EInputActionValueType::Boolean;
-	CyclePowerUpAction = NewObject<UInputAction>(this, TEXT("IA_CyclePowerUp"));
-	CyclePowerUpAction->ValueType = EInputActionValueType::Boolean;
+	auto MakeSelect = [this](TObjectPtr<UInputAction>& Slot, const TCHAR* Name)
+	{
+		Slot = NewObject<UInputAction>(this, Name);
+		Slot->ValueType = EInputActionValueType::Boolean;
+	};
+	MakeSelect(StyleSelectLeftAction, TEXT("IA_StyleSelectLeft"));
+	MakeSelect(StyleSelectRightAction, TEXT("IA_StyleSelectRight"));
+	MakeSelect(StyleSelectBlinkAction, TEXT("IA_StyleSelectBlink"));
+	MakeSelect(StyleSelectShieldAction, TEXT("IA_StyleSelectShield"));
+	MakeSelect(StyleSelectWarpAction, TEXT("IA_StyleSelectWarp"));
 	CameraPanAction = NewObject<UInputAction>(this, TEXT("IA_CameraPan"));
 	CameraPanAction->ValueType = EInputActionValueType::Axis2D;
 	RecentreAction = NewObject<UInputAction>(this, TEXT("IA_Recentre"));
@@ -796,14 +860,18 @@ void ACrustBucketPawn::BuildInputAssets()
 		FEnhancedActionKeyMapping& M = MappingContext->MapKey(Action, Key);
 		M.Triggers.Add(NewObject<UInputTriggerPressed>(this));
 	};
-	AddPressed(UsePowerUpAction, EKeys::Gamepad_FaceButton_Top);
-	AddPressed(UsePowerUpAction, EKeys::F);
-	AddPressed(CyclePowerUpAction, EKeys::Gamepad_FaceButton_Left);
-	AddPressed(CyclePowerUpAction, EKeys::MouseWheelAxis);
+	// Style drive (T-058): Y / F fire the selected ability; D-pad left / right cycle it, 1 / 2 / 3 pick it.
+	AddPressed(StyleAbilityAction, EKeys::Gamepad_FaceButton_Top);
+	AddPressed(StyleAbilityAction, EKeys::F);
+	AddPressed(StyleSelectLeftAction, EKeys::Gamepad_DPad_Left);
+	AddPressed(StyleSelectRightAction, EKeys::Gamepad_DPad_Right);
+	AddPressed(StyleSelectBlinkAction, EKeys::One);
+	AddPressed(StyleSelectShieldAction, EKeys::Two);
+	AddPressed(StyleSelectWarpAction, EKeys::Three);
 	AddPressed(RecentreAction, EKeys::MiddleMouseButton);
 	Add(LookBackAction, EKeys::V, false, false);
 	AddPressed(LevelOutAction, EKeys::C);
-	AddPressed(HonkAction, EKeys::Gamepad_DPad_Right);
+	AddPressed(HonkAction, EKeys::Gamepad_DPad_Down);
 	AddPressed(HonkAction, EKeys::H);
 	AddPressed(PauseAction, EKeys::Gamepad_Special_Right);
 	AddPressed(PauseAction, EKeys::Escape);
@@ -849,8 +917,12 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bThruster = true; });
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bThruster = false; });
 
-		EIC->BindActionInstanceLambda(UsePowerUpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { UsePowerUp(); });
-		EIC->BindActionInstanceLambda(CyclePowerUpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnCyclePowerUpRequested.Broadcast(); });
+		EIC->BindActionInstanceLambda(StyleAbilityAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->FireSelectedAbility(); });
+		EIC->BindActionInstanceLambda(StyleSelectLeftAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->CycleSelection(-1); });
+		EIC->BindActionInstanceLambda(StyleSelectRightAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->CycleSelection(1); });
+		EIC->BindActionInstanceLambda(StyleSelectBlinkAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->SelectAbility(EStyleAbility::Blink); });
+		EIC->BindActionInstanceLambda(StyleSelectShieldAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->SelectAbility(EStyleAbility::CrustShield); });
+		EIC->BindActionInstanceLambda(StyleSelectWarpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->SelectAbility(EStyleAbility::Warp); });
 		EIC->BindActionInstanceLambda(HonkAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnHonkRequested.Broadcast(); });
 		EIC->BindActionInstanceLambda(PauseAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnPauseRequested.Broadcast(); });
 		EIC->BindActionInstanceLambda(RetryAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestRetry(); });
@@ -1211,5 +1283,123 @@ void ACrustBucketPawn::CbSpawnTraffic(int32 Type, int32 Lane, float AheadMeters,
 	{
 		O->InitOnTrack(Tunnel, static_cast<ETrafficType>(FMath::Clamp(Type, 0, 6)), static_cast<ETunnelLane>(FMath::Clamp(Lane, 0, 4)),
 			Tunnel->GetClosestDistanceAlongTunnel(GetActorLocation()) + AheadMeters * 100.f, Speed);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ style ability greybox look (T-058)
+
+void ACrustBucketPawn::SpawnBlinkFx()
+{
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M1/MI_WarpTrail.MI_WarpTrail"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	auto Make = [&](UStaticMesh* Mesh, const FVector& Loc, const FRotator& Rot, const FVector& S0, const FVector& S1, float Life)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(Mesh);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->SetupAttachment(RootComponent);
+		C->SetUsingAbsoluteLocation(true);
+		C->SetUsingAbsoluteRotation(true);
+		C->SetUsingAbsoluteScale(true);
+		C->SetWorldLocationAndRotation(Loc, Rot);
+		C->SetWorldScale3D(S0);
+		if (Glow) { C->SetMaterial(0, Glow); }
+		C->RegisterComponent();
+		FBlinkFx Fx;
+		Fx.Comp = C;
+		Fx.Life = Life;
+		Fx.Scale0 = S0;
+		Fx.Scale1 = S1;
+		BlinkFx.Add(Fx);
+	};
+	const FVector From = StyleDrive->GetBlinkFrom();
+	const FVector To = GetActorLocation();
+	const FVector Delta = To - From;
+	const float Len = static_cast<float>(Delta.Size());
+	// A streak along the jump, a pop where the ship left and a bigger flash where it landed.
+	Make(Cube, From + Delta * 0.5f, Delta.Rotation(), FVector(Len / 100.f, 2.4f, 2.4f), FVector(Len / 100.f, 0.f, 0.f), 0.45f);
+	Make(Sphere, From, FRotator::ZeroRotator, FVector(3.f), FVector(0.2f), 0.35f);
+	Make(Sphere, To, FRotator::ZeroRotator, FVector(2.f), FVector(10.f), 0.35f);
+}
+
+void ACrustBucketPawn::ClearStyleFx()
+{
+	for (FBlinkFx& Fx : BlinkFx)
+	{
+		if (UStaticMeshComponent* C = Fx.Comp.Get()) { C->DestroyComponent(); }
+	}
+	BlinkFx.Reset();
+	bBlinkFxSeen = false;
+	if (ShieldBubble) { ShieldBubble->SetVisibility(false); }
+	if (WarpTrail) { WarpTrail->SetVisibility(false); }
+}
+
+void ACrustBucketPawn::TickStyleFx(float DeltaSeconds)
+{
+	if (!StyleDrive)
+	{
+		return;
+	}
+	const bool bAlive = !bBlownUp;
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+
+	// Warp: the blue streak behind the ship, stretching and then trailing off through the jump.
+	const bool bJump = bAlive && StyleDrive->IsWarpJumping();
+	WarpTrail->SetVisibility(bJump);
+	if (bJump)
+	{
+		const float P = StyleDrive->GetActiveProgress();
+		WarpTrail->SetRelativeLocation(FVector(-1200.f - 2000.f * FMath::Sin(P * PI), 0.f, 0.f));
+		WarpTrail->SetRelativeScale3D(FVector(24.f + 40.f * FMath::Sin(P * PI), 1.f, 1.f));
+	}
+
+	// Crust Shield: a glass bubble that pulses, and flickers over its last second.
+	const bool bShield = bAlive && StyleDrive->IsShieldActive();
+	ShieldBubble->SetVisibility(bShield);
+	if (bShield)
+	{
+		if (!Cast<UMaterialInstanceDynamic>(ShieldBubble->GetMaterial(0)))
+		{
+			if (UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M1/MI_DropZone.MI_DropZone"), nullptr, LOAD_Quiet | LOAD_NoWarn))
+			{
+				if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Glass, this))
+				{
+					MID->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(1.f, 0.55f, 0.1f));
+					MID->SetScalarParameterValue(TEXT("Opacity"), 0.35f);
+					ShieldBubble->SetMaterial(0, MID);
+				}
+			}
+		}
+		const float Left = StyleDrive->CrustShieldSec * (1.f - StyleDrive->GetActiveProgress());
+		const bool bFlicker = Left < 1.f && FMath::Fmod(Now, 0.2f) < 0.1f;
+		ShieldBubble->SetVisibility(!bFlicker);
+		ShieldBubble->SetRelativeScale3D(FVector(3.8f * (1.f + 0.04f * FMath::Sin(Now * 14.f))));
+	}
+
+	// Blink: flash and streak, spawned on the frame the blink is seen.
+	const bool bBlinking = bAlive && StyleDrive->IsAbilityActive() && StyleDrive->GetActiveAbility() == EStyleAbility::Blink;
+	if (bBlinking && !bBlinkFxSeen)
+	{
+		bBlinkFxSeen = true;
+		SpawnBlinkFx();
+	}
+	else if (!bBlinking)
+	{
+		bBlinkFxSeen = false;
+	}
+	for (int32 i = BlinkFx.Num() - 1; i >= 0; --i)
+	{
+		FBlinkFx& Fx = BlinkFx[i];
+		Fx.Age += DeltaSeconds;
+		UStaticMeshComponent* C = Fx.Comp.Get();
+		if (!C || Fx.Age >= Fx.Life)
+		{
+			if (C) { C->DestroyComponent(); }
+			BlinkFx.RemoveAtSwap(i);
+			continue;
+		}
+		C->SetWorldScale3D(FMath::Lerp(Fx.Scale0, Fx.Scale1, Fx.Age / Fx.Life));
 	}
 }

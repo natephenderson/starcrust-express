@@ -68,6 +68,14 @@ void APepperoniRing::UpdateVisuals()
 	}
 }
 
+void APepperoniRing::OnFlownThrough(ACrustBucketPawn* Pawn)
+{
+	if (Pawn)
+	{
+		Pawn->NotifyPepperoniRingHit();
+	}
+}
+
 void APepperoniRing::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -97,7 +105,7 @@ void APepperoniRing::Tick(float DeltaSeconds)
 		{
 			bCollected = true;
 			CollectedFor = 0.f;
-			Pawn->NotifyPepperoniRingHit();
+			OnFlownThrough(*Pawn);
 			UpdateVisuals();
 		}
 		LastPositions.Add(*Pawn, Now);

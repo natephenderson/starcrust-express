@@ -88,6 +88,9 @@ struct TEST_API FShipFlightModel
 	/** The press reads the stick as left or right past this fraction (and larger than the vertical push). */
 	float ThrusterDirectionThreshold = 0.5f;
 
+	/** Crust Shield: fly at BoostSpeed whatever the input, without using or draining the boost meter and without entering Extra Crispy. */
+	bool bForceBoostSpeed = false;
+
 	/** Advances the model. Dt <= 0 changes nothing. */
 	void Step(float Dt, const FShipInput& In);
 

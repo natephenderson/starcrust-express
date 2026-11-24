@@ -17,6 +17,8 @@ public:
 	ETunnelLane GetLane() const { return Lane; }
 	float GetDistanceAlongTunnel() const { return DistanceCm; }
 
+	virtual void OnFlownThrough(ACrustBucketPawn* Pawn) override;
+
 	/** Location = lane position + (Right, Up) offset, facing the tunnel forward. */
 	void InitOnTrack(ATunnelTrack* Track, ETunnelLane InLane, float InDistanceCm, FVector2D InOffsetCm = FVector2D::ZeroVector);
 
