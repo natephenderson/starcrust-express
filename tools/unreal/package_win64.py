@@ -2,10 +2,11 @@
 
 Usage: python tools/unreal/package_win64.py <out_dir>   (default work/package/build)
 
-Step 1 copies design/ui_text.csv (single source of truth) to
-unreal/<Game>/Content/Data/ui_text.csv, which DefaultGame.ini stages as a
-non-UFS file; the HUD reads it there in packaged builds. The copy is git-ignored
-and regenerated on every package, so it cannot drift.
+Step 1 copies design/ui_text.csv and design/dialogue.csv (single sources of truth) to
+unreal/<Game>/Content/Data/, which DefaultGame.ini stages as non-UFS files; the HUD
+reads ui_text.csv there in packaged builds and the review card reads dialogue.csv
+(RunScoring::GetCommentText). The copies are git-ignored and regenerated on every
+package, so they cannot drift.
 Step 2 runs RunUAT BuildCookRun with the StarcrustExpress game target (a target
 named "Test" cannot be built: UBT reads it as the Test configuration).
 """
@@ -22,10 +23,11 @@ root = cfg["_root"]
 proj = uproject(cfg)
 out = Path(sys.argv[1] if len(sys.argv) > 1 else root / "work/package/build").resolve()
 
-dst = proj.parent / "Content/Data/ui_text.csv"
-dst.parent.mkdir(parents=True, exist_ok=True)
-shutil.copyfile(root / "design/ui_text.csv", dst)
-print("Copied design/ui_text.csv ->", dst)
+for name in ("ui_text.csv", "dialogue.csv"):
+    dst = proj.parent / "Content/Data" / name
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / "design" / name, dst)
+    print(f"Copied design/{name} ->", dst)
 
 uat = engine_dir(cfg) / "Engine/Build/BatchFiles/RunUAT.bat"
 cmd = [str(uat), "BuildCookRun", f"-project={proj}", "-platform=Win64", "-clientconfig=Development",
