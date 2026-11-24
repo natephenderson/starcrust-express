@@ -2,6 +2,8 @@
 #include "CrustBucketPawn.h"
 #include "DeliveryOrder.h"
 #include "PlorzodShop.h"
+#include "TrafficObject.h"
+#include "BoostGate.h"
 #include "Components/DynamicMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "DynamicMesh/DynamicMesh3.h"
@@ -143,6 +145,10 @@ void ATunnelTrack::BeginPlay()
 	Super::BeginPlay();
 	EnsureDropRing();
 	if (DropRing) { DropRing->SetTrack(this); }
+	if (SpawnedTraffic.Num() == 0 && SpawnedGates.Num() == 0 && (TrafficPlacements.Num() > 0 || GatePlacements.Num() > 0))
+	{
+		SpawnPlacements();
+	}
 	if (bAutoStartRun && !ActiveOrder)
 	{
 		StartRun(DefaultFare);
@@ -414,6 +420,70 @@ FTunnelWallContact ATunnelTrack::ResolveWall(const FVector& Location, const FVec
 		C.Velocity = Velocity - Out * (Into * (1.0 + WallBounce));
 	}
 	return C;
+}
+
+// ------------------------------------------------------------------------------------------------ lanes, traffic and gates
+
+FVector2D ATunnelTrack::GetLaneOffsetCm(ETunnelLane Lane, float DistanceCm) const
+{
+	switch (Lane)
+	{
+	case ETunnelLane::Left:   return FVector2D(-LaneOffsetCm, 0.0);
+	case ETunnelLane::Right:  return FVector2D(LaneOffsetCm, 0.0);
+	case ETunnelLane::Top:    return FVector2D(0.0, LaneOffsetCm);
+	case ETunnelLane::Bottom: return FVector2D(0.0, -LaneOffsetCm);
+	default:                  return FVector2D::ZeroVector;
+	}
+}
+
+FVector ATunnelTrack::GetLanePosition(ETunnelLane Lane, float DistanceCm) const
+{
+	const FTunnelFrame F = GetTunnelFrameAt(DistanceCm);
+	const FVector2D O = GetLaneOffsetCm(Lane, DistanceCm);
+	return F.Center + F.Right * O.X + F.Up * O.Y;
+}
+
+void ATunnelTrack::ClearSpawnedPlacements()
+{
+	for (ATrafficObject* O : SpawnedTraffic) { if (IsValid(O)) { O->Destroy(); } }
+	for (ABoostGate* G : SpawnedGates) { if (IsValid(G)) { G->Destroy(); } }
+	SpawnedTraffic.Reset();
+	SpawnedGates.Reset();
+}
+
+int32 ATunnelTrack::SpawnPlacements()
+{
+	ClearSpawnedPlacements();
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.ObjectFlags |= RF_Transient;   // built at play time from the placements, never saved into the level
+	const float Safe = GetSafeStartLengthCm();
+	for (const FTunnelTrafficPlacement& P : TrafficPlacements)
+	{
+		if (P.DistanceCm < Safe)
+		{
+			continue;
+		}
+		if (ATrafficObject* O = World->SpawnActor<ATrafficObject>(ATrafficObject::StaticClass(), FTransform::Identity, Params))
+		{
+			O->InitOnTrack(this, P.Type, P.Lane, P.DistanceCm, P.SpeedCmPerSec, P.DriftAmplitudeCm, P.DriftPeriodSec, P.DriftDir);
+			SpawnedTraffic.Add(O);
+		}
+	}
+	for (const FTunnelGatePlacement& P : GatePlacements)
+	{
+		if (ABoostGate* G = World->SpawnActor<ABoostGate>(ABoostGate::StaticClass(), FTransform::Identity, Params))
+		{
+			G->InitOnTrack(this, P.Lane, P.DistanceCm, P.OffsetCm);
+			SpawnedGates.Add(G);
+		}
+	}
+	return SpawnedTraffic.Num();
 }
 
 // ------------------------------------------------------------------------------------------------ ships and the run
