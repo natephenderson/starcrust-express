@@ -430,7 +430,7 @@ bool FLookBackNoSteer::RunTest(const FString&)
 	W.Release(EKeys::Gamepad_RightThumbstick);
 	Wait(W, 0.5f);
 	TestTrue(TEXT("Heading unchanged"), (F0 | P->GetFlightModel().GetForward()) > 0.99999);
-	TestTrue(FString::Printf(TEXT("Speed unchanged (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 0.5f));
+	TestTrue(FString::Printf(TEXT("Speed unchanged (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 0.5f));
 	return true;
 }
 

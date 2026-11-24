@@ -57,7 +57,7 @@ struct TEST_API FCrustBucketHudData
 	FString ExtraCrispyText;
 	/** About 1.5 s after a Pepperoni Ring: UI_HUD_RING_BOOST, or UI_HUD_EXTRA_CRISPY_EXTENDED if the ring added to a running hold. */
 	FString RingNoticeText;
-	/** UI_HUD_BARREL_ROLL for about a second after a roll starts, UI_HUD_THRUST_UP while thrusting up, otherwise empty. */
+	/** UI_HUD_BARREL_ROLL for about a second after a roll starts, otherwise empty. */
 	FString ManeuverNoticeText;
 
 	// ---- Boost meter (always) ----

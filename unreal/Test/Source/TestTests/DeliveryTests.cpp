@@ -4,7 +4,8 @@
 // ASSUME: UDeliveryOrder::GetRemaining() returns seconds left; GetTier() uses Remaining / TimerSec.
 
 #include "Misc/AutomationTest.h"
-#include "DeliveryRules.h"   // EDeliveryTier, FDeliveryRules, FDeliveryPayout
+#include "DeliveryRules.h"
+#include "CrustBucketPawn.h"   // EDeliveryTier, FDeliveryRules, FDeliveryPayout
 #include "DeliveryOrder.h"   // UDeliveryOrder
 
 #define DELIVERY_TEST_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -28,6 +29,19 @@ bool FDeliveryTimerDefaultGrace::RunTest(const FString&)
 {
 	// 30000 cm at 3000 cm/s = 10 s, plus the default 10 s grace.
 	TestNearlyEqual(TEXT("Par/Cruise + 10"), FDeliveryRules::ComputeTimer(30000.f, 3000.f), 20.f, 1e-3f);
+	return true;
+}
+
+DELIVERY_TEST(FDeliveryTimerTopSpeedBase, "Test.Delivery.Timer.BaseSpeedIsTheThrottleTopSpeed5500")
+bool FDeliveryTimerTopSpeedBase::RunTest(const FString&)
+{
+	// T-041 (T-040 spec section 5): the timer is par distance / 5500 + 10 s grace. ComputeTimer takes the speed as an argument, so this pins the maths the
+	// map data and the rest of the game use with the pawn's TopSpeed; the map side is Test.Zone.Map.TimerIsComputeTimerOfTheSafeDeliveryLeg.
+	TestNearlyEqual(TEXT("55000 cm at 5500 cm/s = 10 s + 10 s grace"), FDeliveryRules::ComputeTimer(55000.f, 5500.f), 20.f, 1e-3f);
+	TestNearlyEqual(TEXT("Zero distance is just the grace"), FDeliveryRules::ComputeTimer(0.f, 5500.f), 10.f, 1e-3f);
+	TestNearlyEqual(TEXT("110000 cm = 20 s + 10 s grace"), FDeliveryRules::ComputeTimer(110000.f, 5500.f), 30.f, 1e-3f);
+	const ACrustBucketPawn* P = GetDefault<ACrustBucketPawn>();
+	TestNearlyEqual(TEXT("The pawn's TopSpeed is the base speed"), FDeliveryRules::ComputeTimer(55000.f, P->TopSpeed), 20.f, 1e-3f);
 	return true;
 }
 

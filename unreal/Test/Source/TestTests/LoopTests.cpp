@@ -1,6 +1,8 @@
 // T-038 (code task T-039): full loops. Spec: Design Doc "Controls" (T-037): the 70 degree pitch limit is removed, holding up or down flies a full loop,
-// the chase camera follows the ship's own up vector so the ship never flips relative to the camera mid-loop, roll auto-level only acts when there is no
-// steer and no roll input (and levels relative to the world horizon), Level Out (C, L3 + R3) still returns to flat from any attitude, including upside down.
+// the chase camera follows the ship's own up vector so the ship never flips relative to the camera mid-loop, Level Out (C, L3 + R3) still returns to flat
+// from any attitude, including upside down.
+// T-041 (code task T-042): roll auto-level is REMOVED, so an upside-down ship with no input STAYS upside down (only Level Out rights it). The camera still
+// follows the ship's up in loops and manual rolls; only a BARREL ROLL is excluded (see BarrelRollCameraTests.cpp).
 //
 // Numbers: TurnRate 90 deg/s, so a full loop with the stick held takes 4.0 s (240 frames at 60 Hz).
 //
@@ -81,7 +83,7 @@ bool FLoopModelUp::RunTest(const FString&)
 	FLoopAngle Angle;
 	Angle.Start(Start);
 	FLoopStats S;
-	const FShipInput In = FlightTest::MakeInput(false, false, FVector2D(0, 1));
+	const FShipInput In = FlightTest::MakeInput(false, true, FVector2D(0, 1));
 	for (int32 i = 0; i < 240; ++i)   // 4.0 s at 90 deg/s
 	{
 		M.Step(FlightTest::Dt, In);
@@ -108,7 +110,7 @@ bool FLoopModelDown::RunTest(const FString&)
 	FLoopAngle Angle;
 	Angle.Start(Start);
 	FLoopStats S;
-	const FShipInput In = FlightTest::MakeInput(false, false, FVector2D(0, -1));
+	const FShipInput In = FlightTest::MakeInput(false, true, FVector2D(0, -1));
 	for (int32 i = 0; i < 240; ++i)
 	{
 		M.Step(FlightTest::Dt, In);
@@ -132,7 +134,7 @@ bool FLoopModelKeepsGoing::RunTest(const FString&)
 	const FVector Start = M.GetForward();
 	FLoopAngle Angle;
 	Angle.Start(Start);
-	const FShipInput In = FlightTest::MakeInput(false, false, FVector2D(0, 1));
+	const FShipInput In = FlightTest::MakeInput(false, true, FVector2D(0, 1));
 	float Prev = 0.f;
 	for (int32 i = 0; i < 480; ++i)
 	{
@@ -160,13 +162,13 @@ bool FLoopModelBoostLoop::RunTest(const FString&)
 		Angle.Update(M.GetForward());
 	}
 	TestTrue(FString::Printf(TEXT("Full loop while boosting (%f deg)"), Angle.TotalDeg), Angle.TotalDeg > 355.f && Angle.TotalDeg < 365.f);
-	TestTrue(FString::Printf(TEXT("Speed is a boost speed, not clamped by the loop (%f)"), M.GetSpeed()), M.GetSpeed() > M.CruiseSpeed + 500.f);
+	TestTrue(FString::Printf(TEXT("Speed is a boost speed, not clamped by the loop (%f)"), M.GetSpeed()), M.GetSpeed() > M.TopSpeed + 500.f);
 	return true;
 }
 
 // ---------------------------------------------------------------- model: auto-level and level out from upside down
 
-LOOP_TEST(FLoopAutoLevelNotWhileSteering, "Test.Loop.Model.RollAutoLevelDoesNotActWhileSteeringUpsideDown")
+LOOP_TEST(FLoopAutoLevelNotWhileSteering, "Test.Loop.Model.UpsideDownShipStaysUpsideDownWhileSteering")
 bool FLoopAutoLevelNotWhileSteering::RunTest(const FString&)
 {
 	FShipFlightModel M;
@@ -175,7 +177,7 @@ bool FLoopAutoLevelNotWhileSteering::RunTest(const FString&)
 	float MaxUpZ = -2.f;
 	for (int32 i = 0; i < 60; ++i)   // 1 s of yaw: the ship stays upside down
 	{
-		M.Step(FlightTest::Dt, FlightTest::MakeInput(false, false, FVector2D(1, 0)));
+		M.Step(FlightTest::Dt, FlightTest::MakeInput(false, true, FVector2D(1, 0)));
 		MaxUpZ = FMath::Max(MaxUpZ, static_cast<float>(M.GetOrientation().GetUpVector().Z));
 	}
 	TestTrue(FString::Printf(TEXT("Still upside down while yawing (max up.Z %f)"), MaxUpZ), MaxUpZ < -0.99f);
@@ -186,14 +188,14 @@ bool FLoopAutoLevelNotWhileSteering::RunTest(const FString&)
 	float MaxUpZPitch = -2.f;
 	for (int32 i = 0; i < 20; ++i)   // 0.33 s of pitch: 30 degrees, still mostly upside down
 	{
-		P.Step(FlightTest::Dt, FlightTest::MakeInput(false, false, FVector2D(0, 1)));
+		P.Step(FlightTest::Dt, FlightTest::MakeInput(false, true, FVector2D(0, 1)));
 		MaxUpZPitch = FMath::Max(MaxUpZPitch, static_cast<float>(P.GetOrientation().GetUpVector().Z));
 	}
-	TestTrue(FString::Printf(TEXT("Not rolled upright by auto-level while pitching (max up.Z %f)"), MaxUpZPitch), MaxUpZPitch < -0.8f);
+	TestTrue(FString::Printf(TEXT("Not rolled upright while pitching (max up.Z %f)"), MaxUpZPitch), MaxUpZPitch < -0.8f);
 	return true;
 }
 
-LOOP_TEST(FLoopAutoLevelFromUpsideDown, "Test.Loop.Model.RollAutoLevelWithNoInputReturnsAnUpsideDownShipToTheWorldHorizonKeepingForward")
+LOOP_TEST(FLoopAutoLevelFromUpsideDown, "Test.Loop.Model.NoInputKeepsAnUpsideDownShipUpsideDownNothingRightsItButLevelOut")
 bool FLoopAutoLevelFromUpsideDown::RunTest(const FString&)
 {
 	FShipFlightModel M;
@@ -205,7 +207,7 @@ bool FLoopAutoLevelFromUpsideDown::RunTest(const FString&)
 		M.Step(FlightTest::Dt, FlightTest::MakeInput());
 		if (!FlightTest::IsFiniteVec(M.GetForward())) { AddError(TEXT("Not finite")); return false; }
 	}
-	TestTrue(FString::Printf(TEXT("Right way up after 5 s of no input (up.Z %f)"), M.GetOrientation().GetUpVector().Z), M.GetOrientation().GetUpVector().Z > 0.999);
+	TestTrue(FString::Printf(TEXT("Still upside down after 5 s of no input (up.Z %f)"), M.GetOrientation().GetUpVector().Z), M.GetOrientation().GetUpVector().Z < -0.999);
 	TestTrue(FString::Printf(TEXT("Nose direction unchanged (%f deg)"), FlightTest::AngleDeg(Fwd0, M.GetForward())), FlightTest::AngleDeg(Fwd0, M.GetForward()) < 0.5f);
 	return true;
 }
@@ -232,7 +234,7 @@ bool FLoopLevelOutMidLoop::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	FlightTest::Settle(M);
-	FlightTest::Run(M, 2.5f, FlightTest::MakeInput(false, false, FVector2D(0, 1)));   // 225 degrees round: upside down, nose pointing back and down
+	FlightTest::Run(M, 2.5f, FlightTest::MakeInput(false, true, FVector2D(0, 1)));   // 225 degrees round: upside down, nose pointing back and down
 	TestTrue(FString::Printf(TEXT("Set up: upside down (up.Z %f)"), M.GetOrientation().GetUpVector().Z), M.GetOrientation().GetUpVector().Z < -0.5);
 	FShipInput Tap = FlightTest::MakeInput();
 	Tap.bLevelOut = true;

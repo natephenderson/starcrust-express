@@ -8,7 +8,7 @@
 //   - Exactly one APlayerStart tagged "Dock" (the first order is called in from there).
 // Height bands: the vertical span of all shops, customers, power-ups and hazards is split into three equal bands (low, middle, high).
 // The span must be at least 300 m so the bands are real. No band may hold more than half of ANY single category, and none may be empty overall.
-// Pacing uses straight-line distance at the pawn's CruiseSpeed (a lower bound on flight time); the warp route test is in ZoneMapTests.cpp.
+// Pacing uses straight-line distance at ZoneMap::LayoutReferenceSpeed, the old 3000 cm/s cruise (a lower bound on flight time; T-041: layout not re-tuned for the faster ship); the warp route test is in ZoneMapTests.cpp.
 
 #include "Misc/AutomationTest.h"
 #include "EngineUtils.h"
@@ -63,7 +63,7 @@ namespace ZoneLayout
 		}
 		TArray<AOrderDirector*> Directors = ZoneMap::All<AOrderDirector>(World);
 		TArray<APlayerStart*> Starts = ZoneMap::All<APlayerStart>(World);
-		L.CruiseCmPerSec = GetDefault<ACrustBucketPawn>()->CruiseSpeed;
+		L.CruiseCmPerSec = ZoneMap::LayoutReferenceSpeed;   // T-041: layout unchanged for now, still measured at 3000 cm/s (see ZoneMapHelpers.h)
 		if (!T.TestEqual(TEXT("Exactly one AOrderDirector"), Directors.Num(), 1) || !T.TestEqual(TEXT("Exactly one PlayerStart"), Starts.Num(), 1)) { return L; }
 		L.Director = Directors[0];
 		L.Dock = Starts[0];

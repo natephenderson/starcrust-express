@@ -27,7 +27,7 @@ DECLARE_MULTICAST_DELEGATE(FOnLevelOutRequested);
 /** A barrel roll started. Direction: -1 left, +1 right. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnBarrelRollStarted, int32);
 
-/** The Crust Bucket: arcade flight pawn with chase camera. Always flies forward; steer, roll, boost, airbrake. */
+/** The Crust Bucket: arcade flight pawn with chase camera. Steer, roll, accelerate (it autobrakes to a stop otherwise), boost. */
 UCLASS()
 class TEST_API ACrustBucketPawn : public APawn
 {
@@ -80,6 +80,8 @@ public:
 	UFUNCTION(Exec) void CbThruster(float StickX, int32 HoldFrames);
 	/** Holds the left stick at (X, Y) until called again with 0 0 (screenshots and playtests; real input overrides it next frame). */
 	UFUNCTION(Exec) void CbSteer(float X, float Y);
+	/** Holds Accelerate (1) or releases it (0) until the real input changes it (screenshots and playtests). */
+	UFUNCTION(Exec) void CbAccelerate(int32 Held);
 	/** Holds the camera pan stick at (X, Y) until called again with 0 0 (screenshots). */
 	UFUNCTION(Exec) void CbPan(float X, float Y);
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
@@ -90,8 +92,8 @@ public:
 
 	/** Camera pan: X = yaw in degrees (stick right is positive), Y = pitch (stick up is positive). The pan state, not the lagged camera. */
 	FVector2D GetCameraPanDeg() const { return CameraPan; }
-	/** HUD notice: 2 for about a second after a barrel roll starts, 1 while thrusting up, else 0. */
-	int32 GetManeuverNotice() const { return SecondsSinceRoll < 1.f ? 2 : (Flight.GetThrustLevel() > 0.05f ? 1 : 0); }
+	/** HUD notice: 2 for about a second after a barrel roll starts, else 0. */
+	int32 GetManeuverNotice() const { return SecondsSinceRoll < 1.f ? 2 : 0; }
 	/** Mouse movement (counts) while the right mouse button is held; called by the steer mouse mapping's gate modifier. */
 	void AddMousePan(float Mx, float My);
 	/** True while Look back is held (R3 after its delay, or V). */
@@ -108,16 +110,16 @@ public:
 	FOnUsePowerUpRequested OnUsePowerUpRequested;
 
 	/** Tunables, copied into the flight model at BeginPlay. */
-	UPROPERTY(EditAnywhere, Category = "Flight") float CruiseSpeed = 3000.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float BoostSpeed = 5500.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float AirbrakeSpeed = 1500.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float TopSpeed = 5500.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BoostSpeed = 8250.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float Accel = 4000.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float AutoLevelRate = 65.f;
+	/** Deceleration to a full stop when Accelerate is not held. */
+	UPROPERTY(EditAnywhere, Category = "Flight") float AutobrakeDecel = 4000.f;
 	/** Degrees per second that Level Out returns pitch and roll to flat. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float LevelOutRate = 120.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float TurnRate = 90.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float BoostDrainPerSec = 0.25f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float BoostRefillPerSec = 0.10f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BoostDrainPerSec = 0.125f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BoostRefillPerSec = 0.05f;
 	/** Extra Crispy and Pepperoni Ring tunables (Design Doc), copied into the flight model at BeginPlay. */
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispySpeedFraction = 0.95f;
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispyHoldSec = 2.5f;
@@ -133,6 +135,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraArmLength = 1100.f;
 	/** Camera pitch in degrees (negative looks down, so the view sits slightly ahead of the ship). */
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraLookAheadPitch = -6.f;
+	/** Motion blur amount on the camera (the engine default is 0.5). Applied in BeginPlay. */
+	UPROPERTY(EditAnywhere, Category = "Camera") float MotionBlurAmount = 0.2f;
 	/** Camera pan limits in degrees (Design Doc, Camera). */
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMaxYaw = 120.f;
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMaxUp = 60.f;
@@ -164,8 +168,6 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> WarpTrail;
 	/** Placeholder Extra Crispy flame trail: a long stretched mesh behind the ship, shown during the hold and shrinking through the ease. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> CrispyTrail;
-	/** Placeholder thrust up jet: a stretched cube under the ship, visible while thrusting up. */
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ThrustJet;
 	/** Placeholder barrel roll streak: a stretched cube trailing on the side the ship came from, visible during the roll. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> RollStreak;
 	/** FOV added at the middle of a warp (FOV pop). */
@@ -186,6 +188,8 @@ private:
 	void RecentreCamera();
 	/** Pan from the stick or the right mouse button, ease back, and aim the spring arm. */
 	void UpdateCameraPan(float DeltaSeconds);
+	/** Aims the spring arm: the ship's orientation without the barrel roll's spin, plus the pan. */
+	void UpdateCameraAim();
 
 	struct FChordClick
 	{
@@ -217,7 +221,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SteerAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RollAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BoostAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> AirbrakeAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> AccelerateAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> UsePowerUpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LevelOutAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ThrusterAction;

@@ -67,10 +67,12 @@ ACrustBucketPawn::ACrustBucketPawn()
 	SpringArm->CameraLagSpeed = 8.f;
 	SpringArm->bEnableCameraRotationLag = true;
 	SpringArm->CameraRotationLagSpeed = 6.f;
-	// Follow the ship's own roll so the camera stays upright relative to the ship through loops.
+	// The arm is aimed in world space (UpdateCameraAim) from the ship's orientation without the barrel roll's spin: it follows loops, pitch and
+	// manual roll but ignores the 360 degree spin of a barrel roll.
 	SpringArm->bInheritPitch = true;
 	SpringArm->bInheritYaw = true;
 	SpringArm->bInheritRoll = true;
+	SpringArm->SetUsingAbsoluteRotation(true);
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(SpringArm, USpringArmComponent::SocketName);
@@ -102,13 +104,6 @@ ACrustBucketPawn::ACrustBucketPawn()
 	{
 		CrispyTrail->SetStaticMesh(CubeMesh.Object);
 	}
-	ThrustJet = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThrustJet"));
-	ThrustJet->SetupAttachment(Collision);
-	ThrustJet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	ThrustJet->SetCastShadow(false);
-	ThrustJet->SetRelativeLocation(FVector(0.f, 0.f, -140.f));
-	ThrustJet->SetRelativeScale3D(FVector(0.6f, 0.6f, 0.1f));
-	ThrustJet->SetVisibility(false);
 	RollStreak = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RollStreak"));
 	RollStreak->SetupAttachment(Collision);
 	RollStreak->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -117,7 +112,6 @@ ACrustBucketPawn::ACrustBucketPawn()
 	RollStreak->SetVisibility(false);
 	if (CubeMesh.Succeeded())
 	{
-		ThrustJet->SetStaticMesh(CubeMesh.Object);
 		RollStreak->SetStaticMesh(CubeMesh.Object);
 	}
 	// Glowing palette-blue trail (the instance is created by Scripts/build_m1_greybox.py; without it the plain cube shows).
@@ -131,7 +125,6 @@ ACrustBucketPawn::ACrustBucketPawn()
 	if (FlameMaterial.Succeeded())
 	{
 		CrispyTrail->SetMaterial(0, FlameMaterial.Object);
-		ThrustJet->SetMaterial(0, FlameMaterial.Object);
 	}
 }
 
@@ -212,6 +205,11 @@ void ACrustBucketPawn::CbSteer(float X, float Y)
 	Input.Steer = FVector2D(X, Y);
 }
 
+void ACrustBucketPawn::CbAccelerate(int32 Held)
+{
+	Input.bAccelerate = Held != 0;
+}
+
 void ACrustBucketPawn::CbPan(float X, float Y)
 {
 	PanStick = FVector2D(X, Y);
@@ -257,12 +255,11 @@ void ACrustBucketPawn::BeginPlay()
 {
 	Super::BeginPlay();
 
-	Flight.CruiseSpeed = CruiseSpeed;
+	Flight.TopSpeed = TopSpeed;
 	Flight.BoostSpeed = BoostSpeed;
-	Flight.AirbrakeSpeed = AirbrakeSpeed;
 	Flight.Accel = Accel;
+	Flight.AutobrakeDecel = AutobrakeDecel;
 	Flight.TurnRate = TurnRate;
-	Flight.AutoLevelRate = AutoLevelRate;
 	Flight.LevelOutRate = LevelOutRate;
 	Flight.BoostDrainPerSec = BoostDrainPerSec;
 	Flight.BoostRefillPerSec = BoostRefillPerSec;
@@ -277,6 +274,9 @@ void ACrustBucketPawn::BeginPlay()
 
 	SpringArm->TargetArmLength = CameraArmLength;
 	Camera->SetRelativeRotation(FRotator(CameraLookAheadPitch, 0.f, 0.f));
+	Camera->PostProcessBlendWeight = 1.f;
+	Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
+	Camera->PostProcessSettings.MotionBlurAmount = MotionBlurAmount;
 	BaseCollisionRadius = Collision->GetUnscaledSphereRadius();
 }
 
@@ -307,6 +307,7 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		const float Pop = FMath::Sin(WarpDrive->GetProgress() * PI);
 		Camera->SetFieldOfView(Flight.GetCameraFOV() + WarpFOVPop * Pop);
 		WarpTrail->SetVisibility(WarpDrive->IsWarping());
+		UpdateCameraAim();
 		return;
 	}
 	WarpTrail->SetVisibility(false);
@@ -361,21 +362,18 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		AddActorWorldOffset(Hit.ImpactNormal * 10.0);
 	}
 
+	UpdateCameraAim();
 	Camera->SetFieldOfView(Flight.GetCameraFOV());
 	// Extra Crispy flame trail: full length through the hold, shrinking away over the ease-down.
 	{
-		const float Len = Flight.IsExtraCrispy() ? 1.f : (Flight.IsCoolingDown() ? FMath::Clamp((Flight.GetSpeed() - Flight.CruiseSpeed) / FMath::Max(Flight.BoostSpeed - Flight.CruiseSpeed, 1.f), 0.f, 1.f) : 0.f);
+		const float Len = Flight.IsExtraCrispy() ? 1.f : (Flight.IsCoolingDown() ? FMath::Clamp((Flight.GetSpeed() - Flight.TopSpeed) / FMath::Max(Flight.BoostSpeed - Flight.TopSpeed, 1.f), 0.f, 1.f) : 0.f);
 		CrispyTrail->SetVisibility(Len > 0.01f);
 		// About 10 m long at full length, thin enough that the chase camera still sees past it.
 		CrispyTrail->SetRelativeScale3D(FVector(10.f * FMath::Max(Len, 0.01f), 0.5f, 0.5f));
 		CrispyTrail->SetRelativeLocation(FVector(-160.f - 500.f * Len, 0.f, -40.f));
 	}
-	// Placeholder thrust jet under the ship, and a streak on the side a barrel roll came from.
+	// Placeholder streak on the side a barrel roll came from.
 	{
-		const float Level = Flight.GetThrustLevel();
-		ThrustJet->SetVisibility(Level > 0.02f);
-		ThrustJet->SetRelativeScale3D(FVector(0.6f, 0.6f, 0.1f + 2.5f * Level));
-		ThrustJet->SetRelativeLocation(FVector(0.f, 0.f, -140.f - 125.f * Level));
 		const bool bRolling = Flight.IsBarrelRolling();
 		RollStreak->SetVisibility(bRolling);
 		if (bRolling)
@@ -398,8 +396,8 @@ void ACrustBucketPawn::BuildInputAssets()
 	RollAction->AccumulationBehavior = EInputActionAccumulationBehavior::Cumulative; // Q+E cancel (net 0)
 	BoostAction = NewObject<UInputAction>(this, TEXT("IA_Boost"));
 	BoostAction->ValueType = EInputActionValueType::Boolean;
-	AirbrakeAction = NewObject<UInputAction>(this, TEXT("IA_Airbrake"));
-	AirbrakeAction->ValueType = EInputActionValueType::Boolean;
+	AccelerateAction = NewObject<UInputAction>(this, TEXT("IA_Accelerate"));
+	AccelerateAction->ValueType = EInputActionValueType::Boolean;
 	UsePowerUpAction = NewObject<UInputAction>(this, TEXT("IA_UsePowerUp"));
 	UsePowerUpAction->ValueType = EInputActionValueType::Boolean;
 	LevelOutAction = NewObject<UInputAction>(this, TEXT("IA_LevelOut"));
@@ -480,8 +478,14 @@ void ACrustBucketPawn::BuildInputAssets()
 	// Boost: B, Left Shift. The right trigger is deliberately unbound (reserved for shooting).
 	Add(BoostAction, EKeys::Gamepad_FaceButton_Right, false, false);
 	Add(BoostAction, EKeys::LeftShift, false, false);
-	Add(AirbrakeAction, EKeys::Gamepad_LeftTriggerAxis, false, false);
-	Add(AirbrakeAction, EKeys::LeftControl, false, false);
+	// Accelerate: L2 / LT (held past 30 percent pull, TUNE) and Left Ctrl. Digital for now.
+	{
+		FEnhancedActionKeyMapping& Trigger = MappingContext->MapKey(AccelerateAction, EKeys::Gamepad_LeftTriggerAxis);
+		UInputTriggerDown* Down = NewObject<UInputTriggerDown>(this);
+		Down->ActuationThreshold = 0.3f;
+		Trigger.Triggers.Add(Down);
+	}
+	Add(AccelerateAction, EKeys::LeftControl, false, false);
 
 	// Camera pan: right stick (radial dead zone, TUNE). Holding the right mouse button pans with the mouse; that key is mapped here so it
 	// shows up as the pan binding, but its value is zeroed: UpdateCameraPan reads the button and the mouse delta directly.
@@ -505,9 +509,9 @@ void ACrustBucketPawn::BuildInputAssets()
 		FEnhancedActionKeyMapping& M = MappingContext->MapKey(Action, Key);
 		M.Triggers.Add(NewObject<UInputTriggerPressed>(this));
 	};
-	AddPressed(UsePowerUpAction, EKeys::Gamepad_FaceButton_Left);
+	AddPressed(UsePowerUpAction, EKeys::Gamepad_FaceButton_Top);
 	AddPressed(UsePowerUpAction, EKeys::F);
-	AddPressed(CyclePowerUpAction, EKeys::Gamepad_FaceButton_Top);
+	AddPressed(CyclePowerUpAction, EKeys::Gamepad_FaceButton_Left);
 	AddPressed(CyclePowerUpAction, EKeys::MouseWheelAxis);
 	AddPressed(RecentreAction, EKeys::MiddleMouseButton);
 	Add(LookBackAction, EKeys::V, false, false);
@@ -544,8 +548,8 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 
 		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bBoost = true; });
 		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bBoost = false; });
-		EIC->BindActionInstanceLambda(AirbrakeAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bAirbrake = true; });
-		EIC->BindActionInstanceLambda(AirbrakeAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bAirbrake = false; });
+		EIC->BindActionInstanceLambda(AccelerateAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bAccelerate = true; });
+		EIC->BindActionInstanceLambda(AccelerateAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bAccelerate = false; });
 
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bThruster = true; });
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bThruster = false; });
@@ -686,7 +690,14 @@ void ACrustBucketPawn::UpdateCameraPan(float DeltaSeconds)
 	CameraPan.X = FMath::Clamp(CameraPan.X, -CameraPanMaxYaw, CameraPanMaxYaw);
 	CameraPan.Y = FMath::Clamp(CameraPan.Y, -CameraPanMaxDown, CameraPanMaxUp);
 
+	UpdateCameraAim();
+}
+
+void ACrustBucketPawn::UpdateCameraAim()
+{
 	// The spring arm orbits the ship; its own rotation lag smooths the swing. Look back points the arm straight along the tail.
+	// It follows the ship's orientation WITHOUT the barrel roll's spin (loops, pitch and manual roll still count; the lean is mesh-only).
 	const bool bBack = IsLookingBack();
-	SpringArm->SetRelativeRotation(FRotator(bBack ? 0.f : CameraPan.Y, bBack ? 180.f : CameraPan.X, 0.f));
+	const FRotator Pan(bBack ? 0.f : CameraPan.Y, bBack ? 180.f : CameraPan.X, 0.f);
+	SpringArm->SetWorldRotation(Flight.GetCameraOrientation() * Pan.Quaternion());
 }

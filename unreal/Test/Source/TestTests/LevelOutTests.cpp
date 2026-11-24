@@ -38,9 +38,9 @@ namespace LevelOutTest
 	inline void Attitude(FShipFlightModel& M, float PitchDir, float RollDir)
 	{
 		Settle(M);
-		Run(M, 0.3f, MakeInput(false, false, FVector2D(1, 0)));
-		Run(M, 0.6f, MakeInput(false, false, FVector2D(0, PitchDir)));
-		Run(M, 0.5f, MakeInput(false, false, FVector2D::ZeroVector, RollDir));
+		Run(M, 0.3f, MakeInput(false, true, FVector2D(1, 0)));
+		Run(M, 0.6f, MakeInput(false, true, FVector2D(0, PitchDir)));
+		Run(M, 0.5f, MakeInput(false, true, FVector2D::ZeroVector, RollDir));
 	}
 
 	inline float HeadingYaw(const FVector& F)
@@ -114,7 +114,7 @@ bool FLevelOutRate::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.8f, MakeInput(false, false, FVector2D(0, 1)));   // pinned near 70
+	Run(M, 0.8f, MakeInput(false, true, FVector2D(0, 1)));   // pinned near 70
 	const float P0 = M.GetPitchDeg();
 	if (!TestTrue(FString::Printf(TEXT("Pitched (%f)"), P0), P0 > 60.f)) { return false; }
 	M.Step(Dt, LevelOutTest::Tap());
@@ -141,12 +141,12 @@ bool FLevelOutPitchCancels::RunTest(const FString&)
 	{
 		FShipFlightModel M;
 		Settle(M);
-		Run(M, 0.8f, MakeInput(false, false, FVector2D(0, 1)));
+		Run(M, 0.8f, MakeInput(false, true, FVector2D(0, 1)));
 		M.Step(Dt, LevelOutTest::Tap());
 		Run(M, 0.2f, MakeInput());   // leveling for 0.2 s: ~24 deg off the top
 		const float Mid = M.GetPitchDeg();
 		TestTrue(FString::Printf(TEXT("Mid level-out (%f)"), Mid), Mid > 20.f && Mid < 60.f);
-		Run(M, 0.1f, MakeInput(false, false, FVector2D(0, Dir)));   // the player touches pitch
+		Run(M, 0.1f, MakeInput(false, true, FVector2D(0, Dir)));   // the player touches pitch
 		const float AfterTouch = M.GetPitchDeg();
 		Run(M, 5.f, MakeInput());
 		TestTrue(FString::Printf(TEXT("Dir %g: cancelled, pitch holds at %f instead of going to 0 (now %f)"), Dir, AfterTouch, M.GetPitchDeg()),
@@ -160,12 +160,15 @@ bool FLevelOutNotAutomatic::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.5f, MakeInput(false, false, FVector2D(0, 1)));
+	Run(M, 0.5f, MakeInput(false, true, FVector2D(0, 1)));
+	Run(M, 0.3f, MakeInput(false, true, FVector2D::ZeroVector, 1.f));
 	const float P0 = M.GetPitchDeg();
+	const float Roll0 = M.GetRollDeg();
 	FShipInput Off;
 	Off.bLevelOut = false;
 	Run(M, 5.f, Off);
 	TestTrue(FString::Printf(TEXT("Pitch held without a press (%f -> %f)"), P0, M.GetPitchDeg()), FMath::Abs(M.GetPitchDeg() - P0) < 0.1f);
+	TestTrue(FString::Printf(TEXT("Roll is never levelled without a press either (%f)"), M.GetRollDeg()), FMath::Abs(M.GetRollDeg() - Roll0) < 0.1f);
 	return true;
 }
 
@@ -278,6 +281,7 @@ bool FLevelOutNotWithoutPress::RunTest(const FString&)
 	const float P0 = P->GetFlightModel().GetPitchDeg();
 	W.Tick(5.f);
 	TestTrue(FString::Printf(TEXT("Pitch held (%f -> %f)"), P0, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg() - P0) < 0.1f);
+	TestTrue(FString::Printf(TEXT("Roll held too, never automatic (%f)"), P->GetFlightModel().GetRollDeg()), FMath::Abs(P->GetFlightModel().GetRollDeg()) > 20.f);
 	return true;
 }
 

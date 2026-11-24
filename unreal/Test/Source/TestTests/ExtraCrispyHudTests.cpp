@@ -26,6 +26,7 @@
 #include "OrderDirector.h"
 #include "PlorzodShop.h"
 #include "WorldTestHelpers.h"
+#include "FlightTestHelpers.h"
 
 #define XCH_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 #define XCH_TEST(Class, Name) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, XCH_FLAGS)
@@ -44,6 +45,7 @@ namespace XcHud
 		FXcHudScene()
 		{
 			Pawn = World.Spawn<ACrustBucketPawn>(FVector::ZeroVector);
+			FlightTest::Fly(Pawn);   // T-041: Accelerate held, so the ship eases back to top speed after the hold
 			Hud = World.Spawn<ACrustBucketHUD>();
 			World.Tick(0.3f);
 		}
@@ -55,7 +57,7 @@ using namespace XcHud;
 
 // ---------------------------------------------------------------- Extra Crispy badge
 
-XCH_TEST(FXchOff, "Test.ExtraCrispy.Hud.NothingShownAtCruise")
+XCH_TEST(FXchOff, "Test.ExtraCrispy.Hud.NothingShownAtTopSpeed")
 bool FXchOff::RunTest(const FString&)
 {
 	FXcHudScene S;
