@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "DeliveryRules.h"
 #include "TrafficTypes.h"
+#include "RunTypes.h"
 #include "TunnelTrack.generated.h"
 
 class UDeliveryOrder;
@@ -64,7 +65,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ring") float RadiusCm = 2000.f;
 
 	bool IsDelivered() const { return bDelivered; }
-	void ResetDelivered() { bDelivered = false; }
+	void ResetDelivered() { bDelivered = false; LastPositions.Reset(); }
 	void SetTrack(ATunnelTrack* InTrack);
 
 private:
@@ -120,6 +121,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float CruiseSpeedCmPerSec = 5500.f;
 	/** Seconds between counted wall hits; a scrape that keeps touching is one hit. */
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float WallHitCooldown = 0.3f;
+	/** Hull lost to a counted wall hit (Design Doc: Hull and fail states). */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") float WallHullDamage = 5.f;
 	/** Wall contacts slower than this into the wall are pushed back but not counted as a hit. */
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float MinCountedImpactSpeed = 100.f;
 	/** Opacity of the translucent shell (material parameter Opacity on M_TunnelShell), 0..1. Must stay readable in bends: at least 0.2. */
@@ -184,6 +187,16 @@ public:
 	/** Called by the drop ring when a ship flew through it. Completes the running order once. */
 	void NotifyRingCrossed();
 
+	// ---- Fail states and retry (T-052) ----
+	/** Ends the run as failed, once: the first reason wins. Ignored for None, when the run already ended, and when no run was started. */
+	void FailRun(ERunFailReason Reason);
+	const FTunnelRunOutcome& GetRunOutcome() const { return RunOutcome; }
+	bool IsRunFailed() const { return RunOutcome.bFailed; }
+	/** Fires exactly once per failed run, with the final outcome. */
+	FOnTunnelRunFailed OnRunFailed;
+	/** Instant retry, synchronous: ships back to the start with full hull and meter, a fresh order with the full timer, traffic and gates respawned. */
+	void RestartRun();
+
 private:
 	struct FSample
 	{
@@ -222,4 +235,6 @@ private:
 	FDeliveryPayout LastPayout;
 	int32 WallHitCount = 0;
 	float WallCooldownLeft = 0.f;
+	FTunnelRunOutcome RunOutcome;
+	int32 RunFare = 0;
 };

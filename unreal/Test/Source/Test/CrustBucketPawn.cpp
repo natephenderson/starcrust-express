@@ -25,6 +25,7 @@
 #include "OrderDirector.h"
 #include "PlorzodShop.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 ACrustBucketPawn::ACrustBucketPawn()
 {
@@ -153,6 +154,14 @@ void ACrustBucketPawn::CbSkipTime(float Seconds)
 			Order->Tick(Seconds);
 		}
 	}
+	for (TActorIterator<ATunnelTrack> It(GetWorld()); It; ++It)
+	{
+		// The tunnel judges the timer on its next tick.
+		if (UDeliveryOrder* Order = It->GetActiveOrder())
+		{
+			if (!Order->IsComplete() && !It->GetRunOutcome().bFinished) { Order->Tick(Seconds); }
+		}
+	}
 }
 
 void ACrustBucketPawn::CbToDropZone()
@@ -274,6 +283,172 @@ void ACrustBucketPawn::ApplyTunnelWallResponse(const FVector& NewLocation, const
 	SetActorRotation(Flight.GetOrientation());
 }
 
+// ------------------------------------------------------------------------------------------------ hull, damage and retry
+
+namespace
+{
+	ATunnelTrack* FindTunnelIn(UWorld* World)
+	{
+		if (World)
+		{
+			for (TActorIterator<ATunnelTrack> It(World); It; ++It)
+			{
+				return *It;
+			}
+		}
+		return nullptr;
+	}
+}
+
+bool ACrustBucketPawn::ApplyHullDamage(float Amount)
+{
+	if (!(Amount > 0.f) || bBlownUp || InvulnLeft > 0.f || IsWarping())
+	{
+		return false;
+	}
+	Hull = FMath::Clamp(Hull - Amount, 0.f, MaxHull);
+	InvulnLeft = InvulnerabilitySec;
+	if (Hull <= 0.f)
+	{
+		BlowUp();
+	}
+	return true;
+}
+
+ERunFailReason ACrustBucketPawn::GetFailReason() const
+{
+	const ATunnelTrack* Tunnel = FindTunnelIn(GetWorld());
+	return Tunnel ? Tunnel->GetRunOutcome().FailReason : ERunFailReason::None;
+}
+
+void ACrustBucketPawn::RequestRetry()
+{
+	if (ATunnelTrack* Tunnel = FindTunnelIn(GetWorld()))
+	{
+		Tunnel->RestartRun();
+	}
+}
+
+void ACrustBucketPawn::CbHurt(float Amount)
+{
+	ApplyHullDamage(Amount);
+}
+
+void ACrustBucketPawn::SetShipVisible(bool bVisible)
+{
+	for (UStaticMeshComponent* C : { SaucerMesh.Get(), DomeMesh.Get(), TopperMesh.Get(), PilotMesh.Get() })
+	{
+		if (C) { C->SetVisibility(bVisible, true); }
+	}
+	if (!bVisible)
+	{
+		for (UStaticMeshComponent* C : { WarpTrail.Get(), CrispyTrail.Get(), RollStreak.Get() })
+		{
+			if (C) { C->SetVisibility(false); }
+		}
+	}
+}
+
+void ACrustBucketPawn::BlowUp()
+{
+	bBlownUp = true;
+	Hull = 0.f;
+	Input = FShipInput();
+	SetShipVisible(false);
+	ClearBurst();
+
+	// Greybox pop: a flash and a spray of chunks in pizza colours. Meshes are the engine cube and sphere; colour comes from the traffic material.
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/T2/M_TrafficColour.M_TrafficColour"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	const FLinearColor Colours[4] = { FLinearColor(1.f, 0.45f, 0.05f), FLinearColor(1.f, 0.85f, 0.2f), FLinearColor(0.9f, 0.1f, 0.05f), FLinearColor(0.95f, 0.9f, 0.75f) };
+	FRandomStream Rng(7);
+	for (int32 i = 0; i < 15; ++i)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(Sphere);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->SetupAttachment(RootComponent);
+		const bool bFlash = i == 0;
+		C->SetRelativeScale3D(FVector(bFlash ? 3.f : Rng.FRandRange(0.5f, 1.6f)));
+		if (Base)
+		{
+			if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
+			{
+				MID->SetVectorParameterValue(TEXT("Color"), bFlash ? FLinearColor(1.f, 0.95f, 0.6f) : Colours[i % 4]);
+				C->SetMaterial(0, MID);
+			}
+		}
+		C->RegisterComponent();
+		BurstParts.Add(C);
+		BurstVelocity.Add(bFlash ? FVector::ZeroVector : Rng.VRand() * Rng.FRandRange(1500.f, 3800.f));
+	}
+	BurstAge = 0.f;
+
+	if (ATunnelTrack* Tunnel = FindTunnelIn(GetWorld()))
+	{
+		Tunnel->FailRun(ERunFailReason::BlownUp);
+	}
+}
+
+void ACrustBucketPawn::TickBurst(float DeltaSeconds)
+{
+	BurstAge += DeltaSeconds;
+	constexpr float Life = 1.4f;
+	for (int32 i = 0; i < BurstParts.Num(); ++i)
+	{
+		UStaticMeshComponent* C = BurstParts[i];
+		if (!C) { continue; }
+		if (i == 0)
+		{
+			// The flash swells fast and is gone in a third of a second.
+			const float T = FMath::Clamp(BurstAge / 0.35f, 0.f, 1.f);
+			C->SetRelativeScale3D(FVector(3.f + 22.f * T));
+			C->SetVisibility(T < 1.f);
+			continue;
+		}
+		C->AddRelativeLocation(BurstVelocity[i] * DeltaSeconds);
+		BurstVelocity[i] *= FMath::Max(0.f, 1.f - 1.5f * DeltaSeconds);
+		C->SetVisibility(BurstAge < Life);
+		C->AddRelativeRotation(FRotator(240.f, 180.f, 90.f) * DeltaSeconds);
+	}
+}
+
+void ACrustBucketPawn::ClearBurst()
+{
+	for (UStaticMeshComponent* C : BurstParts)
+	{
+		if (C) { C->DestroyComponent(); }
+	}
+	BurstParts.Reset();
+	BurstVelocity.Reset();
+	BurstAge = 0.f;
+}
+
+void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
+{
+	const FQuat Rot = Start.GetRotation();
+	Flight = FShipFlightModel();
+	ApplyFlightTunables();
+	Flight.SetOrientation(Rot);
+	SetActorLocationAndRotation(Start.GetLocation(), Rot, false, nullptr, ETeleportType::TeleportPhysics);
+	Hull = MaxHull;
+	InvulnLeft = 0.f;
+	bBlownUp = false;
+	ClearBurst();
+	SetShipVisible(true);
+	HazardCooldownLeft = 0.f;
+	SecondsSinceRingHit = 1.0e6f;
+	bLastRingExtended = false;
+	SeenRollCount = Flight.GetBarrelRollCount();
+	SecondsSinceRoll = 1.0e6f;
+	DebugThrusterFrames = 0;
+	CameraPan = FVector2D::ZeroVector;
+	Input.bLevelOut = false;
+	Input.bThruster = false;
+	UpdateCameraAim();
+}
+
 void ACrustBucketPawn::NotifyHazardHit()
 {
 	if (!IsWarping())
@@ -289,10 +464,8 @@ void ACrustBucketPawn::NotifyPepperoniRingHit()
 	Flight.OnPepperoniRingHit();
 }
 
-void ACrustBucketPawn::BeginPlay()
+void ACrustBucketPawn::ApplyFlightTunables()
 {
-	Super::BeginPlay();
-
 	Flight.TopSpeed = TopSpeed;
 	Flight.BoostSpeed = BoostSpeed;
 	Flight.Accel = Accel;
@@ -307,6 +480,13 @@ void ACrustBucketPawn::BeginPlay()
 	Flight.ExtraCrispyMaxHoldSec = ExtraCrispyMaxHoldSec;
 	Flight.RingMeterBonus = RingMeterBonus;
 	Flight.RingHoldExtendSec = RingHoldExtendSec;
+}
+
+void ACrustBucketPawn::BeginPlay()
+{
+	Super::BeginPlay();
+
+	ApplyFlightTunables();
 	Flight.SetOrientation(GetActorQuat());
 	Lean->SetTargets({ SaucerMesh, DomeMesh, TopperMesh, PilotMesh });
 
@@ -316,6 +496,7 @@ void ACrustBucketPawn::BeginPlay()
 	Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
 	Camera->PostProcessSettings.MotionBlurAmount = MotionBlurAmount;
 	BaseCollisionRadius = Collision->GetUnscaledSphereRadius();
+	Hull = MaxHull;
 }
 
 void ACrustBucketPawn::Tick(float DeltaSeconds)
@@ -323,9 +504,18 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	SecondsSinceRingHit += DeltaSeconds;
 	SecondsSinceRoll += DeltaSeconds;
+	InvulnLeft = FMath::Max(0.f, InvulnLeft - DeltaSeconds);
 
 	UpdateChord(DeltaSeconds);
 	UpdateCameraPan(DeltaSeconds);
+
+	if (bBlownUp)
+	{
+		// Wrecked: no flight, no input; the burst plays out and the camera stays put.
+		TickBurst(DeltaSeconds);
+		UpdateCameraAim();
+		return;
+	}
 
 	// Visual lean: from the yaw input only (a steer vector longer than 1 is scaled down like the flight model does).
 	{
@@ -458,6 +648,8 @@ void ACrustBucketPawn::BuildInputAssets()
 	HonkAction->ValueType = EInputActionValueType::Boolean;
 	PauseAction = NewObject<UInputAction>(this, TEXT("IA_Pause"));
 	PauseAction->ValueType = EInputActionValueType::Boolean;
+	RetryAction = NewObject<UInputAction>(this, TEXT("IA_Retry"));
+	RetryAction->ValueType = EInputActionValueType::Boolean;
 
 	auto Add = [this](UInputAction* Action, const FKey& Key, bool bSwizzle, bool bNegate, float Scale = 1.f)
 	{
@@ -567,6 +759,8 @@ void ACrustBucketPawn::BuildInputAssets()
 	AddPressed(HonkAction, EKeys::H);
 	AddPressed(PauseAction, EKeys::Gamepad_Special_Right);
 	AddPressed(PauseAction, EKeys::Escape);
+	AddPressed(RetryAction, EKeys::R);
+	AddPressed(RetryAction, EKeys::Gamepad_Special_Left);
 }
 
 void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -609,6 +803,7 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(CyclePowerUpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnCyclePowerUpRequested.Broadcast(); });
 		EIC->BindActionInstanceLambda(HonkAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnHonkRequested.Broadcast(); });
 		EIC->BindActionInstanceLambda(PauseAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnPauseRequested.Broadcast(); });
+		EIC->BindActionInstanceLambda(RetryAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestRetry(); });
 		EIC->BindActionInstanceLambda(LevelOutAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestLevelOut(); });
 		EIC->BindActionInstanceLambda(RecentreAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RecentreCamera(); });
 		EIC->BindActionInstanceLambda(LookBackAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { bLookBackKey = true; });

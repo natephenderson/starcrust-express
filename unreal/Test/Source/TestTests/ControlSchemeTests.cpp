@@ -266,8 +266,7 @@ bool FMapThrustDownUnbound::RunTest(const FString&)
 {
 	CheckUnbound(*this, {
 		{ EKeys::Gamepad_DPad_Down, TEXT("D-pad down (old thrust down)") },
-		{ EKeys::Gamepad_DPad_Up, TEXT("D-pad up (old thrust up)") },
-		{ EKeys::R, TEXT("R (old thrust key)") } });
+		{ EKeys::Gamepad_DPad_Up, TEXT("D-pad up (old thrust up)") } });
 	// No action anywhere is named for thrust down.
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
