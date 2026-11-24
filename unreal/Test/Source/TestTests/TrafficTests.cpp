@@ -532,6 +532,8 @@ namespace TrafficTest
 				W.Tick(0.5f);
 			}
 			P->SetDebugInput(FlightTest::MakeInput());
+			// The meter refills at 0.05/s, so move the gate to just ahead of the ship (about 1 s of cruise) now that the meter is down.
+			G->InitOnTrack(T, ETunnelLane::Top, T->GetClosestDistanceAlongTunnel(P->GetActorLocation()) + 6000.f);
 		}
 		return P;
 	}
@@ -546,8 +548,9 @@ bool FGateFly::RunTest(const FString&)
 	ACrustBucketPawn* P = Setup(W, T, G, true);
 	if (!TestNotNull(TEXT("Setup"), P)) { return false; }
 	TestFalse(TEXT("Not Extra Crispy from the taps"), P->IsExtraCrispy());
-	TestTrue(FString::Printf(TEXT("The pawn has not reached the gate yet (x=%f)"), P->GetActorLocation().X), P->GetActorLocation().X < 70000.f - 1500.f);
-	for (int32 i = 0; i < 1200 && P->GetActorLocation().X < 70000.f - 500.f; ++i) { W.Tick(1.f / 60.f); }
+	const float GateX = G->GetDistanceAlongTunnel();
+	TestTrue(FString::Printf(TEXT("The pawn has not reached the gate yet (x=%f, gate %f)"), P->GetActorLocation().X, GateX), P->GetActorLocation().X < GateX - 1500.f);
+	for (int32 i = 0; i < 1200 && P->GetActorLocation().X < GateX - 500.f; ++i) { W.Tick(1.f / 60.f); }
 	const float Before = P->GetBoostFraction();
 	TestTrue(FString::Printf(TEXT("Meter is below 0.9 (%f)"), Before), Before < 0.9f);
 	TestFalse(TEXT("Not Extra Crispy before the gate"), P->IsExtraCrispy());
@@ -636,10 +639,10 @@ bool FSpawnBuilds::RunTest(const FString&)
 	ATunnelTrack* T = Bend(W);
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
 	T->TrafficPlacements = {
-		Tp(ETrafficType::Civilian, 20000.f, ETunnelLane::Left, 2500.f),
-		Tp(ETrafficType::Cargo, 24000.f, ETunnelLane::Right, -2000.f),
-		Tp(ETrafficType::LargeAsteroid, 30000.f, ETunnelLane::Top, 0.f),
-		Tp(ETrafficType::MediumAsteroid, 36000.f, ETunnelLane::Bottom, 0.f, 800.f),
+		Tp(ETrafficType::Civilian, 30000.f, ETunnelLane::Left, 2500.f),
+		Tp(ETrafficType::Cargo, 34000.f, ETunnelLane::Right, -2000.f),
+		Tp(ETrafficType::LargeAsteroid, 40000.f, ETunnelLane::Top, 0.f),
+		Tp(ETrafficType::MediumAsteroid, 46000.f, ETunnelLane::Bottom, 0.f, 800.f),
 	};
 	T->GatePlacements = { Gp(15000.f, ETunnelLane::Centre), Gp(26000.f, ETunnelLane::Top, FVector2D(500.f, 0.f)) };
 	TestEqual(TEXT("Four traffic actors spawned"), T->SpawnPlacements(), 4);
