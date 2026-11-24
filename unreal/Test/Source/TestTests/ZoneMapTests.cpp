@@ -1,13 +1,14 @@
 // T-012 / T-026: the M1 greybox map. Map contract (also in work/T-026/handoff.md):
 //   - exactly one APlayerStart, with actor tag "Dock" (the first order is called in from there)
-//   - one AOrderDirector whose Orders[0] is the benchmark order. Its TimerSec = FDeliveryRules::ComputeTimer(safe delivery route length, 3000) within 1 s.
+//   - one AOrderDirector whose Orders[0] is the benchmark order. Its TimerSec = FDeliveryRules::ComputeTimer(safe delivery route length, TopSpeed = 5500) within 1 s
+//     (T-041: the timer base speed is the throttle top speed, not the old cruise 3000; the map's TimerSec must be regenerated).
 //     (T-026: the timer measures the delivery leg only, from the shop's hatch to the customer, per the Design Doc. T-012 measured Dock -> drop zone.)
 //   - at least one AWarpPickup, one within 1500 cm of the "WarpEntry" waypoint
 //   - route waypoints are plain actors (ATargetPoint) tagged:
 //       Route_Safe_00, Route_Safe_01, ...   the long way round, in flight order, between Orders[0]'s shop hatch and its customer
 //       Route_Warp_00, Route_Warp_01, ...   the shortcut route, in flight order
 //     A Route_Warp waypoint tagged "WarpEntry" is where the warp is fired and the NEXT Route_Warp waypoint, tagged "WarpExit", is where it lands.
-//     That segment is flown by warp (WarpDurationSec) instead of at cruise, and must be about WarpDistanceCm long (within 10%).
+//     That segment is flown by warp (WarpDurationSec) instead of at the layout reference speed (3000 cm/s, see ZoneMapHelpers.h), and must be about WarpDistanceCm long (within 10%).
 //   - the game mode is ACrustBucketGameMode (or a subclass) so the HUD class and Crust Bucket pawn are used.
 // The 3D layout rules are in ZoneLayoutTests.cpp.
 
@@ -61,8 +62,9 @@ bool FZoneMapHonestTimer::RunTest(const FString&)
 	if (!World) { return false; }
 	const FRouteTimes R = ComputeRoutes(*this, World);
 	if (!R.bValid) { return false; }
-	const float Expected = FDeliveryRules::ComputeTimer(static_cast<float>(R.SafeCm), static_cast<float>(R.CruiseCmPerSec));
-	TestTrue(FString::Printf(TEXT("Order 0 TimerSec %f ~ ComputeTimer(safe %f cm, %f) = %f (within 1 s)"), R.TimerSec, R.SafeCm, R.CruiseCmPerSec, Expected),
+	const float Expected = FDeliveryRules::ComputeTimer(static_cast<float>(R.SafeCm), static_cast<float>(R.TopSpeedCmPerSec));
+	TestEqual(TEXT("The timer base speed is the pawn's TopSpeed, 5500 cm/s"), static_cast<float>(R.TopSpeedCmPerSec), 5500.f);
+	TestTrue(FString::Printf(TEXT("Order 0 TimerSec %f ~ ComputeTimer(safe %f cm, %f) = %f (within 1 s)"), R.TimerSec, R.SafeCm, R.TopSpeedCmPerSec, Expected),
 		FMath::Abs(R.TimerSec - Expected) <= 1.0);
 	return true;
 }
@@ -94,16 +96,16 @@ bool FZoneMapWarpSegment::RunTest(const FString&)
 	return true;
 }
 
-ZONE_MAP_TEST(FZoneMapExitWarpRouteHot, "Test.Zone.Map.WarpRouteReachesHotOrBetterAtCruise")
+ZONE_MAP_TEST(FZoneMapExitWarpRouteHot, "Test.Zone.Map.WarpRouteReachesHotOrBetterAtTheLayoutReferenceSpeed")
 bool FZoneMapExitWarpRouteHot::RunTest(const FString&)
 {
 	UWorld* World = LoadM1(*this);
 	if (!World) { return false; }
 	const FRouteTimes R = ComputeRoutes(*this, World);
 	if (!R.bValid || !TestTrue(TEXT("Timer is set"), R.TimerSec > 0.0)) { return false; }
-	const float Remaining = static_cast<float>(1.0 - R.WarpSec / R.TimerSec);
+	const float Remaining = static_cast<float>(1.0 - R.WarpSec / R.RefTimerSec);
 	const EDeliveryTier Tier = FDeliveryRules::GetTier(Remaining);
-	TestTrue(FString::Printf(TEXT("Warp route %f s of %f s timer = %f%% left (want >= 40%%: Hot or better)"), R.WarpSec, R.TimerSec, Remaining * 100.f),
+	TestTrue(FString::Printf(TEXT("Warp route %f s of %f s timer = %f%% left (want >= 40%%: Hot or better)"), R.WarpSec, R.RefTimerSec, Remaining * 100.f),
 		Remaining >= 0.40f && (Tier == EDeliveryTier::Hot || Tier == EDeliveryTier::Blazing));
 	return true;
 }
@@ -115,9 +117,9 @@ bool FZoneMapExitSafeRouteBelowHot::RunTest(const FString&)
 	if (!World) { return false; }
 	const FRouteTimes R = ComputeRoutes(*this, World);
 	if (!R.bValid || !TestTrue(TEXT("Timer is set"), R.TimerSec > 0.0)) { return false; }
-	const float Remaining = static_cast<float>(1.0 - R.SafeSec / R.TimerSec);
+	const float Remaining = static_cast<float>(1.0 - R.SafeSec / R.RefTimerSec);
 	const EDeliveryTier Tier = FDeliveryRules::GetTier(Remaining);
-	TestTrue(FString::Printf(TEXT("Safe route %f s of %f s timer = %f%% left: below Hot (<40%%)"), R.SafeSec, R.TimerSec, Remaining * 100.f),
+	TestTrue(FString::Printf(TEXT("Safe route %f s of %f s timer = %f%% left: below Hot (<40%%)"), R.SafeSec, R.RefTimerSec, Remaining * 100.f),
 		Remaining < 0.40f && Tier != EDeliveryTier::Blazing && Tier != EDeliveryTier::Hot);
 	TestTrue(TEXT("Safe route still beats the timer (not Late)"), Tier != EDeliveryTier::Late);
 	return true;

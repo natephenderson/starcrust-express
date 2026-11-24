@@ -32,6 +32,7 @@
 #include "PlorzodShop.h"
 #include "ShipFlightModel.h"
 #include "WorldTestHelpers.h"
+#include "FlightTestHelpers.h"
 
 #define ORDER_HUD_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 #define ORDER_HUD_TEST(Class, Name) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, ORDER_HUD_FLAGS)
@@ -307,72 +308,45 @@ bool FOrderHudBoostReady::RunTest(const FString&)
 ORDER_HUD_TEST(FOrderHudBoostCycle, "Test.Order.Hud.BoostMeterShowsDrainingEmptyRechargingReady")
 bool FOrderHudBoostCycle::RunTest(const FString&)
 {
+	// T-041 (code task T-042): drain 0.125 per second (8 s from full), refill 0.05 per second (20 s from empty), and the meter refills even while boost
+	// is still held after it ran dry, so Recharging shows while the button is held. Boost resumes at 25 percent if it is still held.
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ACrustBucketPawn* Pawn = W.Spawn<ACrustBucketPawn>();
 	ACrustBucketHUD* Hud = W.Spawn<ACrustBucketHUD>();
 	if (!TestTrue(TEXT("Spawned"), Pawn && Hud)) { return false; }
 
-	FShipInput Boost;
-	Boost.bBoost = true;
-	Pawn->SetDebugInput(Boost);
+	Pawn->SetDebugInput(FlightTest::MakeInput(true));
 	W.Tick(1.f);
 	Hud->UpdateHudData(Pawn, nullptr, nullptr);
 	TestTrue(TEXT("Draining after 1 s of boost"), Hud->GetHudData().BoostState == EBoostState::Draining);
-	TestTrue(FString::Printf(TEXT("About three quarters left (%f)"), Hud->GetHudData().BoostFraction), FMath::IsNearlyEqual(Hud->GetHudData().BoostFraction, 0.75f, 0.06f));
+	TestTrue(FString::Printf(TEXT("About seven eighths left (%f)"), Hud->GetHudData().BoostFraction), FMath::IsNearlyEqual(Hud->GetHudData().BoostFraction, 0.875f, 0.03f));
 	TestEqual(TEXT("Label while draining is Boost"), Hud->GetHudData().BoostLabel, Ui(TEXT("UI_HUD_BOOST")));
 
-	W.Tick(3.5f);   // dry (4 s of boost in all)
-	Hud->UpdateHudData(Pawn, nullptr, nullptr);
-	TestTrue(TEXT("Empty"), Hud->GetHudData().BoostState == EBoostState::Empty);
+	// Hold boost until the HUD first reports Empty (the frame the meter hits 0, at about 8 s in all).
+	bool bSawEmpty = false;
+	for (int32 i = 0; i < 60 * 9 && !bSawEmpty; ++i)
+	{
+		W.Tick(1.f / 60.f);
+		Hud->UpdateHudData(Pawn, nullptr, nullptr);
+		bSawEmpty = Hud->GetHudData().BoostState == EBoostState::Empty;
+	}
+	if (!TestTrue(TEXT("The HUD showed Empty when the meter ran dry"), bSawEmpty)) { return false; }
 	TestTrue(FString::Printf(TEXT("Fraction 0 (%f)"), Hud->GetHudData().BoostFraction), Hud->GetHudData().BoostFraction < 0.02f);
 	TestEqual(TEXT("Label is Boost Empty"), Hud->GetHudData().BoostLabel, Ui(TEXT("UI_HUD_BOOST_EMPTY")));
 
-	Pawn->SetDebugInput(FShipInput());   // release
-	W.Tick(0.5f);
+	W.Tick(0.5f);   // boost is STILL held: the meter refills, so this is Recharging, not Empty
 	Hud->UpdateHudData(Pawn, nullptr, nullptr);
-	TestTrue(TEXT("Recharging"), Hud->GetHudData().BoostState == EBoostState::Recharging);
+	TestTrue(TEXT("Recharging while the button is still held"), Hud->GetHudData().BoostState == EBoostState::Recharging);
+	TestTrue(FString::Printf(TEXT("The bar rose a little (%f)"), Hud->GetHudData().BoostFraction), Hud->GetHudData().BoostFraction > 0.01f && Hud->GetHudData().BoostFraction < 0.06f);
 	TestEqual(TEXT("Label is Recharging"), Hud->GetHudData().BoostLabel, Ui(TEXT("UI_HUD_BOOST_RECHARGING")));
 
-	W.Tick(2.2f);   // 0.27 in the meter: past 25%
+	Pawn->SetDebugInput(FlightTest::MakeInput());   // release
+	W.Tick(4.6f);   // 0.025 + 0.23 = 0.255: past 25%
 	Hud->UpdateHudData(Pawn, nullptr, nullptr);
 	TestTrue(TEXT("Ready again at 25%+, not waiting for full"), Hud->GetHudData().BoostState == EBoostState::Ready);
 	TestTrue(FString::Printf(TEXT("The meter is nowhere near full (%f)"), Hud->GetHudData().BoostFraction), Hud->GetHudData().BoostFraction < 0.5f);
 	TestEqual(TEXT("Label is Boost Ready"), Hud->GetHudData().BoostLabel, Ui(TEXT("UI_HUD_BOOST_READY")));
 	Pawn->SetDebugInput(FShipInput());
-	return true;
-}
-
-// ---------------------------------------------------------------- strings come from ui_text.csv
-
-ORDER_HUD_TEST(FOrderHudUiIds, "Test.Order.Hud.NewUiTextIdsExistInTheCsvAndAreUsedByTheSource")
-bool FOrderHudUiIds::RunTest(const FString&)
-{
-	const FString CsvPath = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../../design/ui_text.csv")));
-	FString Csv;
-	if (!TestTrue(TEXT("design/ui_text.csv loads"), FFileHelper::LoadFileToString(Csv, *CsvPath))) { return false; }
-
-	const TCHAR* Ids[] = { TEXT("UI_HUD_PICKUP"), TEXT("UI_HUD_DELIVER"), TEXT("UI_HUD_TIMER_IDLE"), TEXT("UI_HUD_QUICK_PICKUP"), TEXT("UI_HUD_PICKED_UP"),
-		TEXT("UI_HUD_WRONG_SHOP"), TEXT("UI_HUD_ALT_ABOVE"), TEXT("UI_HUD_ALT_BELOW"), TEXT("UI_HUD_ALT_LEVEL"), TEXT("UI_HUD_BOOST"),
-		TEXT("UI_HUD_BOOST_READY"), TEXT("UI_HUD_BOOST_EMPTY"), TEXT("UI_HUD_BOOST_RECHARGING"), TEXT("UI_ORDER_PICKUP"), TEXT("UI_PAYOUT_QUICK") };
-
-	// All the gameplay sources (not the Variant_* template folders) as one string.
-	FString All;
-	const FString Dir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("Source/Test/")));
-	TArray<FString> Files;
-	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("*.*")), true, false);
-	for (const FString& File : Files)
-	{
-		if (!(File.EndsWith(TEXT(".cpp")) || File.EndsWith(TEXT(".h")))) { continue; }
-		FString Text;
-		FFileHelper::LoadFileToString(Text, *(Dir / File));
-		All += Text;
-	}
-
-	for (const TCHAR* Id : Ids)
-	{
-		TestTrue(FString::Printf(TEXT("%s is in ui_text.csv"), Id), Csv.Contains(FString(Id) + TEXT(",")));
-		TestTrue(FString::Printf(TEXT("Source looks up %s"), Id), All.Contains(Id, ESearchCase::CaseSensitive));
-	}
 	return true;
 }

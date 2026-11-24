@@ -3,11 +3,11 @@
 //   Action                       Gamepad                         Keyboard and mouse
 //   Steer (pitch and yaw)        Left stick                      Mouse, or W/S and A/D
 //   Roll left / right            LB / RB                         Q / E
-//   Thruster                     A                               Space           (thrust up; with left/right = barrel roll)
+//   Thruster                     A                               Space           (with left/right = barrel roll; alone it does nothing)
 //   Boost                        B                               Left Shift
-//   Airbrake                     LT                              Left Ctrl
-//   Use power-up                 X                               F
-//   Cycle power-up slot          Y                               Mouse wheel
+//   Accelerate                   LT (held past 30 percent)       Left Ctrl       (T-041: replaces the airbrake, which is removed)
+//   Use power-up                 Y / Triangle                    F               (T-041: was X)
+//   Cycle power-up slot          X / Square                      Mouse wheel     (T-041: was Y)
 //   Camera pan                   Right stick                     Hold right mouse button and move the mouse
 //   Recentre camera              L3                              Middle mouse button
 //   Look back (hold)             R3                              V
@@ -19,7 +19,9 @@
 // Part 1: mapping context checks, one test per row. Part 2: unbound keys. Part 3: behaviour through injected input
 // (boost, airbrake, power-up, cycle, honk), including "a held button fires once per press".
 //
-// ASSUME action names (the tests match on a part of the name, so IA_Foo or IA_FooAction both work): Steer, Roll, Thruster, Boost, Airbrake,
+// NEW for T-042: the action IA_Accelerate (name contains "Accelerate"; Boolean, held; the left trigger counts as held past 30 percent pull, TUNE)
+// and its FShipInput::bAccelerate. IA_Airbrake is REMOVED: no mapping may use an action with "Airbrake" in its name.
+// ASSUME action names (the tests match on a part of the name, so IA_Foo or IA_FooAction both work): Steer, Roll, Thruster, Boost, Accelerate,
 // UsePowerUp, CyclePowerUp, CameraPan, Recentre, LookBack, LevelOut, Honk, Pause.
 // ASSUME pawn delegates (all TMulticastDelegate<void()>): OnUsePowerUpRequested (exists), OnCyclePowerUpRequested, OnHonkRequested.
 // NOT AUTOMATED: a real controller (DualSense / Xbox device detection, glyphs), the mouse wheel notch (needs a device event), the Pause menu.
@@ -112,29 +114,48 @@ bool FMapBoost::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FMapAirbrake, "Test.Controls.Map.AirbrakeIsLeftTriggerAndLeftCtrl")
-bool FMapAirbrake::RunTest(const FString&)
+CONTROLS_TEST(FMapAccelerate, "Test.Controls.Map.AccelerateIsLeftTriggerAndLeftCtrl")
+bool FMapAccelerate::RunTest(const FString&)
 {
 	CheckRows(*this, {
-		{ TEXT("Airbrake"), EKeys::Gamepad_LeftTriggerAxis, TEXT("Airbrake"), true },
-		{ TEXT("Airbrake"), EKeys::LeftControl, TEXT("Airbrake"), true } });
+		{ TEXT("Accelerate"), EKeys::Gamepad_LeftTriggerAxis, TEXT("Accelerate"), true },
+		{ TEXT("Accelerate"), EKeys::LeftControl, TEXT("Accelerate"), true } });
 	return true;
 }
 
-CONTROLS_TEST(FMapUsePowerUp, "Test.Controls.Map.UsePowerUpIsXAndF")
+CONTROLS_TEST(FMapAirbrakeRemoved, "Test.Controls.Map.TheAirbrakeActionIsGone")
+bool FMapAirbrakeRemoved::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	int32 Count = 0;
+	for (const FEnhancedActionKeyMapping& M : W.GetEnhancedInput()->GetEnhancedActionMappingsView())
+	{
+		if (M.Action)
+		{
+			++Count;
+			TestFalse(FString::Printf(TEXT("%s on %s is not an airbrake action"), *M.Action->GetName(), *M.Key.ToString()), M.Action->GetName().Contains(TEXT("Airbrake")));
+		}
+	}
+	TestTrue(TEXT("There are mappings to look at"), Count > 10);
+	return true;
+}
+
+CONTROLS_TEST(FMapUsePowerUp, "Test.Controls.Map.UsePowerUpIsYTriangleAndF")
 bool FMapUsePowerUp::RunTest(const FString&)
 {
 	CheckRows(*this, {
-		{ TEXT("Use power-up"), EKeys::Gamepad_FaceButton_Left, TEXT("UsePowerUp"), true },
+		{ TEXT("Use power-up (Y / Triangle)"), EKeys::Gamepad_FaceButton_Top, TEXT("UsePowerUp"), true },
 		{ TEXT("Use power-up"), EKeys::F, TEXT("UsePowerUp"), true } });
 	return true;
 }
 
-CONTROLS_TEST(FMapCycle, "Test.Controls.Map.CyclePowerUpIsYAndMouseWheel")
+CONTROLS_TEST(FMapCycle, "Test.Controls.Map.CyclePowerUpIsXSquareAndMouseWheel")
 bool FMapCycle::RunTest(const FString&)
 {
 	CheckRows(*this, {
-		{ TEXT("Cycle power-up"), EKeys::Gamepad_FaceButton_Top, TEXT("Cycle"), true },
+		{ TEXT("Cycle power-up (X / Square)"), EKeys::Gamepad_FaceButton_Left, TEXT("Cycle"), true },
 		{ TEXT("Cycle power-up"), EKeys::MouseWheelAxis, TEXT("Cycle"), true } });
 	return true;
 }
@@ -244,7 +265,9 @@ bool FMapRemovedBindings::RunTest(const FString&)
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
 	TestFalse(TEXT("D-pad right is Honk, not cycle"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_DPad_Right), TEXT("Cycle")));
-	TestFalse(TEXT("X is use power-up, not honk"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Left), TEXT("Honk")));
+	TestFalse(TEXT("X is cycle, not honk"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Left), TEXT("Honk")));
+	TestFalse(TEXT("X is cycle, no longer use power-up"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Left), TEXT("UsePowerUp")));
+	TestFalse(TEXT("Y is use power-up, no longer cycle"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Top), TEXT("Cycle")));
 	TestFalse(TEXT("B is boost, not look back"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Right), TEXT("LookBack")));
 	TestFalse(TEXT("A is the thruster, not use power-up"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Bottom), TEXT("PowerUp")));
 	TestFalse(TEXT("Space is the thruster, not use power-up"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::SpaceBar), TEXT("PowerUp")));
@@ -269,14 +292,14 @@ namespace SchemeTest
 		if (!Setup(T, W, P)) { return; }
 		FReleaseAll Guard(W);
 		Wait(W, 0.5f);
-		T.TestTrue(FString::Printf(TEXT("%s: cruising before boost (%f)"), Label, P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 1.f));
+		T.TestTrue(FString::Printf(TEXT("%s: flying at top speed before boost (%f)"), Label, P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 		W.Press(Button);
-		Wait(W, 0.4f);   // T-032: kept under 0.56 s so the ship does not reach 5225 cm/s (Extra Crispy holds speed after release)
-		T.TestTrue(FString::Printf(TEXT("%s: speed %f above cruise %f"), Label, P->GetFlightModel().GetSpeed(), P->CruiseSpeed), P->GetFlightModel().GetSpeed() > P->CruiseSpeed + 500.f);
+		Wait(W, 0.4f);   // T-041: from 5500, 0.4 s of boost reaches 7100, under the 7837.5 cm/s Extra Crispy entry (which would hold speed after release)
+		T.TestTrue(FString::Printf(TEXT("%s: speed %f above top speed %f"), Label, P->GetFlightModel().GetSpeed(), P->TopSpeed), P->GetFlightModel().GetSpeed() > P->TopSpeed + 500.f);
 		T.TestTrue(FString::Printf(TEXT("%s: boost meter drains (%f)"), Label, P->GetFlightModel().GetBoostMeter()), P->GetFlightModel().GetBoostMeter() < 0.97f);
 		W.Release(Button);
 		Wait(W, 2.f);
-		T.TestTrue(FString::Printf(TEXT("%s: released, back to cruise (%f)"), Label, P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 5.f));
+		T.TestTrue(FString::Printf(TEXT("%s: released, back to top speed (%f)"), Label, P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 5.f));
 	}
 
 	inline void CheckPowerUpButton(FAutomationTestBase& T, const FKey& Button, const TCHAR* Label)
@@ -324,7 +347,7 @@ bool FBoostRTDoesNothing::RunTest(const FString&)
 	S.RT = 1.f;
 	Run(W, S, 1.5f);
 	W.Release(EKeys::Gamepad_RightTrigger);
-	TestTrue(FString::Printf(TEXT("RT held fully for 1.5 s: still at cruise (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 1.f));
+	TestTrue(FString::Printf(TEXT("RT held fully for 1.5 s: still at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 	TestTrue(FString::Printf(TEXT("Boost meter untouched (%f)"), P->GetFlightModel().GetBoostMeter()), P->GetFlightModel().GetBoostMeter() > 0.999f);
 	TestEqual(TEXT("RT fires no power-up"), Ev.UsePowerUp, 0);
 	TestEqual(TEXT("RT fires no roll"), Ev.Rolls, 0);
@@ -332,44 +355,120 @@ bool FBoostRTDoesNothing::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FAirbrakeLT, "Test.Controls.Airbrake.LeftTriggerBrakes")
-bool FAirbrakeLT::RunTest(const FString&)
+namespace SchemeTest
+{
+	/** Setup with Accelerate NOT held, then lets the ship brake to a standstill. */
+	inline bool SetupStopped(FAutomationTestBase& T, FQaPlayerWorld& W, ACrustBucketPawn*& P)
+	{
+		if (!Setup(T, W, P, false)) { return false; }
+		Wait(W, 2.f);   // 1.4 s to stop from top speed
+		return T.TestTrue(FString::Printf(TEXT("Set up: stopped (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+	}
+}
+
+CONTROLS_TEST(FAccelerateLT, "Test.Controls.Accelerate.HoldingTheLeftTriggerAcceleratesToTopSpeedAndReleasingBrakesToAStop")
+bool FAccelerateLT::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
+	if (!SetupStopped(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
-	Wait(W, 0.5f);
 	FSticks S;
 	S.LT = 1.f;
 	Run(W, S, 0.5f);
-	TestTrue(FString::Printf(TEXT("LT: speed %f below cruise %f"), P->GetFlightModel().GetSpeed(), P->CruiseSpeed), P->GetFlightModel().GetSpeed() < P->CruiseSpeed - 500.f);
+	TestTrue(FString::Printf(TEXT("LT held 0.5 s: speeding up (%f, expect about 2000)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 1200.f && P->GetFlightModel().GetSpeed() < 2600.f);
+	Run(W, S, 1.5f);
+	TestTrue(FString::Printf(TEXT("LT held 2 s: at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 	Wait(W, 2.f);
-	TestTrue(FString::Printf(TEXT("Released: back to cruise (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 5.f));
+	TestTrue(FString::Printf(TEXT("Released: stopped (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
 	return true;
 }
 
-CONTROLS_TEST(FAirbrakeCtrl, "Test.Controls.Airbrake.LeftCtrlBrakes")
-bool FAirbrakeCtrl::RunTest(const FString&)
+CONTROLS_TEST(FAccelerateLTThreshold, "Test.Controls.Accelerate.TheLeftTriggerCountsAsHeldPastThirtyPercentOnly")
+bool FAccelerateLTThreshold::RunTest(const FString&)
+{
+	{
+		FQaPlayerWorld W;
+		ACrustBucketPawn* P = nullptr;
+		if (!SetupStopped(*this, W, P)) { return false; }
+		FReleaseAll Guard(W);
+		FSticks S;
+		S.LT = 0.2f;
+		Run(W, S, 1.f);
+		TestTrue(FString::Printf(TEXT("A 20 percent pull is not Accelerate (speed %f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+	}
+	{
+		FQaPlayerWorld W;
+		ACrustBucketPawn* P = nullptr;
+		if (!SetupStopped(*this, W, P)) { return false; }
+		FReleaseAll Guard(W);
+		FSticks S;
+		S.LT = 0.45f;
+		Run(W, S, 1.f);
+		TestTrue(FString::Printf(TEXT("A 45 percent pull is Accelerate (speed %f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 1500.f);
+		S.LT = 0.1f;
+		Run(W, S, 2.f);
+		TestTrue(FString::Printf(TEXT("Easing the trigger back under 30 percent releases it (speed %f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+	}
+	return true;
+}
+
+CONTROLS_TEST(FAccelerateCtrl, "Test.Controls.Accelerate.HoldingLeftCtrlAcceleratesToTopSpeedAndReleasingBrakesToAStop")
+bool FAccelerateCtrl::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
+	if (!SetupStopped(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
-	Wait(W, 0.5f);
 	W.Press(EKeys::LeftControl);
 	Wait(W, 0.5f);
-	TestTrue(FString::Printf(TEXT("Left Ctrl: speed %f below cruise %f"), P->GetFlightModel().GetSpeed(), P->CruiseSpeed), P->GetFlightModel().GetSpeed() < P->CruiseSpeed - 500.f);
+	TestTrue(FString::Printf(TEXT("Left Ctrl held 0.5 s: speeding up (%f, expect about 2000)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 1200.f && P->GetFlightModel().GetSpeed() < 2600.f);
+	Wait(W, 1.5f);
+	TestTrue(FString::Printf(TEXT("Left Ctrl held 2 s: at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 	W.Release(EKeys::LeftControl);
 	Wait(W, 2.f);
-	TestTrue(FString::Printf(TEXT("Released: back to cruise (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 5.f));
+	TestTrue(FString::Printf(TEXT("Released: stopped (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
 	return true;
 }
 
-CONTROLS_TEST(FPowerUpX, "Test.Controls.PowerUp.XUsesThePowerUp")
+CONTROLS_TEST(FAutobrakePawn, "Test.Controls.Accelerate.WithNothingHeldTheShipBrakesToAStopAndHovers")
+bool FAutobrakePawn::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!SetupStopped(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	const FVector Where = P->GetActorLocation();
+	Wait(W, 2.f);
+	TestTrue(FString::Printf(TEXT("Hovering: did not move in 2 s (%f cm)"), FVector::Dist(Where, P->GetActorLocation())), FVector::Dist(Where, P->GetActorLocation()) < 1.0);
+	// It can still steer while stopped.
+	const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
+	W.Press(EKeys::D);
+	Wait(W, 0.5f);
+	W.Release(EKeys::D);
+	TestTrue(FString::Printf(TEXT("Steering at a standstill turns the ship (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) > 20.f);
+	TestTrue(FString::Printf(TEXT("And it is still not moving (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+	return true;
+}
+
+CONTROLS_TEST(FBoostWithoutAccelerate, "Test.Controls.Boost.BoostAloneWorksWithoutAcceleratePastTopSpeed")
+bool FBoostWithoutAccelerate::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!SetupStopped(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	W.Press(EKeys::Gamepad_FaceButton_Right);
+	Wait(W, 3.f);
+	TestTrue(FString::Printf(TEXT("B held alone for 3 s: boost speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->BoostSpeed, 1.f));
+	TestTrue(TEXT("Extra Crispy"), P->IsExtraCrispy());
+	return true;
+}
+
+CONTROLS_TEST(FPowerUpX, "Test.Controls.PowerUp.YUsesThePowerUp")
 bool FPowerUpX::RunTest(const FString&)
 {
-	CheckPowerUpButton(*this, EKeys::Gamepad_FaceButton_Left, TEXT("X"));
+	CheckPowerUpButton(*this, EKeys::Gamepad_FaceButton_Top, TEXT("Y"));
 	return true;
 }
 
@@ -380,10 +479,10 @@ bool FPowerUpF::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FPowerUpNotOnThruster, "Test.Controls.PowerUp.AAndSpaceNoLongerUseThePowerUp")
+CONTROLS_TEST(FPowerUpNotOnThruster, "Test.Controls.PowerUp.AAndSpaceAndXDoNotUseThePowerUp")
 bool FPowerUpNotOnThruster::RunTest(const FString&)
 {
-	for (const FKey& K : { EKeys::Gamepad_FaceButton_Bottom, EKeys::SpaceBar })
+	for (const FKey& K : { EKeys::Gamepad_FaceButton_Bottom, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Left })   // X is the cycle button now
 	{
 		FQaPlayerWorld W;
 		ACrustBucketPawn* P = nullptr;
@@ -402,16 +501,16 @@ bool FPowerUpNotOnThruster::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FPowerUpNoCharge, "Test.Controls.PowerUp.XWithNoChargeDoesNotWarp")
+CONTROLS_TEST(FPowerUpNoCharge, "Test.Controls.PowerUp.YWithNoChargeDoesNotWarp")
 bool FPowerUpNoCharge::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
-	W.Press(EKeys::Gamepad_FaceButton_Left);
+	W.Press(EKeys::Gamepad_FaceButton_Top);
 	Wait(W, 0.1f);
-	W.Release(EKeys::Gamepad_FaceButton_Left);
+	W.Release(EKeys::Gamepad_FaceButton_Top);
 	Wait(W, 0.1f);
 	TestFalse(TEXT("No charge: no warp"), P->IsWarping());
 	return true;
@@ -422,7 +521,7 @@ bool FPowerUpNoCharge::RunTest(const FString&)
 CONTROLS_TEST(FOnceUsePowerUp, "Test.Controls.Once.HoldingUsePowerUpFiresOnce")
 bool FOnceUsePowerUp::RunTest(const FString&)
 {
-	for (const FKey& K : { EKeys::Gamepad_FaceButton_Left, EKeys::F })
+	for (const FKey& K : { EKeys::Gamepad_FaceButton_Top, EKeys::F })
 	{
 		FQaPlayerWorld W;
 		ACrustBucketPawn* P = nullptr;
@@ -450,17 +549,17 @@ bool FOnceCycle::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
-	W.Press(EKeys::Gamepad_FaceButton_Top);   // Y
+	W.Press(EKeys::Gamepad_FaceButton_Left);   // X
 	Wait(W, 1.5f);
-	W.Release(EKeys::Gamepad_FaceButton_Top);
+	W.Release(EKeys::Gamepad_FaceButton_Left);
 	Wait(W, 0.1f);
-	TestEqual(TEXT("Y held 1.5 s: one cycle"), Ev.Cycle, 1);
-	W.Press(EKeys::Gamepad_FaceButton_Top);
+	TestEqual(TEXT("X held 1.5 s: one cycle"), Ev.Cycle, 1);
+	W.Press(EKeys::Gamepad_FaceButton_Left);
 	Wait(W, 0.1f);
-	W.Release(EKeys::Gamepad_FaceButton_Top);
+	W.Release(EKeys::Gamepad_FaceButton_Left);
 	Wait(W, 0.1f);
 	TestEqual(TEXT("A second press cycles again"), Ev.Cycle, 2);
-	TestEqual(TEXT("Y does not use the power-up"), Ev.UsePowerUp, 0);
+	TestEqual(TEXT("X does not use the power-up"), Ev.UsePowerUp, 0);
 	return true;
 }
 
@@ -489,7 +588,7 @@ bool FOnceHonk::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FOnceHonkNotOnX, "Test.Controls.Once.XDoesNotHonkAndDPadRightDoesNotCycle")
+CONTROLS_TEST(FOnceHonkNotOnX, "Test.Controls.Once.YDoesNotHonkAndDPadLeftAndTabDoNotCycle")
 bool FOnceHonkNotOnX::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -497,16 +596,16 @@ bool FOnceHonkNotOnX::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
-	W.Press(EKeys::Gamepad_FaceButton_Left);
+	W.Press(EKeys::Gamepad_FaceButton_Top);
 	Wait(W, 0.2f);
-	W.Release(EKeys::Gamepad_FaceButton_Left);
+	W.Release(EKeys::Gamepad_FaceButton_Top);
 	W.Press(EKeys::Gamepad_DPad_Left);
 	Wait(W, 0.2f);
 	W.Release(EKeys::Gamepad_DPad_Left);
 	W.Press(EKeys::Tab);
 	Wait(W, 0.2f);
 	W.Release(EKeys::Tab);
-	TestEqual(TEXT("X is not honk"), Ev.Honk, 0);
+	TestEqual(TEXT("Y is not honk"), Ev.Honk, 0);
 	TestEqual(TEXT("D-pad left and Tab are not cycle"), Ev.Cycle, 0);
 	return true;
 }

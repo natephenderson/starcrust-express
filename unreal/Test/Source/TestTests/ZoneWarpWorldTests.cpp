@@ -9,6 +9,7 @@
 #include "WarpDriveModel.h"
 #include "ShipFlightModel.h"
 #include "WorldTestHelpers.h"
+#include "FlightTestHelpers.h"
 
 #define ZONE_WARP_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 #define ZONE_WARP_TEST(Class, Name) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, ZONE_WARP_FLAGS)
@@ -21,6 +22,7 @@ namespace ZoneWarp
 		In.Steer = FVector2D(1.f, 0.5f);
 		In.Roll = 1.f;
 		In.bBoost = bBoost;
+		In.bAccelerate = true;
 		return In;
 	}
 }
@@ -30,13 +32,13 @@ bool FZoneWarpIgnoresSteeringAndHazards::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("Test world began play"), W.IsReady())) { return false; }
-	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>();
+	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(); FlightTest::Fly(P);
 	if (!TestNotNull(TEXT("Pawn spawned"), P)) { return false; }
 
-	W.Tick(0.5f);   // flying at cruise
+	W.Tick(0.5f);   // flying at top speed
 	const float SpeedBefore = P->GetFlightModel().GetSpeed();
 	const FVector Fwd0 = P->GetFlightModel().GetForward();
-	TestTrue(FString::Printf(TEXT("Flying at cruise before the warp (%f)"), SpeedBefore), FMath::IsNearlyEqual(SpeedBefore, P->CruiseSpeed, 1.f));
+	TestTrue(FString::Printf(TEXT("Flying at top speed before the warp (%f)"), SpeedBefore), FMath::IsNearlyEqual(SpeedBefore, P->TopSpeed, 1.f));
 
 	P->GetInventory()->AddCharge();
 	TestEqual(TEXT("One charge"), P->GetInventory()->GetCharges(), 1);
@@ -61,7 +63,7 @@ bool FZoneWarpIgnoresSteeringAndHazards::RunTest(const FString&)
 	TestTrue(TEXT("Warp moves along the pre-warp heading, not the steered one"), (Moved.GetSafeNormal() | Fwd0) > 0.999);
 
 	// Release the stick before the warp ends so the post-warp check is not about steering.
-	P->SetDebugInput(FShipInput());
+	P->SetDebugInput(FlightTest::MakeInput());
 	W.Tick(0.2f);
 	TestTrue(TEXT("Still warping at 1.0 s"), P->IsWarping());
 	W.Tick(0.6f);
@@ -70,9 +72,9 @@ bool FZoneWarpIgnoresSteeringAndHazards::RunTest(const FString&)
 	const FWarpDriveModel Defaults;
 	const FVector Total = P->GetActorLocation() - WarpStart;
 	const double Along = Total | Fwd0;
-	// After landing it flies on at cruise for ~0.4 s (about 1200 cm).
-	TestTrue(FString::Printf(TEXT("Travelled the warp distance %f cm (+<=1500 of cruise)"), Along),
-		Along >= Defaults.WarpDistanceCm - 1.0 && Along <= Defaults.WarpDistanceCm + 1500.0);
+	// After landing it flies on at top speed for ~0.4 s (about 2200 cm).
+	TestTrue(FString::Printf(TEXT("Travelled the warp distance %f cm (+<=2500 of flying on afterwards)"), Along),
+		Along >= Defaults.WarpDistanceCm - 1.0 && Along <= Defaults.WarpDistanceCm + 2500.0);
 	TestTrue(TEXT("Landed on the pre-warp line"), (Total.GetSafeNormal() | Fwd0) > 0.999);
 	TestTrue(FString::Printf(TEXT("Speed unchanged after the warp (%f vs %f)"), P->GetFlightModel().GetSpeed(), SpeedBefore),
 		FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), SpeedBefore, 1.f));
@@ -85,7 +87,7 @@ bool FZoneWarpHazardsCountAgain::RunTest(const FString&)
 	// Guards the test above against NotifyHazardHit being a no-op everywhere: it halves speed when not warping.
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("Test world began play"), W.IsReady())) { return false; }
-	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>();
+	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(); FlightTest::Fly(P);
 	if (!TestNotNull(TEXT("Pawn spawned"), P)) { return false; }
 	W.Tick(0.5f);
 	const float Before = P->GetFlightModel().GetSpeed();
@@ -95,7 +97,7 @@ bool FZoneWarpHazardsCountAgain::RunTest(const FString&)
 
 	// And after a warp too.
 	FQaTestWorld W2;
-	ACrustBucketPawn* Q = W2.Spawn<ACrustBucketPawn>();
+	ACrustBucketPawn* Q = W2.Spawn<ACrustBucketPawn>(); FlightTest::Fly(Q);
 	if (!TestNotNull(TEXT("Second pawn"), Q)) { return false; }
 	W2.Tick(0.2f);
 	Q->GetInventory()->AddCharge();
@@ -114,7 +116,7 @@ bool FZoneWarpNeedsCharge::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("Test world began play"), W.IsReady())) { return false; }
-	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>();
+	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(); FlightTest::Fly(P);
 	if (!TestNotNull(TEXT("Pawn spawned"), P)) { return false; }
 	W.Tick(0.2f);
 	const FVector Before = P->GetActorLocation();
@@ -122,7 +124,7 @@ bool FZoneWarpNeedsCharge::RunTest(const FString&)
 	TestFalse(TEXT("Not warping"), P->IsWarping());
 	W.Tick(1.0f);
 	const double Travelled = (P->GetActorLocation() - Before).Size();
-	TestTrue(FString::Printf(TEXT("Only flew at cruise (%f cm in 1 s; also proves the world ticks the pawn)"), Travelled), Travelled > 2000.0 && Travelled < 4000.0);
+	TestTrue(FString::Printf(TEXT("Only flew at top speed (%f cm in 1 s; also proves the world ticks the pawn)"), Travelled), Travelled > 4500.0 && Travelled < 6500.0);
 	return true;
 }
 
@@ -131,7 +133,7 @@ bool FZoneWarpRepeatedUse::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("Test world began play"), W.IsReady())) { return false; }
-	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>();
+	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>(); FlightTest::Fly(P);
 	if (!TestNotNull(TEXT("Pawn spawned"), P)) { return false; }
 	P->GetInventory()->Slots = 3;
 	P->GetInventory()->AddCharge();

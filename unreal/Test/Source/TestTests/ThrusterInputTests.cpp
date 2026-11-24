@@ -1,16 +1,12 @@
 // T-035 (code task T-036): thruster maneuvers through the pawn's real input path (injected key and axis events on a local player's controller).
-// Spec: Design Doc "Controls" table and "Thruster maneuvers" (T-034, changed by T-037 / T-038). Numbers (TUNE): thrust up is a 0.35 s burst peaking at 2500 cm/s
-// (a climb of a few hundred cm) with a 1.2 s cooldown, holding does nothing more; barrel roll 30 m in 0.6 s, cooldown 1.0 s after it ends, hitbox 30 percent smaller during the roll.
+// T-041 (code task T-042): THRUST UP IS REMOVED. The thruster button with no direction, up or down does nothing; barrel roll left/right is unchanged.
+// Numbers (TUNE): barrel roll 30 m in 0.6 s, cooldown 1.0 s after it ends, hitbox 30 percent smaller during the roll.
 //
 // Gamepad: A (Gamepad_FaceButton_Bottom). Keyboard: Space. Direction from the left stick, or from A / D, read on the press.
-// A stick push is injected on the press frame and the next one, then the stick springs back to centre (a thumb flick); that keeps the
-// ship's own steering out of the measurements, which allow a little tolerance for those two frames of yaw or pitch.
+// A stick push is injected on the press frame and the next one, then the stick springs back to centre (a thumb flick).
 //
-// API the Programmer is expected to provide (ASSUME; see the T-035 handoff):
-//   Enhanced Input action IA_Thruster (name contains "Thruster"), mapped to Gamepad_FaceButton_Bottom and SpaceBar.
-//   ACrustBucketPawn::OnBarrelRollStarted   TMulticastDelegate<void(int32)>: -1 left, +1 right, fired once per roll.
-//   ACrustBucketPawn::Collision radius (USphereComponent, GetScaledSphereRadius) is 70 percent during a roll.
-//   The pawn applies FShipFlightModel::GetManeuverVelocity() to its movement.
+// API: nothing new. Uses IA_Thruster (name contains "Thruster"), ACrustBucketPawn::OnBarrelRollStarted, Collision radius, FShipFlightModel::GetManeuverVelocity().
+// The ship in these tests is held at top speed (CtlTest::Setup sets Accelerate on the pawn's debug input by default; see ControlsTestHelpers.h).
 
 #include "ControlsTestHelpers.h"
 
@@ -24,9 +20,25 @@ namespace ThrusterInput
 }
 using namespace ThrusterInput;
 
-// ---------------------------------------------------------------- thrust up
+// ---------------------------------------------------------------- thrust up is removed (T-041)
 
-CONTROLS_TEST(FThrInGamepadA, "Test.Thruster.Input.GamepadAWithNoDirectionThrustsUp")
+namespace ThrusterInput
+{
+	/** Holds the button for Seconds (already pressed by the caller) and reports the largest maneuver speed seen on any frame. */
+	inline float MaxManeuverSpeed(FQaPlayerWorld& W, const ACrustBucketPawn* P, float Seconds)
+	{
+		float Max = 0.f;
+		const int32 Frames = FMath::RoundToInt(Seconds * 60.f);
+		for (int32 i = 0; i < Frames; ++i)
+		{
+			W.Tick(Frame);
+			Max = FMath::Max(Max, static_cast<float>(P->GetFlightModel().GetManeuverVelocity().Size()));
+		}
+		return Max;
+	}
+}
+
+CONTROLS_TEST(FThrInGamepadA, "Test.Thruster.Input.GamepadAWithNoDirectionDoesNothing")
 bool FThrInGamepadA::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -37,20 +49,21 @@ bool FThrInGamepadA::RunTest(const FString&)
 	const FVector Start = P->GetActorLocation();
 	const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
 	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 1.f);
+	const float Max = MaxManeuverSpeed(W, P, 1.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.5f);
 	const FVector D = Delta(P, Start);
-	TestTrue(FString::Printf(TEXT("One burst: climbed a few hundred cm (got %f)"), D.Z), D.Z > 150.0 && D.Z < 700.0);
-	TestTrue(FString::Printf(TEXT("Sideways drift is nothing (%f)"), D.Y), FMath::Abs(D.Y) < 50.0);
+	TestEqual(TEXT("No maneuver velocity at any frame"), Max, 0.f);
+	TestTrue(FString::Printf(TEXT("Did not climb (%f cm)"), D.Z), FMath::Abs(D.Z) < 1.0);
+	TestTrue(FString::Printf(TEXT("No sideways drift (%f)"), D.Y), FMath::Abs(D.Y) < 1.0);
 	TestEqual(TEXT("No barrel roll"), Ev.Rolls, 0);
 	TestTrue(FString::Printf(TEXT("Heading unchanged (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) < 0.5f);
 	TestTrue(FString::Printf(TEXT("Pitch unchanged (%f deg)"), P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg()) < 0.5f);
-	TestTrue(FString::Printf(TEXT("Still flying at cruise speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 1.f));
+	TestTrue(FString::Printf(TEXT("Speed untouched (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 	return true;
 }
 
-CONTROLS_TEST(FThrInSpace, "Test.Thruster.Input.SpaceWithNoDirectionThrustsUp")
+CONTROLS_TEST(FThrInSpace, "Test.Thruster.Input.SpaceWithNoDirectionDoesNothing")
 bool FThrInSpace::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -60,35 +73,18 @@ bool FThrInSpace::RunTest(const FString&)
 	FPawnEvents Ev(*P);
 	const FVector Start = P->GetActorLocation();
 	W.Press(EKeys::SpaceBar);
-	Wait(W, 1.f);
+	const float Max = MaxManeuverSpeed(W, P, 1.f);
 	W.Release(EKeys::SpaceBar);
 	Wait(W, 0.5f);
-	const FVector D = Delta(P, Start);
-	TestTrue(FString::Printf(TEXT("One burst: climbed a few hundred cm (got %f)"), D.Z), D.Z > 150.0 && D.Z < 700.0);
+	TestEqual(TEXT("No maneuver velocity at any frame"), Max, 0.f);
+	TestTrue(FString::Printf(TEXT("Did not climb (%f cm)"), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 1.0);
 	TestEqual(TEXT("No barrel roll"), Ev.Rolls, 0);
 	TestEqual(TEXT("Space does not use the power-up"), Ev.UsePowerUp, 0);
 	return true;
 }
 
-CONTROLS_TEST(FThrInStopsOnRelease, "Test.Thruster.Input.ThrustUpStopsWhenTheButtonIsReleased")
-bool FThrInStopsOnRelease::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.5f);
-	W.Release(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.3f);   // ramp-out done
-	const double Z0 = P->GetActorLocation().Z;
-	Wait(W, 1.f);
-	TestTrue(FString::Printf(TEXT("No more climbing after release (%f cm in 1 s)"), P->GetActorLocation().Z - Z0), FMath::Abs(P->GetActorLocation().Z - Z0) < 5.0);
-	return true;
-}
-
-CONTROLS_TEST(FThrInHeldKeepsThrusting, "Test.Thruster.Input.HoldingTheButtonWithNoDirectionGivesOnlyOneBurst")
-bool FThrInHeldKeepsThrusting::RunTest(const FString&)
+CONTROLS_TEST(FThrInRepeatedPresses, "Test.Thruster.Input.TappingTheButtonRepeatedlyWithNoDirectionNeverMovesTheShipUp")
+bool FThrInRepeatedPresses::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
@@ -96,47 +92,21 @@ bool FThrInHeldKeepsThrusting::RunTest(const FString&)
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
 	const FVector Start = P->GetActorLocation();
-	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.6f);
-	const double BurstGain = P->GetActorLocation().Z - Start.Z;
-	TestTrue(FString::Printf(TEXT("The burst climbed a few hundred cm (%f)"), BurstGain), BurstGain > 150.0 && BurstGain < 700.0);
-	const double Z0 = P->GetActorLocation().Z;
-	Wait(W, 3.f);   // still held, past the 1.2 s cooldown
-	TestTrue(FString::Printf(TEXT("Holding for 3 more seconds climbs nothing more (%f cm)"), P->GetActorLocation().Z - Z0), FMath::Abs(P->GetActorLocation().Z - Z0) < 5.0);
-	TestEqual(TEXT("Holding never rolls"), Ev.Rolls, 0);
+	float Max = 0.f;
+	for (int32 Tap = 0; Tap < 8; ++Tap)   // 8 taps over 8 s, well past any old cooldown
+	{
+		W.Press(EKeys::Gamepad_FaceButton_Bottom);
+		Max = FMath::Max(Max, MaxManeuverSpeed(W, P, 0.2f));
+		W.Release(EKeys::Gamepad_FaceButton_Bottom);
+		Max = FMath::Max(Max, MaxManeuverSpeed(W, P, 0.8f));
+	}
+	TestEqual(TEXT("No maneuver velocity at any frame"), Max, 0.f);
+	TestTrue(FString::Printf(TEXT("Never climbed (%f cm)"), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 1.0);
+	TestEqual(TEXT("No rolls"), Ev.Rolls, 0);
 	return true;
 }
 
-CONTROLS_TEST(FThrInCooldown, "Test.Thruster.Input.SecondThrusterPressWithinTheCooldownDoesNothingAndAfterItBurstsAgain")
-bool FThrInCooldown::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	const FVector Start = P->GetActorLocation();
-	W.Press(EKeys::SpaceBar);
-	Wait(W, 0.1f);
-	W.Release(EKeys::SpaceBar);
-	Wait(W, 0.85f);   // t = about 0.95 s: the burst is over, the cooldown is not
-	const double AfterFirst = P->GetActorLocation().Z - Start.Z;
-	TestTrue(FString::Printf(TEXT("First burst climbed (%f)"), AfterFirst), AfterFirst > 150.0 && AfterFirst < 700.0);
-	W.Press(EKeys::SpaceBar);
-	Wait(W, 0.1f);
-	W.Release(EKeys::SpaceBar);
-	Wait(W, 0.4f);   // t = about 1.45 s: still inside 0.35 + 1.2
-	TestTrue(FString::Printf(TEXT("A press inside the cooldown climbs nothing (%f cm)"), P->GetActorLocation().Z - Start.Z - AfterFirst), FMath::Abs(P->GetActorLocation().Z - Start.Z - AfterFirst) < 5.0);
-	Wait(W, 0.4f);    // t = about 1.85 s: cooldown over
-	const double Before = P->GetActorLocation().Z;
-	W.Press(EKeys::SpaceBar);
-	Wait(W, 0.1f);
-	W.Release(EKeys::SpaceBar);
-	Wait(W, 0.5f);
-	TestTrue(FString::Printf(TEXT("A press after the cooldown bursts again (%f cm)"), P->GetActorLocation().Z - Before), P->GetActorLocation().Z - Before > 150.0 && P->GetActorLocation().Z - Before < 700.0);
-	return true;
-}
-
-CONTROLS_TEST(FThrInStickUp, "Test.Thruster.Input.GamepadAWithStickUpIsThrustUp")
+CONTROLS_TEST(FThrInStickUp, "Test.Thruster.Input.GamepadAWithStickUpDoesNothing")
 bool FThrInStickUp::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -144,17 +114,16 @@ bool FThrInStickUp::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
-	const FVector Start = P->GetActorLocation();
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 0.f, 1.f);
-	Wait(W, 1.f);
+	const float Max = MaxManeuverSpeed(W, P, 1.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.5f);
-	TestTrue(FString::Printf(TEXT("Climbed one burst (%f cm)"), Delta(P, Start).Z), Delta(P, Start).Z > 150.0 && Delta(P, Start).Z < 700.0);
+	TestEqual(TEXT("No maneuver velocity (the ship only pitched for the two stick frames)"), Max, 0.f);
 	TestEqual(TEXT("No roll"), Ev.Rolls, 0);
 	return true;
 }
 
-CONTROLS_TEST(FThrInWeakStick, "Test.Thruster.Input.GamepadAWithAWeakSidewaysPushIsThrustUpNotARoll")
+CONTROLS_TEST(FThrInWeakStick, "Test.Thruster.Input.GamepadAWithAWeakSidewaysPushDoesNothingNotARoll")
 bool FThrInWeakStick::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -162,17 +131,16 @@ bool FThrInWeakStick::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
-	const FVector Start = P->GetActorLocation();
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, -0.3f, 0.f);   // inside the 50 percent threshold
-	Wait(W, 1.f);
+	const float Max = MaxManeuverSpeed(W, P, 1.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.5f);
 	TestEqual(TEXT("A 30 percent push is not a direction: no roll"), Ev.Rolls, 0);
-	TestTrue(FString::Printf(TEXT("Thrust up instead (%f cm)"), Delta(P, Start).Z), Delta(P, Start).Z > 150.0 && Delta(P, Start).Z < 700.0);
+	TestEqual(TEXT("And no thrust either"), Max, 0.f);
 	return true;
 }
 
-CONTROLS_TEST(FThrInSpaceW, "Test.Thruster.Input.SpaceWithWIsThrustUp")
+CONTROLS_TEST(FThrInSpaceW, "Test.Thruster.Input.SpaceWithWDoesNothing")
 bool FThrInSpaceW::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -180,16 +148,15 @@ bool FThrInSpaceW::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
-	const FVector Start = P->GetActorLocation();
 	W.Press(EKeys::W);
 	W.Press(EKeys::SpaceBar);
 	W.Tick(2 * Frame);
 	W.Release(EKeys::W);
-	Wait(W, 1.f);
+	const float Max = MaxManeuverSpeed(W, P, 1.f);
 	W.Release(EKeys::SpaceBar);
 	Wait(W, 0.5f);
 	TestEqual(TEXT("Space + W is not a roll"), Ev.Rolls, 0);
-	TestTrue(FString::Printf(TEXT("Thrust up (%f cm)"), Delta(P, Start).Z), Delta(P, Start).Z > 150.0 && Delta(P, Start).Z < 700.0);
+	TestEqual(TEXT("And not a thrust"), Max, 0.f);
 	return true;
 }
 
@@ -286,7 +253,7 @@ namespace ThrusterInput
 		T.TestTrue(FString::Printf(TEXT("Heading not turned by the roll (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) < 6.f);
 		T.TestTrue(FString::Printf(TEXT("Ship is level again (roll %f, pitch %f)"), P->GetFlightModel().GetRollDeg(), P->GetFlightModel().GetPitchDeg()),
 			FMath::Abs(P->GetFlightModel().GetRollDeg()) < 3.f && FMath::Abs(P->GetFlightModel().GetPitchDeg()) < 3.f);
-		T.TestTrue(FString::Printf(TEXT("Forward speed untouched (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->CruiseSpeed, 1.f));
+		T.TestTrue(FString::Printf(TEXT("Forward speed untouched (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 	}
 }
 
@@ -455,7 +422,7 @@ bool FThrInRollDuringBoost::RunTest(const FString&)
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 1.f, 0.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.2f);
-	TestTrue(FString::Printf(TEXT("Still boosting after starting a roll (speed %f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > P->CruiseSpeed + 500.f);
+	TestTrue(FString::Printf(TEXT("Still boosting after starting a roll (speed %f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > P->TopSpeed + 500.f);
 	W.Release(EKeys::Gamepad_FaceButton_Right);
 	Wait(W, 0.6f);
 	TestEqual(TEXT("The roll happened"), Ev.Rolls, 1);

@@ -1,4 +1,4 @@
-// T-028: the left stick needs a radial dead zone so a resting DualSense (drift of a few percent) steers nothing and the ship auto-levels.
+// T-028: the left stick needs a radial dead zone so a resting DualSense (drift of a few percent) steers nothing (T-041: roll auto-level is gone, so a resting stick must also not level the ship).
 // Cause found in the playtest: Gamepad_Left2D has no dead-zone modifier, so drift keeps Steer non-zero and FShipFlightModel::Step
 // (which only auto-levels roll when Steer == 0) never levels. Tests go through the real input path (FQaPlayerWorld injects stick samples
 // every frame, as a device does). Every test releases its axes at the end (HoldAxes back to 0), and no test leaves a key down.
@@ -88,31 +88,32 @@ bool FDeadZoneRestingNoSteer::RunTest(const FString&)
 	return true;
 }
 
-DEADZONE_TEST(FDeadZoneLevelsAfterBumperRoll, "Test.Input.DeadZone.RollAutoLevelsAtSixtyFiveWithARestingStickAfterABumperRoll")
+DEADZONE_TEST(FDeadZoneLevelsAfterBumperRoll, "Test.Input.DeadZone.RollHoldsItsAngleWithARestingDriftingStickAfterABumperRoll")
 bool FDeadZoneLevelsAfterBumperRoll::RunTest(const FString&)
 {
+	// T-041: roll auto-level is removed. A resting (drifting) stick must neither steer nor level the ship: the bank just stays.
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
 	Stick(W, 0.08f, -0.06f, 0.1f);                 // the stick is resting, drifting, the whole time
 	W.Press(EKeys::Gamepad_LeftShoulder);
-	Stick(W, 0.08f, -0.06f, 0.7f);   // T-032: ~84 deg, so a full second of 65 deg/s leveling can be measured
+	Stick(W, 0.08f, -0.06f, 0.7f);
 	W.Release(EKeys::Gamepad_LeftShoulder);
 	Stick(W, 0.08f, -0.06f, 0.1f);                 // let the release register
-	const float R0 = AbsRoll(P);
-	TestTrue(FString::Printf(TEXT("Rolled well over 66 deg by the bumper (%f)"), R0), R0 > 70.f);
+	const float R0 = P->GetFlightModel().GetRollDeg();
+	TestTrue(FString::Printf(TEXT("Rolled well over 66 deg by the bumper (%f)"), FMath::Abs(R0)), FMath::Abs(R0) > 70.f);
+	const float Yaw0 = YawDeg(P);
+	const float Pitch0 = P->GetFlightModel().GetPitchDeg();
 
-	Stick(W, 0.08f, -0.06f, 1.f);
-	const float Dropped = R0 - AbsRoll(P);
-	TestTrue(FString::Printf(TEXT("Levelled %f deg in 1 s with a drifting stick (expected 65 +- 2, like the keyboard)"), Dropped), FMath::Abs(Dropped - 65.f) < 2.f);
-
-	Stick(W, 0.08f, -0.06f, 2.f);
-	TestTrue(FString::Printf(TEXT("Level in the end (%f)"), AbsRoll(P)), AbsRoll(P) < 0.5f);
+	Stick(W, 0.08f, -0.06f, 3.f);
+	TestTrue(FString::Printf(TEXT("Roll unchanged after 3 s with a drifting stick (%f -> %f)"), R0, P->GetFlightModel().GetRollDeg()), FMath::Abs(P->GetFlightModel().GetRollDeg() - R0) < 0.5f);
+	TestTrue(FString::Printf(TEXT("Heading unchanged (%f -> %f)"), Yaw0, YawDeg(P)), FMath::Abs(FMath::UnwindDegrees(YawDeg(P) - Yaw0)) < 0.05f);
+	TestTrue(FString::Printf(TEXT("Pitch unchanged (%f -> %f)"), Pitch0, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg() - Pitch0) < 0.05f);
 	Release(W);
 	return true;
 }
 
-DEADZONE_TEST(FDeadZoneLevelsAfterStickTurn, "Test.Input.DeadZone.ShipSettlesAfterAStickTurnWithARestingStick")
+DEADZONE_TEST(FDeadZoneLevelsAfterStickTurn, "Test.Input.DeadZone.ShipHoldsItsAttitudeAfterAStickTurnWithARestingStick")
 bool FDeadZoneLevelsAfterStickTurn::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -123,17 +124,15 @@ bool FDeadZoneLevelsAfterStickTurn::RunTest(const FString&)
 	Stick(W, 1.f, 0.f, 0.5f);
 	W.Release(EKeys::Gamepad_RightShoulder);
 	Stick(W, -0.06f, 0.07f, 0.1f);
-	const float R0 = AbsRoll(P);
-	TestTrue(FString::Printf(TEXT("Rolled by the manoeuvre (%f)"), R0), R0 > 30.f);
-
-	Stick(W, -0.06f, 0.07f, 2.5f);
-	TestTrue(FString::Printf(TEXT("Back to level with a resting stick (%f)"), AbsRoll(P)), AbsRoll(P) < 0.5f);
+	const float R0 = P->GetFlightModel().GetRollDeg();
+	TestTrue(FString::Printf(TEXT("Rolled by the manoeuvre (%f)"), FMath::Abs(R0)), FMath::Abs(R0) > 30.f);
 
 	const float Yaw0 = YawDeg(P);
 	const float Pitch0 = P->GetFlightModel().GetPitchDeg();
-	Stick(W, -0.06f, 0.07f, 1.f);
-	TestTrue(FString::Printf(TEXT("Heading no longer drifts (%f -> %f)"), Yaw0, YawDeg(P)), FMath::Abs(FMath::UnwindDegrees(YawDeg(P) - Yaw0)) < 0.05f);
-	TestTrue(FString::Printf(TEXT("Pitch no longer drifts (%f -> %f)"), Pitch0, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg() - Pitch0) < 0.05f);
+	Stick(W, -0.06f, 0.07f, 2.5f);
+	TestTrue(FString::Printf(TEXT("Still rolled with a resting stick (%f -> %f)"), R0, P->GetFlightModel().GetRollDeg()), FMath::Abs(P->GetFlightModel().GetRollDeg() - R0) < 0.5f);
+	TestTrue(FString::Printf(TEXT("Heading does not drift (%f -> %f)"), Yaw0, YawDeg(P)), FMath::Abs(FMath::UnwindDegrees(YawDeg(P) - Yaw0)) < 0.05f);
+	TestTrue(FString::Printf(TEXT("Pitch does not drift (%f -> %f)"), Pitch0, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg() - Pitch0) < 0.05f);
 	Release(W);
 	return true;
 }

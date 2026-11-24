@@ -25,6 +25,7 @@
 #include "DeliveryRules.h"
 #include "PowerUpInventoryComponent.h"
 #include "WorldTestHelpers.h"
+#include "FlightTestHelpers.h"
 
 #define ZONE_HUD_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 #define ZONE_HUD_TEST(Class, Name) IMPLEMENT_SIMPLE_AUTOMATION_TEST(Class, Name, ZONE_HUD_FLAGS)
@@ -69,6 +70,7 @@ namespace ZoneHud
 		FHudScene(int32 Fare, float TimerSec)
 		{
 			Pawn = World.Spawn<ACrustBucketPawn>();
+			FlightTest::Fly(Pawn);
 			Zone = World.Spawn<ADeliveryDropZone>(FVector(0.0, 200000.0, 0.0));
 			Hud = World.Spawn<ACrustBucketHUD>();
 			if (Zone && Fare > 0) { Zone->StartOrder(Fare, TimerSec); }

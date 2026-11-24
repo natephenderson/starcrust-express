@@ -78,6 +78,13 @@ namespace ZoneMap
 		return Len;
 	}
 
+	// T-041 (code task T-042): Nate's T-039 changes make the ship fly at 5500 cm/s (was 3000) and the spec (work/T-040/spec.md, section 5) says the order timer
+	// formula becomes par distance / 5500 + 10 s, while "layout unchanged for now". The map's TIMER data must follow the new formula (Test.Zone.Map.Timer...),
+	// but the layout design checks (pacing seconds between drops, which tier the safe and warp routes end in, how much the warp shortcut saves) are about how
+	// the layout was designed, so they keep measuring at this fixed reference speed instead of silently re-deriving the layout for a faster ship.
+	// If the Director re-tunes the layout for 5500 later, change this one constant.
+	constexpr double LayoutReferenceSpeed = 3000.0;
+
 	struct FRouteTimes
 	{
 		bool bValid = false;
@@ -86,7 +93,12 @@ namespace ZoneMap
 		double WarpSec = 0.0;
 		double WarpSegmentCm = 0.0;
 		double TimerSec = 0.0;
+		/** The speed the LAYOUT numbers (pacing, tiers, warp saving) are measured at. Fixed at the old 3000 cm/s: see LayoutReferenceSpeed below. */
 		double CruiseCmPerSec = 0.0;
+		/** The speed the order timer formula uses: the pawn's TopSpeed (5500 cm/s, T-042), what a ship really flies at. */
+		double TopSpeedCmPerSec = 0.0;
+		/** ComputeTimer(SafeCm, CruiseCmPerSec): the timer the tier tests measure against (the layout's intended timer at the reference speed). */
+		double RefTimerSec = 0.0;
 	};
 
 	// Computes both delivery-leg route times at cruise from the map's actors. The legs run from Orders[0]'s shop hatch to Orders[0]'s customer zone.
@@ -113,7 +125,8 @@ namespace ZoneMap
 		TArray<AActor*> Warp = Waypoints(World, TEXT("Route_Warp_"));
 		if (!T.TestTrue(TEXT("At least 2 Route_Safe_NN waypoints"), Safe.Num() >= 2) || !T.TestTrue(TEXT("At least 2 Route_Warp_NN waypoints"), Warp.Num() >= 2)) { return R; }
 
-		R.CruiseCmPerSec = GetDefault<ACrustBucketPawn>()->CruiseSpeed;
+		R.CruiseCmPerSec = LayoutReferenceSpeed;
+		R.TopSpeedCmPerSec = GetDefault<ACrustBucketPawn>()->TopSpeed;
 		R.TimerSec = First.TimerSec;
 
 		TArray<FVector> SafePts = { Start };
@@ -121,6 +134,7 @@ namespace ZoneMap
 		SafePts.Add(End);
 		R.SafeCm = PathLength(SafePts);
 		R.SafeSec = R.SafeCm / R.CruiseCmPerSec;
+		R.RefTimerSec = FDeliveryRules::ComputeTimer(static_cast<float>(R.SafeCm), static_cast<float>(R.CruiseCmPerSec));
 
 		int32 EntryIdx = INDEX_NONE, ExitIdx = INDEX_NONE;
 		for (int32 i = 0; i < Warp.Num(); ++i)
