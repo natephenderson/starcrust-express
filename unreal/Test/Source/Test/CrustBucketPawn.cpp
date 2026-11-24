@@ -25,6 +25,7 @@
 #include "OrderDirector.h"
 #include "PlorzodShop.h"
 #include "EngineUtils.h"
+#include "TrafficObject.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 ACrustBucketPawn::ACrustBucketPawn()
@@ -117,6 +118,15 @@ ACrustBucketPawn::ACrustBucketPawn()
 	{
 		RollStreak->SetStaticMesh(CubeMesh.Object);
 	}
+	LaserBeam = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LaserBeam"));
+	LaserBeam->SetupAttachment(Collision);
+	LaserBeam->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LaserBeam->SetCastShadow(false);
+	LaserBeam->SetVisibility(false);
+	if (CubeMesh.Succeeded())
+	{
+		LaserBeam->SetStaticMesh(CubeMesh.Object);
+	}
 	// Glowing palette-blue trail (the instance is created by Scripts/build_m1_greybox.py; without it the plain cube shows).
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TrailMaterial(TEXT("/Game/Art/M1/MI_WarpTrail.MI_WarpTrail"));
 	if (TrailMaterial.Succeeded())
@@ -129,6 +139,11 @@ ACrustBucketPawn::ACrustBucketPawn()
 	{
 		CrispyTrail->SetMaterial(0, FlameMaterial.Object);
 	}
+}
+
+void ACrustBucketPawn::CbFire(int32 Held)
+{
+	Input.bLaser = Held != 0;
 }
 
 void ACrustBucketPawn::CbGiveWarp()
@@ -356,6 +371,7 @@ void ACrustBucketPawn::BlowUp()
 	Input = FShipInput();
 	SetShipVisible(false);
 	ClearBurst();
+	ClearLaserFx();
 
 	// Greybox pop: a flash and a spray of chunks in pizza colours. Meshes are the engine cube and sphere; colour comes from the traffic material.
 	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"), nullptr, LOAD_Quiet | LOAD_NoWarn);
@@ -446,6 +462,13 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	CameraPan = FVector2D::ZeroVector;
 	Input.bLevelOut = false;
 	Input.bThruster = false;
+	LaserCoil = 0.f;
+	bLaserOverheated = false;
+	LaserCooldown = 0.f;
+	CivilianKills = 0;
+	SecondsSinceKill = 1.0e6f;
+	bLastKillRaisedHeat = false;
+	ClearLaserFx();
 	UpdateCameraAim();
 }
 
@@ -509,6 +532,9 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	UpdateChord(DeltaSeconds);
 	UpdateCameraPan(DeltaSeconds);
 
+	SecondsSinceKill += DeltaSeconds;
+	TickLaserFx(DeltaSeconds);
+
 	if (bBlownUp)
 	{
 		// Wrecked: no flight, no input; the burst plays out and the camera stays put.
@@ -527,6 +553,8 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		}
 		Lean->Advance(DeltaSeconds, IsWarping() ? 0.f : static_cast<float>(Steer.X));
 	}
+
+	TickLaser(DeltaSeconds, Input.bLaser && !IsWarping());
 
 	if (IsWarping())
 	{
@@ -650,6 +678,8 @@ void ACrustBucketPawn::BuildInputAssets()
 	PauseAction->ValueType = EInputActionValueType::Boolean;
 	RetryAction = NewObject<UInputAction>(this, TEXT("IA_Retry"));
 	RetryAction->ValueType = EInputActionValueType::Boolean;
+	LaserAction = NewObject<UInputAction>(this, TEXT("IA_Laser"));
+	LaserAction->ValueType = EInputActionValueType::Boolean;
 
 	auto Add = [this](UInputAction* Action, const FKey& Key, bool bSwizzle, bool bNegate, float Scale = 1.f)
 	{
@@ -714,7 +744,15 @@ void ACrustBucketPawn::BuildInputAssets()
 	// Thruster: one button, the direction held with it picks the maneuver (read by the flight model on the press).
 	Add(ThrusterAction, EKeys::Gamepad_FaceButton_Bottom, false, false);
 	Add(ThrusterAction, EKeys::SpaceBar, false, false);
-	// Boost: B, Left Shift. The right trigger is deliberately unbound (reserved for shooting).
+	// Laser (T-054): R2 / RT (held past 30 percent pull, TUNE) and the left mouse button. The right mouse button stays the camera pan.
+	{
+		FEnhancedActionKeyMapping& Trigger = MappingContext->MapKey(LaserAction, EKeys::Gamepad_RightTriggerAxis);
+		UInputTriggerDown* Down = NewObject<UInputTriggerDown>(this);
+		Down->ActuationThreshold = 0.3f;
+		Trigger.Triggers.Add(Down);
+	}
+	Add(LaserAction, EKeys::LeftMouseButton, false, false);
+	// Boost: B, Left Shift.
 	Add(BoostAction, EKeys::Gamepad_FaceButton_Right, false, false);
 	Add(BoostAction, EKeys::LeftShift, false, false);
 	// Brake: L2 / LT (held past 30 percent pull, TUNE) and Left Ctrl. Digital for now.
@@ -791,6 +829,8 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bBoost = false; });
 		EIC->BindActionInstanceLambda(BrakeAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bBrake = true; });
 		EIC->BindActionInstanceLambda(BrakeAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bBrake = false; });
+		EIC->BindActionInstanceLambda(LaserAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bLaser = true; });
+		EIC->BindActionInstanceLambda(LaserAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bLaser = false; });
 		EIC->BindActionInstanceLambda(SharpTurnLeftAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bSharpTurnLeft = true; });
 		EIC->BindActionInstanceLambda(SharpTurnLeftAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bSharpTurnLeft = false; });
 		EIC->BindActionInstanceLambda(SharpTurnRightAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bSharpTurnRight = true; });
@@ -946,4 +986,220 @@ void ACrustBucketPawn::UpdateCameraAim()
 	const bool bBack = IsLookingBack();
 	const FRotator Pan(bBack ? 0.f : CameraPan.Y, bBack ? 180.f : CameraPan.X, 0.f);
 	SpringArm->SetWorldRotation(Flight.GetCameraOrientation() * Pan.Quaternion());
+}
+
+// ------------------------------------------------------------------------------------------------ laser (T-054)
+
+namespace
+{
+	UMaterialInterface* LaserFxMaterial()
+	{
+		return LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/T2/M_TrafficColour.M_TrafficColour"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	}
+}
+
+void ACrustBucketPawn::TickLaser(float DeltaSeconds, bool bWantFire)
+{
+	LaserCooldown = FMath::Max(LaserCooldown - DeltaSeconds, -DeltaSeconds);
+	bool bCanFire = bWantFire && !bLaserOverheated;
+	if (!bCanFire)
+	{
+		// Idle or locked out: the coil cools. Firing never cools it.
+		LaserCoil = FMath::Max(0.f, LaserCoil - LaserCoolPerSec * DeltaSeconds);
+	}
+	if (bLaserOverheated && LaserCoil <= LaserResumeFraction)
+	{
+		bLaserOverheated = false;
+		bCanFire = bWantFire;
+	}
+	if (bCanFire && LaserCooldown <= 0.f && LaserFireRate > 0.f)
+	{
+		LaserCooldown += 1.f / LaserFireRate;
+		FireLaserBolt();
+	}
+}
+
+void ACrustBucketPawn::FireLaserBolt()
+{
+	const FVector Origin = GetActorLocation();
+	const FVector Dir = Flight.GetForward();
+	FLaserBoltEvent Bolt;
+	float HitDist = LaserRangeCm;
+	if (UWorld* World = GetWorld())
+	{
+		// Nearest live traffic object whose sphere the ray crosses within range. Gates, the shell and everything else are ignored.
+		for (TActorIterator<ATrafficObject> It(World); It; ++It)
+		{
+			ATrafficObject* O = *It;
+			if (!IsValid(O) || O->IsDestroyed()) { continue; }
+			const FVector ToC = O->GetActorLocation() - Origin;
+			const double R = O->GetCollisionRadius();
+			const double Along = FVector::DotProduct(ToC, Dir);
+			const double PerpSq = ToC.SizeSquared() - Along * Along;
+			if (PerpSq > R * R || Along + R < 0.0) { continue; }
+			const double Entry = FMath::Max(0.0, Along - FMath::Sqrt(R * R - PerpSq));
+			if (Entry > LaserRangeCm || Entry >= HitDist) { continue; }
+			HitDist = static_cast<float>(Entry);
+			Bolt.Target = O;
+		}
+	}
+	const FVector HitPoint = Origin + Dir * HitDist;
+	bool bRaisesHeat = false;
+	if (Bolt.Target)
+	{
+		Bolt.bBlocked = Bolt.Target->IsIndestructible();
+		if (!Bolt.bBlocked)
+		{
+			Bolt.bKilled = Bolt.Target->ApplyLaserHit();
+		}
+		bRaisesHeat = Bolt.Target->GetLaserRule() == ETrafficLaserRule::RaisesHeat;
+	}
+
+	// Heat: every bolt, hit or miss.
+	LaserCoil = FMath::Min(1.f, LaserCoil + 1.f / FMath::Max(KINDA_SMALL_NUMBER, LaserFireRate * LaserFullSeconds));
+	if (LaserCoil >= 1.f - 1.0e-4f)
+	{
+		LaserCoil = 1.f;
+		bLaserOverheated = true;
+	}
+
+	// Greybox look: the bolt line from the topper, a spark where it lands, a flash on a kill.
+	BeamEndLocal = GetActorTransform().InverseTransformPosition(HitPoint);
+	BeamAge = 0.f;
+	if (LaserBeam)
+	{
+		LaserBeam->SetVisibility(true);
+		if (!Cast<UMaterialInstanceDynamic>(LaserBeam->GetMaterial(0)))
+		{
+			if (UMaterialInterface* Base = LaserFxMaterial())
+			{
+				if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
+				{
+					MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.35f, 0.9f));
+					LaserBeam->SetMaterial(0, MID);
+				}
+			}
+		}
+	}
+	if (Bolt.Target && Bolt.bBlocked)
+	{
+		for (int32 i = 0; i < 4; ++i)
+		{
+			SpawnLaserFx(HitPoint, 1.2f, 0.2f, 0.35f, FLinearColor(1.f, 0.7f, 0.15f), (-Dir + FMath::VRand() * 0.9f) * 2200.f, true);
+		}
+		SpawnLaserFx(HitPoint, 1.5f, 4.5f, 0.14f, FLinearColor(1.f, 0.95f, 0.7f));
+	}
+	else if (Bolt.Target)
+	{
+		SpawnLaserFx(HitPoint, 1.5f, 5.f, 0.16f, FLinearColor(1.f, 0.95f, 0.6f));
+		if (Bolt.bKilled)
+		{
+			SpawnLaserFx(Bolt.Target->GetActorLocation(), 1.5f, 6.f, 0.35f, bRaisesHeat ? FLinearColor(1.f, 0.1f, 0.05f) : FLinearColor(1.f, 0.8f, 0.2f));
+		}
+	}
+
+	OnLaserBolt.Broadcast(Bolt);
+	if (Bolt.bKilled)
+	{
+		SecondsSinceKill = 0.f;
+		bLastKillRaisedHeat = bRaisesHeat;
+		if (bRaisesHeat) { ++CivilianKills; }
+		FLaserKillEvent Kill;
+		Kill.Type = Bolt.Target->GetTrafficType();
+		Kill.bRaisesHeat = bRaisesHeat;
+		Kill.Object = Bolt.Target;
+		OnLaserKill.Broadcast(Kill);
+	}
+}
+
+void ACrustBucketPawn::SpawnLaserFx(const FVector& WorldPos, float StartScale, float EndScale, float Life, const FLinearColor& Colour, const FVector& WorldVel, bool bCube)
+{
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, bCube ? TEXT("/Engine/BasicShapes/Cube.Cube") : TEXT("/Engine/BasicShapes/Sphere.Sphere"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetStaticMesh(Mesh);
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCastShadow(false);
+	C->SetupAttachment(RootComponent);
+	C->SetRelativeLocation(GetActorTransform().InverseTransformPosition(WorldPos));
+	C->SetRelativeScale3D(FVector(StartScale));
+	if (UMaterialInterface* Base = LaserFxMaterial())
+	{
+		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
+		{
+			MID->SetVectorParameterValue(TEXT("Color"), Colour);
+			C->SetMaterial(0, MID);
+		}
+	}
+	C->RegisterComponent();
+	FLaserFx Fx;
+	Fx.Comp = C;
+	Fx.LocalVel = GetActorTransform().InverseTransformVectorNoScale(WorldVel);
+	Fx.StartScale = StartScale;
+	Fx.EndScale = EndScale;
+	Fx.Life = Life;
+	LaserFx.Add(Fx);
+}
+
+void ACrustBucketPawn::TickLaserFx(float DeltaSeconds)
+{
+	BeamAge += DeltaSeconds;
+	constexpr float BeamLife = 0.11f;
+	if (LaserBeam)
+	{
+		if (BeamAge < BeamLife)
+		{
+			const FVector Start = TopperMesh ? GetActorTransform().InverseTransformPosition(TopperMesh->Bounds.Origin) : FVector::ZeroVector;
+			const FVector Delta = BeamEndLocal - Start;
+			const float Len = static_cast<float>(Delta.Size());
+			const float Thick = 0.7f * (1.f - BeamAge / BeamLife * 0.6f);
+			LaserBeam->SetRelativeLocation(Start + Delta * 0.5f);
+			LaserBeam->SetRelativeRotation(Delta.Rotation());
+			LaserBeam->SetRelativeScale3D(FVector(Len / 100.f, Thick, Thick));
+		}
+		else if (LaserBeam->IsVisible())
+		{
+			LaserBeam->SetVisibility(false);
+		}
+	}
+	for (int32 i = LaserFx.Num() - 1; i >= 0; --i)
+	{
+		FLaserFx& Fx = LaserFx[i];
+		Fx.Age += DeltaSeconds;
+		UStaticMeshComponent* C = Fx.Comp.Get();
+		if (!C || Fx.Age >= Fx.Life)
+		{
+			if (C) { C->DestroyComponent(); }
+			LaserFx.RemoveAtSwap(i);
+			continue;
+		}
+		const float T = Fx.Age / Fx.Life;
+		C->SetRelativeScale3D(FVector(FMath::Lerp(Fx.StartScale, Fx.EndScale, T)));
+		if (!Fx.LocalVel.IsNearlyZero())
+		{
+			C->AddRelativeLocation(Fx.LocalVel * DeltaSeconds);
+			C->AddRelativeRotation(FRotator(500.f, 300.f, 200.f) * DeltaSeconds);
+		}
+	}
+}
+
+void ACrustBucketPawn::ClearLaserFx()
+{
+	for (FLaserFx& Fx : LaserFx)
+	{
+		if (UStaticMeshComponent* C = Fx.Comp.Get()) { C->DestroyComponent(); }
+	}
+	LaserFx.Reset();
+	BeamAge = 1.0e6f;
+	if (LaserBeam) { LaserBeam->SetVisibility(false); }
+}
+
+void ACrustBucketPawn::CbSpawnTraffic(int32 Type, int32 Lane, float AheadMeters, float Speed)
+{
+	ATunnelTrack* Tunnel = FindTunnelIn(GetWorld());
+	if (!Tunnel) { return; }
+	if (ATrafficObject* O = GetWorld()->SpawnActor<ATrafficObject>())
+	{
+		O->InitOnTrack(Tunnel, static_cast<ETrafficType>(FMath::Clamp(Type, 0, 6)), static_cast<ETunnelLane>(FMath::Clamp(Lane, 0, 4)),
+			Tunnel->GetClosestDistanceAlongTunnel(GetActorLocation()) + AheadMeters * 100.f, Speed);
+	}
 }

@@ -48,10 +48,22 @@ public:
 
 	FOnTrafficCollision OnPlayerCollision;
 
+	// ---- Laser (T-054) ----
+	/** Laser hits that counted (always 0 for indestructible objects). */
+	int32 GetLaserHitsTaken() const { return LaserHitsTaken; }
+	/** Destroyed by the laser: collision off, the shapes hidden, invisible to bolts, no OnPlayerCollision. The actor is removed after a short pop. */
+	bool IsDestroyed() const { return bDestroyed; }
+	/** One bolt lands. Returns true if it destroyed the object. Indestructible and already destroyed objects take nothing. */
+	bool ApplyLaserHit();
+	/** Seconds the pop stays before the actor is removed (Design Doc: debris cleans up after 3 seconds). */
+	static constexpr float PopLifeSec = 2.5f;
+
 private:
 	void BuildLook();
 	void AddPart(const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour, bool bStripes);
 	void PlaceOnTrack();
+	void StartPop();
+	void TickPop(float DeltaSeconds);
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;
@@ -70,4 +82,11 @@ private:
 	uint64 InitFrame = 0;
 
 	TSet<TWeakObjectPtr<ACrustBucketPawn>> Overlapping;
+
+	int32 LaserHitsTaken = 0;
+	bool bDestroyed = false;
+	/** Greybox pop: chunks (and for ships an escape pod) flying away from the wreck. Nobody visibly dies. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PopParts;
+	TArray<FVector> PopVelocity;
+	float PopAge = 0.f;
 };

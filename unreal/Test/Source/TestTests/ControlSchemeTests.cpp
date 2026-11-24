@@ -13,7 +13,7 @@
 //   Look back (hold)             R3                              V
 //   Level out                    L3 + R3 together                C
 //   Honk                         D-pad right                     H
-//   RT                           unbound (reserved)              none
+//   Laser (T-053)                RT (held past 30 percent)       Left mouse button  (was: RT unbound; see LaserTests.cpp)
 //   Pause                        Start                           Esc
 //
 // Part 1: mapping context checks, one test per row. Part 2: unbound keys. Part 3: behaviour through injected input
@@ -251,15 +251,6 @@ bool FMapPause::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------- Part 2: things that must be unbound
-
-CONTROLS_TEST(FMapRightTriggerUnbound, "Test.Controls.Map.RightTriggerIsUnboundReservedForShooting")
-bool FMapRightTriggerUnbound::RunTest(const FString&)
-{
-	CheckUnbound(*this, {
-		{ EKeys::Gamepad_RightTriggerAxis, TEXT("RT axis") },
-		{ EKeys::Gamepad_RightTrigger, TEXT("RT button") } });
-	return true;
-}
 
 CONTROLS_TEST(FMapThrustDownUnbound, "Test.Controls.Map.ThrustDownIsNotBound")
 bool FMapThrustDownUnbound::RunTest(const FString&)
