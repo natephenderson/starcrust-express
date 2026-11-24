@@ -27,6 +27,8 @@
 #include "EngineUtils.h"
 #include "TrafficObject.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "BoostGate.h"
+#include "Engine/Engine.h"
 
 ACrustBucketPawn::ACrustBucketPawn()
 {
@@ -64,11 +66,11 @@ ACrustBucketPawn::ACrustBucketPawn()
 	SpringArm = CreateDefaultSubobject<UCbSpringArm>(TEXT("SpringArm"));
 	SpringArm->SetupAttachment(Collision);
 	SpringArm->TargetArmLength = CameraArmLength;
-	SpringArm->SocketOffset = FVector(0.f, 0.f, 200.f);
+	SpringArm->SocketOffset = FVector(0.f, 0.f, CameraHeightCm);
 	SpringArm->bDoCollisionTest = true;
 	SpringArm->ProbeSize = 20.f;
 	SpringArm->bEnableCameraLag = true;
-	SpringArm->CameraLagSpeed = 8.f;
+	SpringArm->CameraLagSpeed = CameraLagSpeedBase;
 	SpringArm->bEnableCameraRotationLag = true;
 	SpringArm->CameraRotationLagSpeed = 6.f;
 	// The arm is aimed in world space (UpdateCameraAim) from the ship's orientation without the barrel roll's spin: it follows loops, pitch and
@@ -532,6 +534,7 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	ClearStyleFx();
 	ClearLaserFx();
 	UpdateCameraAim();
+	SnapCameraLag();
 }
 
 void ACrustBucketPawn::NotifyHazardHit()
@@ -576,12 +579,24 @@ void ACrustBucketPawn::BeginPlay()
 	Lean->SetTargets({ SaucerMesh, DomeMesh, TopperMesh, PilotMesh });
 
 	SpringArm->TargetArmLength = CameraArmLength;
+	SpringArm->SocketOffset.Z = CameraHeightCm;
 	Camera->SetRelativeRotation(FRotator(CameraLookAheadPitch, 0.f, 0.f));
 	Camera->PostProcessBlendWeight = 1.f;
 	Camera->PostProcessSettings.bOverride_MotionBlurAmount = true;
 	Camera->PostProcessSettings.MotionBlurAmount = MotionBlurAmount;
 	BaseCollisionRadius = Collision->GetUnscaledSphereRadius();
 	Hull = MaxHull;
+	SnapCameraLag();
+}
+
+void ACrustBucketPawn::SnapCameraLag()
+{
+	// Lag and rotation lag off for two frames: the arm is aimed first, so the camera starts behind the ship.
+	UpdateCameraAim();
+	SpringArm->bEnableCameraLag = false;
+	SpringArm->bEnableCameraRotationLag = false;
+	bHaveLagLoc = false;
+	LagWarmupFrames = 2;
 }
 
 void ACrustBucketPawn::Tick(float DeltaSeconds)
@@ -598,8 +613,24 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		if (PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)) { RequestContinue(); }
 	}
 
+	if (LagWarmupFrames > 0 && --LagWarmupFrames == 0)
+	{
+		SpringArm->bEnableCameraLag = true;
+		SpringArm->bEnableCameraRotationLag = true;
+	}
+	// Camera lag that does not grow with speed (T-061): the lag distance is about speed / lag speed, so the lag speed rises with the ship's real speed
+	// (Boost, Extra Crispy and the Warp jump included) and the camera trails by at most about CameraLagMaxCm.
+	if (DeltaSeconds > KINDA_SMALL_NUMBER)
+	{
+		const FVector Now = GetActorLocation();
+		const float MoveSpeed = bHaveLagLoc ? static_cast<float>((Now - LastLagLoc).Size()) / DeltaSeconds : 0.f;
+		LastLagLoc = Now;
+		bHaveLagLoc = true;
+		SpringArm->CameraLagSpeed = FMath::Clamp(MoveSpeed / FMath::Max(CameraLagMaxCm, 100.f), CameraLagSpeedBase, 200.f);
+	}
 	SecondsSinceKill += DeltaSeconds;
 	TickLaserFx(DeltaSeconds);
+	if (AutoMode > 0) { TickAutopilot(DeltaSeconds); }
 
 	if (bBlownUp)
 	{
@@ -1311,7 +1342,13 @@ void ACrustBucketPawn::SpawnBlinkFx()
 {
 	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"), nullptr, LOAD_Quiet | LOAD_NoWarn);
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"), nullptr, LOAD_Quiet | LOAD_NoWarn);
-	UMaterialInterface* Glow = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/M1/MI_WarpTrail.MI_WarpTrail"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	// A flat unlit blue-white (not the bright warp trail material), so the flash reads as a flash and does not blind the camera (T-061).
+	UMaterialInstanceDynamic* Glow = nullptr;
+	if (UMaterialInterface* Base = LaserFxMaterial())
+	{
+		Glow = UMaterialInstanceDynamic::Create(Base, this);
+		if (Glow) { Glow->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.12f, 0.35f, 0.7f)); }
+	}
 	auto Make = [&](UStaticMesh* Mesh, const FVector& Loc, const FRotator& Rot, const FVector& S0, const FVector& S1, float Life)
 	{
 		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
@@ -1337,10 +1374,10 @@ void ACrustBucketPawn::SpawnBlinkFx()
 	const FVector To = GetActorLocation();
 	const FVector Delta = To - From;
 	const float Len = static_cast<float>(Delta.Size());
-	// A streak along the jump, a pop where the ship left and a bigger flash where it landed.
-	Make(Cube, From + Delta * 0.5f, Delta.Rotation(), FVector(Len / 100.f, 2.4f, 2.4f), FVector(Len / 100.f, 0.f, 0.f), 0.45f);
-	Make(Sphere, From, FRotator::ZeroRotator, FVector(3.f), FVector(0.2f), 0.35f);
-	Make(Sphere, To, FRotator::ZeroRotator, FVector(2.f), FVector(10.f), 0.35f);
+	// A streak along the jump, a pop where the ship left and a flash where it landed: all small, so the flash never fills the screen (T-061).
+	Make(Cube, From + Delta * 0.5f, Delta.Rotation(), FVector(Len / 100.f, 0.6f, 0.6f), FVector(Len / 100.f, 0.f, 0.f), 0.3f);
+	Make(Sphere, From, FRotator::ZeroRotator, FVector(1.2f), FVector(0.1f), 0.2f);
+	Make(Sphere, To, FRotator::ZeroRotator, FVector(0.8f), FVector(3.2f), 0.2f);
 }
 
 void ACrustBucketPawn::ClearStyleFx()

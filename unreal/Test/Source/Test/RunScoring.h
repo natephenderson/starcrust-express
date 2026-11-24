@@ -3,25 +3,29 @@
 #include "CoreMinimal.h"
 #include "RunTypes.h"
 #include "RunEnums.h"
+#include "RunScoring.generated.h"
 
-/** Every tunable of the score, the tags and the quirks (Design Doc: Rating and reviews). Defaults are the doc. */
+/** Every tunable of the score, the tags and the quirks (Design Doc: Rating and reviews). Defaults are the doc; a tunnel can override them (T-061). */
+USTRUCT(BlueprintType)
 struct TEST_API FRunScoreTuning
 {
-	float PointsPerSecond = 10.f;
-	float PointsPerStyle = 1.f;
-	float PointsPerHull = 1.f;
-	float PointsPerHeatStar = 50.f;
-	float PointsPerCivilian = 25.f;
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerSecond = 10.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerStyle = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerHull = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerHeatStar = 50.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerCivilian = 25.f;
 	/** Cheapskate: every star threshold x this. */
-	float CheapskateThresholdScale = 1.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CheapskateThresholdScale = 1.2f;
 	/** Sleepy Hermit: extra seconds on the tunnel timer. */
-	float HermitExtraSeconds = 10.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float HermitExtraSeconds = 10.f;
 	/** Tag Fast: seconds left >= this x the run's timer. */
-	float FastTimeFraction = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FastTimeFraction = 0.5f;
 	/** Tag Just in time: seconds left < this. */
-	float JustInTimeSeconds = 5.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float JustInTimeSeconds = 5.f;
 	/** Tag Stylish: style earned >= this (one full meter). */
-	float StylishStyle = 100.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float StylishStyle = 100.f;
 };
 
 struct TEST_API FRunScoreInput

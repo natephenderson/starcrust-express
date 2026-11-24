@@ -502,6 +502,19 @@ int32 ATunnelTrack::SpawnPlacements()
 			SpawnedTraffic.Add(O);
 		}
 	}
+	const int32 ClutterCount = SpawnedTraffic.Num();
+	for (const FTunnelTrafficPlacement& P : PatrolPlacements)
+	{
+		if (P.DistanceCm < Safe)
+		{
+			continue;
+		}
+		if (ATrafficObject* O = World->SpawnActor<ATrafficObject>(ATrafficObject::StaticClass(), FTransform::Identity, Params))
+		{
+			O->InitOnTrack(this, ETrafficType::Enforcer, P.Lane, P.DistanceCm, P.SpeedCmPerSec, P.DriftAmplitudeCm, P.DriftPeriodSec, P.DriftDir);
+			SpawnedTraffic.Add(O);
+		}
+	}
 	for (const FTunnelGatePlacement& P : GatePlacements)
 	{
 		if (ABoostGate* G = World->SpawnActor<ABoostGate>(ABoostGate::StaticClass(), FTransform::Identity, Params))
@@ -510,7 +523,7 @@ int32 ATunnelTrack::SpawnPlacements()
 			SpawnedGates.Add(G);
 		}
 	}
-	return SpawnedTraffic.Num();
+	return ClutterCount;
 }
 
 // ------------------------------------------------------------------------------------------------ ships and the run
@@ -944,7 +957,7 @@ void ATunnelTrack::RebuildMeshes()
 		Apply(Lit, RibsMajor, MajorRibColor, RibGlow);
 		Apply(Lit, RibCores, RibCoreColor, RibGlow * 1.6f);
 		Apply(Lit, RibOutlines, RibOutlineColor, 1.f);
-		Apply(Lit, Markings, ShellTint, 1.1f);
+		Apply(Lit, Markings, ShellTint, RailGlow);
 		const FLinearColor DeckCols[4] = { DeckColor, DeckAltColor, DeckEdgeColor, DeckDividerColor };
 		const float DeckGlow[4] = { 1.f, 1.f, 1.4f, 1.4f };
 		for (int32 i = 0; i < DeckParts.Num() && i < 4; ++i) { Apply(Lit, DeckParts[i], DeckCols[i], DeckGlow[i]); }

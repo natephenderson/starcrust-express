@@ -152,6 +152,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Look|Shell") float ShellFresnelBoost = 0.1f;
 	/** Brightness of the shell tint (translucent unlit: tint * glow * opacity is added to the sky behind it). */
 	UPROPERTY(EditAnywhere, Category = "Look|Shell") float ShellGlow = 0.35f;
+	/** Brightness of the longitudinal rails (T-061: a map may dim them; they glare when the ship flies near the wall). */
+	UPROPERTY(EditAnywhere, Category = "Look|Shell") float RailGlow = 1.1f;
 	UPROPERTY(EditAnywhere, Category = "Look|Shell", meta = (ClampMin = "0")) int32 RailCount = 6;
 	UPROPERTY(EditAnywhere, Category = "Look|Shell") float RailWidthR = 0.03f;
 	/** Lane deck (visual only): sits DeckDropR below the centre, DeckWidthR wide, 4 lanes. */
@@ -179,8 +181,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Rating") TArray<float> StarThresholds;
 	/** The HUD low-time warning shows at or under this many seconds left. */
 	UPROPERTY(EditAnywhere, Category = "Rating") float LowTimeWarnSec = 10.f;
-	/** Score weights, quirk numbers and tag limits (read live). */
-	FRunScoreTuning ScoreTuning;
+	/** Score weights, quirk numbers and tag limits (read live). The defaults are the Design Doc; a tunnel may override them per map. */
+	UPROPERTY(EditAnywhere, Category = "Rating") FRunScoreTuning ScoreTuning;
 
 	/** The map starts the delivery order at BeginPlay with DefaultFare. */
 	UPROPERTY(EditAnywhere, Category = "Delivery") bool bAutoStartRun = false;
@@ -189,6 +191,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Traffic") float LaneOffsetCm = 2800.f;
 	/** Authored traffic and obstacles (Design Doc: Level design rules). SpawnPlacements turns them into actors. */
 	UPROPERTY(EditAnywhere, Category = "Traffic") TArray<FTunnelTrafficPlacement> TrafficPlacements;
+	/** Authored patrol Enforcers (T-061): avoid-only traffic of type Enforcer, placed like TrafficPlacements (the Type field is ignored). Kept apart so
+	 *  TrafficPlacements stays the destructible clutter and the rule-tested obstacles. Spawned by SpawnPlacements but not counted in its return value. */
+	UPROPERTY(EditAnywhere, Category = "Traffic") TArray<FTunnelTrafficPlacement> PatrolPlacements;
 	/** Authored boost gates. */
 	UPROPERTY(EditAnywhere, Category = "Traffic") TArray<FTunnelGatePlacement> GatePlacements;
 	/** The exit ring (spawned by BuildFromPoints or BeginPlay when missing; the map saves one). */

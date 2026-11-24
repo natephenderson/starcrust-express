@@ -184,6 +184,14 @@ public:
 	/** Moves onto the tunnel's centre line DistanceMeters from the start, facing down the tunnel (playtest and screenshots). */
 	UFUNCTION(Exec) void CbToTunnel(float DistanceMeters);
 
+	// ---- Headless run simulation (T-061) ----
+	/** Autopilot for balance runs. Mode 0 off, 1 flies the centre line, 2 weaves around traffic, 3 weaves and hunts boost gates. Flags (add up):
+	 *  1 boost whenever it is ready, 2 laser at every destructible target on the nose, 4 laser only at targets that raise no heat, 8 fire the style ability
+	 *  when the meter is full, 16 quit the editor when the run ends. Logs "T061SIM ..." lines (a time stamp every 50 m and a result at the end). */
+	UFUNCTION(Exec) void CbAuto(int32 Mode, int32 Flags);
+	/** Distance (cm) along the nose to the first live traffic object the laser would hit within range, or AimFarDistanceCm when nothing is in line. */
+	float GetAimDistanceCm(bool* bOutOnTarget = nullptr) const;
+
 	/** Visual lean of the ship meshes in degrees (positive = right side lowered). Cosmetic only. */
 	float GetVisualLeanDeg() const;
 
@@ -228,6 +236,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraArmLength = 1100.f;
 	/** Camera pitch in degrees (negative looks down, so the view sits slightly ahead of the ship). */
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraLookAheadPitch = -6.f;
+	/** Camera height above the ship (cm). High enough that the crosshair and a target dead ahead clear the ship's dome (T-061). */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraHeightCm = 420.f;
+	/** Camera lag speed at and below cruise; above it the lag speed rises with the ship's speed so the camera trails by about CameraLagMaxCm at most (T-061: boost and Warp left it far behind). */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraLagSpeedBase = 8.f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraLagMaxCm = 700.f;
+	/** Where the crosshair sits (cm along the nose) when nothing is in line; with a target in line it sits on the target. */
+	UPROPERTY(EditAnywhere, Category = "Camera") float AimFarDistanceCm = 10000.f;
 	/** Motion blur amount on the camera (the engine default is 0.5). Applied in BeginPlay. */
 	UPROPERTY(EditAnywhere, Category = "Camera") float MotionBlurAmount = 0.2f;
 	/** Camera pan limits in degrees (Design Doc, Camera). */
@@ -275,6 +290,18 @@ protected:
 
 private:
 	void BuildInputAssets();
+	void TickAutopilot(float DeltaSeconds);
+	int32 AutoMode = 0;
+	int32 AutoFlags = 0;
+	float AutoTime = 0.f;
+	float AutoNextLogCm = 0.f;
+	float AutoLastHull = 100.f;
+	FVector2D AutoOffset = FVector2D::ZeroVector;
+	/** The first frames after spawn (and after a retry) the camera snaps to the ship instead of swinging in from wherever the arm was (T-061). */
+	int32 LagWarmupFrames = 0;
+	void SnapCameraLag();
+	FVector LastLagLoc = FVector::ZeroVector;
+	bool bHaveLagLoc = false;
 	void TickLaser(float DeltaSeconds, bool bWantFire);
 	void FireLaserBolt();
 	void SpawnLaserFx(const FVector& WorldPos, float StartScale, float EndScale, float Life, const FLinearColor& Colour, const FVector& WorldVel = FVector::ZeroVector, bool bCube = false);
