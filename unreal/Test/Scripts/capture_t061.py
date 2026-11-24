@@ -18,11 +18,15 @@ st = {"t": 0.0, "i": 0, "h": None}
 if MODE == "run":
     # Game-time steps (the autopilot weaves and hunts gates at cruise; see sim numbers in work/T-061/handoff.md).
     G = [(0.3, "SHOT"), (0.8, "SHOT"),                                   # start junction
-         (47.4, "SHOT"), (48.4, "SHOT"), (49.4, "SHOT"),                # dense stretch (F2, 2.9 to 3.3 km)
-         (56.8, "SHOT"), (58.2, "SHOT"), (60.0, "SHOT"),                # gate chain (3.4 km)
-         (67.5, "SHOT"), (69.5, "SHOT"), (71.5, "SHOT"),                # tight bend (3.6 to 4.6 km)
-         (106.0, "SHOT"), (108.0, "SHOT"), (110.0, "SHOT"), (112.0, "SHOT"),   # the finale gauntlet
-         (124.0, "SHOT"), (126.0, "SHOT"), (128.0, "SHOT"), (130.0, "SHOT"), (132.0, "SHOT"), (134.0, "SHOT"), (136.0, "QUIT")]
+         (47.5, "SHOT"), (49.5, "SHOT"), (51.5, "SHOT"),                # dense stretch (F2, 2.9 to 3.3 km)
+         (56.0, "SHOT"), (57.5, "SHOT"), (59.0, "SHOT"),                # gate chain (3.4 km)
+         (62.0, "SHOT"), (64.5, "SHOT"), (67.0, "SHOT"),                # tight bend (3.6 to 4.8 km)
+         (102.0, "SHOT"), (104.0, "SHOT"), (106.0, "SHOT"), (108.0, "SHOT"),   # the finale gauntlet
+         (119.0, "SHOT"), (121.0, "SHOT"), (123.0, "SHOT"), (125.0, "SHOT"), (127.0, "SHOT"), (128.0, "QUIT")]   # review card
+    PRE = [(1.0, "slomo 2"), (1.1, "CbAuto 3 0")]
+elif MODE == "card":
+    # Same autopilot run, only the review card at the end (the rendered run is a few seconds slower than the headless one).
+    G = [(129.0, "SHOT"), (131.0, "SHOT"), (133.0, "SHOT"), (135.0, "SHOT"), (137.0, "SHOT"), (139.0, "QUIT")]
     PRE = [(1.0, "slomo 2"), (1.1, "CbAuto 3 0")]
 elif MODE == "aim":
     G = []

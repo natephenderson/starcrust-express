@@ -656,6 +656,8 @@ void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
 	const TArray<FName> Pool = FRunScoring::GetCommentPool(RunCustomer, O.Stars, O.FailReason);
 	O.CommentId = Pool.Num() > 0 ? Pool[FMath::RandRange(0, Pool.Num() - 1)] : FName();
 	O.CommentText = FRunScoring::GetCommentText(O.CommentId);
+	// One log line per finished run: shows in packaged builds too, so a missing dialogue.csv (empty comment) is easy to spot.
+	UE_LOG(LogTemp, Display, TEXT("Run finished: delivered=%d stars=%d score=%.1f comment=%s '%s'"), bDelivered ? 1 : 0, O.Stars, O.Score, *O.CommentId.ToString(), *O.CommentText);
 	FRunTagInput TagIn;
 	TagIn.FailReason = O.FailReason;
 	TagIn.bDelivered = bDelivered;
