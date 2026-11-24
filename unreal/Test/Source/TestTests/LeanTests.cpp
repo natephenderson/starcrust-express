@@ -217,7 +217,7 @@ bool FLeanCosmeticOnly::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("The camera is not tilted by the lean (%f deg off the actor up)"), FlightTest::AngleDeg(R.P->Camera->GetUpVector(), R.P->GetActorUpVector())), FlightTest::AngleDeg(R.P->Camera->GetUpVector(), R.P->GetActorUpVector()) < 6.f);
 	// The lean does not change how the ship steers: full yaw for 1 s turns about 90 degrees.
 	const float Turned = FMath::Abs(FMath::UnwindDegrees(CtlTest::YawDeg(R.P->GetFlightModel().GetForward()) - Yaw0));
-	TestTrue(FString::Printf(TEXT("Steering unchanged: turned %f deg in 1 s of full yaw (TurnRate 90)"), Turned), Turned > 70.f && Turned < 95.f);
+	TestTrue(FString::Printf(TEXT("Steering unchanged: turned %f deg in 1 s of full yaw (TurnRate 63)"), Turned), Turned > 0.78f * R.P->TurnRate && Turned < 1.05f * R.P->TurnRate);
 	return true;
 }
 

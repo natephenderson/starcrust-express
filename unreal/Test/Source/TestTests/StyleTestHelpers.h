@@ -11,7 +11,7 @@
 //       float MaxStyle = 100;  float NearMissCharge = 10;  float GateCharge = 15;  float RollGapCharge = 20;
 //       float ChainBonus = 5;  float ChainWindowSec = 2;   float NearMissDistanceCm = 300;
 //       bool  bPrototypeUnlockAllAbilities = true;   // default ON. Off: only Blink is owned.
-//       float BlinkDistanceCm = 6000;  float CrustShieldSec = 4;  float WarpDistanceCm = 40000;  float WarpSteerLockSec = 1;
+//       float BlinkDistanceCm = 6000;  float CrustShieldSec = 4;  float WarpDistanceCm = 80000 (T-071: was 40000);  float WarpSteerLockSec = 1;
 //     State and queries:
 //       float GetStyle() const;            // 0..MaxStyle. 0 at spawn.
 //       float GetStyleFraction() const;    // GetStyle() / MaxStyle
@@ -56,7 +56,7 @@
 //     (UHeatComponent::BreakTractorBeams).
 //   CRUST SHIELD: ApplyHullDamage returns false and the hull is untouched for CrustShieldSec. Speed goes to BoostSpeed without draining the boost meter. Ramming
 //     a civilian ship still raises heat (OffenceHeat). Does NOT break tractor beams. Afterwards speed returns to cruise and hull damage works.
-//   WARP: the ship ends the jump WarpDistanceCm (400 m) ahead ALONG THE TUNNEL SPLINE (follows the curve), inside the tube, heading roughly along the tunnel
+//   WARP: the ship ends the jump WarpDistanceCm (800 m since T-071, was 400 m) ahead ALONG THE TUNNEL SPLINE (follows the curve), inside the tube, heading roughly along the tunnel
 //     (within 35 degrees). Invulnerable from the moment of firing through the jump. Steering is ignored for WarpSteerLockSec, works again afterwards.
 //     Breaks tractor beams. (A warp with under 400 m of tunnel left is unspecified and not tested.)
 //   RESTART (my choice, ATunnelTrack::RestartRun): the meter goes to 0, the running ability ends at once (no invulnerability, no shield speed, no steering lock,
@@ -103,6 +103,8 @@
 namespace StyleTest
 {
 	constexpr float Frame = 1.f / 60.f;
+	/** T-071: a distance written for the old 5500 cm/s cruise, scaled to the ship's cruise speed so the TIME between events (chain windows, gaps) is unchanged. */
+	inline float D(float OldCm) { return OldCm * FlightTest::CruiseScale(); }
 	/** Lateral clearance (surface to surface) used for a clear near miss: well inside 3 m. */
 	constexpr float NearGap = 150.f;
 
@@ -145,6 +147,10 @@ namespace StyleTest
 					const float A = 2.5f * i / 25.f;
 					Pts.Add(FVector(R * FMath::Sin(A), R * (1.f - FMath::Cos(A)), 0.f));
 				}
+				// T-071: "then straight on" (as the comment says): 3 km of straight tunnel after the arc, so the 800 m Warp and the flight after it stay inside the tunnel.
+				const FVector End = Pts.Last();
+				const FVector Tangent(FMath::Cos(2.5f), FMath::Sin(2.5f), 0.f);
+				for (int32 i = 1; i <= 10; ++i) { Pts.Add(End + Tangent * (30000.f * i)); }
 			}
 			else
 			{

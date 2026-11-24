@@ -28,12 +28,12 @@ namespace CtlTest
 	 * World, local player, possessed pawn, one settled frame. Returns false (after reporting) if setup failed.
 	 * T-043 (code task T-044): the ship auto-accelerates to top speed with no input, so no debug input is needed to keep it flying.
 	 */
-	inline bool Setup(FAutomationTestBase& T, FQaPlayerWorld& W, ACrustBucketPawn*& OutPawn)
+	inline bool Setup(FAutomationTestBase& T, FQaPlayerWorld& W, ACrustBucketPawn*& OutPawn, bool bWeighty = false)
 	{
 		if (!T.TestTrue(TEXT("Test world began play"), W.IsReady())) { return false; }
 		if (!T.TestNotNull(TEXT("Local player created"), W.LocalPlayer)) { return false; }
 		if (!T.TestNotNull(TEXT("Player controller created"), W.PC)) { return false; }
-		OutPawn = W.SpawnAndPossess<ACrustBucketPawn>();
+		OutPawn = W.SpawnAndPossess<ACrustBucketPawn>(bWeighty);   // T-071: instant handling unless bWeighty (see FQaPlayerWorld::SpawnAndPossess)
 		if (!T.TestNotNull(TEXT("Pawn spawned"), OutPawn)) { return false; }
 		if (!T.TestNotNull(TEXT("Player input is Enhanced Player Input"), W.GetEnhancedInput())) { return false; }
 		W.Tick(0.1f);

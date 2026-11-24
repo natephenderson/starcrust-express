@@ -49,13 +49,15 @@ ZONE_FLIGHT_TEST(FZonePitchReadout, "Test.Zone.Pitch.GetPitchMatchesForwardEleva
 bool FZonePitchReadout::RunTest(const FString&)
 {
 	FShipFlightModel M;
-	Run(M, 0.3f, MakeInput(false, FVector2D(0, 1)));   // nose up ~27 deg
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
+	Run(M, 0.5f, MakeInput(false, FVector2D(0, 1)));   // nose up ~31 deg (T-071: TurnRate 63; was 0.3 s for 27 deg at 90)
 	const float Expected = FMath::RadiansToDegrees(FMath::Asin(static_cast<float>(M.GetForward().Z)));
 	TestTrue(FString::Printf(TEXT("GetPitchDeg %f vs asin(Forward.Z) %f"), M.GetPitchDeg(), Expected), FMath::IsNearlyEqual(M.GetPitchDeg(), Expected, 0.05f));
 	TestTrue(TEXT("Nose up is positive"), M.GetPitchDeg() > 20.f);
 
 	FShipFlightModel D;
-	Run(D, 0.3f, MakeInput(false, FVector2D(0, -1)));
+	Snappy(D);   // T-071: instant handling, this test is not about the turn ramp
+	Run(D, 0.5f, MakeInput(false, FVector2D(0, -1)));
 	TestTrue(TEXT("Nose down is negative"), D.GetPitchDeg() < -20.f);
 	return true;
 }
@@ -66,6 +68,7 @@ ZONE_FLIGHT_TEST(FZonePitchClampUp, "Test.Zone.Pitch.NoLimitHoldingUpPassesVerti
 bool FZonePitchClampUp::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	const FShipInput In = MakeInput(false, FVector2D(0, 1));
 	float Max = -1000.f;
@@ -85,6 +88,7 @@ ZONE_FLIGHT_TEST(FZonePitchClampDown, "Test.Zone.Pitch.NoLimitHoldingDownPassesV
 bool FZonePitchClampDown::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	const FShipInput In = MakeInput(false, FVector2D(0, -1));
 	float Min = 1000.f;
@@ -105,6 +109,7 @@ bool FZonePitchClampDiagonal::RunTest(const FString&)
 	for (const FVector2D& Steer : Steers)
 	{
 		FShipFlightModel M;
+		Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 		Settle(M);
 		const FShipInput In = MakeInput(false, Steer, 1.f);   // rolling the whole time as well
 		for (int32 i = 0; i < 60 * 10; ++i)
@@ -121,6 +126,7 @@ ZONE_FLIGHT_TEST(FZonePitchClampStillYaws, "Test.Zone.Pitch.YawStillWorksWhilePi
 bool FZonePitchClampStillYaws::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	Run(M, 0.5f, MakeInput(false, FVector2D(0, 1)));   // nose up 45 deg
 	const FVector Fwd0 = M.GetForward();
@@ -136,6 +142,7 @@ bool FZonePitchNoEffectBelowClamp::RunTest(const FString&)
 {
 	// 0.4 s at TurnRate 90 = 36 deg: well inside the clamp, so the heading must match the unclamped rate (within the held-steer tolerance).
 	FShipFlightModel M;
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	Run(M, 0.4f, MakeInput(false, FVector2D(0, 1)));
 	TestTrue(FString::Printf(TEXT("Pitch %f ~ TurnRate*0.4 = %f"), M.GetPitchDeg(), M.TurnRate * 0.4f), FMath::IsNearlyEqual(M.GetPitchDeg(), M.TurnRate * 0.4f, 1.5f));
@@ -151,6 +158,7 @@ bool FZoneAutoLevelPitchUp::RunTest(const FString&)
 	for (const float Dir : { 1.f, -1.f })
 	{
 		FShipFlightModel M;
+		Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 		Settle(M);
 		Run(M, 0.4f, MakeInput(false, FVector2D(0, Dir)));
 		const float P0 = M.GetPitchDeg();
@@ -175,6 +183,7 @@ bool FZoneAutoLevelRoll::RunTest(const FString&)
 	for (const float Dir : { 1.f, -1.f })
 	{
 		FShipFlightModel M;
+		Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 		Settle(M);
 		Run(M, 0.5f, MakeInput(false, FVector2D::ZeroVector, Dir));   // ~60 deg of roll
 		const float R0 = M.GetRollDeg();
@@ -198,6 +207,7 @@ ZONE_FLIGHT_TEST(FZoneAutoLevelKeepsHeading, "Test.Zone.AutoLevel.RollPitchHeadi
 bool FZoneAutoLevelKeepsHeading::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	Run(M, 0.6f, MakeInput(false, FVector2D(0.7f, 0.7f), 0.f));   // yaw and pitch away from the start heading
 	Run(M, 0.3f, MakeInput(false, FVector2D::ZeroVector, 1.f));   // and roll
@@ -220,6 +230,7 @@ ZONE_FLIGHT_TEST(FZoneAutoLevelLevelStaysLevel, "Test.Zone.AutoLevel.LevelShipDo
 bool FZoneAutoLevelLevelStaysLevel::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	const FVector Start = M.GetForward();
 	Run(M, 5.f, MakeInput());
 	TestTrue(TEXT("Heading unchanged"), AngleDeg(Start, M.GetForward()) < 0.01f);
@@ -233,6 +244,7 @@ bool FZoneAutoLevelNotWhileSteering::RunTest(const FString&)
 {
 	// Gentle held steer: 0.2 * TurnRate = 18 deg/s. If auto-level were active during steering it would eat into this.
 	FShipFlightModel M;
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	Run(M, 1.f, MakeInput(false, FVector2D(0, 0.2f)));
 	const float Expected = 0.2f * M.TurnRate;
@@ -240,6 +252,7 @@ bool FZoneAutoLevelNotWhileSteering::RunTest(const FString&)
 
 	// Held roll is not leveled either (RollRate 120 deg/s, 0.5 s).
 	FShipFlightModel R;
+	Snappy(R);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(R);
 	Run(R, 0.5f, MakeInput(false, FVector2D::ZeroVector, 1.f));
 	TestTrue(FString::Printf(TEXT("Roll after 0.5 s of held roll %f ~ %f"), FMath::Abs(R.GetRollDeg()), 0.5f * R.RollRate), FMath::Abs(R.GetRollDeg()) >= 0.5f * R.RollRate - 1.5f);
@@ -254,6 +267,7 @@ bool FZoneAutoLevelBoostIsNotSteering::RunTest(const FString&)
 	for (const FMode& Mode : { FMode{ TEXT("Boost"), true, false }, FMode{ TEXT("Cruise"), false, false }, FMode{ TEXT("Brake"), false, true } })
 	{
 		FShipFlightModel M;
+		Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 		Settle(M);
 		Run(M, 0.4f, MakeInput(false, FVector2D(0, 1)));
 		Run(M, 0.4f, MakeInput(false, FVector2D::ZeroVector, 1.f));

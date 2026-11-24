@@ -737,7 +737,7 @@ bool FRestart::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	FTunnelTrafficPlacement Civ;
 	Civ.Type = ETrafficType::Civilian;
-	Civ.DistanceCm = 30000.f;
+	Civ.DistanceCm = 30000.f * FlightTest::CruiseScale();   // T-071: past the safe start (5 s of the new cruise speed)
 	Civ.Lane = ETunnelLane::Centre;
 	Civ.SpeedCmPerSec = 0.f;
 	R.T->TrafficPlacements.Add(Civ);

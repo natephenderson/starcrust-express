@@ -29,6 +29,7 @@ bool FPlaytestPitchHolds::RunTest(const FString&)
 		for (const float T : HoldTimes)
 		{
 			FShipFlightModel M;
+			Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 			Settle(M);
 			Run(M, T, MakeInput(false, FVector2D(0, Dir)));
 			const float P0 = M.GetPitchDeg();
@@ -50,6 +51,7 @@ PLAYTEST_TEST(FPlaytestPitchHoldsWithRoll, "Test.Playtest.Pitch.AndRollBothHoldW
 bool FPlaytestPitchHoldsWithRoll::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	Run(M, 0.5f, MakeInput(false, FVector2D(0, 1)));
 	Run(M, 0.5f, MakeInput(false, FVector2D::ZeroVector, 1.f));
@@ -74,6 +76,7 @@ bool FPlaytestPitchHoldsBoostBrake::RunTest(const FString&)
 	for (const FMode& Mode : { FMode{ TEXT("Boost"), true, false }, FMode{ TEXT("Cruise"), false, false }, FMode{ TEXT("Brake"), false, true } })
 	{
 		FShipFlightModel M;
+		Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 		Settle(M);
 		Run(M, 0.5f, MakeInput(false, FVector2D(0, -1)));
 		const float P0 = M.GetPitchDeg();
@@ -89,9 +92,10 @@ bool FPlaytestPitchLimitStill70::RunTest(const FString&)
 	for (const float Dir : { 1.f, -1.f })
 	{
 		FShipFlightModel M;
+		Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 		Settle(M);
 		float Worst = 0.f;
-		for (int32 i = 0; i < 72; ++i)   // 1.2 s of holding: 108 degrees of pitch, over the top
+		for (int32 i = 0; i < 102; ++i)   // 1.7 s of holding: 107 degrees of pitch, over the top (T-071: TurnRate 63, was 1.2 s at 90)
 		{
 			M.Step(Dt, MakeInput(false, FVector2D(0, Dir)));
 			Worst = FMath::Max(Worst, FMath::Abs(M.GetPitchDeg()));
@@ -114,6 +118,7 @@ bool FPlaytestRollHolds::RunTest(const FString&)
 		for (const float T : { 0.1f, 0.4f, 0.7f })
 		{
 			FShipFlightModel M;
+			Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 			Settle(M);
 			Run(M, T, MakeInput(false, FVector2D::ZeroVector, Dir));
 			const float R0 = M.GetRollDeg();
@@ -133,6 +138,7 @@ PLAYTEST_TEST(FPlaytestRollInputRolls, "Test.Playtest.RollHolds.HeldRollInputSti
 bool FPlaytestRollInputRolls::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	Snappy(M);   // T-071: instant handling, this test is not about the turn ramp
 	Settle(M);
 	Run(M, 0.3f, MakeInput(false, FVector2D::ZeroVector, 1.f));
 	const float R0 = FMath::Abs(M.GetRollDeg());

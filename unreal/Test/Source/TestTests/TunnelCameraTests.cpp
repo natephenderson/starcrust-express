@@ -154,7 +154,7 @@ namespace TunnelCam
 		if (!P || !P->Camera) { S.bFinite = false; return S; }
 		Bot.Track = &Track;
 		FVector PrevCam = FVector::ZeroVector, PrevShip = FVector::ZeroVector;
-		float Speed = 5500.f;
+		float Speed = P->TopSpeed;   // T-071: the ship's cruise speed (11000), the bot's look-ahead uses it on the first frame
 		const int32 MaxFrames = FMath::RoundToInt(MaxSeconds * 60.f);
 		for (int32 i = 0; i < MaxFrames; ++i)
 		{

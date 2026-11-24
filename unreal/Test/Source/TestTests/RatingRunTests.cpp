@@ -485,7 +485,7 @@ bool FRestartCancelsWarp::RunTest(const FString&)
 	TestFalse(TEXT("The ship is not invulnerable"), R.P->StyleDrive->GrantsInvulnerability());
 	TestNearlyEqual(TEXT("Earned style reset"), R.P->StyleDrive->GetStyleEarned(), 0.f, 0.001f);
 	R.W.Tick(2.f);
-	TestTrue(TEXT("The ship did not jump on after the restart"), R.T->GetClosestDistanceAlongTunnel(R.P->GetActorLocation()) < 20000.f);
+	TestTrue(TEXT("The ship did not jump on after the restart"), R.T->GetClosestDistanceAlongTunnel(R.P->GetActorLocation()) < 45000.f);   // T-071: 2 s of cruise is 22000; a warp (800 m) would be past 80000
 	return true;
 }
 

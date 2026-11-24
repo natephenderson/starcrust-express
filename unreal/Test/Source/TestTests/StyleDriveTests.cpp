@@ -23,7 +23,7 @@ bool FStyleMeterDefaults::RunTest(const FString&)
 	TestEqual(TEXT("Near miss distance 3 m"), Cdo->NearMissDistanceCm, 300.f);
 	TestEqual(TEXT("Blink 60 m"), Cdo->BlinkDistanceCm, 6000.f);
 	TestEqual(TEXT("Crust Shield 4 s"), Cdo->CrustShieldSec, 4.f);
-	TestEqual(TEXT("Warp 400 m"), Cdo->WarpDistanceCm, 40000.f);
+	TestEqual(TEXT("Warp 800 m (T-071: was 400 m; the full default check is in HighOctaneTests.cpp)"), Cdo->WarpDistanceCm, 80000.f);
 	TestEqual(TEXT("Warp steering lock 1 s"), Cdo->WarpSteerLockSec, 1.f);
 	TestTrue(TEXT("The prototype unlocks every ability by default"), Cdo->bPrototypeUnlockAllAbilities);
 
@@ -252,8 +252,8 @@ bool FStyleChainTwo::RunTest(const FString&)
 {
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	ATrafficObject* A = R.Obj(ETrafficType::SmallDebris, 8000.f);
-	R.Obj(ETrafficType::SmallDebris, 13000.f);   // 50 m later: 0.9 s
+	ATrafficObject* A = R.Obj(ETrafficType::SmallDebris, D(8000.f));
+	R.Obj(ETrafficType::SmallDebris, D(13000.f));   // 50 m later (100 m now): 0.9 s
 	if (!TestNotNull(TEXT("Objects spawned"), A)) { return false; }
 	R.SetLateral(R.OffsetForGap(A, NearGap));
 	R.W.Tick(4.f);
@@ -266,9 +266,9 @@ bool FStyleChainThree::RunTest(const FString&)
 {
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	ATrafficObject* A = R.Obj(ETrafficType::SmallDebris, 8000.f);
-	R.Obj(ETrafficType::SmallDebris, 13000.f);
-	R.Obj(ETrafficType::SmallDebris, 18000.f);
+	ATrafficObject* A = R.Obj(ETrafficType::SmallDebris, D(8000.f));
+	R.Obj(ETrafficType::SmallDebris, D(13000.f));
+	R.Obj(ETrafficType::SmallDebris, D(18000.f));
 	if (!TestNotNull(TEXT("Objects spawned"), A)) { return false; }
 	R.SetLateral(R.OffsetForGap(A, NearGap));
 	R.W.Tick(5.f);
@@ -281,8 +281,8 @@ bool FStyleChainWindow::RunTest(const FString&)
 {
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	ATrafficObject* A = R.Obj(ETrafficType::SmallDebris, 6000.f);
-	R.Obj(ETrafficType::SmallDebris, 6000.f + 14500.f);   // 2.64 s later at cruise
+	ATrafficObject* A = R.Obj(ETrafficType::SmallDebris, D(6000.f));
+	R.Obj(ETrafficType::SmallDebris, D(6000.f + 14500.f));   // 2.64 s later at cruise
 	if (!TestNotNull(TEXT("Objects spawned"), A)) { return false; }
 	R.SetLateral(R.OffsetForGap(A, NearGap));
 	R.W.Tick(6.f);
@@ -295,10 +295,10 @@ bool FStyleChainMixed::RunTest(const FString&)
 {
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	ABoostGate* G = R.Gate(8000.f);
-	ATrafficObject* O = R.Obj(ETrafficType::SmallDebris, 13000.f);   // 0.9 s after the gate
+	ABoostGate* G = R.Gate(D(8000.f));
+	ATrafficObject* O = R.Obj(ETrafficType::SmallDebris, D(13000.f));   // 0.9 s after the gate
 	if (!TestNotNull(TEXT("Gate and object spawned"), G) || !TestNotNull(TEXT("Object"), O)) { return false; }
-	R.SetLateral(R.OffsetForGap(O, NearGap));   // about 4.6 m off the centre line: inside the 20 m gate opening
+	R.SetLateral(R.OffsetForGap(O, NearGap));   // about 4.6 m off the centre line: inside the 18 m gate opening (T-071: was 40 m)
 	R.W.Tick(4.f);
 	TestTrue(TEXT("The gate was collected"), G->IsCollected());
 	TestTrue(FString::Printf(TEXT("Gate 15 + near miss (10 + 5) = 30 (got %f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 30.f, 0.01f));
@@ -516,11 +516,11 @@ bool FStyleRestartWarp::RunTest(const FString&)
 	TestFalse(TEXT("Not running"), R.S->IsAbilityActive());
 	TestFalse(TEXT("Steering free"), R.S->IsSteeringLocked());
 	R.W.Tick(3.f);
-	TestTrue(FString::Printf(TEXT("3 s later the ship has only cruised from the start (at %f cm, a warp would be past 40000)"), R.Dist()), R.Dist() < 25000.f);
+	TestTrue(FString::Printf(TEXT("3 s later the ship has only cruised from the start (at %f cm, a warp would be past 80000)"), R.Dist()), R.Dist() < 50000.f);
 	R.Steer(FVector2D(1.0, 0.0));
 	const FVector F0 = R.P->GetFlightModel().GetForward();
 	R.W.Tick(0.3f);
-	TestTrue(TEXT("Steering works (no leftover lock)"), FlightTest::AngleDeg(F0, R.P->GetFlightModel().GetForward()) > 10.f);
+	TestTrue(TEXT("Steering works (no leftover lock)"), FlightTest::AngleDeg(F0, R.P->GetFlightModel().GetForward()) > 5.f);   // T-071: 0.3 s on the turn ramp is about 8 deg (was 27 instant); a locked ship turns 0
 	return true;
 }
 

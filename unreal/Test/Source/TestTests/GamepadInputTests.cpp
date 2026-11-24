@@ -307,8 +307,8 @@ bool FGamepadBoost::RunTest(const FString&)
 	W.Tick(0.5f);
 	TestTrue(FString::Printf(TEXT("Flying at top speed before boost (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 	W.Press(EKeys::Gamepad_FaceButton_Right);
-	W.Tick(0.4f);   // T-041: 5500 + 1600 = 7100, under the 7837.5 cm/s Extra Crispy entry
-	TestTrue(FString::Printf(TEXT("B held: speed %f above top speed %f"), P->GetFlightModel().GetSpeed(), P->TopSpeed), P->GetFlightModel().GetSpeed() > P->TopSpeed + 500.f);
+	W.Tick(0.4f);   // top + Accel * 0.4, under the Extra Crispy entry (95 percent of boost speed)
+	TestTrue(FString::Printf(TEXT("B held: speed %f above top speed %f"), P->GetFlightModel().GetSpeed(), P->TopSpeed), P->GetFlightModel().GetSpeed() > P->TopSpeed + 1000.f);
 	TestTrue(FString::Printf(TEXT("Boost meter drains (%f)"), P->GetFlightModel().GetBoostMeter()), P->GetFlightModel().GetBoostMeter() < 0.97f);
 	W.Release(EKeys::Gamepad_FaceButton_Right);
 	W.Tick(2.f);
@@ -326,11 +326,11 @@ bool FGamepadAccelerate::RunTest(const FString&)
 	W.Tick(2.f);
 	TestTrue(FString::Printf(TEXT("Nothing held: cruising at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 5.f));
 	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 1.f, 0.5f);
-	TestTrue(FString::Printf(TEXT("Left trigger held 0.5 s: slowing (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 3000.f && P->GetFlightModel().GetSpeed() < 4200.f);
+	TestTrue(FString::Printf(TEXT("Left trigger held 0.5 s: slowing (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed - 0.5f * P->BrakeDecel, 700.f));
 	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 1.f, 1.5f);
-	TestTrue(FString::Printf(TEXT("Held 2 s: at the drift speed, not stopped (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), 800.f, 5.f));
+	TestTrue(FString::Printf(TEXT("Held 2 s: at the drift speed, not stopped (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->GetFlightModel().BrakeDriftSpeed, 5.f));
 	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 1.f, 2.f);
-	TestTrue(FString::Printf(TEXT("Held 4 s: still drifting, never below (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), 800.f, 5.f));
+	TestTrue(FString::Printf(TEXT("Held 4 s: still drifting, never below (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->GetFlightModel().BrakeDriftSpeed, 5.f));
 	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 0.f, 2.f);
 	TestTrue(FString::Printf(TEXT("Released: back to top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 5.f));
 	return true;

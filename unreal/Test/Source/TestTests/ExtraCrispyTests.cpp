@@ -4,6 +4,12 @@
 // T-043 (code task T-044) CHANGES, from Nate's T-042 playtest (work/T-043/spec.md): the ship auto-accelerates, L2 is the BRAKE again.
 //   After the hold the ship eases over 1.5 s toward TopSpeed (5500), or toward the drift speed (800) if Brake is held.
 //   Extra Crispy ends early on a collision (OnHazardHit) AND when Brake is pressed during the hold (as before T-042). No input at all does not end it.
+// T-071 (code task T-072, M2 round 2, work/T-069/m2_round2_spec.md sections 1 and 3) CHANGES:
+//   Every speed doubled (cruise 11000, boost 16500, drift 1600; the Extra Crispy entry is still ExtraCrispySpeedFraction * BoostSpeed = 15675). The tests read the
+//   tunables; the new defaults are pinned once in HighOctaneTests.cpp. Accel and brake decel doubled too, so every TIME here (boost to threshold, ease, brake) is unchanged.
+//   The hold gained from a Pepperoni Ring or Boost Gate drops from 2.5 s to 1.5 s: NEW tunable FShipFlightModel::RingHoldSec (1.5, fresh hold from a ring) and
+//   RingHoldExtendSec 2.5 -> 1.5 (what a ring adds to a hold already running). The hold you get from BOOSTING up to the threshold (ExtraCrispyHoldSec) stays 2.5 s:
+//   the spec says only "the hold gained from a gate". The cap (ExtraCrispyMaxHoldSec 6) is unchanged.
 // API the Programmer must provide for these tests (see FlightModelTests.cpp for the full list): FShipInput::bBrake, bSharpTurnLeft / bSharpTurnRight,
 // FShipFlightModel::BrakeDecel, BrakeDriftSpeed, ACrustBucketPawn::TopSpeed and BoostSpeed (8250).
 
@@ -53,9 +59,9 @@ bool FXcDefaults::RunTest(const FString&)
 	TestEqual(TEXT("ExtraCrispyEaseSec"), M.ExtraCrispyEaseSec, 1.5f);
 	TestEqual(TEXT("ExtraCrispyMaxHoldSec"), M.ExtraCrispyMaxHoldSec, 6.f);
 	TestEqual(TEXT("RingMeterBonus"), M.RingMeterBonus, 0.10f);
-	TestEqual(TEXT("RingHoldExtendSec"), M.RingHoldExtendSec, 2.5f);
-	TestEqual(TEXT("BoostSpeed"), M.BoostSpeed, 8250.f);
-	TestTrue(TEXT("0.95 * BoostSpeed is 7837.5 cm/s"), FMath::IsNearlyEqual(M.ExtraCrispySpeedFraction * M.BoostSpeed, 7837.5f, 0.5f));
+	TestEqual(TEXT("RingHoldSec (T-071: the hold a ring or gate gives, was 2.5)"), M.RingHoldSec, 1.5f);
+	TestEqual(TEXT("RingHoldExtendSec (T-071: was 2.5)"), M.RingHoldExtendSec, 1.5f);
+	TestTrue(TEXT("The threshold is 95 percent of BoostSpeed (15675 cm/s at the new speeds)"), FMath::IsNearlyEqual(M.ExtraCrispySpeedFraction * M.BoostSpeed, 0.95f * M.BoostSpeed, 0.5f));
 	return true;
 }
 
@@ -71,7 +77,7 @@ bool FXcNotAtCruise::RunTest(const FString&)
 	return true;
 }
 
-XC_TEST(FXcEnterAtThreshold, "Test.ExtraCrispy.EnteredWhenBoostingReaches7837Point5")
+XC_TEST(FXcEnterAtThreshold, "Test.ExtraCrispy.EnteredWhenBoostingReachesTheThreshold")
 bool FXcEnterAtThreshold::RunTest(const FString&)
 {
 	FShipFlightModel M;
@@ -104,7 +110,7 @@ bool FXcNotBelowThreshold::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.4f, MakeInput(true));   // 5500 + 4000 * 0.4 = 7100 cm/s, under 7837.5
+	Run(M, 0.4f, MakeInput(true));   // top + Accel * 0.4 = 14200 cm/s, under the 15675 threshold
 	for (int32 i = 0; i < 600; ++i)
 	{
 		M.Step(Dt, MakeInput());
@@ -129,10 +135,10 @@ bool FXcEnterFromStandstill::RunTest(const FString&)
 	{
 		M.Step(Dt, Boost);
 		bEntered = M.IsExtraCrispy();
-		if (!bEntered) { TestTrue(FString::Printf(TEXT("Below the threshold the state is off (speed %f)"), M.GetSpeed()), M.GetSpeed() < 7838.f); }
+		if (!bEntered) { TestTrue(FString::Printf(TEXT("Below the threshold the state is off (speed %f)"), M.GetSpeed()), M.GetSpeed() < M.ExtraCrispySpeedFraction * M.BoostSpeed + 1.f); }
 	}
 	TestTrue(TEXT("Entered while boosting from the drift"), bEntered);
-	TestTrue(FString::Printf(TEXT("At or past 7837.5 cm/s (%f)"), M.GetSpeed()), M.GetSpeed() >= 7837.f);
+	TestTrue(FString::Printf(TEXT("At or past the threshold (%f)"), M.GetSpeed()), M.GetSpeed() >= M.ExtraCrispySpeedFraction * M.BoostSpeed - 1.f);
 	return true;
 }
 
@@ -243,14 +249,14 @@ bool FXcEaseCoast::RunTest(const FString&)
 			AddError(FString::Printf(TEXT("Speed rose while braking after the hold (%f -> %f at frame %d)"), Prev, M.GetSpeed(), i));
 			break;
 		}
-		if (M.GetSpeed() < 800.f - 0.5f)
+		if (M.GetSpeed() < M.BrakeDriftSpeed - 0.5f)
 		{
 			AddError(FString::Printf(TEXT("Speed %f went below the drift speed at frame %d"), M.GetSpeed(), i));
 			break;
 		}
 		Prev = M.GetSpeed();
 	}
-	TestNearlyEqual(TEXT("Settled at the drift speed"), M.GetSpeed(), 800.f, 0.5f);
+	TestNearlyEqual(TEXT("Settled at the drift speed"), M.GetSpeed(), M.BrakeDriftSpeed, 0.5f);
 	TestFalse(TEXT("Not Extra Crispy"), M.IsExtraCrispy());
 	TestFalse(TEXT("Not cooling down"), M.IsCoolingDown());
 	return true;
@@ -266,7 +272,7 @@ bool FXcEaseBrakeHeldThroughTheHold::RunTest(const FString&)
 	Run(M, 2.45f, MakeInput());
 	TestTrue(TEXT("Still holding"), M.IsExtraCrispy());
 	Run(M, 4.f, MakeBrake());
-	TestNearlyEqual(TEXT("Drifting, not at top speed"), M.GetSpeed(), 800.f, 0.5f);
+	TestNearlyEqual(TEXT("Drifting, not at top speed"), M.GetSpeed(), M.BrakeDriftSpeed, 0.5f);
 	return true;
 }
 
@@ -296,7 +302,7 @@ bool FXcNoDrainWhenReleased::RunTest(const FString&)
 	return true;
 }
 
-XC_TEST(FXcReenter, "Test.ExtraCrispy.BoostingBackUpTo7837WhileEasingStartsAFreshHold")
+XC_TEST(FXcReenter, "Test.ExtraCrispy.BoostingBackUpToTheThresholdWhileEasingStartsAFreshHold")
 bool FXcReenter::RunTest(const FString&)
 {
 	FShipFlightModel M;
@@ -349,14 +355,14 @@ bool FXcBrakeEndsIt::RunTest(const FString&)
 	for (int32 i = 0; i < 60 * 4; ++i)
 	{
 		M.Step(Dt, MakeBrake());
-		if (M.IsExtraCrispy() || M.GetSpeed() > Prev + 0.01f || M.GetSpeed() < 800.f - 0.5f)
+		if (M.IsExtraCrispy() || M.GetSpeed() > Prev + 0.01f || M.GetSpeed() < M.BrakeDriftSpeed - 0.5f)
 		{
 			AddError(FString::Printf(TEXT("Frame %d: Extra Crispy %d speed %f (previous %f)"), i, static_cast<int32>(M.IsExtraCrispy()), M.GetSpeed(), Prev));
 			break;
 		}
 		Prev = M.GetSpeed();
 	}
-	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), 800.f, 0.5f);
+	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), M.BrakeDriftSpeed, 0.5f);
 	return true;
 }
 
@@ -428,7 +434,7 @@ bool FXcHazardCoasting::RunTest(const FString&)
 			break;
 		}
 	}
-	TestNearlyEqual(TEXT("Braked to the drift speed"), M.GetSpeed(), 800.f, 0.5f);
+	TestNearlyEqual(TEXT("Braked to the drift speed"), M.GetSpeed(), M.BrakeDriftSpeed, 0.5f);
 	return true;
 }
 
@@ -461,7 +467,7 @@ bool FXcManeuversDoNotEnd::RunTest(const FString&)
 
 // ---------------------------------------------------------------- Pepperoni Rings (model)
 
-XC_TEST(FXcRingFromCruise, "Test.Ring.Model.GivesInstantExtraCrispyEvenAtCruiseAndHoldsTwoAndAHalfSeconds")
+XC_TEST(FXcRingFromCruise, "Test.Ring.Model.GivesInstantExtraCrispyEvenAtCruiseAndHoldsTheRingHold")
 bool FXcRingFromCruise::RunTest(const FString&)
 {
 	FShipFlightModel M;
@@ -470,8 +476,8 @@ bool FXcRingFromCruise::RunTest(const FString&)
 	M.OnPepperoniRingHit();
 	TestTrue(TEXT("Extra Crispy right away (no Step needed)"), M.IsExtraCrispy());
 	TestTrue(FString::Printf(TEXT("Speed jumped to boost speed (%f)"), M.GetSpeed()), M.GetSpeed() >= M.ExtraCrispySpeedFraction * M.BoostSpeed);
-	TestTrue(FString::Printf(TEXT("Hold is 2.5 s (%f)"), M.GetExtraCrispyTimeRemaining()), FMath::IsNearlyEqual(M.GetExtraCrispyTimeRemaining(), 2.5f, 0.01f));
-	for (int32 i = 0; i < FMath::RoundToInt(2.4f / Dt); ++i)
+	TestTrue(FString::Printf(TEXT("Hold is RingHoldSec, 1.5 s (%f)"), M.GetExtraCrispyTimeRemaining()), FMath::IsNearlyEqual(M.GetExtraCrispyTimeRemaining(), M.RingHoldSec, 0.01f));
+	for (int32 i = 0; i < FMath::RoundToInt((M.RingHoldSec - 0.1f) / Dt); ++i)
 	{
 		M.Step(Dt, MakeInput());
 		if (!M.IsExtraCrispy() || M.GetSpeed() < M.BoostSpeed - 1.f)
@@ -511,19 +517,18 @@ bool FXcRingMeter::RunTest(const FString&)
 	return true;
 }
 
-XC_TEST(FXcRingExtends, "Test.Ring.Model.ExtendsTheHoldByTwoAndAHalfSecondsAndCapsAtSix")
+XC_TEST(FXcRingExtends, "Test.Ring.Model.ExtendsTheHoldByRingHoldExtendSecAndCapsAtSix")
 bool FXcRingExtends::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	M.OnPepperoniRingHit();
-	TestNearlyEqual(TEXT("First ring: 2.5 s"), M.GetExtraCrispyTimeRemaining(), 2.5f, 0.01f);
-	M.OnPepperoniRingHit();
-	TestNearlyEqual(TEXT("Second ring while Extra Crispy: 5.0 s"), M.GetExtraCrispyTimeRemaining(), 5.f, 0.01f);
-	M.OnPepperoniRingHit();
-	TestNearlyEqual(TEXT("Third ring: capped at 6 s"), M.GetExtraCrispyTimeRemaining(), 6.f, 0.01f);
-	M.OnPepperoniRingHit();
-	TestNearlyEqual(TEXT("Fourth ring: still 6 s"), M.GetExtraCrispyTimeRemaining(), 6.f, 0.01f);
+	// T-071: 1.5 s for the first gate, +1.5 s for each one flown while the hold is still running: 1.5, 3.0, 4.5, 6.0 (the cap), 6.0.
+	const float Expected[] = { 1.5f, 3.f, 4.5f, 6.f, 6.f };
+	for (int32 Ring = 0; Ring < 5; ++Ring)
+	{
+		M.OnPepperoniRingHit();
+		TestNearlyEqual(FString::Printf(TEXT("Ring %d while Extra Crispy"), Ring + 1), M.GetExtraCrispyTimeRemaining(), Expected[Ring], 0.01f);
+	}
 	Run(M, 1.f, MakeInput());
 	TestNearlyEqual(TEXT("1 s later: 5 s left"), M.GetExtraCrispyTimeRemaining(), 5.f, 0.05f);
 	TestNearlyEqual(TEXT("Speed held"), M.GetSpeed(), M.BoostSpeed, 1.f);
@@ -536,9 +541,9 @@ bool FXcRingExtendsMidHold::RunTest(const FString&)
 	FShipFlightModel M;
 	Settle(M);
 	M.OnPepperoniRingHit();
-	Run(M, 1.f, MakeInput());   // 1.5 s left
+	Run(M, 1.f, MakeInput());   // RingHoldSec - 1 = 0.5 s left
 	M.OnPepperoniRingHit();
-	TestNearlyEqual(TEXT("1.5 + 2.5"), M.GetExtraCrispyTimeRemaining(), 4.f, 0.05f);
+	TestNearlyEqual(TEXT("0.5 + 1.5"), M.GetExtraCrispyTimeRemaining(), M.RingHoldSec - 1.f + M.RingHoldExtendSec, 0.05f);
 	return true;
 }
 
@@ -548,12 +553,12 @@ bool FXcRingWhileCooling::RunTest(const FString&)
 	FShipFlightModel M;
 	Settle(M);
 	M.OnPepperoniRingHit();
-	Run(M, 3.25f, MakeInput());
+	Run(M, M.RingHoldSec + 0.75f, MakeInput());   // the hold, then 0.75 s into the ease
 	if (!TestTrue(TEXT("Cooling down"), M.IsCoolingDown())) { return false; }
 	M.OnPepperoniRingHit();
 	TestTrue(TEXT("Extra Crispy again"), M.IsExtraCrispy());
 	TestFalse(TEXT("Not cooling down"), M.IsCoolingDown());
-	TestNearlyEqual(TEXT("Fresh 2.5 s"), M.GetExtraCrispyTimeRemaining(), 2.5f, 0.01f);
+	TestNearlyEqual(TEXT("Fresh RingHoldSec"), M.GetExtraCrispyTimeRemaining(), M.RingHoldSec, 0.01f);
 	TestNearlyEqual(TEXT("Back at boost speed"), M.GetSpeed(), M.BoostSpeed, 1.f);
 	return true;
 }
@@ -564,7 +569,7 @@ bool FXcRingWhileAirbraking::RunTest(const FString&)
 	FShipFlightModel M;
 	Settle(M);
 	SlowToDrift(M);
-	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), 800.f, 0.5f);
+	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), M.BrakeDriftSpeed, 0.5f);
 	M.OnPepperoniRingHit();
 	TestTrue(TEXT("Extra Crispy from a drifting ship"), M.IsExtraCrispy());
 	TestNearlyEqual(TEXT("At boost speed"), M.GetSpeed(), M.BoostSpeed, 1.f);
@@ -610,8 +615,11 @@ XC_TEST(FXcPawnDefaults, "Test.ExtraCrispy.Pawn.TunableDefaultsAreTheNewValues")
 bool FXcPawnDefaults::RunTest(const FString&)
 {
 	const ACrustBucketPawn* P = GetDefault<ACrustBucketPawn>();
-	TestEqual(TEXT("TopSpeed"), P->TopSpeed, 5500.f);
-	TestEqual(TEXT("BoostSpeed"), P->BoostSpeed, 8250.f);
+	const FShipFlightModel Model;
+	TestEqual(TEXT("TopSpeed matches the flight model's"), P->TopSpeed, Model.TopSpeed);
+	TestEqual(TEXT("BoostSpeed matches the flight model's"), P->BoostSpeed, Model.BoostSpeed);
+	TestEqual(TEXT("RingHoldSec (T-071: 1.5)"), P->RingHoldSec, 1.5f);
+	TestEqual(TEXT("RingHoldExtendSec (T-071: 1.5)"), P->RingHoldExtendSec, 1.5f);
 	TestEqual(TEXT("BoostDrainPerSec"), P->BoostDrainPerSec, 0.125f);
 	TestEqual(TEXT("BoostRefillPerSec"), P->BoostRefillPerSec, 0.05f);
 	return true;
@@ -626,7 +634,7 @@ bool FXcPawnBoostDrainRefill::RunTest(const FString&)
 	if (!TestNotNull(TEXT("Pawn"), P)) { return false; }
 	W.Tick(0.2f);
 	P->SetDebugInput(MakeInput(true));
-	W.Tick(0.4f);   // 5500 -> 7100, under the 7837.5 threshold
+	W.Tick(0.4f);   // top -> top + Accel * 0.4, under the Extra Crispy threshold
 	P->SetDebugInput(MakeInput());   // boost released
 	TestNearlyEqual(TEXT("Meter after 0.4 s of boost (0.125/s)"), P->GetBoostFraction(), 0.95f, 0.01f);
 	P->SetDebugInput(MakeInput(true));
@@ -650,7 +658,7 @@ bool FXcPawnRing::RunTest(const FString&)
 	TestFalse(TEXT("Not Extra Crispy at cruise"), P->IsExtraCrispy());
 	P->NotifyPepperoniRingHit();
 	TestTrue(TEXT("Extra Crispy after a ring"), P->IsExtraCrispy());
-	W.Tick(1.f);
+	W.Tick(1.f);   // T-071: the ring hold is 1.5 s, so 0.5 s are left
 	TestTrue(TEXT("Still holding"), P->IsExtraCrispy());
 	TestNearlyEqual(TEXT("At boost speed"), P->GetFlightModel().GetSpeed(), P->BoostSpeed, 1.f);
 	P->NotifyHazardHit();
@@ -668,7 +676,7 @@ bool FXcPawnRingMeter::RunTest(const FString&)
 	ACrustBucketPawn* P = W.Spawn<ACrustBucketPawn>();
 	if (!TestNotNull(TEXT("Pawn"), P)) { return false; }
 	W.Tick(0.2f);
-	for (int32 Tap = 0; Tap < 6; ++Tap)   // six short taps, each under the 7837.5 cm/s threshold (back at 5500 between them), spend about 0.15 net
+	for (int32 Tap = 0; Tap < 6; ++Tap)   // six short taps, each under the Extra Crispy threshold (back at cruise between them), spend about 0.15 net
 	{
 		P->SetDebugInput(MakeInput(true));
 		W.Tick(0.4f);
@@ -692,10 +700,10 @@ bool FXcPawnAirbrake::RunTest(const FString&)
 	if (!TestNotNull(TEXT("Pawn"), P)) { return false; }
 	W.Tick(0.3f);
 	P->NotifyPepperoniRingHit();
-	W.Tick(0.5f);
+	W.Tick(0.3f);
 	TestTrue(TEXT("Holding"), P->IsExtraCrispy());
 	P->SetDebugInput(FShipInput());   // nothing held at all
-	W.Tick(1.f);
+	W.Tick(0.8f);   // T-071: 1.1 s into a 1.5 s hold
 	TestTrue(TEXT("Still holding with no input"), P->IsExtraCrispy());
 	TestNearlyEqual(TEXT("At boost speed"), P->GetFlightModel().GetSpeed(), P->BoostSpeed, 1.f);
 	return true;
@@ -715,8 +723,8 @@ bool FXcPawnBrakeEndsIt::RunTest(const FString&)
 	P->SetDebugInput(MakeBrake());
 	W.Tick(0.2f);
 	TestFalse(TEXT("Brake ended it"), P->IsExtraCrispy());
-	TestTrue(FString::Printf(TEXT("Slowing (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < P->BoostSpeed - 500.f);
+	TestTrue(FString::Printf(TEXT("Slowing (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < P->BoostSpeed - 0.1f * P->BrakeDecel);
 	W.Tick(3.f);
-	TestNearlyEqual(TEXT("Drifting"), P->GetFlightModel().GetSpeed(), 800.f, 2.f);
+	TestNearlyEqual(TEXT("Drifting"), P->GetFlightModel().GetSpeed(), P->GetFlightModel().BrakeDriftSpeed, 2.f);
 	return true;
 }

@@ -279,7 +279,7 @@ bool FPanMouseReleaseEases::RunTest(const FString&)
 	// Steering is back: the same mouse motion now turns the ship.
 	const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
 	Run(W, S, 0.3f);
-	TestTrue(FString::Printf(TEXT("Mouse steers the ship again (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) > 5.f);
+	TestTrue(FString::Printf(TEXT("Mouse steers the ship again (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) > 3.f);   // T-071: TurnRate 63 (was 90), so 3.97 deg where it was 5.7
 	TestTrue(FString::Printf(TEXT("And does not pan (%f)"), P->GetCameraPanDeg().X), FMath::Abs(P->GetCameraPanDeg().X) < 0.5f);
 	return true;
 }
@@ -295,7 +295,7 @@ bool FMouseSteersWithoutRmb::RunTest(const FString&)
 	FSticks S;
 	S.MX = 20.f;
 	Run(W, S, 0.3f);
-	TestTrue(FString::Printf(TEXT("Mouse right steers the ship right (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) > 5.f);
+	TestTrue(FString::Printf(TEXT("Mouse right steers the ship right (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) > 3.f);   // T-071: TurnRate 63 (was 90), so 3.97 deg where it was 5.7
 	TestTrue(TEXT("Heading turned right"), FMath::UnwindDegrees(YawDeg(P->GetFlightModel().GetForward()) - Yaw0) > 0.f);
 	TestTrue(FString::Printf(TEXT("No pan without the right button (%f, %f)"), P->GetCameraPanDeg().X, P->GetCameraPanDeg().Y), P->GetCameraPanDeg().IsNearlyZero(0.1));
 	return true;

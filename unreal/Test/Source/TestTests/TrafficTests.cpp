@@ -34,7 +34,7 @@
 //   Not destroyed by the hit.
 //
 // NEW header unreal/Test/Source/Test/BoostGate.h:
-//   UCLASS() class TEST_API ABoostGate : public APepperoniRing   // the old ring behaviour (RadiusCm 2000, RespawnSec 10, IsCollected, +10% meter, instant Extra Crispy)
+//   UCLASS() class TEST_API ABoostGate : public APepperoniRing   // the ring behaviour (RespawnSec 10, IsCollected, +10% meter, instant Extra Crispy); T-071: RadiusCm 900 (18 m), was 2000
 //     ETunnelLane GetLane() const; float GetDistanceAlongTunnel() const;
 //     void InitOnTrack(ATunnelTrack* Track, ETunnelLane Lane, float DistanceCm, FVector2D OffsetCm = FVector2D::ZeroVector);   // location = lane pos + offset, facing frame forward
 //
@@ -72,11 +72,16 @@
 
 namespace TrafficTest
 {
-	constexpr float Cruise = 5500.f;
+	// T-071: the T2 greybox map was authored for the old 5500 cm/s cruise. Tests of the AUTHORED DATA (Test.Traffic.Map.*) measure it against that speed, so T-072 does not
+	// have to touch the map; T-077 re-authors it for 11000 cm/s and then sets this to FShipFlightModel().TopSpeed. Tests of the CODE read the tunables instead.
+	constexpr float AuthoredCruise = 5500.f;
 	constexpr float TubeR = 6000.f;
 	const ETunnelLane AllLanes[5] = { ETunnelLane::Centre, ETunnelLane::Left, ETunnelLane::Right, ETunnelLane::Top, ETunnelLane::Bottom };
 	const ETrafficType AllTypes[7] = { ETrafficType::SmallDebris, ETrafficType::Civilian, ETrafficType::MediumAsteroid, ETrafficType::Cargo,
 		ETrafficType::LargeAsteroid, ETrafficType::StarCruiser, ETrafficType::Enforcer };
+
+	// T-071: distances written for the old 5500 cm/s cruise, scaled to the ship's cruise speed so the crossing times in the world tests are unchanged.
+	inline float D(float OldCm) { return OldCm * FlightTest::CruiseScale(); }
 
 	inline ATunnelTrack* Straight(FQaTestWorld& W, float Length = 120000.f, float Radius = TubeR)
 	{
@@ -272,7 +277,7 @@ bool FMoveStraight::RunTest(const FString&)
 		if (!TestNotNull(TEXT("Ship"), O)) { continue; }
 		TestTrue(TEXT("Starts on the lane"), O->GetActorLocation().Equals(T->GetLanePosition(ETunnelLane::Top, 20000.f), 2.f));
 		TestNearlyEqual(TEXT("Lane speed reads back"), O->GetLaneSpeed(), 2500.f, 0.01f);
-		TestTrue(TEXT("Slower than cruise"), O->GetLaneSpeed() < Cruise);
+		TestTrue(TEXT("Slower than cruise"), O->GetLaneSpeed() < FShipFlightModel().TopSpeed);
 		TestTrue(TEXT("Faces down the tunnel"), FlightTest::AngleDeg(O->GetActorForwardVector(), T->GetTunnelFrameAt(20000.f).Forward) < 3.f);
 	}
 	W.Tick(4.f);
@@ -386,7 +391,7 @@ bool FHitEvent::RunTest(const FString&)
 		if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 		ATunnelTrack* T = Straight(W);
 		ACrustBucketPawn* P = Player(W);
-		ATrafficObject* O = Put(W, T, R.Type, ETunnelLane::Centre, 16000.f, 0.f);
+		ATrafficObject* O = Put(W, T, R.Type, ETunnelLane::Centre, D(16000.f), 0.f);
 		if (!TestTrue(TEXT("Spawned"), T && P && O)) { return false; }
 		FCollisionLog Log; Log.Watch(O);
 		W.Tick(2.0f);
@@ -474,11 +479,11 @@ bool FHitAgain::RunTest(const FString&)
 
 // ---------------------------------------------------------------- boost gates (the old Pepperoni Ring, in the tunnel)
 
-TRAFFIC_TEST(FGateDefaults, "Test.Traffic.Gate.DefaultsAreTheRingsFortyMetresAndTenSeconds")
+TRAFFIC_TEST(FGateDefaults, "Test.Traffic.Gate.DefaultsAreEighteenMetresAcrossAndTenSeconds")
 bool FGateDefaults::RunTest(const FString&)
 {
 	const ABoostGate* G = GetDefault<ABoostGate>();
-	TestEqual(TEXT("40 m across"), G->RadiusCm, 2000.f);
+	TestNearlyEqual(TEXT("T-071: about 18 m across (was the ring's 40 m); the full check is Test.BoostGate.Defaults"), G->RadiusCm, 900.f, 100.f);
 	TestEqual(TEXT("Respawn after 10 s"), G->RespawnSec, 10.f);
 	return true;
 }
@@ -636,15 +641,15 @@ bool FSpawnBuilds::RunTest(const FString&)
 {
 	FQaTestWorld W;
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-	ATunnelTrack* T = Bend(W);
+	ATunnelTrack* T = Bend(W, D(40000.f));   // T-071: a longer bend so the placements (scaled past the doubled safe start) fit
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
 	T->TrafficPlacements = {
-		Tp(ETrafficType::Civilian, 30000.f, ETunnelLane::Left, 2500.f),
-		Tp(ETrafficType::Cargo, 34000.f, ETunnelLane::Right, -2000.f),
-		Tp(ETrafficType::LargeAsteroid, 40000.f, ETunnelLane::Top, 0.f),
-		Tp(ETrafficType::MediumAsteroid, 46000.f, ETunnelLane::Bottom, 0.f, 800.f),
+		Tp(ETrafficType::Civilian, D(30000.f), ETunnelLane::Left, 2500.f),
+		Tp(ETrafficType::Cargo, D(34000.f), ETunnelLane::Right, -2000.f),
+		Tp(ETrafficType::LargeAsteroid, D(40000.f), ETunnelLane::Top, 0.f),
+		Tp(ETrafficType::MediumAsteroid, D(46000.f), ETunnelLane::Bottom, 0.f, 800.f),
 	};
-	T->GatePlacements = { Gp(15000.f, ETunnelLane::Centre), Gp(26000.f, ETunnelLane::Top, FVector2D(500.f, 0.f)) };
+	T->GatePlacements = { Gp(D(15000.f), ETunnelLane::Centre), Gp(D(26000.f), ETunnelLane::Top, FVector2D(500.f, 0.f)) };
 	TestEqual(TEXT("Four traffic actors spawned"), T->SpawnPlacements(), 4);
 	TestEqual(TEXT("GetSpawnedTraffic"), T->GetSpawnedTraffic().Num(), 4);
 	TestEqual(TEXT("GetSpawnedGates"), T->GetSpawnedGates().Num(), 2);
@@ -665,8 +670,8 @@ bool FSpawnBuilds::RunTest(const FString&)
 	TestTrue(TEXT("Large asteroid does not"), T->GetSpawnedTraffic()[2]->GetDriftOffsetCm().IsNearlyZero(0.5f));
 
 	const ABoostGate* G1 = T->GetSpawnedGates()[1];
-	const FTunnelFrame F = T->GetTunnelFrameAt(26000.f);
-	TestTrue(TEXT("Gate placed in its lane with the offset"), G1->GetActorLocation().Equals(T->GetLanePosition(ETunnelLane::Top, 26000.f) + F.Right * 500.f, 2.f));
+	const FTunnelFrame F = T->GetTunnelFrameAt(D(26000.f));
+	TestTrue(TEXT("Gate placed in its lane with the offset"), G1->GetActorLocation().Equals(T->GetLanePosition(ETunnelLane::Top, D(26000.f)) + F.Right * 500.f, 2.f));
 	return true;
 }
 
@@ -678,12 +683,12 @@ bool FSpawnSafeStart::RunTest(const FString&)
 	ATunnelTrack* T = Straight(W);
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
 	const float Safe = T->GetSafeStartLengthCm();
-	TestNearlyEqual(TEXT("Safe start is 5 s of cruise"), Safe, 27500.f, 1.f);
+	TestNearlyEqual(TEXT("Safe start is 5 s of cruise"), Safe, 5.f * FShipFlightModel().TopSpeed, 1.f);
 	T->TrafficPlacements = {
 		Tp(ETrafficType::Civilian, 1000.f, ETunnelLane::Centre, 2500.f),
 		Tp(ETrafficType::SmallDebris, Safe - 100.f, ETunnelLane::Left, 0.f),
 		Tp(ETrafficType::Cargo, Safe + 100.f, ETunnelLane::Right, 2500.f),
-		Tp(ETrafficType::MediumAsteroid, 60000.f, ETunnelLane::Top, 0.f),
+		Tp(ETrafficType::MediumAsteroid, D(60000.f), ETunnelLane::Top, 0.f),
 	};
 	TestEqual(TEXT("Only the two placements past the safe start are spawned"), T->SpawnPlacements(), 2);
 	for (const ATrafficObject* O : T->GetSpawnedTraffic())
@@ -700,8 +705,8 @@ bool FSpawnTwice::RunTest(const FString&)
 	if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
 	ATunnelTrack* T = Straight(W);
 	if (!TestNotNull(TEXT("Track"), T)) { return false; }
-	T->TrafficPlacements = { Tp(ETrafficType::Civilian, 40000.f, ETunnelLane::Left, 2500.f), Tp(ETrafficType::Cargo, 50000.f, ETunnelLane::Right, 2500.f) };
-	T->GatePlacements = { Gp(45000.f, ETunnelLane::Centre) };
+	T->TrafficPlacements = { Tp(ETrafficType::Civilian, D(40000.f), ETunnelLane::Left, 2500.f), Tp(ETrafficType::Cargo, D(50000.f), ETunnelLane::Right, 2500.f) };
+	T->GatePlacements = { Gp(D(45000.f), ETunnelLane::Centre) };
 	T->SpawnPlacements();
 	T->SpawnPlacements();
 	int32 Traffic = 0, Gates = 0;
@@ -722,7 +727,7 @@ bool FSpawnPlays::RunTest(const FString&)
 	ATunnelTrack* T = Straight(W);
 	ACrustBucketPawn* P = Player(W);
 	if (!TestTrue(TEXT("Spawned"), T && P)) { return false; }
-	T->TrafficPlacements = { Tp(ETrafficType::Civilian, 30000.f, ETunnelLane::Centre, 2500.f) };
+	T->TrafficPlacements = { Tp(ETrafficType::Civilian, D(30000.f), ETunnelLane::Centre, 2500.f) };
 	T->SpawnPlacements();
 	if (!TestEqual(TEXT("One traffic actor"), T->GetSpawnedTraffic().Num(), 1)) { return false; }
 	FCollisionLog Log; Log.Watch(T->GetSpawnedTraffic()[0]);
@@ -791,7 +796,7 @@ bool FMapRules::RunTest(const FString&)
 	UWorld* World = nullptr;
 	ATunnelTrack* T = LoadT2Track(*this, World);
 	if (!T) { return false; }
-	const float Safe = T->GetSafeStartLengthCm(), Len = T->GetLengthCm();
+	const float Safe = T->SafeStartSeconds * AuthoredCruise, Len = T->GetLengthCm();   // the safe start the data was authored against (5 s of the old cruise)
 	bool bLaneUsedByAvoid[5] = { false, false, false, false, false };
 	int32 Bad = 0;
 	for (const FTunnelTrafficPlacement& P : T->TrafficPlacements)
@@ -809,12 +814,12 @@ bool FMapRules::RunTest(const FString&)
 		}
 		// Speeds: ships slower than cruise (oncoming allowed), star cruisers slow; not stopped.
 		const bool bShip = P.Type == ETrafficType::Civilian || P.Type == ETrafficType::Cargo || P.Type == ETrafficType::StarCruiser;
-		if (bShip && (P.SpeedCmPerSec == 0.f || FMath::Abs(P.SpeedCmPerSec) >= Cruise)) { AddError(FString::Printf(TEXT("Ship at %f cm has speed %f: must move, slower than cruise"), P.DistanceCm, P.SpeedCmPerSec)); ++Bad; }
-		if (P.Type == ETrafficType::StarCruiser && FMath::Abs(P.SpeedCmPerSec) > 0.5f * Cruise) { AddError(TEXT("Star cruiser should be slow (at most half of cruise)")); ++Bad; }
+		if (bShip && (P.SpeedCmPerSec == 0.f || FMath::Abs(P.SpeedCmPerSec) >= AuthoredCruise)) { AddError(FString::Printf(TEXT("Ship at %f cm has speed %f: must move, slower than cruise"), P.DistanceCm, P.SpeedCmPerSec)); ++Bad; }
+		if (P.Type == ETrafficType::StarCruiser && FMath::Abs(P.SpeedCmPerSec) > 0.5f * AuthoredCruise) { AddError(TEXT("Star cruiser should be slow (at most half of cruise)")); ++Bad; }
 		if (S.bAvoidOnly)
 		{
 			bLaneUsedByAvoid[(int32)P.Lane] = true;
-			if (P.DistanceCm < 10.f * Cruise) { AddError(FString::Printf(TEXT("Avoid-only object at %f cm is inside the first 10 s (55000 cm)"), P.DistanceCm)); ++Bad; }
+			if (P.DistanceCm < 10.f * AuthoredCruise) { AddError(FString::Printf(TEXT("Avoid-only object at %f cm is inside the first 10 s (55000 cm)"), P.DistanceCm)); ++Bad; }
 		}
 		if (Bad > 10) { break; }
 	}
@@ -876,8 +881,11 @@ bool FMapSpawn::RunTest(const FString&)
 	UWorld* World = nullptr;
 	ATunnelTrack* T = LoadT2Track(*this, World);
 	if (!T) { return false; }
-	const int32 Expected = T->TrafficPlacements.Num();
-	TestEqual(TEXT("Every map placement builds (none is in the safe start)"), T->SpawnPlacements(), Expected);
+	// T-071: SpawnPlacements skips traffic inside the code's safe start (5 s of the new, doubled cruise = 550 m). The authored data (made for 5500 cm/s) has placements from
+	// 275 m, so the expected count is the placements at or past the new safe start; T-077's re-authored map has none inside it, and then this is every placement.
+	int32 Expected = 0;
+	for (const FTunnelTrafficPlacement& P : T->TrafficPlacements) { if (P.DistanceCm >= T->GetSafeStartLengthCm()) { ++Expected; } }
+	TestEqual(TEXT("Every map placement past the safe start builds"), T->SpawnPlacements(), Expected);
 	TestEqual(TEXT("Gates built"), T->GetSpawnedGates().Num(), T->GatePlacements.Num());
 	for (const ATrafficObject* O : T->GetSpawnedTraffic())
 	{
