@@ -25,13 +25,16 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 		{
 			Steer /= Len;
 		}
-		const double Mag = FMath::Min(Len, 1.0);
+		// LB / RB sharpen the yaw on their own side only (pitch is never sharpened).
+		const bool bSharp = (Steer.X < 0.0 && In.bSharpTurnLeft) || (Steer.X > 0.0 && In.bSharpTurnRight);
+		const double Yaw = Steer.X * (bSharp ? static_cast<double>(SharpTurnMultiplier) : 1.0);
+		// Local axes: X forward, Y right, Z up. Yaw right = rotate about +Z; nose up = rotate about -Y. The vector's length is the turn fraction.
+		const FVector Turn(0.0, -Steer.Y, Yaw);
+		const double Mag = Turn.Size();
 		if (Mag > UE_KINDA_SMALL_NUMBER)
 		{
-			// Local axes: X forward, Y right, Z up. Yaw right = rotate about +Z; nose up = rotate about -Y.
-			const FVector LocalAxis = FVector(0.0, -Steer.Y, Steer.X).GetSafeNormal();
 			const double Angle = FMath::DegreesToRadians(static_cast<double>(TurnRate) * Dt) * Mag;
-			Orientation = Orientation * FQuat(LocalAxis, Angle);
+			Orientation = Orientation * FQuat(Turn / Mag, Angle);
 		}
 	}
 
@@ -64,10 +67,15 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 
 void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
 {
-	// Boost needs meter and no run-dry lockout; it works with or without Accelerate.
+	// Boost needs meter and no run-dry lockout; it works with or without Brake.
 	const bool bBoosting = In.bBoost && !bBoostLocked && BoostMeter > 0.f;
 	bBoostThrusting = bBoosting;
-	const float Normal = In.bAccelerate ? TopSpeed : 0.f;
+	const float Normal = In.bBrake ? BrakeDriftSpeed : TopSpeed;
+	if (HoldRemaining > 0.f && In.bBrake)
+	{
+		// Brake ends Extra Crispy at once: no ease, the ship slows from BoostSpeed at BrakeDecel.
+		EndExtraCrispy();
+	}
 	if (HoldRemaining > 0.f)
 	{
 		// Extra Crispy hold: boost speed whatever the input (only a collision ends it early); when it runs out the ease-down begins.
@@ -81,7 +89,7 @@ void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
 	}
 	else if (EaseRemaining > 0.f && !bBoosting)
 	{
-		// Ease from boost speed toward the normal target: TopSpeed while accelerating, otherwise 0. Never speeds up.
+		// Ease from boost speed toward the normal target: TopSpeed, or BrakeDriftSpeed while braking. Never speeds up.
 		EaseRemaining = FMath::Max(0.f, EaseRemaining - Dt);
 		Speed = FMath::Min(Speed, FMath::Lerp(Normal, BoostSpeed, EaseRemaining / FMath::Max(ExtraCrispyEaseSec, UE_KINDA_SMALL_NUMBER)));
 	}
@@ -90,7 +98,7 @@ void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
 		// Boosting during the ease hands control back to normal acceleration (and may re-enter below).
 		EaseRemaining = 0.f;
 		const float Target = bBoosting ? BoostSpeed : Normal;
-		Speed = FMath::FInterpConstantTo(Speed, Target, Dt, Speed > Target ? AutobrakeDecel : Accel);
+		Speed = FMath::FInterpConstantTo(Speed, Target, Dt, Speed > Target ? BrakeDecel : Accel);
 		if (bBoosting && Speed >= ExtraCrispySpeedFraction * BoostSpeed)
 		{
 			HoldRemaining = ExtraCrispyHoldSec;
