@@ -46,7 +46,7 @@ def make_material(name, translucent, color, opacity=None):
 
 
 EAL.make_directory(ZDIR)
-make_material("M_TunnelShell", True, unreal.LinearColor(0.25, 0.55, 1.0, 1.0), 0.10)
+make_material("M_TunnelShell", True, unreal.LinearColor(0.25, 0.55, 1.0, 1.0), 0.25)
 make_material("M_TunnelMarking", False, unreal.LinearColor(0.57, 0.86, 0.94, 1.0))
 
 
@@ -155,6 +155,7 @@ for d, r in PROFILE:
     keys.append(k)
 track.set_editor_property("radius_profile", keys)
 track.set_editor_property("auto_start_run", True)
+track.set_editor_property("shell_opacity", 0.25)
 ring = spawn(unreal.TunnelDropRing, (0, 0, 0), label="DropRing")
 track.set_editor_property("drop_ring", ring)
 track.rebuild()

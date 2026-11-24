@@ -8,6 +8,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "EngineUtils.h"
 #include "Algo/BinarySearch.h"
 
@@ -351,6 +352,16 @@ bool ATunnelTrack::IsInside(const FVector& Location, float MarginCm) const
 	return N.Radial.Size() < GetRadiusAt(N.Dist) - MarginCm;
 }
 
+FVector ATunnelTrack::ClampInside(const FVector& Location, float MarginCm) const
+{
+	FNearest N;
+	if (!FindNearest(Location, N)) { return Location; }
+	const double Limit = FMath::Max(0.0, GetRadiusAt(N.Dist) - MarginCm);
+	const double R = N.Radial.Size();
+	if (R <= Limit || R < UE_KINDA_SMALL_NUMBER) { return Location; }
+	return N.Closest + N.Radial * (Limit / R);
+}
+
 FTransform ATunnelTrack::GetStartTransform() const
 {
 	const FTunnelFrame F = GetTunnelFrameAt(0.f);
@@ -547,7 +558,7 @@ void ATunnelTrack::RebuildMeshes()
 			Mesh.AppendTriangle(c, b, d);
 		};
 		// Lane lines.
-		const float LineHalfWidthDeg = 1.2f;
+		const float LineHalfWidthDeg = 2.0f;
 		for (int32 Lane = 0; Lane < 4; ++Lane)
 		{
 			const float Base = 360.f / 4.f * Lane + 45.f;
@@ -568,7 +579,7 @@ void ATunnelTrack::RebuildMeshes()
 		// Bands.
 		for (float D = 0.f; D <= Length; D += RibSpacingCm)
 		{
-			const float D1 = FMath::Min(D + 250.f, Length);
+			const float D1 = FMath::Min(D + 400.f, Length);
 			const FTunnelFrame F0 = GetTunnelFrameAt(D), F1 = GetTunnelFrameAt(D1);
 			const float R0 = GetRadiusAt(D) - 20.f, R1 = GetRadiusAt(D1) - 20.f;
 			for (int32 k = 0; k < RingSides; ++k)
@@ -584,6 +595,16 @@ void ATunnelTrack::RebuildMeshes()
 	// Materials are made by Scripts/build_t2_tunnel_greybox.py; without them the meshes show the default material.
 	static const TCHAR* ShellMat = TEXT("/Game/Art/T2/M_TunnelShell.M_TunnelShell");
 	static const TCHAR* MarkMat = TEXT("/Game/Art/T2/M_TunnelMarking.M_TunnelMarking");
-	if (UMaterialInterface* M = LoadQuiet(ShellMat)) { Shell->SetMaterial(0, M); }
+	if (UMaterialInterface* M = LoadQuiet(ShellMat))
+	{
+		// A per-track instance so ShellOpacity (and a lighter shell colour) apply without touching the shared asset.
+		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(M, this))
+		{
+			MID->SetScalarParameterValue(TEXT("Opacity"), FMath::Clamp(ShellOpacity, 0.f, 1.f));
+			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.30f, 0.62f, 1.0f, 1.f));
+			Shell->SetMaterial(0, MID);
+		}
+		else { Shell->SetMaterial(0, M); }
+	}
 	if (UMaterialInterface* M = LoadQuiet(MarkMat)) { Markings->SetMaterial(0, M); }
 }

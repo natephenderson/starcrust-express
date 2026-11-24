@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "CbSpringArm.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "Engine/LocalPlayer.h"
@@ -58,7 +59,7 @@ ACrustBucketPawn::ACrustBucketPawn()
 	// Company topper sign on top of the dome; a separate component so it can be swapped later.
 	TopperMesh = MakeMesh(TEXT("Topper"), TopperAsset.Object);
 
-	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
+	SpringArm = CreateDefaultSubobject<UCbSpringArm>(TEXT("SpringArm"));
 	SpringArm->SetupAttachment(Collision);
 	SpringArm->TargetArmLength = CameraArmLength;
 	SpringArm->SocketOffset = FVector(0.f, 0.f, 200.f);

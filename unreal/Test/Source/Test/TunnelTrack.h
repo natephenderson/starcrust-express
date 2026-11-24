@@ -119,6 +119,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float WallHitCooldown = 0.3f;
 	/** Wall contacts slower than this into the wall are pushed back but not counted as a hit. */
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float MinCountedImpactSpeed = 100.f;
+	/** Opacity of the translucent shell (material parameter Opacity on M_TunnelShell), 0..1. Must stay readable in bends: at least 0.2. */
+	UPROPERTY(EditAnywhere, Category = "Tunnel", meta = (ClampMin = "0.0", ClampMax = "1.0")) float ShellOpacity = 0.25f;
 	/** The map starts the delivery order at BeginPlay with DefaultFare. */
 	UPROPERTY(EditAnywhere, Category = "Delivery") bool bAutoStartRun = false;
 	UPROPERTY(EditAnywhere, Category = "Delivery") int32 DefaultFare = 100;
@@ -135,6 +137,8 @@ public:
 	float GetRadiusAt(float DistanceCm) const;
 	/** Radial distance from the centre line is less than the radius minus the margin. The tube continues straight past both ends. */
 	bool IsInside(const FVector& Location, float MarginCm = 0.f) const;
+	/** Pulls Location radially toward the centre line until it is MarginCm inside the wall (unchanged when already inside). Continuous in Location. */
+	FVector ClampInside(const FVector& Location, float MarginCm) const;
 	/** Location at the first frame, facing down the tunnel. */
 	UFUNCTION(BlueprintCallable, Category = "Tunnel") FTransform GetStartTransform() const;
 	float GetSafeStartLengthCm() const { return SafeStartSeconds * CruiseSpeedCmPerSec; }
