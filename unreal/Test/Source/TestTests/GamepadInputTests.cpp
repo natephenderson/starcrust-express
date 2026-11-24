@@ -110,7 +110,7 @@ bool FGamepadMapRoll::RunTest(const FString&)
 	return true;
 }
 
-GAMEPAD_TEST(FGamepadMapTriggers, "Test.Input.Gamepad.MappingContextMapsLeftTriggerToBrakeAndLeavesRightTriggerUnbound")
+GAMEPAD_TEST(FGamepadMapTriggers, "Test.Input.Gamepad.MappingContextMapsLeftTriggerToBrakeAndRightTriggerToTheLaser")
 bool FGamepadMapTriggers::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -119,7 +119,7 @@ bool FGamepadMapTriggers::RunTest(const FString&)
 	CtlTest::FReleaseAll ReleaseGuard(W);
 	const FString RT = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_RightTriggerAxis);
 	const FString LT = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_LeftTriggerAxis);
-	TestTrue(FString::Printf(TEXT("Right trigger is unbound, reserved for shooting (got '%s')"), *RT), RT.IsEmpty());
+	TestTrue(FString::Printf(TEXT("Right trigger maps to the laser (T-053; got '%s')"), *RT), RT.Contains(TEXT("Laser")));
 	TestTrue(FString::Printf(TEXT("Left trigger maps to brake (got '%s')"), *LT), LT.Contains(TEXT("Brake")));
 	TestFalse(FString::Printf(TEXT("Left trigger is not an Accelerate action (got '%s')"), *LT), LT.Contains(TEXT("Accelerate")));
 	return true;
