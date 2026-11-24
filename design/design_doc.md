@@ -1,6 +1,6 @@
 # Pitch
 
-**Proposed v2, pending Nate's approval (T-046).** Design Doc v2 replaces the open-zone delivery game with a warp-tunnel racer (Nate's direction, 2026-11-24). The old pitch is kept in git history. Items marked "Writer proposal" are my reading of the redesign plan and need a Director check.
+**Approved by Nate (T-046, 2026-11-24).** Design Doc v2 replaces the open-zone delivery game with a warp-tunnel racer (Nate's direction, 2026-11-24). The old pitch is kept in git history. Items marked "Writer proposal" are my reading of the redesign plan and need a Director check.
 
 Title: "Starcrust Express" (approved by Nate, 2026-11-22). "Late Is Free" stays as the Plorzod Guarantee slogan. The project folder and code module are still named "Test".
 Pip Calzoni delivers pizza for Peppy Plorzod's down the galaxy's warp-tunnel highways. Blast, weave and boost through traffic to reach the customer before the timer runs out, without getting wrecked or arrested. Every delivery earns a 1 to 5 star customer review, and your driver rating sets your pay.
@@ -20,24 +20,19 @@ One-line hook: "Rainbow Road, but enclosed, with a laser and a customer rating."
 
 Approved: "Starcrust Express". No change in v2.
 
-### Open questions for Nate (T-046)
+### Decisions (T-046, Nate approved all Director recommendations, 2026-11-24)
 
-Each has the Director's recommendation first.
-1. **Flight in the tunnel.**
-   - (A) Free flight inside the tube. Walls scrape and bounce, and the camera keeps following the ship. Recommended first: it reuses everything built so far.
-   - (B) Wall-riding. The nearest wall is "down", so the player runs around the inside like Rainbow Road or F-Zero.
-   - (C) On rails. Forward is automatic and the stick moves the ship around the cross-section (Star Fox style).
-   - Prototype A, with B as the first experiment if A feels aimless. This doc is written for A.
-2. **Late equals fail?** Recommended: yes. The level fails and the player retries at once. The alternative is a late delivery that still counts, as a 1-star review.
-3. **Style ability button.** Recommended: Y.
-4. **Comedic destruction.** Recommended: civilians eject in escape pods and nobody visibly dies.
-5. **Meta screens.** Recommended: menu-based Profile, Garage and Route map for now, not a flyable hub.
+1. **Flight in the tunnel:** free flight inside the tube (A). Walls scrape and bounce, and the camera keeps following the ship. Wall-riding (B) is the first experiment if A feels aimless.
+2. **Late equals fail:** yes. The level fails and the player retries at once.
+3. **Style ability button:** Y (F on keyboard).
+4. **Comedic destruction:** civilians eject in escape pods; nobody visibly dies.
+5. **Meta screens:** menu-based Profile, Garage and Route map, not a flyable hub.
 
 Other old open questions are closed by the redesign: pizza condition is out for good, one order at a time (a level is one delivery), Cheddar stays as the currency, PC first (gamepad and keyboard/mouse), the courier is a fixed default (Pip Calzoni) with a customisable look, and upgrades are permanent purchases.
 
 # Pillars
 
-**Proposed v2, pending Nate's approval (T-046).** Four pillars in priority order. When two ideas conflict, the lower number wins (1 beats 4).
+**Approved by Nate (T-046, 2026-11-24).** Four pillars in priority order. When two ideas conflict, the lower number wins (1 beats 4).
 
 ### 1. Faster is better
 
@@ -217,10 +212,9 @@ Traffic is authored per tunnel, flows along the lanes and reacts to nothing but 
 - There are three ways to fail:
   - **Blown up:** hull reaches 0. The Crust Bucket pops in a cloud of toppings and Pip ejects in an escape pod (see Story Bible, comedic destruction).
   - **Captured:** an Enforcer tractor beam stays on the ship for 3 seconds (see Heat and enforcers).
-  - **Out of time:** the timer reaches 0 before the ship passes the drop ring (answers open question 2, recommended yes; Nate decides).
+  - **Out of time:** the timer reaches 0 before the ship passes the drop ring (T-046 decision 2).
 - A fail shows a funny 1-star review and a Retry button. The review counts as 1 star in the driver rating. A fail pays nothing.
 - Retry returns to the junction start in under 3 seconds (TUNE). The player can also quit to the Route map.
-- If Nate picks "late still counts" for question 2, the timer fail becomes a 1-star delivery with no tip.
 
 ### Laser
 
