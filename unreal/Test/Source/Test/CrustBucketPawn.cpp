@@ -19,6 +19,7 @@
 #include "MouseGateModifier.h"
 #include "WarpDriveComponent.h"
 #include "PowerUpInventoryComponent.h"
+#include "HeatComponent.h"
 #include "ShipLeanComponent.h"
 #include "DeliveryDropZone.h"
 #include "DeliveryOrder.h"
@@ -86,6 +87,7 @@ ACrustBucketPawn::ACrustBucketPawn()
 	WarpDrive = CreateDefaultSubobject<UWarpDriveComponent>(TEXT("WarpDrive"));
 	Inventory = CreateDefaultSubobject<UPowerUpInventoryComponent>(TEXT("Inventory"));
 	Lean = CreateDefaultSubobject<UShipLeanComponent>(TEXT("Lean"));
+	HeatComp = CreateDefaultSubobject<UHeatComponent>(TEXT("HeatComp"));
 
 	WarpTrail = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpTrail"));
 	WarpTrail->SetupAttachment(Collision);
@@ -344,6 +346,11 @@ void ACrustBucketPawn::RequestRetry()
 	}
 }
 
+void ACrustBucketPawn::CbHeat(float Value)
+{
+	if (HeatComp) { HeatComp->SetHeat(Value); }
+}
+
 void ACrustBucketPawn::CbHurt(float Amount)
 {
 	ApplyHullDamage(Amount);
@@ -468,6 +475,7 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	CivilianKills = 0;
 	SecondsSinceKill = 1.0e6f;
 	bLastKillRaisedHeat = false;
+	if (HeatComp) { HeatComp->ResetForRetry(); }
 	ClearLaserFx();
 	UpdateCameraAim();
 }
@@ -585,6 +593,8 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		SeenRollCount = Flight.GetBarrelRollCount();
 		SecondsSinceRoll = 0.f;
 		OnBarrelRollStarted.Broadcast(Flight.GetLastBarrelRollDirection());
+		// A barrel roll slips out of any tractor beam (Blink and Warp will too).
+		if (HeatComp) { HeatComp->BreakTractorBeams(); }
 	}
 	// Hitbox: 30 percent smaller during a barrel roll.
 	{

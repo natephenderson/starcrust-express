@@ -4,6 +4,7 @@
 #include "DeliveryOrder.h"
 #include "OrderDirector.h"
 #include "PowerUpInventoryComponent.h"
+#include "HeatComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -216,6 +217,21 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		if (Data.bLaserOverheated) { Data.LaserOverheatedText = GetUIText(TEXT("UI_HUD_LASER_OVERHEATED")); }
 		Data.SecondsSinceLaserKill = Pawn->GetSecondsSinceLaserKill();
 		Data.bLastKillRaisedHeat = Pawn->DidLastKillRaiseHeat();
+		if (const UHeatComponent* HeatComp = Pawn->HeatComp)
+		{
+			Data.HeatValue = HeatComp->GetHeat();
+			Data.HeatStars = HeatComp->GetHeatStars();
+			Data.SecondsSinceHeatRise = HeatComp->GetSecondsSinceOffence();
+			Data.CaptureRingFraction = HeatComp->GetCaptureProgress();
+			Data.bCaptureActive = HeatComp->IsBeamOnPip();
+		}
+		Data.HeatLabel = GetUIText(TEXT("UI_HUD_HEAT"));
+		if (Data.HeatStars >= 1)
+		{
+			Data.HeatStageText = GetUIText(FString::Printf(TEXT("UI_HUD_HEAT_%d"), FMath::Min(Data.HeatStars, 3)));
+		}
+		Data.CaptureLabel = GetUIText(TEXT("UI_HUD_CAPTURE_RING"));
+		if (Data.bCaptureActive) { Data.CaptureWarningText = GetUIText(TEXT("UI_HUD_CAPTURE_WARNING")); }
 		Data.HullValue = Pawn->GetHull();
 		Data.HullMax = Pawn->GetMaxHull();
 		Data.HullFraction = Data.HullMax > 0.f ? FMath::Clamp(Data.HullValue / Data.HullMax, 0.f, 1.f) : 0.f;
@@ -468,6 +484,8 @@ void ACrustBucketHUD::DrawHUD()
 	if (!Data.bFailed)
 	{
 		DrawLaserCoilBar(S);
+		DrawHeatPanel(S);
+		DrawCaptureRing(Pawn, S);
 		DrawCrosshair(Pawn, S);
 	}
 	if (Data.bFailed && !bPayoutShown)
@@ -530,6 +548,81 @@ void ACrustBucketHUD::DrawLaserCoilBar(float S)
 	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
 	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
 	DrawRect(Fill, BX, BY, BW * FMath::Clamp(Data.LaserCoilFraction, 0.f, 1.f), BH);
+}
+
+void ACrustBucketHUD::DrawStar(float CX, float CY, float Radius, const FLinearColor& Fill)
+{
+	// An eight point star: two squares, one turned 45 degrees.
+	if (!Canvas || Radius <= 0.5f) { return; }
+	const float Side = Radius * 1.45f;
+	for (int32 i = 0; i < 2; ++i)
+	{
+		FCanvasTileItem Tile(FVector2D(CX - Side * 0.5f, CY - Side * 0.5f), FVector2D(Side, Side), Fill);
+		Tile.BlendMode = SE_BLEND_Translucent;
+		Tile.Rotation = FRotator(0.f, 45.f * i, 0.f);
+		Tile.PivotPoint = FVector2D(0.5f, 0.5f);
+		Canvas->DrawItem(Tile);
+	}
+}
+
+void ACrustBucketHUD::DrawHeatPanel(float S)
+{
+	// Top left: the label, three stars (partly lit from the fractional heat), the stage line. Flashes when heat rises.
+	const float PX = 30.f * S, PY = 24.f * S, PW = 360.f * S, PH = Data.HeatStageText.IsEmpty() ? 100.f * S : 142.f * S;
+	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	const bool bFlash = Data.SecondsSinceHeatRise < 0.8f && FMath::Fmod(Time, 0.2f) < 0.1f;
+	DrawPlate(PX, PY, PW, PH, bFlash ? Red : Purple);
+	DrawLabel(Data.HeatLabel, PX + 15.f * S, PY + 8.f * S, Cream, S * 0.7f);
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const float CX = PX + (80.f + i * 100.f) * S, CY = PY + 64.f * S;
+		const float Fill = FMath::Clamp(Data.HeatValue - i, 0.f, 1.f);
+		DrawStar(CX, CY, 34.f * S, FLinearColor(0.2f, 0.12f, 0.35f));
+		if (Fill > 0.f)
+		{
+			const FLinearColor Lit = Data.HeatStars >= 3 ? FLinearColor(1.f, 0.12f, 0.08f) : (Data.HeatStars >= 2 ? Orange : Yellow);
+			DrawStar(CX, CY, 34.f * S * (0.35f + 0.65f * Fill), Lit);
+		}
+	}
+	if (!Data.HeatStageText.IsEmpty())
+	{
+		DrawLabel(Data.HeatStageText, PX + 15.f * S, PY + 102.f * S, Data.HeatStars >= 2 ? Orange : Yellow, S * 0.7f);
+	}
+}
+
+void ACrustBucketHUD::DrawCaptureRing(const ACrustBucketPawn* Pawn, float S)
+{
+	if (!Canvas || (!Data.bCaptureActive && Data.CaptureRingFraction <= 0.f)) { return; }
+	// A ring of segments around the ship that fills while a beam is on Pip and empties after it breaks.
+	const float SW = Canvas->ClipX, SH = Canvas->ClipY;
+	FVector2D C(SW * 0.5f, SH * 0.55f);
+	if (Pawn)
+	{
+		const FVector P = Project(Pawn->GetActorLocation());
+		if (P.Z > 0.0) { C = FVector2D(P.X, P.Y); }
+	}
+	const float Radius = 120.f * S;
+	constexpr int32 Segments = 48;
+	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	const bool bPulse = Data.bCaptureActive && FMath::Fmod(Time, 0.3f) < 0.15f;
+	const FLinearColor Lit = bPulse ? FLinearColor(1.f, 0.15f, 0.1f) : Orange;
+	const int32 On = FMath::RoundToInt(Segments * FMath::Clamp(Data.CaptureRingFraction, 0.f, 1.f));
+	for (int32 i = 0; i < Segments; ++i)
+	{
+		const float A = (i + 0.5f) / Segments * 2.f * PI - PI * 0.5f;
+		const FVector2D Pos(C.X + FMath::Cos(A) * Radius, C.Y + FMath::Sin(A) * Radius);
+		const float L = 2.f * PI * Radius / Segments * 0.8f, W = 16.f * S;
+		FCanvasTileItem Tile(FVector2D(Pos.X - L * 0.5f, Pos.Y - W * 0.5f), FVector2D(L, W), i < On ? Lit : FLinearColor(0.1f, 0.05f, 0.2f, 0.75f));
+		Tile.BlendMode = SE_BLEND_Translucent;
+		Tile.Rotation = FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f);
+		Tile.PivotPoint = FVector2D(0.5f, 0.5f);
+		Canvas->DrawItem(Tile);
+	}
+	DrawLabel(Data.CaptureLabel, C.X, C.Y - Radius - 46.f * S, Cream, S * 0.7f, true);
+	if (!Data.CaptureWarningText.IsEmpty())
+	{
+		DrawLabel(Data.CaptureWarningText, SW * 0.5f, SH * 0.30f, bPulse ? Yellow : Orange, S * 1.3f, true);
+	}
 }
 
 void ACrustBucketHUD::DrawCrosshair(const ACrustBucketPawn* Pawn, float S)
