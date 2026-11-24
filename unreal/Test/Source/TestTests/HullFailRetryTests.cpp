@@ -603,10 +603,10 @@ namespace HullTest
 		T->StartRun(100);
 		W.Tick(3.f);   // passes the gate at about 2.2 s
 		P->ApplyHullDamage(30.f);
+		P->NotifyPepperoniRingHit();   // ring first so its meter refill cannot mask the boost spend
 		P->SetDebugInput(FlightTest::MakeInput(true));   // boost
 		W.Tick(0.6f);
 		P->SetDebugInput(FlightTest::MakeInput());
-		P->NotifyPepperoniRingHit();
 		W.Tick(0.4f);
 	}
 
@@ -713,7 +713,11 @@ bool FRetryAfterBlowUp::RunTest(const FString&)
 	P->SetDebugInput(FlightTest::MakeInput(false, FVector2D(1.0, 0.0)));
 	W.Tick(0.3f);
 	TestTrue(TEXT("Controllable again"), FlightTest::AngleDeg(P->GetFlightModel().GetForward(), T->GetTunnelFrameAt(0.f).Forward) > 5.f);
+	// Steer back the same amount so the ship is flying straight again and does not scrape a wall (a wall hit would start invulnerability and refuse the next hit).
+	P->SetDebugInput(FlightTest::MakeInput(false, FVector2D(-1.0, 0.0)));
+	W.Tick(0.3f);
 	FlightTest::Fly(P);
+	TestTrue(TEXT("Not invulnerable before the second blow-up hits"), !P->IsInvulnerable());
 
 	Hit(W, P, 40.f); Hit(W, P, 40.f); Hit(W, P, 20.f);
 	TestTrue(TEXT("The second run can be blown up too"), P->IsBlownUp() && P->GetFailReason() == ERunFailReason::BlownUp);
