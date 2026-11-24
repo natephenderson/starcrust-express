@@ -99,7 +99,7 @@ bool FRunCivilians::RunTest(const FString&)
 		FRunRig R;
 		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 		R.Start();
-		R.PlaceAt(ETrafficType::Civilian, 14000.f, ETunnelLane::Left);
+		R.PlaceAt(ETrafficType::Civilian, 14000.f);   // centre lane: the ship flies straight down the centre line
 		R.PlaceAt(ETrafficType::Cargo, 30000.f);
 		R.W.Tick(8.f);
 		const FTunnelRunOutcome O = R.Deliver();
