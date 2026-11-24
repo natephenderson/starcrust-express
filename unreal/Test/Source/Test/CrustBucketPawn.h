@@ -4,6 +4,7 @@
 #include "GameFramework/Pawn.h"
 #include "InputActionValue.h"
 #include "ShipFlightModel.h"
+#include "RunTypes.h"
 #include "CrustBucketPawn.generated.h"
 
 class USphereComponent;
@@ -70,6 +71,26 @@ public:
 	 */
 	void ApplyTunnelWallResponse(const FVector& NewLocation, const FVector& HeadingVelocityDelta);
 
+	// ---- Hull, damage and retry (T-052) ----
+	float GetHull() const { return Hull; }
+	float GetMaxHull() const { return MaxHull; }
+	/** The one entry point for every damage source. False (hull untouched) while invulnerable or warping, for Amount <= 0 and once blown up. */
+	bool ApplyHullDamage(float Amount);
+	bool IsInvulnerable() const { return InvulnLeft > 0.f; }
+	float GetInvulnerabilitySecondsLeft() const { return InvulnLeft; }
+	/** False once blown up: input is ignored until a retry. */
+	bool IsControllable() const { return !bBlownUp; }
+	bool IsBlownUp() const { return bBlownUp; }
+	/** The failure of the run in this world (from the tunnel); None while the run is going or without a tunnel. */
+	ERunFailReason GetFailReason() const;
+	/** Puts the ship back as at a fresh spawn at Start: full hull and meter, nothing running. Called by ATunnelTrack::RestartRun. */
+	void ResetForRetry(const FTransform& Start);
+	/** The retry button (R / Back): restarts the tunnel in this world. Does nothing without one. */
+	void RequestRetry();
+	/** Seconds the ship stays invulnerable after a hit. */
+	UPROPERTY(EditAnywhere, Category = "Hull") float InvulnerabilitySec = 1.f;
+	UPROPERTY(EditAnywhere, Category = "Hull") float MaxHull = 100.f;
+
 	// ---- Console commands (used by the screenshot scripts and for playtesting) ----
 	/** Adds one Warp Drive charge. */
 	UFUNCTION(Exec) void CbGiveWarp();
@@ -91,6 +112,8 @@ public:
 	UFUNCTION(Exec) void CbBrake(int32 Held);
 	/** Holds the camera pan stick at (X, Y) until called again with 0 0 (screenshots). */
 	UFUNCTION(Exec) void CbPan(float X, float Y);
+	/** Applies Amount hull damage (playtest and screenshots). */
+	UFUNCTION(Exec) void CbHurt(float Amount);
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
 	UFUNCTION(Exec) void CbTeleport(float XMeters, float YMeters, float ZMeters);
 	/** Moves onto the tunnel's centre line DistanceMeters from the start, facing down the tunnel (playtest and screenshots). */
@@ -187,6 +210,11 @@ protected:
 
 private:
 	void BuildInputAssets();
+	void ApplyFlightTunables();
+	void BlowUp();
+	void SetShipVisible(bool bVisible);
+	void TickBurst(float DeltaSeconds);
+	void ClearBurst();
 	void OnSteer(const FInputActionValue& Value);
 	void OnRoll(const FInputActionValue& Value);
 	void OnCameraPanInput(const FInputActionValue& Value);
@@ -223,6 +251,13 @@ private:
 	FShipFlightModel Flight;
 	FShipInput Input;
 	float HazardCooldownLeft = 0.f;
+	float Hull = 100.f;
+	float InvulnLeft = 0.f;
+	bool bBlownUp = false;
+	/** The greybox pop: pieces flying out of the wreck, and a flash. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> BurstParts;
+	TArray<FVector> BurstVelocity;
+	float BurstAge = 0.f;
 	float SecondsSinceRingHit = 1.0e6f;
 	bool bLastRingExtended = false;
 
@@ -242,4 +277,5 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookBackAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> HonkAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> PauseAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> RetryAction;
 };

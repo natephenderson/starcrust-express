@@ -5,6 +5,7 @@
 #include "DeliveryRules.h"
 #include "OrderFlow.h"
 #include "ShipFlightModel.h"
+#include "RunTypes.h"
 #include "CrustBucketHUD.generated.h"
 
 class ACrustBucketPawn;
@@ -64,6 +65,19 @@ struct TEST_API FCrustBucketHudData
 	EBoostState BoostState = EBoostState::Ready;
 	float BoostFraction = 1.f;
 	FString BoostLabel;
+
+	// ---- Hull and fail states (T-052) ----
+	float HullValue = 100.f;
+	float HullMax = 100.f;
+	/** HullValue / HullMax, 0..1. */
+	float HullFraction = 1.f;
+	bool bHullCritical = false;
+	bool bFailed = false;
+	ERunFailReason FailReason = ERunFailReason::None;
+	/** Fail panel lines from ui_text.csv (UI_FAIL_TITLE_*, UI_FAIL_SUB_*, UI_FAIL_RETRY plus the keys); empty while the run is going. */
+	FString FailTitle;
+	FString FailSubtitle;
+	FString FailRetryText;
 };
 
 /** Canvas HUD: pizza timer, tip tier, destination arrow and distance, warp charges, late stamp and the payout screen. */
@@ -106,6 +120,8 @@ private:
 	void DrawPickupBar(float CenterX, float Y);
 	void DrawStamp(float CenterX, float CenterY);
 	void DrawPayoutScreen(bool bShowRestart);
+	void DrawHullBar(float S);
+	void DrawFailPanel(float S);
 	static FLinearColor TierColor(EDeliveryTier Tier);
 	static FString TierText(EDeliveryTier Tier);
 

@@ -56,6 +56,7 @@ void ATrafficObject::InitOnTrack(ATunnelTrack* InTrack, ETrafficType InType, ETu
 	DriftPeriodSec = InDriftPeriodSec;
 	DriftDir = InDriftDir;
 	Age = 0.f;
+	InitFrame = GFrameCounter;
 	Overlapping.Reset();
 	BuildLook();
 	PlaceOnTrack();
@@ -82,9 +83,12 @@ void ATrafficObject::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	Age += DeltaSeconds;
-	DistanceCm += SpeedCmPerSec * DeltaSeconds;
-	PlaceOnTrack();
+	if (InitFrame != GFrameCounter)
+	{
+		Age += DeltaSeconds;
+		DistanceCm += SpeedCmPerSec * DeltaSeconds;
+		PlaceOnTrack();
+	}
 
 	// Sphere distance, no physics. One event per overlap episode per ship.
 	for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
@@ -107,6 +111,7 @@ void ATrafficObject::Tick(float DeltaSeconds)
 			E.Object = this;
 			E.Pawn = Pawn;
 			OnPlayerCollision.Broadcast(E);
+			Pawn->ApplyHullDamage(Spec.HullDamage);
 		}
 	}
 }

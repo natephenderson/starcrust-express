@@ -210,6 +210,24 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		{
 			Data.ManeuverNoticeText = GetUIText(TEXT("UI_HUD_BARREL_ROLL"));
 		}
+		Data.HullValue = Pawn->GetHull();
+		Data.HullMax = Pawn->GetMaxHull();
+		Data.HullFraction = Data.HullMax > 0.f ? FMath::Clamp(Data.HullValue / Data.HullMax, 0.f, 1.f) : 0.f;
+		Data.bHullCritical = Data.HullFraction <= 0.25f;
+		Data.FailReason = Pawn->GetFailReason();
+		Data.bFailed = Data.FailReason != ERunFailReason::None;
+		switch (Data.FailReason)
+		{
+		case ERunFailReason::BlownUp: Data.FailTitle = GetUIText(TEXT("UI_FAIL_TITLE_BOOM")); Data.FailSubtitle = GetUIText(TEXT("UI_FAIL_SUB_BOOM")); break;
+		case ERunFailReason::Captured: Data.FailTitle = GetUIText(TEXT("UI_FAIL_TITLE_CAPTURED")); Data.FailSubtitle = GetUIText(TEXT("UI_FAIL_SUB_CAPTURED")); break;
+		case ERunFailReason::OutOfTime: Data.FailTitle = GetUIText(TEXT("UI_FAIL_TITLE_TIME")); Data.FailSubtitle = GetUIText(TEXT("UI_FAIL_SUB_TIME")); break;
+		default: break;
+		}
+		if (Data.bFailed)
+		{
+			// Greybox: the keys are not in ui_text.csv yet.
+			Data.FailRetryText = GetUIText(TEXT("UI_FAIL_RETRY")) + TEXT(" (R / Back)");
+		}
 		switch (Data.BoostState)
 		{
 		case EBoostState::Ready: Data.BoostLabel = GetUIText(TEXT("UI_HUD_BOOST_READY")); break;
@@ -441,6 +459,12 @@ void ACrustBucketHUD::DrawHUD()
 	}
 	DrawLabel(GetUIText(Data.WarpCharges > 0 ? TEXT("UI_HUD_WARP_READY") : TEXT("UI_HUD_WARP_EMPTY")), 45.f * S, SH - 66.f * S, Data.WarpCharges > 0 ? Blue : Orange, S * 0.55f);
 
+	DrawHullBar(S);
+	if (Data.bFailed && !bPayoutShown)
+	{
+		DrawFailPanel(S);
+	}
+
 	if (bPayoutShown)
 	{
 		const bool bFinal = !Dir || Dir->IsShiftComplete();
@@ -456,6 +480,41 @@ void ACrustBucketHUD::DrawHUD()
 			}
 		}
 	}
+}
+
+void ACrustBucketHUD::DrawHullBar(float S)
+{
+	const float SW = Canvas->ClipX;
+	const float SH = Canvas->ClipY;
+	const float PW = 360.f * S, PH = 70.f * S;
+	const float PX = SW - PW - 30.f * S, PY = SH - 110.f * S;
+	const FLinearColor Fill = Data.bHullCritical ? Red : (Data.HullFraction <= 0.5f ? Yellow : Blue);
+	DrawPlate(PX, PY, PW, PH, Purple);
+	DrawLabel(Data.bHullCritical ? GetUIText(TEXT("UI_HUD_HULL_CRITICAL")) : GetUIText(TEXT("UI_HUD_HULL")), PX + 15.f * S, PY + 8.f * S,
+		Data.bHullCritical ? Orange : Cream, S * 0.7f);
+	const FString Value = FString::FromInt(FMath::CeilToInt(Data.HullValue));
+	float W = 0.f, H = 0.f;
+	GetTextSize(Value, W, H, GEngine->GetLargeFont(), S * 0.7f * TextBoost);
+	DrawLabel(Value, PX + PW - 15.f * S - W, PY + 8.f * S, Cream, S * 0.7f);
+	const float BX = PX + 15.f * S, BY = PY + 44.f * S, BW = PW - 30.f * S, BH = 16.f * S;
+	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
+	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
+	DrawRect(Fill, BX, BY, BW * Data.HullFraction, BH);
+}
+
+void ACrustBucketHUD::DrawFailPanel(float S)
+{
+	const float SW = Canvas->ClipX;
+	const float SH = Canvas->ClipY;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), 0.f, 0.f, SW, SH);
+	const float PW = 900.f * S, PH = 380.f * S;
+	const float PX = SW * 0.5f - PW * 0.5f, PY = SH * 0.5f - PH * 0.5f;
+	DrawPlate(PX, PY, PW, PH, Purple);
+	DrawRect(Red, PX, PY, PW, 100.f * S);
+	DrawLabel(Data.FailTitle, SW * 0.5f, PY + 18.f * S, Cream, S * 1.8f, true);
+	DrawLabel(Data.FailSubtitle, SW * 0.5f, PY + 140.f * S, Cream, S * 0.8f, true);
+	DrawPlate(SW * 0.5f - 200.f * S, PY + PH - 120.f * S, 400.f * S, 70.f * S, Yellow);
+	DrawLabel(Data.FailRetryText, SW * 0.5f, PY + PH - 108.f * S, Ink, S * 1.0f, true);
 }
 
 void ACrustBucketHUD::DrawDestinationArrow(const ACrustBucketPawn* Pawn, const FVector& Target)

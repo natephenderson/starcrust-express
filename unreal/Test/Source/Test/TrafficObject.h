@@ -66,6 +66,8 @@ private:
 	float DriftPeriodSec = 4.f;
 	FVector2D DriftDir = FVector2D(1.0, 0.0);
 	float Age = 0.f;
+	/** Frame of the last InitOnTrack: that frame's first tick does not move the object (a retry respawn lands exactly on its placement). */
+	uint64 InitFrame = 0;
 
 	TSet<TWeakObjectPtr<ACrustBucketPawn>> Overlapping;
 };

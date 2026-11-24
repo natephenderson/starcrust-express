@@ -492,9 +492,13 @@ void ATunnelTrack::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	WallCooldownLeft = FMath::Max(0.f, WallCooldownLeft - DeltaSeconds);
-	if (ActiveOrder && !ActiveOrder->IsComplete())
+	if (ActiveOrder && !ActiveOrder->IsComplete() && !RunOutcome.bFinished)
 	{
 		ActiveOrder->Tick(DeltaSeconds);
+		if (ActiveOrder->GetRemaining() <= 0.f)
+		{
+			FailRun(ERunFailReason::OutOfTime);
+		}
 	}
 	UpdateRunWalls(DeltaSeconds);
 }
@@ -524,6 +528,7 @@ void ATunnelTrack::UpdateRunWalls(float DeltaSeconds)
 			{
 				++WallHitCount;
 				OnWallHit.Broadcast(C.ImpactSpeed);
+				Pawn->ApplyHullDamage(WallHullDamage);
 			}
 			WallCooldownLeft = WallHitCooldown;
 		}
@@ -534,6 +539,8 @@ UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
 {
 	ActiveOrder = NewObject<UDeliveryOrder>(this);
 	ActiveOrder->Start(Fare, GetTimerSeconds());
+	RunFare = Fare;
+	RunOutcome = FTunnelRunOutcome();
 	LastPayout = FDeliveryPayout();
 	if (DropRing) { DropRing->ResetDelivered(); }
 	return ActiveOrder;
@@ -544,8 +551,66 @@ void ATunnelTrack::NotifyRingCrossed()
 	if (ActiveOrder && !ActiveOrder->IsComplete())
 	{
 		LastPayout = ActiveOrder->Complete();
+		if (!RunOutcome.bFinished)
+		{
+			RunOutcome.bFinished = true;
+			RunOutcome.bDelivered = true;
+			RunOutcome.Payout = LastPayout.Total();
+			RunOutcome.SecondsRemaining = ActiveOrder->GetRemaining();
+			if (UWorld* World = GetWorld())
+			{
+				for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
+				{
+					RunOutcome.HullLeft = It->GetHull();
+					break;
+				}
+			}
+		}
 		OnDelivered.Broadcast(ActiveOrder->GetRemaining());
 	}
+}
+
+void ATunnelTrack::FailRun(ERunFailReason Reason)
+{
+	if (Reason == ERunFailReason::None || RunOutcome.bFinished || !ActiveOrder || ActiveOrder->IsComplete())
+	{
+		return;
+	}
+	RunOutcome = FTunnelRunOutcome();
+	RunOutcome.bFinished = true;
+	RunOutcome.bFailed = true;
+	RunOutcome.FailReason = Reason;
+	RunOutcome.Stars = 1;
+	RunOutcome.Payout = 0;
+	RunOutcome.SecondsRemaining = ActiveOrder->GetRemaining();
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
+		{
+			RunOutcome.HullLeft = It->GetHull();
+			break;
+		}
+	}
+	const FTunnelRunOutcome Final = RunOutcome;
+	OnRunFailed.Broadcast(Final);
+}
+
+void ATunnelTrack::RestartRun()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const FTransform Start = GetStartTransform();
+	for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
+	{
+		It->ResetForRetry(Start);
+	}
+	WallHitCount = 0;
+	WallCooldownLeft = 0.f;
+	StartRun(RunFare > 0 ? RunFare : DefaultFare);   // clears the outcome and the drop ring
+	SpawnPlacements();
 }
 
 // ------------------------------------------------------------------------------------------------ ring and meshes
