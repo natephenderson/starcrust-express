@@ -11,9 +11,9 @@
 //   Q / LB   : roll LEFT  = left wing down = the pawn's right vector Z > 0, flight model GetRollDeg() > 0 ("right wing up positive").
 //   E / RB   : roll RIGHT = right wing down = right vector Z < 0.
 //   Left stick (Gamepad_Left2D, i.e. Gamepad_LeftX / Gamepad_LeftY): steer. Right = yaw right (+Y when facing +X), up = nose up.
-//   B (face button right): boost. Left trigger: brake. Y (face button top): use power-up. X (face button left): cycle. A (face button bottom): thruster. RT: unbound.
+//   B (face button right): boost. Left trigger: brake. Y (face button top): style ability (T-057, v2; was use power-up). X (face button left): free (v2). A (face button bottom): thruster. RT: unbound.
 //
-// ASSUME: the pawn's Enhanced Input actions keep the names IA_Steer, IA_Roll, IA_Boost, IA_UsePowerUp (as in M1); IA_Brake replaces IA_Accelerate (T-044); IA_Airbrake is gone.
+// ASSUME: the pawn's Enhanced Input actions keep the names IA_Steer, IA_Roll, IA_Boost, (IA_UsePowerUp is retired in v2, see StyleInputTests.cpp); IA_Brake replaces IA_Accelerate (T-044); IA_Airbrake is gone.
 // NOT AUTOMATED: a real controller in a packaged build (device detection, XInput/platform input), see the T-024 handoff.
 
 #include "Misc/AutomationTest.h"
@@ -21,8 +21,6 @@
 #include "EnhancedActionKeyMapping.h"
 #include "InputCoreTypes.h"
 #include "CrustBucketPawn.h"
-#include "PowerUpInventoryComponent.h"
-#include "WarpDriveComponent.h"
 #include "PlayerWorldHelpers.h"
 #include "ControlsTestHelpers.h"   // T-035: CtlTest::FReleaseAll, so every test lets go of its buttons and axes
 
@@ -134,22 +132,6 @@ bool FGamepadMapBoost::RunTest(const FString&)
 	CtlTest::FReleaseAll ReleaseGuard(W);
 	const FString Name = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Right);
 	TestTrue(FString::Printf(TEXT("Face button right (B / circle) maps to boost (got '%s')"), *Name), Name.Contains(TEXT("Boost")));
-	return true;
-}
-
-GAMEPAD_TEST(FGamepadMapPowerUp, "Test.Input.Gamepad.MappingContextMapsFaceTopToPowerUpAndFaceLeftToCycle")
-bool FGamepadMapPowerUp::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	CtlTest::FReleaseAll ReleaseGuard(W);
-	const FString Name = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Top);
-	TestTrue(FString::Printf(TEXT("Face button top (Y / triangle) maps to use power-up (got '%s')"), *Name), Name.Contains(TEXT("UsePowerUp")));
-	const FString X = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Left);
-	TestTrue(FString::Printf(TEXT("Face button left (X / square) maps to cycle power-up (got '%s')"), *X), X.Contains(TEXT("Cycle")));
-	const FString A = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Bottom);
-	TestFalse(FString::Printf(TEXT("Face button bottom (A) is the thruster now, not use power-up (got '%s')"), *A), A.Contains(TEXT("PowerUp")));
 	return true;
 }
 
@@ -351,41 +333,6 @@ bool FGamepadAccelerate::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("Held 4 s: still drifting, never below (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), 800.f, 5.f));
 	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 0.f, 2.f);
 	TestTrue(FString::Printf(TEXT("Released: back to top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 5.f));
-	return true;
-}
-
-GAMEPAD_TEST(FGamepadPowerUp, "Test.Input.Gamepad.FaceButtonTopUsesPowerUp")
-bool FGamepadPowerUp::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	CtlTest::FReleaseAll ReleaseGuard(W);
-	P->GetInventory()->AddCharge();
-	bool bRequested = false;
-	P->OnUsePowerUpRequested.AddLambda([&bRequested]() { bRequested = true; });
-	W.Press(EKeys::Gamepad_FaceButton_Top);
-	W.Tick(0.1f);
-	W.Release(EKeys::Gamepad_FaceButton_Top);
-	W.Tick(0.05f);
-	TestTrue(TEXT("Use-power-up request fired"), bRequested);
-	TestTrue(TEXT("Warp started"), P->IsWarping());
-	TestEqual(TEXT("Charge consumed"), P->GetInventory()->GetCharges(), 0);
-	return true;
-}
-
-GAMEPAD_TEST(FGamepadFaceNoCharge, "Test.Input.Gamepad.FaceButtonTopWithNoChargeDoesNotWarp")
-bool FGamepadFaceNoCharge::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	CtlTest::FReleaseAll ReleaseGuard(W);
-	W.Press(EKeys::Gamepad_FaceButton_Top);
-	W.Tick(0.1f);
-	W.Release(EKeys::Gamepad_FaceButton_Top);
-	W.Tick(0.1f);
-	TestFalse(TEXT("No charge: no warp"), P->IsWarping());
 	return true;
 }
 

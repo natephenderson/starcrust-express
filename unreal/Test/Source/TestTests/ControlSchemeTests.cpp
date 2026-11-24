@@ -6,25 +6,25 @@
 //   Thruster                     A                               Space           (with left/right = barrel roll; alone it does nothing)
 //   Boost                        B                               Left Shift
 //   Brake                        LT (held past 30 percent)       Left Ctrl       (T-043: was Accelerate (T-041); the ship auto-accelerates to top speed now)
-//   Use power-up                 Y / Triangle                    F               (T-041: was X)
-//   Cycle power-up slot          X / Square                      Mouse wheel     (T-041: was Y)
+//   Style ability (T-057)        Y / Triangle                    F               (v2: replaces Use power-up; see StyleInputTests.cpp)
+//   Select style ability         D-pad left / right              1, 2, 3         (v2: replaces Cycle power-up; X and the mouse wheel are free)
 //   Camera pan                   Right stick                     Hold right mouse button and move the mouse
 //   Recentre camera              L3                              Middle mouse button
 //   Look back (hold)             R3                              V
 //   Level out                    L3 + R3 together                C
-//   Honk                         D-pad right                     H
+//   Honk                         D-pad down (v2, was D-pad right) H
 //   Laser (T-053)                RT (held past 30 percent)       Left mouse button  (was: RT unbound; see LaserTests.cpp)
 //   Pause                        Start                           Esc
 //
 // Part 1: mapping context checks, one test per row. Part 2: unbound keys. Part 3: behaviour through injected input
-// (boost, airbrake, power-up, cycle, honk), including "a held button fires once per press".
+// (boost, airbrake, level out, recentre, roll; T-057 moved the style ability, selection and honk rows to StyleInputTests.cpp), including "a held button fires once per press".
 //
 // NEW for T-044: the action IA_Brake (name contains "Brake"; Boolean, held; the left trigger counts as held past 30 percent pull, TUNE)
 // and its FShipInput::bBrake. IA_Accelerate is REMOVED (no mapping, no FShipInput::bAccelerate). IA_Airbrake stays removed.
 // LB / RB / Q / E keep the Roll action and may ALSO map a sharp-turn action (the tests match on a part of the name, so those four rows are not exclusive).
 // ASSUME action names (the tests match on a part of the name, so IA_Foo or IA_FooAction both work): Steer, Roll, Thruster, Boost, Brake,
-// UsePowerUp, CyclePowerUp, CameraPan, Recentre, LookBack, LevelOut, Honk, Pause.
-// ASSUME pawn delegates (all TMulticastDelegate<void()>): OnUsePowerUpRequested (exists), OnCyclePowerUpRequested, OnHonkRequested.
+// CameraPan, Recentre, LookBack, LevelOut, Honk, Pause.
+// ASSUME pawn delegates (all TMulticastDelegate<void()>): OnHonkRequested. T-057: OnUsePowerUpRequested and OnCyclePowerUpRequested are retired.
 // NOT AUTOMATED: a real controller (DualSense / Xbox device detection, glyphs), the mouse wheel notch (needs a device event), the Pause menu.
 
 #include "ControlsTestHelpers.h"
@@ -170,24 +170,6 @@ bool FMapAirbrakeRemoved::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FMapUsePowerUp, "Test.Controls.Map.UsePowerUpIsYTriangleAndF")
-bool FMapUsePowerUp::RunTest(const FString&)
-{
-	CheckRows(*this, {
-		{ TEXT("Use power-up (Y / Triangle)"), EKeys::Gamepad_FaceButton_Top, TEXT("UsePowerUp"), true },
-		{ TEXT("Use power-up"), EKeys::F, TEXT("UsePowerUp"), true } });
-	return true;
-}
-
-CONTROLS_TEST(FMapCycle, "Test.Controls.Map.CyclePowerUpIsXSquareAndMouseWheel")
-bool FMapCycle::RunTest(const FString&)
-{
-	CheckRows(*this, {
-		{ TEXT("Cycle power-up (X / Square)"), EKeys::Gamepad_FaceButton_Left, TEXT("Cycle"), true },
-		{ TEXT("Cycle power-up"), EKeys::MouseWheelAxis, TEXT("Cycle"), true } });
-	return true;
-}
-
 CONTROLS_TEST(FMapCameraPan, "Test.Controls.Map.CameraPanIsRightStickAndRightMouseButton")
 bool FMapCameraPan::RunTest(const FString&)
 {
@@ -232,15 +214,6 @@ bool FMapLevelOut::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FMapHonk, "Test.Controls.Map.HonkIsDPadRightAndH")
-bool FMapHonk::RunTest(const FString&)
-{
-	CheckRows(*this, {
-		{ TEXT("Honk"), EKeys::Gamepad_DPad_Right, TEXT("Honk"), true },
-		{ TEXT("Honk"), EKeys::H, TEXT("Honk"), true } });
-	return true;
-}
-
 CONTROLS_TEST(FMapPause, "Test.Controls.Map.PauseIsStartAndEscape")
 bool FMapPause::RunTest(const FString&)
 {
@@ -255,8 +228,8 @@ bool FMapPause::RunTest(const FString&)
 CONTROLS_TEST(FMapThrustDownUnbound, "Test.Controls.Map.ThrustDownIsNotBound")
 bool FMapThrustDownUnbound::RunTest(const FString&)
 {
+	// T-057: D-pad down is Honk now (see StyleInputTests.cpp), so only D-pad up is still free.
 	CheckUnbound(*this, {
-		{ EKeys::Gamepad_DPad_Down, TEXT("D-pad down (old thrust down)") },
 		{ EKeys::Gamepad_DPad_Up, TEXT("D-pad up (old thrust up)") } });
 	// No action anywhere is named for thrust down.
 	FQaPlayerWorld W;
@@ -275,20 +248,16 @@ bool FMapThrustDownUnbound::RunTest(const FString&)
 CONTROLS_TEST(FMapRemovedBindings, "Test.Controls.Map.RemovedBindingsAreGone")
 bool FMapRemovedBindings::RunTest(const FString&)
 {
-	// Old D-pad left/right cycle aliases (D-pad right is Honk now), Tab cycle, X honk, B look back, double-tap roll have no key of their own.
+	// Tab cycle, X honk, B look back, double-tap roll have no key of their own. (T-057: D-pad left / right now select the style ability.)
 	CheckUnbound(*this, {
-		{ EKeys::Gamepad_DPad_Left, TEXT("D-pad left (old cycle alias)") },
 		{ EKeys::Tab, TEXT("Tab (old cycle key)") } });
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
-	TestFalse(TEXT("D-pad right is Honk, not cycle"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_DPad_Right), TEXT("Cycle")));
-	TestFalse(TEXT("X is cycle, not honk"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Left), TEXT("Honk")));
-	TestFalse(TEXT("X is cycle, no longer use power-up"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Left), TEXT("UsePowerUp")));
-	TestFalse(TEXT("Y is use power-up, no longer cycle"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Top), TEXT("Cycle")));
+	TestFalse(TEXT("X is not honk"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Left), TEXT("Honk")));
 	TestFalse(TEXT("B is boost, not look back"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Right), TEXT("LookBack")));
-	TestFalse(TEXT("A is the thruster, not use power-up"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Bottom), TEXT("PowerUp")));
-	TestFalse(TEXT("Space is the thruster, not use power-up"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::SpaceBar), TEXT("PowerUp")));
+	TestFalse(TEXT("A is the thruster, not the style ability"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Bottom), TEXT("Style")));
+	TestFalse(TEXT("Space is the thruster, not the style ability"), AnyNameContains(ActionNamesForKey(W.GetEnhancedInput(), EKeys::SpaceBar), TEXT("Style")));
 	for (const FEnhancedActionKeyMapping& M : W.GetEnhancedInput()->GetEnhancedActionMappingsView())
 	{
 		if (M.Action)
@@ -318,23 +287,6 @@ namespace SchemeTest
 		W.Release(Button);
 		Wait(W, 2.f);
 		T.TestTrue(FString::Printf(TEXT("%s: released, back to top speed (%f)"), Label, P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 5.f));
-	}
-
-	inline void CheckPowerUpButton(FAutomationTestBase& T, const FKey& Button, const TCHAR* Label)
-	{
-		FQaPlayerWorld W;
-		ACrustBucketPawn* P = nullptr;
-		if (!Setup(T, W, P)) { return; }
-		FReleaseAll Guard(W);
-		FPawnEvents Ev(*P);
-		P->GetInventory()->AddCharge();
-		W.Press(Button);
-		Wait(W, 0.1f);
-		W.Release(Button);
-		Wait(W, 0.05f);
-		T.TestEqual(FString::Printf(TEXT("%s: use-power-up request fired once"), Label), Ev.UsePowerUp, 1);
-		T.TestTrue(FString::Printf(TEXT("%s: warp started"), Label), P->IsWarping());
-		T.TestEqual(FString::Printf(TEXT("%s: charge consumed"), Label), P->GetInventory()->GetCharges(), 0);
 	}
 }
 
@@ -367,7 +319,7 @@ bool FBoostRTDoesNothing::RunTest(const FString&)
 	W.Release(EKeys::Gamepad_RightTrigger);
 	TestTrue(FString::Printf(TEXT("RT held fully for 1.5 s: still at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
 	TestTrue(FString::Printf(TEXT("Boost meter untouched (%f)"), P->GetFlightModel().GetBoostMeter()), P->GetFlightModel().GetBoostMeter() > 0.999f);
-	TestEqual(TEXT("RT fires no power-up"), Ev.UsePowerUp, 0);
+	TestEqual(TEXT("RT fires no style ability"), Ev.StyleFired, 0);
 	TestEqual(TEXT("RT fires no roll"), Ev.Rolls, 0);
 	TestEqual(TEXT("RT fires no honk"), Ev.Honk, 0);
 	return true;
@@ -594,150 +546,7 @@ bool FSharpTurnNoSpeedChange::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FPowerUpX, "Test.Controls.PowerUp.YUsesThePowerUp")
-bool FPowerUpX::RunTest(const FString&)
-{
-	CheckPowerUpButton(*this, EKeys::Gamepad_FaceButton_Top, TEXT("Y"));
-	return true;
-}
-
-CONTROLS_TEST(FPowerUpF, "Test.Controls.PowerUp.FUsesThePowerUp")
-bool FPowerUpF::RunTest(const FString&)
-{
-	CheckPowerUpButton(*this, EKeys::F, TEXT("F"));
-	return true;
-}
-
-CONTROLS_TEST(FPowerUpNotOnThruster, "Test.Controls.PowerUp.AAndSpaceAndXDoNotUseThePowerUp")
-bool FPowerUpNotOnThruster::RunTest(const FString&)
-{
-	for (const FKey& K : { EKeys::Gamepad_FaceButton_Bottom, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Left })   // X is the cycle button now
-	{
-		FQaPlayerWorld W;
-		ACrustBucketPawn* P = nullptr;
-		if (!Setup(*this, W, P)) { return false; }
-		FReleaseAll Guard(W);
-		FPawnEvents Ev(*P);
-		P->GetInventory()->AddCharge();
-		W.Press(K);
-		Wait(W, 0.1f);
-		W.Release(K);
-		Wait(W, 0.2f);
-		TestEqual(FString::Printf(TEXT("%s: no use-power-up request"), *K.ToString()), Ev.UsePowerUp, 0);
-		TestFalse(FString::Printf(TEXT("%s: no warp"), *K.ToString()), P->IsWarping());
-		TestEqual(FString::Printf(TEXT("%s: the charge is still there"), *K.ToString()), P->GetInventory()->GetCharges(), 1);
-	}
-	return true;
-}
-
-CONTROLS_TEST(FPowerUpNoCharge, "Test.Controls.PowerUp.YWithNoChargeDoesNotWarp")
-bool FPowerUpNoCharge::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	W.Press(EKeys::Gamepad_FaceButton_Top);
-	Wait(W, 0.1f);
-	W.Release(EKeys::Gamepad_FaceButton_Top);
-	Wait(W, 0.1f);
-	TestFalse(TEXT("No charge: no warp"), P->IsWarping());
-	return true;
-}
-
 // ---- held buttons fire once per press
-
-CONTROLS_TEST(FOnceUsePowerUp, "Test.Controls.Once.HoldingUsePowerUpFiresOnce")
-bool FOnceUsePowerUp::RunTest(const FString&)
-{
-	for (const FKey& K : { EKeys::Gamepad_FaceButton_Top, EKeys::F })
-	{
-		FQaPlayerWorld W;
-		ACrustBucketPawn* P = nullptr;
-		if (!Setup(*this, W, P)) { return false; }
-		FReleaseAll Guard(W);
-		FPawnEvents Ev(*P);
-		P->GetInventory()->Slots = 2;   // default is 1 slot; two charges so a repeat fire would be visible
-		P->GetInventory()->AddCharge();
-		P->GetInventory()->AddCharge();
-		W.Press(K);
-		Wait(W, 1.5f);
-		W.Release(K);
-		Wait(W, 0.1f);
-		TestEqual(FString::Printf(TEXT("%s held 1.5 s: one request"), *K.ToString()), Ev.UsePowerUp, 1);
-		TestEqual(FString::Printf(TEXT("%s held 1.5 s: one charge used"), *K.ToString()), P->GetInventory()->GetCharges(), 1);
-	}
-	return true;
-}
-
-CONTROLS_TEST(FOnceCycle, "Test.Controls.Once.HoldingCycleFiresOncePerPress")
-bool FOnceCycle::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	FPawnEvents Ev(*P);
-	W.Press(EKeys::Gamepad_FaceButton_Left);   // X
-	Wait(W, 1.5f);
-	W.Release(EKeys::Gamepad_FaceButton_Left);
-	Wait(W, 0.1f);
-	TestEqual(TEXT("X held 1.5 s: one cycle"), Ev.Cycle, 1);
-	W.Press(EKeys::Gamepad_FaceButton_Left);
-	Wait(W, 0.1f);
-	W.Release(EKeys::Gamepad_FaceButton_Left);
-	Wait(W, 0.1f);
-	TestEqual(TEXT("A second press cycles again"), Ev.Cycle, 2);
-	TestEqual(TEXT("X does not use the power-up"), Ev.UsePowerUp, 0);
-	return true;
-}
-
-CONTROLS_TEST(FOnceHonk, "Test.Controls.Once.HoldingHonkFiresOncePerPress")
-bool FOnceHonk::RunTest(const FString&)
-{
-	for (const FKey& K : { EKeys::Gamepad_DPad_Right, EKeys::H })
-	{
-		FQaPlayerWorld W;
-		ACrustBucketPawn* P = nullptr;
-		if (!Setup(*this, W, P)) { return false; }
-		FReleaseAll Guard(W);
-		FPawnEvents Ev(*P);
-		W.Press(K);
-		Wait(W, 1.5f);
-		W.Release(K);
-		Wait(W, 0.1f);
-		TestEqual(FString::Printf(TEXT("%s held 1.5 s: one honk"), *K.ToString()), Ev.Honk, 1);
-		W.Press(K);
-		Wait(W, 0.1f);
-		W.Release(K);
-		Wait(W, 0.1f);
-		TestEqual(FString::Printf(TEXT("%s: a second press honks again"), *K.ToString()), Ev.Honk, 2);
-		TestEqual(FString::Printf(TEXT("%s: not a cycle"), *K.ToString()), Ev.Cycle, 0);
-	}
-	return true;
-}
-
-CONTROLS_TEST(FOnceHonkNotOnX, "Test.Controls.Once.YDoesNotHonkAndDPadLeftAndTabDoNotCycle")
-bool FOnceHonkNotOnX::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	FPawnEvents Ev(*P);
-	W.Press(EKeys::Gamepad_FaceButton_Top);
-	Wait(W, 0.2f);
-	W.Release(EKeys::Gamepad_FaceButton_Top);
-	W.Press(EKeys::Gamepad_DPad_Left);
-	Wait(W, 0.2f);
-	W.Release(EKeys::Gamepad_DPad_Left);
-	W.Press(EKeys::Tab);
-	Wait(W, 0.2f);
-	W.Release(EKeys::Tab);
-	TestEqual(TEXT("Y is not honk"), Ev.Honk, 0);
-	TestEqual(TEXT("D-pad left and Tab are not cycle"), Ev.Cycle, 0);
-	return true;
-}
 
 CONTROLS_TEST(FOnceLevelOutAndRecentre, "Test.Controls.Once.HoldingCAndMiddleMouseFireOnce")
 bool FOnceLevelOutAndRecentre::RunTest(const FString&)
