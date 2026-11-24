@@ -69,6 +69,8 @@ public:
 	float GetStyle() const { return Style; }
 	float GetStyleFraction() const { return MaxStyle > 0.f ? FMath::Clamp(Style / MaxStyle, 0.f, 1.f) : 0.f; }
 	bool IsStyleFull() const { return Style >= MaxStyle; }
+	/** Total style charged this run (T-060: the score reads it). Counts what AddStyleCharge actually added; firing an ability does not lower it. */
+	float GetStyleEarned() const { return StyleEarned; }
 	/** Console and test hook: adds Amount, clamped to 0..MaxStyle. Not a charge event (no chain). Amount <= 0 is ignored. */
 	void AddStyleCharge(float Amount);
 	/** Console hook: sets the meter to Value (clamped). */
@@ -133,6 +135,7 @@ private:
 	void StartWarp();
 
 	float Style = 0.f;
+	float StyleEarned = 0.f;
 	EStyleAbility Selected = EStyleAbility::Blink;
 	EStyleAbility ActiveAbility = EStyleAbility::Blink;
 	bool bActive = false;

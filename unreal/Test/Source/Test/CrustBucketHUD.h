@@ -130,6 +130,32 @@ struct TEST_API FCrustBucketHudData
 	FString StyleChainText;
 	/** Seconds since the last charge. */
 	float StyleSecondsSinceEvent = 1.0e6f;
+
+	// ---- Tunnel timer and review card (T-060). The tunnel is the one in the pawn's world. ----
+	/** A run was started and not restarted away; stays true after the run ended (the clock freezes). */
+	bool bTunnelTimerActive = false;
+	/** The order's remaining seconds, never below 0, frozen at the end. */
+	float TunnelTimerSec = 0.f;
+	/** TunnelTimerSec <= the tunnel's LowTimeWarnSec while the run is going. */
+	bool bTunnelTimerLow = false;
+	/** UI_HUD_TIMER while active. */
+	FString TunnelTimerLabel;
+	/** UI_HUD_TIMER_LOW while low, else empty. */
+	FString TunnelTimerLowText;
+	/** The run ended (delivered or failed) and the outcome is final; false again after a restart. */
+	bool bReviewShown = false;
+	int32 ReviewStars = 0;
+	float ReviewScore = 0.f;
+	int32 ReviewPayout = 0;
+	/** UI_CUSTTYPE_* name of the reviewer, empty without a customer type. */
+	FString ReviewCustomerName;
+	FString ReviewComment;
+	/** The UI text of each outcome tag, same order. */
+	TArray<FString> ReviewTags;
+	/** UI_REVIEW_CONTINUE after a delivery, empty after a fail (a fail shows the Retry text). */
+	FString ReviewContinueText;
+	/** The whole outcome, for the card's breakdown (score terms, fare, tip, multiplier, driver rating before and after). */
+	FTunnelRunOutcome ReviewOutcome;
 };
 
 /** Canvas HUD: pizza timer, tip tier, destination arrow and distance, style meter, late stamp and the payout screen. */
@@ -174,6 +200,10 @@ private:
 	void DrawPayoutScreen(bool bShowRestart);
 	void DrawHullBar(float S);
 	void DrawFailPanel(float S);
+	void DrawTunnelTimer(float S);
+	void DrawReviewCard(float S);
+	void DrawLabelRight(const FString& Text, float RightX, float Y, const FLinearColor& Color, float Scale);
+	TArray<FString> WrapText(const FString& Text, float MaxWidth, float Scale);
 	void DrawLaserCoilBar(float S);
 	void DrawStylePanel(float S);
 	void DrawStylePop(float S);
@@ -189,6 +219,9 @@ private:
 	EDeliveryTier LastPayoutTier = EDeliveryTier::Lukewarm;
 	bool bPayoutShown = false;
 	float PayoutShownAtSec = 0.f;
+	/** When the review card appeared (world seconds), for the star pop and the count-up. */
+	bool bReviewWasShown = false;
+	float ReviewShownAtSec = 0.f;
 
 	TWeakObjectPtr<ADeliveryDropZone> Zone;
 	TWeakObjectPtr<AOrderDirector> Director;

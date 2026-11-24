@@ -1,6 +1,7 @@
 #include "TunnelTrack.h"
 #include "CrustBucketPawn.h"
 #include "DeliveryOrder.h"
+#include "StyleDriveComponent.h"
 #include "PlorzodShop.h"
 #include "TrafficObject.h"
 #include "HeatComponent.h"
@@ -118,6 +119,9 @@ ATunnelTrack::ATunnelTrack()
 	PrimaryActorTick.TickGroup = TG_PostPhysics;
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
+	// Starting thresholds for 2 / 3 / 4 / 5 stars (T-060; final tuning is T-061). A clean run at cruise with no style scores about
+	// 15 s x 10 + 100 hull = 250 and lands on 3 stars; 5 stars (750) needs a fast, stylish line (see work/T-060/handoff.md).
+	StarThresholds = { 100.f, 200.f, 450.f, 750.f };
 
 	auto MakeMesh = [this](const TCHAR* Name)
 	{
@@ -174,7 +178,7 @@ void ATunnelTrack::BeginPlay()
 	}
 	if (bAutoStartRun && !ActiveOrder)
 	{
-		StartRun(DefaultFare);
+		StartRun();
 	}
 }
 
@@ -560,13 +564,20 @@ void ATunnelTrack::UpdateRunWalls(float DeltaSeconds)
 
 UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
 {
+	RunCustomer = CustomerType;
+	const float Extra = RunCustomer == ECustomerType::SleepyHermit ? ScoreTuning.HermitExtraSeconds : 0.f;
 	ActiveOrder = NewObject<UDeliveryOrder>(this);
-	ActiveOrder->Start(Fare, GetTimerSeconds());
+	ActiveOrder->Start(Fare, GetTimerSeconds() + Extra);
 	RunFare = Fare;
 	RunOutcome = FTunnelRunOutcome();
 	LastPayout = FDeliveryPayout();
 	if (DropRing) { DropRing->ResetDelivered(); }
 	return ActiveOrder;
+}
+
+UDeliveryOrder* ATunnelTrack::StartRun()
+{
+	return StartRun(FRunScoring::FareFor(Difficulty));
 }
 
 void ATunnelTrack::NotifyRingCrossed()
@@ -576,22 +587,78 @@ void ATunnelTrack::NotifyRingCrossed()
 		LastPayout = ActiveOrder->Complete();
 		if (!RunOutcome.bFinished)
 		{
-			RunOutcome.bFinished = true;
-			RunOutcome.bDelivered = true;
-			RunOutcome.Payout = LastPayout.Total();
-			RunOutcome.SecondsRemaining = ActiveOrder->GetRemaining();
-			if (UWorld* World = GetWorld())
-			{
-				for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
-				{
-					RunOutcome.HullLeft = It->GetHull();
-					RunOutcome.HeatPeak = It->HeatComp ? It->HeatComp->GetHeatPeak() : 0.f;
-					break;
-				}
-			}
+			FinishRun(true, ERunFailReason::None);
 		}
 		OnDelivered.Broadcast(ActiveOrder->GetRemaining());
 	}
+}
+
+void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
+{
+	FTunnelRunOutcome O;
+	O.bFinished = true;
+	O.bDelivered = bDelivered;
+	O.bFailed = !bDelivered;
+	O.FailReason = bDelivered ? ERunFailReason::None : Reason;
+	O.CustomerType = RunCustomer;
+	O.SecondsRemaining = ActiveOrder ? ActiveOrder->GetRemaining() : 0.f;
+	float MaxHull = 100.f;
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
+		{
+			O.HullLeft = It->GetHull();
+			MaxHull = It->GetMaxHull();
+			O.HeatPeak = It->HeatComp ? It->HeatComp->GetHeatPeak() : 0.f;
+			O.StyleEarned = It->StyleDrive ? It->StyleDrive->GetStyleEarned() : 0.f;
+			O.CiviliansHit = It->GetCiviliansHit();
+			break;
+		}
+	}
+	O.HeatPeakStars = FMath::FloorToInt(O.HeatPeak);
+
+	FDriverProfile& Profile = FDriverProfile::Get();
+	O.RatingBefore = Profile.GetRating();
+	if (bDelivered)
+	{
+		FRunScoreInput In;
+		In.SecondsLeft = FMath::Max(0.f, O.SecondsRemaining);
+		In.StyleEarned = O.StyleEarned;
+		In.HullLeft = O.HullLeft;
+		In.HeatStars = O.HeatPeakStars;
+		In.CiviliansHit = O.CiviliansHit;
+		In.Customer = RunCustomer;
+		const FRunScoreTerms T = FRunScoring::ComputeScore(In, ScoreTuning);
+		O.ScoreTime = T.Time; O.ScoreStyle = T.Style; O.ScoreHull = T.Hull; O.ScoreHeat = T.Heat; O.ScoreCivilians = T.Civilians; O.Score = T.Total;
+		O.Stars = FRunScoring::ComputeStars(T.Total, StarThresholds, RunCustomer, O.StyleEarned, ScoreTuning);
+		// The pay uses the rating from before this review: the tip already rewards this run's stars, the multiplier rewards the history.
+		const FRunPay Pay = FRunScoring::ComputePay(RunFare, O.Stars, O.RatingBefore);
+		O.Fare = Pay.Fare; O.Tip = Pay.Tip; O.PayMultiplier = Pay.Multiplier; O.Payout = Pay.Total;
+	}
+	else
+	{
+		O.Stars = 1;
+	}
+
+	const TArray<FName> Pool = FRunScoring::GetCommentPool(RunCustomer, O.Stars, O.FailReason);
+	O.CommentId = Pool.Num() > 0 ? Pool[FMath::RandRange(0, Pool.Num() - 1)] : FName();
+	O.CommentText = FRunScoring::GetCommentText(O.CommentId);
+	FRunTagInput TagIn;
+	TagIn.FailReason = O.FailReason;
+	TagIn.bDelivered = bDelivered;
+	TagIn.SecondsLeft = O.SecondsRemaining;
+	TagIn.TimerSec = ActiveOrder ? ActiveOrder->GetTimerSec() : 0.f;
+	TagIn.StyleEarned = O.StyleEarned;
+	TagIn.HullLeft = O.HullLeft;
+	TagIn.MaxHull = MaxHull;
+	TagIn.HeatPeakStars = O.HeatPeakStars;
+	TagIn.CiviliansHit = O.CiviliansHit;
+	O.Tags = FRunScoring::PickTags(TagIn, ScoreTuning);
+
+	Profile.AddReview(O.Stars);
+	Profile.AddCheddar(O.Payout);
+	O.RatingAfter = Profile.GetRating();
+	RunOutcome = O;
 }
 
 void ATunnelTrack::FailRun(ERunFailReason Reason)
@@ -600,24 +667,17 @@ void ATunnelTrack::FailRun(ERunFailReason Reason)
 	{
 		return;
 	}
-	RunOutcome = FTunnelRunOutcome();
-	RunOutcome.bFinished = true;
-	RunOutcome.bFailed = true;
-	RunOutcome.FailReason = Reason;
-	RunOutcome.Stars = 1;
-	RunOutcome.Payout = 0;
-	RunOutcome.SecondsRemaining = ActiveOrder->GetRemaining();
-	if (UWorld* World = GetWorld())
-	{
-		for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
-		{
-			RunOutcome.HullLeft = It->GetHull();
-			RunOutcome.HeatPeak = It->HeatComp ? It->HeatComp->GetHeatPeak() : 0.f;
-			break;
-		}
-	}
+	FinishRun(false, Reason);
 	const FTunnelRunOutcome Final = RunOutcome;
 	OnRunFailed.Broadcast(Final);
+}
+
+void ATunnelTrack::ContinueRun()
+{
+	if (RunOutcome.bFinished && RunOutcome.bDelivered)
+	{
+		RestartRun();
+	}
 }
 
 void ATunnelTrack::RestartRun()
