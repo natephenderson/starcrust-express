@@ -125,7 +125,7 @@ namespace StyleTest
 {
 	/**
 	 * A barrel roll to the right passing a hazard. A dry run in an empty tunnel records the roll's path and ship radius, then the hazard is put in the Right lane
-	 * so that at 0.4 s into the roll the ship (lateral position set before the roll) is GapCm clear of it, surface to surface. Deterministic: both runs tick the same frames.
+	 * so that at about 0.55 s into the roll (the slide almost done) the ship (lateral position set before the roll) is GapCm clear of it, surface to surface. Deterministic: both runs tick the same frames.
 	 */
 	struct FRollPlan
 	{
@@ -145,7 +145,7 @@ namespace StyleTest
 		int32 Sampled = 0;
 		FVector Rel = FVector::ZeroVector;
 		float Radius = 0.f;
-		for (int32 i = 0; i < 24; ++i)   // 0.4 s further
+		for (int32 i = 0; i < 31; ++i)   // about 0.55 s into the roll: the slide (smoothstep over 0.6 s) is 98 percent done, so the closest approach stays near the planned gap
 		{
 			D.W.Tick(Frame);
 			++Sampled;
@@ -166,7 +166,7 @@ namespace StyleTest
 STYLE_TEST(FStyleRollGap, "Test.Style.Charge.BarrelRollThroughAGapNearAHazardAddsTwenty")
 bool FStyleRollGap::RunTest(const FString&)
 {
-	const FRollPlan Plan = PlanRollGap(ETrafficType::MediumAsteroid, 220.f);
+	const FRollPlan Plan = PlanRollGap(ETrafficType::MediumAsteroid, 280.f);
 	if (!TestTrue(FString::Printf(TEXT("The dry run found a usable roll path (lateral start %f, along %f)"), Plan.StartLateral, Plan.AlongCm), Plan.bValid)) { return false; }
 
 	FStyleRig R;
@@ -184,7 +184,7 @@ bool FStyleRollGap::RunTest(const FString&)
 STYLE_TEST(FStyleRollGapControl, "Test.Style.Charge.TheSameGapWithoutARollIsAPlainNearMiss")
 bool FStyleRollGapControl::RunTest(const FString&)
 {
-	const FRollPlan Plan = PlanRollGap(ETrafficType::MediumAsteroid, 220.f);
+	const FRollPlan Plan = PlanRollGap(ETrafficType::MediumAsteroid, 280.f);
 	if (!TestTrue(TEXT("The dry run found a usable roll path"), Plan.bValid)) { return false; }
 
 	FStyleRig R;
