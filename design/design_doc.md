@@ -13,7 +13,7 @@ One-line hook: "Rainbow Road, but enclosed, with a laser and a customer rating."
 - Perspective: 3D, single-player, third-person (camera behind the ship).
 - Engine: Unreal Engine.
 - Tone: comedic, bright, cartoony sci-fi. Affectionate satire of fast food chains and ride-share reviews. No real brands. Lovably terrible, never grim (see Story Bible, comedic destruction rules).
-- Target session: one tunnel takes 2 to 3 minutes at cruise speed, plus an instant retry on a fail. A sitting is a handful of tunnels (TUNE).
+- Target session: one tunnel takes about 1 to 1.5 minutes at cruise speed (it was 2 to 3 minutes; halved by Nate's call in the T-069 playtest: "doubling the speed of everything and cutting the time requirement in half", TUNE), plus an instant retry on a fail. A sitting is a handful of tunnels (TUNE).
 - Scope target (Writer proposal, Director to confirm): the vertical slice has 3 tunnels. Launch has about 8 (TUNE). One ship chassis, 3 style abilities, one currency, menu-based meta screens.
 
 ### Working title
@@ -59,7 +59,7 @@ Comedy lives in reviews, Enforcer chatter and exploding cargo. Failing is funny 
 
 # Core Loop
 
-One level (2 to 3 minutes):
+One level (about 1 to 1.5 minutes after the T-069 speed doubling, TUNE):
 - Pick a tunnel on the Route map. The order card shows the customer, the pizza, the fare and the timer.
 - Launch: the ship starts on the ramp of a Peppy Plorzod's junction with the box already loaded. The start line is the pickup, so there is no pickup leg. The timer starts at the launch.
 - Fly: race down the tunnel through traffic, debris and asteroids. Weave, boost through gates, or shoot a way clear. Timer, hull, heat and style are on screen.
@@ -88,17 +88,17 @@ The ship is a Plorzod's Delivery Pod, nicknamed "the Crust Bucket": a small, sli
 Ship stats (all upgradeable, see Currency and the Garage):
 - Top speed (the cruise speed the ship accelerates to by itself)
 - Boost (speed, meter size and refill; see Boost, Extra Crispy and Boost gates)
-- Handling (turn rate and drift grip)
+- Handling (turn rate and slip grip)
 - Brakes (how strong the brake is)
 - Hull (maximum hull)
 - Laser (damage and cooling)
 - Heat sink (how fast heat decays)
 - Style capacitor (how fast the style drive charges)
-The ship now has a hull bar (see Hull and fail states). Ship feel target: forgiving, bouncy, slightly floaty, with a clear sense of speed (FOV, trails, sound).
+The ship now has a hull bar (see Hull and fail states). Ship feel target (Nate, T-069 playtest): high-octane and weighty. A very fast ship with real momentum, hard to throw around in traffic, with a clear sense of speed (FOV, trails, sound).
 
 # Controls
 
-Arcade flight, not a sim: no realistic inertia, no roll-pitch-yaw tedium. The ship accelerates to its cruise speed by itself. The player steers, boosts, brakes, shoots and fires style abilities. Gamepad (DualSense or Xbox layout) is the primary scheme; keyboard and mouse is fully supported. All bindings are remappable. Movement is the heart of the loop (Nate, T-027 playtest), so the maneuvers below are core, not optional. The whole movement model below was tuned in the M1 playtests and carries over to the tunnel unchanged, except where this section says otherwise.
+Weighty arcade flight (Nate, T-069 playtest: "Ship handling feels too responsive and arcade-y, the flight should feel more weighty and realistic to make it harder to navigate the traffic and the tunnel"). It is still not a sim: no roll-pitch-yaw tedium, but turns have inertia and the ship carries momentum (see Flight model, Weighty handling). The ship accelerates to its cruise speed by itself. The player steers, boosts, brakes, shoots and fires style abilities. Gamepad (DualSense or Xbox layout) is the primary scheme; keyboard and mouse is fully supported. All bindings are remappable. Movement is the heart of the loop (Nate, T-027 playtest), so the maneuvers below are core, not optional. The movement model below was tuned in the M1 playtests and carries over to the tunnel, except where this section says otherwise (T-069 round 2 changes are marked).
 This section includes the T-043 changes (auto-cruise, Brake, barrel roll cooldown, sharp turn), which are being built now.
 | Action | Gamepad | Keyboard and mouse |
 | --- | --- | --- |
@@ -112,8 +112,7 @@ This section includes the T-043 changes (auto-cruise, Brake, barrel roll cooldow
 | Style ability (fire the selected one) | Y (north face button) / Triangle | F |
 | Select style ability | D-pad left / right | 1, 2, 3 |
 | Honk (the pizza horn) | D-pad down | H |
-| Camera pan (look around the ship) | Right stick | Hold right mouse button and move the mouse |
-| Recentre camera | Left stick click (L3) | Middle mouse button |
+| Reticle nudge (T-069: adjust the aim within about 12 degrees, springs back on release) | Right stick | Hold right mouse button and move the mouse |
 | Look back (hold) | Right stick click (R3) | V |
 | Level out (pitch and roll back to flat) | L3 + R3 pressed together | C |
 | Pause | Start | Esc |
@@ -125,8 +124,8 @@ Binding decisions:
 - Laser is R2 / left mouse (v2). RT was reserved for shooting (Nate, T-034), so this is the reserved slot in use.
 - Style ability is Y / F (v2, answers open question 3). It took over from "Use power-up". Select ability is D-pad left / right, with 1, 2, 3 as direct keys. Honk moved from D-pad right to D-pad down (v2) because D-pad left / right now select the ability. X is free.
 - Removed in v2: Use power-up, Cycle power-up (X / Square, mouse wheel).
-- The right stick is camera pan. Look back is R3 (hold) and Recentre camera is L3 (a tap that snaps the camera back behind the ship). Level out is L3 and R3 pressed together. To keep a Recentre tap or a Look back hold from firing first, each starts only after a 0.15 second delay (TUNE) in which the other click has not been pressed. Pressing both inside that window fires Level out instead.
-- The right mouse button is free for camera pan (the mouse otherwise steers). While it is held, mouse movement pans the camera and does not steer; on release the camera eases back and steering returns to normal. The left mouse button is the laser.
+- The right stick nudges the reticle (T-069, replacing camera pan, see Laser). Look back is R3 (hold). Recentre camera (L3 tap, middle mouse) is removed along with camera pan, because there is nothing to recentre (T-069 decision). Level out is L3 and R3 pressed together. To keep a Look back hold from firing first, it starts only after a 0.15 second delay (TUNE) in which L3 has not been pressed. Pressing both inside that window fires Level out instead.
+- The right mouse button nudges the reticle (T-069, it was camera pan; the mouse otherwise steers). While it is held, mouse movement nudges the reticle and does not steer; on release the reticle springs back to centre and steering returns to normal. The left mouse button is the laser.
 - Removed earlier: double-tap barrel roll, D-pad up/down thrust, the R / F thrust keys, B look back, X honk and the Tab cycle key. R is only the restart key on the review and fail screens, which are not in flight.
 Flight model (M1 playtests, 2026-11-22, T-027, T-037, T-039; T-043 changes marked):
 - The ship flies the way it points. Pitch up or down and the ship keeps climbing or diving along that line. Inside a tunnel this lets the ship use the whole cross-section.
@@ -134,11 +133,16 @@ Flight model (M1 playtests, 2026-11-22, T-027, T-037, T-039; T-043 changes marke
 - No roll auto-level (T-039): with no roll input the ship keeps its current roll. Roll input (Q / E, bumpers) changes it. Level out is the only way the ship returns to flat.
 - Q rolls the ship left and E rolls it right. The left and right bumpers match.
 - Auto-cruise and Brake (T-043, Nate: "Make the ship accelerate up to max cruising speed on its own and L2 be the brake again - this frees up both fingers for LB and RB maneuvers at high speeds."):
-  - With no input the ship accelerates to the cruise top speed, 5500 cm/s, at 4000 cm/s^2 (TUNE).
-  - Holding Brake slows the ship at 4000 cm/s^2 (TUNE, BrakeDecel) down to a slow drift of 800 cm/s (TUNE, BrakeDriftSpeed). It never fully stops (Nate: "it should keep a slow drift"). Releasing Brake returns to cruise. The Brakes upgrade makes the brake stronger.
-  - Brake ends Extra Crispy early, as does a collision. After the hold ends, Extra Crispy eases to 5500 (or toward the drift speed if braking).
+  - With no input the ship accelerates to the cruise top speed, 11000 cm/s, at 8000 cm/s^2 (TUNE). T-069 doubled it (Nate, T-069 playtest: "This should feel high-octane, like you're blazing through the tunnel... Lets try doubling the speed of everything and cutting the time requirement in half"). It was 5500 at 4000.
+  - Holding Brake slows the ship at 8000 cm/s^2 (TUNE, BrakeDecel) down to a slow drift of 1600 cm/s (TUNE, BrakeDriftSpeed), both doubled in T-069. It never fully stops (Nate: "it should keep a slow drift"). Releasing Brake returns to cruise. The Brakes upgrade makes the brake stronger.
+  - Brake ends Extra Crispy early, as does a collision. After the hold ends, Extra Crispy eases to 11000 (or toward the drift speed if braking).
   - Nothing named Accelerate remains as an input (IA_Brake replaces IA_Accelerate).
 - Sharp turn (T-043, Nate: "Holding LB or RB increases the sharpness of your turn on the corresponding side (LB for left turns and RB for right turns)."): while LB (Q) is held and the steer input yaws left, yaw rate is multiplied by 1.75 (TUNE, SharpTurnMultiplier). The same for RB (E) and right. Holding LB while steering right does nothing extra. LB and RB keep their manual roll (Director call, flagged to Nate: if the roll fights the sharp turn in play, the fix is to drop the roll from the bumpers). Visual lean follows the actual yaw rate, so a sharp turn leans further (capped at 35 degrees).
+- Weighty handling (Nate, T-069 playtest, all numbers TUNE, exposed as tunables):
+  - Turn inertia: yaw and pitch rates ramp toward the stick target at a finite angular acceleration, reaching full rate in about 0.35 s, and ramp down the same way. The ship no longer stops turning the instant the stick is released.
+  - Momentum and slip: the velocity direction lags the nose and blends toward the nose heading with a time constant of about 0.3 s. The ship carries momentum through turns and drifts a little wide. The Steering upgrade (turn rate and slip grip) shortens the lag.
+  - Lower top turn rates: about 70 percent of the M1 yaw and pitch rates. Sharp turn (x1.75) and barrel roll are unchanged, so the barrel roll is the quick dodge.
+  - Distances that are about the ship's size do not double with the speeds: near miss 3 m, Blink 60 m, hull radius and the 30 m barrel roll slide.
 - Level out (Nate, T-023): pressing L3 and R3 together (C) smoothly returns pitch and roll to flat at 120 degrees per second (TUNE), keeping the current heading. Any pitch input cancels it. It is never automatic.
 - Boost speeds and meter are in Boost, Extra Crispy and Boost gates.
 Thruster maneuvers (one button plus a direction):
@@ -152,17 +156,17 @@ Flight in the tunnel (open question 1, option A is the working default, TUNE):
 - The M2 tunnel builder task includes the decision. If A feels aimless, the first experiment is B (wall-riding).
 Notes:
 - Menus: standard navigation on the d-pad/stick and mouse.
-- Accessibility: hold or toggle boost and laser, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script). Camera pan can be switched off. All bindings stay remappable.
+- Accessibility: hold or toggle boost and laser, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script). Reticle nudge can be switched off (bolts then fire along the nose). All bindings stay remappable.
 
 # Camera
 
 Third-person chase camera behind and slightly above the ship. Inside the tunnel it must stay readable in tight bends.
 - Default position: about 8 ship-lengths behind and 2 above, looking slightly ahead of the ship, not at it.
-- Follows the ship's up vector (T-037): the camera takes its up direction from the ship, not the world, so in a full loop the camera swings over the top with the ship and the ship never appears to flip relative to the camera. It also follows manual roll (Q / E, bumpers). Camera pan still works on top of this.
+- Follows the ship's up vector (T-037): the camera takes its up direction from the ship, not the world, so in a full loop the camera swings over the top with the ship and the ship never appears to flip relative to the camera. It also follows manual roll (Q / E, bumpers).
 - Barrel-roll camera (T-039, Nate: "Have the camera stay fixed relative to the ship for barrel rolls only."): during a barrel roll the camera ignores the roll's 360 degree spin and keeps the up vector it had when the roll started. Any manual pitch or roll during the roll still applies. The cosmetic lean is mesh-only and never moves the camera.
 - Lag and lead: the camera follows with a small lag on turns, and swings out slightly into the turn so the player can see where they are heading.
-- Speed feel: the FOV stays at the cruise FOV (75 degrees) at and below the cruise top speed (5500 cm/s) and widens from there to the boost FOV (100 degrees) at boost speed (8250 cm/s), and holds at 100 in Extra Crispy. There is a subtle radial blur and a tiny shake on boost, each with an option to reduce. Motion blur is set to 0.2 project-wide (TUNE, T-039), and the reduce option stays in Accessibility.
-- Camera pan (T-027): the right stick (or holding the right mouse button and moving the mouse) swings the camera around the ship on an orbit, up to 120 degrees left or right, 30 degrees down and 60 degrees up (TUNE), at the chase distance. It only moves the view and never steers the ship. 10 percent dead zone. On release the camera eases back behind the ship over 0.4 seconds (TUNE); L3 or the middle mouse button snaps it back at once. Pan can be switched off in options.
+- Speed feel: the FOV stays at the cruise FOV (75 degrees) at and below the cruise top speed (11000 cm/s) and widens from there to the boost FOV (100 degrees) at boost speed (16500 cm/s), and holds at 100 in Extra Crispy. The curve was rescaled for the T-069 speeds, and the camera lag must keep up at them (the ship must not leave the frame). There is a subtle radial blur and a tiny shake on boost, each with an option to reduce. Motion blur is set to 0.2 project-wide (TUNE, T-039), and the reduce option stays in Accessibility.
+- Camera pan and Recentre removed (Nate, T-069 playtest: "Being able to pan the camera is less important. R3 should instead allow the player to adjust (not freely control) the reticle"). The right stick and the right mouse button no longer pan the camera, and L3 / middle mouse no longer recentre it. The right stick nudges the reticle instead (see Laser). The chase camera is the only view, plus Look back.
 - Extra Crispy camera: the FOV stays at its maximum (100 degrees) while the state lasts and eases back to the cruise FOV as the ship slows.
 - Special camera moments: a short pull-back on a Warp, a flash and pop on a Blink, a drop-in on delivery, a quick shake on a hull hit and a slow-motion beat when the ship blows up. All are quick (under 1.5 seconds) and never take control away for long.
 - Look back: hold R3 / V to see behind the ship (useful when Enforcers chase). The camera never clips into the tunnel wall or traffic (spring arm with collision, and the arm shortens near obstacles). The tunnel shell is transparent from inside, so the galaxy outside is always visible.
@@ -175,13 +179,13 @@ All numbers are first-pass values to tune in the M2 prototype (marked TUNE). Num
 
 ### Tunnels
 
-- A level is one warp tunnel: a winding, fully enclosed tube built along a spline. Length is 2 to 3 minutes at cruise (about 6.6 to 9.9 km at 5500 cm/s, TUNE).
+- A level is one warp tunnel: a winding, fully enclosed tube built along a spline. Length is about 1 to 1.5 minutes at cruise (about 6.6 to 9.9 km at 11000 cm/s, TUNE). The same length takes half the time after the T-069 speed doubling, which is Nate's call ("cutting the time requirement in half").
 - The shell is a transparent tube with lane markings, and the galaxy shows outside it (planets, nebulae, other tunnels). Nothing outside the shell can be hit or interacted with.
 - Width: the tube is wide enough that the 30 m barrel roll slide and a loop both fit. Starting value: 150 m across at the widest, 100 m at the narrowest (Writer proposal, TUNE).
 - Lanes: traffic follows fixed lanes along the spline. There are 5 lanes (centre, left, right, top, bottom, TUNE), and a stretch may use 1 to 5 of them.
 - Start: the ship launches from a Peppy Plorzod's junction (see Story Bible). The start ramp is a short, safe stretch (no traffic for the first 5 seconds).
 - Exit: the tunnel ends in the customer's exit ramp, a wide bay. Flying through the drop ring (about 40 m across, TUNE) is the delivery.
-- Every tunnel has a par time (the time to fly the main line at cruise with no boost). Timer = par time + 15 seconds (TUNE). Typical par times: Easy 105 s, Medium 135 s, Hard 165 s (TUNE).
+- Every tunnel has a par time (the time to fly the main line at cruise with no boost). Par is computed at the new cruise speed (11000 cm/s), so the time requirement halves on its own (Nate, T-069 playtest: "cutting the time requirement in half"). Timer = par time + 15 seconds (TUNE, the grace stays 15 s). Typical par times: Easy about 53 s, Medium about 68 s, Hard about 83 s (TUNE).
 - Retry is instant: a fail restarts from the junction in under 3 seconds (TUNE). There are no checkpoints inside a tunnel.
 - Tunnel rules for authors are in Levels, Level design rules.
 
@@ -196,69 +200,86 @@ Traffic is authored per tunnel, flows along the lanes and reacts to nothing but 
 | Cargo ship | 4 hits | 20 | Raises heat | Spills cargo when destroyed |
 | Large asteroid | Cannot be destroyed | 40 | Avoid | Static, fills a lane or two |
 | Star cruiser | Cannot be destroyed | 40 | Avoid | Huge, slow, lane-hogging |
-| Enforcer cruiser | Cannot be destroyed | 40 | Shooting raises heat | Patrol cruisers, see Heat and enforcers |
-- Civilian and cargo ships drive along their lane, mostly in the same direction as the player and slower than cruise, so the player overtakes. Some oncoming lanes appear in harder tunnels (TUNE).
+| Enforcer patrol saucer | 6 hits | 20 (Writer proposal) | Each bolt raises heat | Chasers and patrols, see Heat and enforcers (T-069: now destructible) |
+| Enforcer cruiser | 12 hits | 40 | Each bolt raises heat | Tractor-beam ship, see Heat and enforcers (T-069: now destructible) |
+- Civilian and cargo ships drive along their lane, mostly in the same direction as the player and slower than cruise, so the player overtakes. All traffic lane speeds doubled with the T-069 speed change. Some oncoming lanes appear in harder tunnels (TUNE).
 - Debris and asteroids can be static or drifting across a lane.
-- Avoid-only objects (large asteroids, star cruisers, Enforcer cruisers) are marked with a red-and-white stripe and a warning flash so they read at speed. This is part of the "avoid" language: red stripes mean "do not shoot".
+- Avoid-only objects (large asteroids and star cruisers) are marked with a red-and-white stripe and a warning flash so they read at speed. This is part of the "avoid" language: red stripes mean "do not shoot".
 - Damage numbers are the Director's defaults (Debris 10, ship collision 20, large asteroid or cruiser 40). Toughness and the per-ship values in the table follow the plan's laser defaults.
 - Destroyed objects do not block the lane for long: debris cleans up after 3 seconds.
 - Hitting a civilian or cargo ship counts as ramming (heat) and as a "civilian hit" in the score. Destroying debris and asteroids is free.
+- Collision speed loss (Nate, T-069 playtest: "There's no real reason to use the laser right now... There needs to be a better risk/reward for going in gun's blazing"; TUNE, Director numbers): a collision now costs speed as well as hull. A ship collision (civilian, cargo, Enforcer) drops the ship to 50 percent of cruise speed, and debris to 75 percent. The ship then accelerates back as normal, and Extra Crispy ends. Asteroids and star cruisers: Writer proposal, same as a ship (50 percent). Clearing the lane with the laser is now the fast line. While Crust Shield is active there is no speed loss (Writer proposal).
 
 ### Hull and fail states
 
 - Hull starts at 100 each level and does not regenerate inside the level. The Hull upgrade raises it.
-- Damage: see Traffic and obstacles. A hard wall hit costs 5 (Writer proposal, TUNE). Enforcer shots and rams cost hull too (see Heat and enforcers).
+- Damage: see Traffic and obstacles. A hard wall hit costs 5 (Writer proposal, TUNE). Enforcer shots cost hull too (see Heat and enforcers).
 - After a hit the ship has 1 second of invulnerability (TUNE) so one scrape cannot hit twice.
 - There are three ways to fail:
   - **Blown up:** hull reaches 0. The Crust Bucket pops in a cloud of toppings and Pip ejects in an escape pod (see Story Bible, comedic destruction).
-  - **Captured:** an Enforcer tractor beam stays on the ship for 3 seconds (see Heat and enforcers).
+  - **Captured:** a tractor beam fires and the player does not escape it in the 0.5 second window (T-069, it was a beam held for 3 seconds; see Heat and enforcers).
   - **Out of time:** the timer reaches 0 before the ship passes the drop ring (T-046 decision 2).
 - A fail shows a funny 1-star review and a Retry button. The review counts as 1 star in the driver rating. A fail pays nothing.
 - Retry returns to the junction start in under 3 seconds (TUNE). The player can also quit to the Route map.
 
 ### Laser
 
-- Fire: hold R2 / left mouse. The laser fires hitscan bolts straight ahead, about 5 per second (TUNE).
+- Fire: hold R2 / left mouse. The laser fires bolts toward the reticle, about 5 per second (TUNE). The reticle sits on the nose by default and the right stick nudges it (see Reticle and lock-on below). Bolt range doubled to 30000 cm (was 15000, TUNE).
 - Overheat meter: each bolt adds heat to the laser. At full the laser locks out ("Overheated") until it cools to 40 percent (TUNE). Starting values: full in 4 seconds of continuous fire, cools at 0.25 per second (Writer proposal, TUNE). This is separate from Heat (the wanted level). The player sees it as the laser bar. Writer proposal: call it the "laser coil" in UI text so the two meters do not clash (see handoff).
-- Damage: each bolt does 1 hit of toughness. Debris dies in 1, civilian ships in 2, medium asteroids and cargo ships in 4. Large asteroids, star cruisers and Enforcer cruisers ignore the laser (bolts spark off them).
+- Damage: each bolt does 1 hit of toughness. Debris dies in 1, civilian ships in 2, medium asteroids and cargo ships in 4, Enforcer patrol saucers in 6 and Enforcer cruisers in 12. Large asteroids and star cruisers ignore the laser (bolts spark off them).
 - Bolts do not hurt the shell or the player.
 - Hit feedback: a spark on hit, a bigger flash and a sound on a kill, a crosshair that flashes on a kill, and a red flash if the target raises heat (so the player learns which targets are costly).
 - Destroyed civilian and cargo ships pop comically (see Story Bible).
-- The laser never auto-aims (Writer proposal): bolts fly along the ship's nose, so lining up still takes steering.
+- Reticle and lock-on (Nate, T-069 playtest: "R3 should instead allow the player to adjust (not freely control) the reticle... There should also be a lock on system when the reticle is hovering over an object for a duration"; numbers TUNE, Director):
+  - Reticle nudge: the right stick (or holding the right mouse button and moving the mouse) moves the reticle within a cone of about 12 degrees around the nose and it springs back to centre on release. Bolts fire toward the reticle. Level out (L3 + R3, C) is unchanged.
+  - Lock-on: keeping the reticle over a destructible target (within a small tolerance) for 0.4 s locks it. While locked, bolts home onto that target as long as it stays inside the cone and in range. The lock breaks when the target leaves the cone or range, or dies. Indestructible objects (large asteroids, star cruisers) cannot be locked.
+  - Without a lock the laser does not aim for the player: bolts fly where the reticle points, so lining up still takes steering.
+- Kills refill the boost meter (Nate, T-069 playtest, Director numbers, TUNE): debris +4 percent, medium asteroid +6 percent, civilian ship +8 percent, cargo ship +12 percent. Guns blazing buys speed, but civilian and cargo kills still raise heat, so it is paid for in heat.
+- Cargo pickup cloud: a cargo kill also spills a cloud of pickups. Flying through it gives +5 percent to the style meter (TUNE). This is a small, flagged exception to "kills charge nothing" (see Style drive and abilities): the player has to fly through the cloud, so it still asks for steering.
 - Laser upgrades (Garage): more cooling, and one extra point of damage at level 5 (Writer proposal, TUNE).
 
 ### Heat and enforcers
 
-Heat is the wanted level, 0 to 3 stars, shown on the HUD. It rises with offences and decays when the player behaves.
-- Offences (TUNE, Writer proposal for the numbers): destroying a civilian or cargo ship +0.5 star, ramming a ship +0.5 star, shooting an Enforcer +0.5 star per hit. Destroying debris and asteroids is free.
+Heat is the wanted level, 0 to 3 stars, shown on the HUD. It rises with offences and decays when the player behaves. T-069 round 2 rebuilt the Enforcers (Nate, T-069 playtest). All numbers are TUNE (Director numbers unless marked).
+- Offences (TUNE, Writer proposal for the numbers): destroying a civilian or cargo ship +0.5 star, ramming a ship +0.5 star, each bolt that hits an Enforcer +0.5 star, and destroying an Enforcer +1 star on top. Destroying debris and asteroids is free.
 - Decay: after 8 seconds without an offence heat falls by 1 star every 4 seconds (TUNE, the plan gives only the 8 seconds). The Heat sink upgrade shortens this.
-- Heat 1: Enforcers appear behind the ship and chase. They shout at the player on the radio.
-- Heat 2: they shoot (5 hull per hit, TUNE) and ram (15 hull per ram, TUNE).
-- Heat 3: Enforcer cruisers use tractor beams. A beam reaches 80 m (TUNE). A beam held on Pip for 3 seconds is a capture, and the level fails. The HUD shows a capture ring that fills while a beam is on Pip and drains when it breaks. A barrel roll, a Blink or a Warp breaks a beam.
-- Enforcers cannot be destroyed. The laser only staggers an Enforcer for half a second (Writer proposal) and raises heat.
-- Authored patrol Enforcers sit in some tunnels as avoid-only objects and do not chase until heat 1 (Writer interpretation of "Enforcers" as traffic).
+- Heat 1: Enforcers arrive and match the player. They shout at the player on the radio.
+- Heat 2: they shoot (5 hull per hit, TUNE). The shots are visible, dodgeable bolts.
+- Heat 3: an Enforcer cruiser starts a tractor-beam charge (see Telegraphed tractor beam below).
+- In front, not behind (Nate, T-069 playtest: "Have them come from in front of the player and then stay locked slightly in front of the player, traveling at the same cruising speed... see the incoming shots and respond, as well as shoot them down with a laser. Warping would break the lock, and the enforcers would have to catch up"):
+  - Chasers arrive from ahead, slow to match the player's speed and hold station about 60 to 90 m ahead, staggered across lanes. They face back toward Pip and shoot backwards. Enforcer speeds doubled with the T-069 speed change.
+  - A Warp breaks their station-keeping. They fall behind, then catch up and re-take station ahead over about 4 seconds.
+  - Enforcers vanish when the level ends.
+- Enforcers can be destroyed (T-069, they could not be before). A patrol saucer takes 6 hits and a cruiser takes 12. Each bolt still adds heat, and a kill adds +1 star. The old half-second laser stagger is retired.
+- No ramming (Nate, T-069 playtest: "No counterplay to ramming, lets remove that behavior for now"). Enforcers no longer ram. The old 15 hull ram is retired.
+- Telegraphed tractor beam (Nate, T-069 playtest: "Instead of having to stay in the tractor beam for 3 seconds... an onscreen indicator counting down to when the tractor beam shoots out. The player will have a short window where they can escape it using a barrel roll, style ability, etc."):
+  - At heat 3, a cruiser holding station ahead starts a 3 second charge. It is shown as an on-screen countdown ring over the cruiser plus a HUD warning (see HUD).
+  - When the charge ends the beam fires (it reaches 80 m, TUNE) and the player has a 0.5 second escape window. A barrel roll or any style ability (Blink, Warp or Crust Shield) in that window breaks the beam, and the cruiser recharges for 6 seconds.
+  - If the player does not escape, it is an immediate capture and the run fails as Captured. There is no 3 second hold any more.
+  - Destroying the cruiser during the charge cancels it.
+  - The old 3 second capture-progress ring is retired and replaced by the countdown ring.
+- Authored patrol Enforcers sit in some tunnels and do not chase until heat 1 (Writer interpretation of "Enforcers" as traffic). They are destructible like any Enforcer, and shooting one raises heat.
 - Heat counts toward the rating: the highest heat reached is subtracted from the score (see Rating and reviews).
-- Enforcers vanish when the level ends.
 
 ### Style drive and abilities
 
 The style drive is a meter charged only by finesse.
 - Charges from (TUNE): a near miss (passing within about 3 m of a ship or hazard at speed), a boost gate, a barrel roll through a gap near a hazard, and chains of these within 2 seconds (each link in the chain adds to the value). Writer proposal for values: near miss 10, gate 15, barrel-roll gap 20, chain bonus +5 per extra link (TUNE). Full is 100.
-- Kills charge nothing. This is on purpose: blasting and weaving earn different things.
+- Kills charge nothing. This is on purpose: blasting and weaving earn different things. The one flagged exception (T-069) is the cargo pickup cloud, which gives +5 percent when flown through (see Laser). Kills refill the boost meter instead.
 - Full charge fires the selected style ability with Y / F. The meter must be full. The ability drains it. The Style capacitor upgrade makes it charge faster.
 - Selection: D-pad left / right (or 1, 2, 3) picks the ability. The selected ability shows beside the meter.
 - Pip starts with one ability (Blink). The others are bought in the Garage.
 Abilities (Nate's early ideas, adapted; all TUNE):
 - **Blink:** a short teleport in any direction, through objects. The player aims with the steer input at the moment of firing. Distance about 60 m (Writer proposal). Brief invulnerability during the blink.
-- **Crust Shield:** the ship is indestructible and faster for 4 seconds. Collisions do no hull damage and ramming through civilian ships still counts for heat. Speed becomes the boost speed for the duration (without draining the meter). It cannot break a beam.
-- **Warp:** a jump about 400 m ahead along the tunnel, then flight resumes. It is the old Warp Drive, adapted: no longer a pickup, and it follows the tunnel's curve (Writer interpretation). The ship is invulnerable during the jump and steering is locked for about 1 second. 400 m is about 7 seconds of cruise.
-- Abilities do not stack and cannot be fired during another ability.
+- **Crust Shield:** the ship is indestructible and faster for 4 seconds. Collisions do no hull damage and ramming through civilian ships still counts for heat. Speed becomes the boost speed for the duration (without draining the meter). Firing it during the beam's escape window breaks the beam (T-069; it could not before).
+- **Warp:** a jump about 800 m ahead along the tunnel (doubled in T-069 with the speeds), then flight resumes. It breaks Enforcer station-keeping. It is the old Warp Drive, adapted: no longer a pickup, and it follows the tunnel's curve (Writer interpretation). The ship is invulnerable during the jump and steering is locked for about 1 second. 800 m is still about 7 seconds of cruise.
+- Abilities do not stack and cannot be fired during another ability. Blink, Warp and Crust Shield (like a barrel roll) all break a tractor beam in its 0.5 second escape window.
 
 ### Rating and reviews
 
 Every finished level ends with a customer review. The level's score sets the stars.
 - Score = time left + style earned + hull left - heat peak - civilians hit. Writer proposal for weights (TUNE): 10 points per second left, 1 point per style point earned, 1 point per hull left, 50 points per heat star at the peak, 25 points per civilian ship hit or destroyed.
-- Stars: each tunnel has score thresholds for 1 to 5 stars. A fail is always 1 star. Thresholds are set per tunnel during greybox tuning. A first-try clean run on the main line should earn 3 stars. 5 stars needs a fast and stylish line (TUNE).
+- Stars: each tunnel has score thresholds for 1 to 5 stars. A fail is always 1 star. Thresholds are set per tunnel during greybox tuning. A first-try clean run on the main line should earn 3 stars. 5 stars needs a fast, stylish or well-blasted line (TUNE; T-069 round 2 retunes the starter tunnel's thresholds). Tuning note: with par halved there are fewer seconds left to score, so the 10 points per second weight may need raising (Writer proposal).
 - Customer types are reviewers with quirks. Each type applies a multiplier to one score term (see Story Bible, Recurring customer types). Examples (Writer proposal): the Clock-Watcher doubles time left, the Big Spender doubles style, the Critic doubles hull left and civilians hit, the Cheapskate makes every star threshold 20 percent harder, the Hangry Hordes ignore heat and civilians hit, the Sleepy Hermit ignores heat and gets 10 extra seconds.
 - Review card: stars, a one-line comment and 1 to 3 tags driven by what happened (for example "Fast", "Stylish", "Reckless", "Smelled of pepperoni"). The text comes from the Script pool.
 - The driver rating is the average of the last 20 reviews (stars, including fails). It starts at 3.0 with 5 placeholder reviews (Writer proposal, TUNE). It shows on the Profile screen with the review history, best and worst reviews and the rating trend.
@@ -271,41 +292,44 @@ Every finished level ends with a customer review. The level's score sets the sta
 
 Movement is the core of the loop (Nate, T-027 playtest: "traversal/movement is key to making this gameplay loop feel fun"). The M1 movement work carries over unchanged, and the Pepperoni Rings become boost gates. All numbers are TUNE.
 Boost meter:
-- Speeds: cruise top speed is 5500 cm/s, reached on its own (T-043). Boost accelerates the ship to boost speed, 8250 cm/s (1.5 times cruise). Boost works at any time.
+- Speeds (doubled in T-069, Nate: "doubling the speed of everything"): cruise top speed is 11000 cm/s, reached on its own (T-043). Boost accelerates the ship to boost speed, 16500 cm/s (still 1.5 times cruise). Boost works at any time.
 - The meter drains at 0.125 per second while boosting (8 seconds from full) and refills at 0.05 per second whenever the ship is not actually boosting (20 seconds from empty). The slow refill always runs, including while the player holds boost in the Recharging lockout. The reuse threshold is 25 percent.
 - At empty the meter shows "Boost Empty", then "Recharging" until it refills to 25 percent, when it flashes once and is usable again. If boost is still held when the meter reaches 25 percent, boost starts at once. Boost tank upgrades make the bar longer and faster to refill.
 Extra Crispy (the held-speed state, Nate's T-027 idea):
-- Entering: when the ship's speed reaches 95 percent of boost speed (7837.5 cm/s) while boosting, or when it flies through a boost gate, the ship goes Extra Crispy.
-- While Extra Crispy the ship holds boost speed (8250 cm/s) for 2.5 seconds, with or without boosting. If the player lets go of boost, the meter stops draining and the speed carries on for free.
-- After the 2.5 seconds the ship eases over 1.5 seconds toward its normal target: cruise (5500 cm/s), or the drift speed if the player is braking.
+- Entering: when the ship's speed reaches 95 percent of boost speed (15675 cm/s) while boosting, or when it flies through a boost gate, the ship goes Extra Crispy.
+- While Extra Crispy the ship holds boost speed (16500 cm/s) for 2.5 seconds, with or without boosting. A hold gained from a boost gate is shorter, 1.5 seconds (see Boost gates). If the player lets go of boost, the meter stops draining and the speed carries on for free.
+- After the hold the ship eases over 1.5 seconds toward its normal target: cruise (11000 cm/s), or the drift speed if the player is braking.
 - Boosting during the state still drains the meter but does not extend the hold. The best play is to enter, let go, and aim for the next gate.
-- Re-entering: if the player boosts back up to 7837.5 cm/s while easing down, or flies through a gate, the state starts again with a fresh 2.5 second hold.
-- Ending early: a collision that costs speed, or Brake, ends the state at once, and the ship eases to its lower speed. Maneuvers (barrel roll, roll, level out) do not end it.
+- Re-entering: if the player boosts back up to 15675 cm/s while easing down, the state starts again with a fresh 2.5 second hold. Flying through a gate starts it again with the gate's 1.5 second hold.
+- Ending early: a collision that costs speed (see Traffic and obstacles), or Brake, ends the state at once, and the ship eases to its lower speed. Maneuvers (barrel roll, roll, level out) do not end it.
 - Feedback: a HUD "Extra Crispy" badge with a ring that drains with the remaining hold time, then "Cooling Down". A long flame trail, FOV at 100 degrees, a strong whoosh and a short radial blur. Shake and blur follow the existing reduce options.
 Boost gates (converted from Pepperoni Rings):
-- Large glowing hoops (about 40 m across, TUNE): pepperoni red with a melted-cheese glow, floating along the lanes. Flying through the opening collects the gate.
-- Each gate gives three things: +10 percent of the boost meter (capped at full), an instant Extra Crispy, and a charge for the style drive (see Style drive and abilities).
-- If the ship is already Extra Crispy, the gate instead adds 2.5 seconds to the remaining hold. The remaining hold is capped at 6 seconds.
+- Large glowing hoops (about 18 m across, TUNE; it was about 40 m. Nate, T-069 playtest: "Boost gates are too large and easy to chain together"): pepperoni red with a melted-cheese glow, floating along the lanes. Flying through the opening collects the gate.
+- Each gate gives three things: +10 percent of the boost meter (capped at full), an instant Extra Crispy with a 1.5 second hold (it was 2.5 s, T-069), and a charge for the style drive (see Style drive and abilities).
+- If the ship is already Extra Crispy, the gate instead adds 1.5 seconds to the remaining hold. The remaining hold is capped at 6 seconds.
 - A gate taken during Recharging counts toward the 25 percent needed to unlock boost.
 - A collected gate dims for the rest of the run (there is no respawn: a level is one run).
-- Placement: gates are laid in chains so the hold from one just carries the ship to the next. 2.5 seconds at 8250 cm/s is about 206 m, so spacing of 90 to 130 m keeps the state alive. A few gates sit slightly off the line, so they need steering or a barrel roll. Gates show a small marker only within 400 m (TUNE), never edge arrows.
+- Placement (T-069, TUNE): gates are laid in chains, but each next gate is offset by a lane or set at a different height, and spaced about 2 to 3 seconds apart at boost speed (about 330 to 500 m). Keeping a chain needs steering, a barrel roll or a well-timed boost, not just holding a line. 1.5 seconds at 16500 cm/s is only about 250 m, so the longer gaps need a boost to bridge them. Gates show a small marker only within 400 m (TUNE), never edge arrows.
 - Gates cannot be shot (the laser passes through them).
-Why it works: the player boosts to enter the state, lets go, uses the free speed to dive for the next gate, and gets style charge along the way. The meter refills slowly in between and the gates feed it. A skilled player chains gates and stays Extra Crispy through a whole tunnel. This is also the "faster is better" and "style pays" link.
-Tuning note: the timer uses cruise speed (5500 cm/s), so gates and Extra Crispy are what turn a 3-star run into a 5-star run.
+Why it works: the player boosts to enter the state, lets go, uses the free speed to dive for the next gate, and gets style charge along the way. The meter refills slowly in between and the gates feed it. A skilled player chains gates and stays Extra Crispy through long stretches of a tunnel. Kills feed the meter too (see Laser), so blasting is a second way to stay fast. This is also the "faster is better" and "style pays" link.
+Tuning note: the timer uses cruise speed (11000 cm/s), so gates and Extra Crispy are what turn a 3-star run into a 5-star run.
 
 ### HUD
 
 Always:
 - Timer: a pizza-shaped clock that gets burnt-looking as time runs out, top centre, with a number. Always on screen from launch (Pillar 1).
 - Hull bar: a bar with the number.
-- Heat stars: 0 to 3 stars, flashing when heat rises, and a capture ring during a beam.
+- Heat stars: 0 to 3 stars, flashing when heat rises.
 - Style drive: a bar with the selected ability's icon and name. It flashes when full ("Ready").
 - Laser coil bar: shows the laser's overheat. "Overheated" when locked out.
 - Boost meter: a bar near the bottom centre. "Boost Ready" when usable; it drains while boosting; at empty it shows "Boost Empty", then "Recharging" until 25 percent, when it flashes once. A boost gate pops the bar with a "+10%" tick.
 - Extra Crispy badge: while the held-speed state is active, a flaming badge above the boost bar with a draining ring. "Cooling Down" during the ease-down.
 - Progress bar: a line showing the distance to the exit, with a marker for the ship.
 - Gate markers: boost gates within 400 m show a small marker dot. No edge arrows.
-- Enforcer indicators: an arrow at the screen edge showing where a chasing Enforcer is, only at heat 1 and above.
+- Enforcer indicators: an arrow at the screen edge for an Enforcer that is off screen, only at heat 1 and above. Enforcers hold station ahead, so most are on screen.
+- Lock-on bracket (T-069): a bracket on the target under the reticle that closes in over the 0.4 s it takes to build a lock, then shows a solid "Locked" state. A "Lock Lost" flicker when the lock breaks. Indestructible objects never show a bracket.
+- Beam countdown (T-069, replaces the capture ring): when a cruiser starts its 3 second charge, a countdown ring closes over the cruiser and a HUD warning ("Tractor Beam Incoming!") shows. When the beam fires, an escape prompt ("Roll or Blink NOW!") flashes for the 0.5 second window. A broken beam shows "Beam Broken".
+- Pops: a kill shows a small boost-refill tick on the boost bar, and flying through a cargo cloud shows a style tick.
 - Radio subtitle: one line at the bottom for radio and Enforcer chatter.
 Review and fail screens:
 - Review card, stars, score breakdown, Cheddar payout and driver rating change. R or A restarts at once. See Rating and reviews.
@@ -376,18 +400,18 @@ Names reuse the v1 zones as the places the tunnels pass through. Detail in the S
 
 ### Level design rules
 
-- Length: 2 to 3 minutes at cruise. Greybox first, and tune the timer and star thresholds in the greybox.
-- Shape: a winding spline with bends the player can read 3 seconds ahead (about 165 m at cruise). No blind turns that end in an avoid-only object.
+- Length: about 1 to 1.5 minutes at cruise (T-069 speeds, TUNE). Greybox first, and tune the timer and star thresholds in the greybox.
+- Shape: a winding spline with bends the player can read 3 seconds ahead (about 330 m at cruise). No blind turns that end in an avoid-only object.
 - Lanes: 5 lanes. Every stretch must leave at least one lane fully clear of avoid-only objects for the whole length of the tunnel (so a pure weave is always possible).
-- Traffic density: starter tunnel 1 to 2 ships per 100 m, mid tunnels 3, hard tunnels 5 (TUNE, Writer proposal). A blast through a dense stretch must be faster than weaving it (otherwise the laser is not a real option, Pillar 2), and weaving must charge style.
-- Gate chains: one chain of 4 to 6 gates at least every 30 seconds of flying. Spacing 90 to 130 m. A chain should have at least one gate that is off the line. Gates sit in all lanes over the tunnel, not only the centre.
-- Avoid-only objects (large asteroids, star cruisers, Enforcer cruisers): place them in weave sections, in front of a dense lane, never as the last thing before a tight bend and never in the first 10 seconds. Never block more than 3 of the 5 lanes at once. Always mark them with stripes. A star cruiser is a good "wall" that forces a choice of side.
+- Traffic density: starter tunnel 1 to 2 ships per 100 m, mid tunnels 3, hard tunnels 5 (TUNE, Writer proposal). A blast through a dense stretch must be faster than weaving it (otherwise the laser is not a real option, Pillar 2; T-069 collision speed loss and kill boost refills back this up), and weaving must charge style.
+- Gate chains (T-069): one chain of 4 to 6 gates at least every 30 seconds of flying. Spacing about 2 to 3 seconds apart at boost speed (about 330 to 500 m). Every gate is offset from the last by a lane or a different height, so a chain needs steering. Gates sit in all lanes over the tunnel, not only the centre.
+- Avoid-only objects (large asteroids and star cruisers): place them in weave sections, in front of a dense lane, never as the last thing before a tight bend and never in the first 10 seconds. Never block more than 3 of the 5 lanes at once. Always mark them with stripes. A star cruiser is a good "wall" that forces a choice of side.
 - Destructible clutter (debris, medium asteroids, civilian and cargo ships) fills the straights so the laser has targets and the player can see the benefit.
 - Pacing: three beats per tunnel. Opening (calm, 20 percent, teach), middle (busy, 60 percent, choices and gate chains) and finale (a gauntlet, 20 percent, then a clear run to the exit).
 - Junction start: the level starts at a Peppy Plorzod's junction, with a short launch ramp and a glimpse of the storefront. There is nothing to destroy in the first 5 seconds.
 - Customer exit: the tunnel ends in a wide exit bay with the customer's building outside. The drop ring is large and lit. The last 150 m is clear of traffic.
 - Transparent shell and the galaxy outside: the view outside should change over the level (a planet passing, a nebula, another tunnel crossing above). Landmarks outside tell the player how far along they are. The outside is never interactive and never blocks the camera.
-- Enforcers: no Enforcers are scripted at heat 0 except patrol cruisers as avoid-only objects. Chasers come from the heat system.
+- Enforcers: no Enforcers are scripted at heat 0 except patrols (destructible, see Heat and enforcers). Chasers come from the heat system.
 - Greybox test: fly each tunnel three ways (weave only, blast only, and the best line). All three must be fun, the best line must be fastest, and blast-only should be faster than weave-only by 10 to 20 percent but end with high heat (TUNE).
 - Every tunnel needs a clear "best line" that rewards boost gates and near misses, and a visibly "lazy line" that is safe and slow.
 
@@ -411,7 +435,7 @@ Direction only. The look is being explored in parallel style frames, so this sec
 
 Music needs Nate's approval.
 - Music: upbeat, funky, tongue-in-cheek. Think cheesy "fast-food jingle" meets arcade racer: a driving groove during flights, with intensity layers that rise as the timer drops and as heat climbs, a short win sting after each delivery (bigger for higher stars) and a menu loop for the Garage and Route map.
-- SFX: chunky and punchy; strong audio for every key moment: laser fire and kills, hull hits, heat star ticks, Enforcer sirens, a tractor beam hum, style ability fires, boost gate pickups, the timer's last 10 seconds, the exit drop and the explosion pop. A sad trombone-style sting on a fail.
+- SFX: chunky and punchy; strong audio for every key moment: laser fire and kills, hull hits, heat star ticks, Enforcer sirens, a tractor beam countdown tick and hum, style ability fires, boost gate pickups, the timer's last 10 seconds, the exit drop and the explosion pop. A sad trombone-style sting on a fail.
 - Radio and voice: Auto-Plorzod, Enforcer chatter and customer lines; most spoken lines are short barks. Voice is a stretch goal (placeholder text-to-speech or text only). All lines are in the Script doc.
 - Mix priority: the timer and hull-warning cues must stay audible over the music and the laser.
 - UI sounds: cheeky, like a till or a kitchen bell.
@@ -447,7 +471,18 @@ Alongside (does not block the code):
 - Writer: a pool of customer reviews per star level and per customer type, Enforcer radio barks, and junction and route names.
 - T-043 / T-044 movement changes (auto-cruise, Brake, barrel roll cooldown, sharp turn) land first.
 - Retired M2 tasks: the hub, Gravity Shifter, second zone, shop pickup loop and storefront concept (the Plorzod's junction keeps the storefront concept alive later).
-Exit test (Writer proposal, TUNE): in the one tunnel, the weave, blast and best lines are all playable, the best line is fastest, and a first-time player finishes in 2 to 3 minutes with a 3 star review or better.
+Exit test (Writer proposal, TUNE): in the one tunnel, the weave, blast and best lines are all playable, the best line is fastest, and a first-time player finishes with a 3 star review or better (in 2 to 3 minutes before T-069, now about half that).
+
+### M2 round 2 and playtest build 2 (T-069 to T-077)
+
+M2 is not signed off. Nate's first playtest (T-069): "I like the direction overall, but I think some things need changing and tuning." Round 2 changes and a retuned build are the next playtest. All numbers are TUNE tunables.
+1. High-octane speed: every speed doubled (cruise 11000, boost 16500, accel and brake doubled, Warp 800 m), par time computed at the new speed, FOV curve and camera lag rescaled (T-071 tests, T-072 code).
+2. Weighty handling: turn inertia, momentum and slip, 70 percent top turn rates (T-071 / T-072).
+3. Boost gates: 18 m opening, offset chains, 1.5 s hold (T-071 / T-072, layout in T-077).
+4. Laser risk and reward: collision speed loss, kill boost refills and the cargo cloud (T-073 / T-074).
+5. Reticle and lock-on: camera pan and Recentre removed, right stick nudges the reticle, lock-on and homing (T-073 / T-074).
+6. Enforcers rebuilt: station ahead, destructible, no ramming, telegraphed beam with an escape window (T-075 / T-076).
+7. Playtest build 2 (T-077): re-author the Cheddar Reach Run for the new speeds and the smaller, offset gate chains (density stays 1 to 2 ships per 100 m); set the customer to none (neutral) so heat and ships hit count; retune stars so a first clean run gets 3 stars and a fast, stylish or well-blasted run gets 5; package a Windows build with an updated README.
 
 ### M3 Vertical slice
 

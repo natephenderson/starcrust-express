@@ -56,21 +56,21 @@ BRK_H1_060,ENFORCER UNIT 7,Citation: Driving While Hungry. Please sign here.,hea
 BRK_H1_070,ENFORCER UNIT 12,"Dispatch, is it bad to shoot a pod? Asking for me.",heat 1
 BRK_H1_080,ENFORCER UNIT 7,Citation: Excessive Sauce. We are going to need that sauce.,heat 1
 BRK_H2_010,ENFORCER UNIT 7,This is your second courtesy warning.,heat 2
-BRK_H2_020,ENFORCER UNIT 7-AND-A-HALF,We are permitted to bump you. We are sorry.,heat 2
+BRK_H2_020,ENFORCER UNIT 7-AND-A-HALF,We are permitted to shoot at you. We are sorry.,heat 2
 BRK_H2_030,ENFORCER UNIT 12,I have been told to fire. Please stand still for it.,heat 2
 BRK_H2_040,ENFORCER UNIT 7,"Courier, you are being a problem. Politely.",heat 2
 BRK_H2_050,ENFORCER UNIT 7,Pizza deliveries do not outrank traffic law. Sadly.,heat 2
 BRK_H2_060,ENFORCER UNIT 7-AND-A-HALF,Please stop. Our paperwork is getting long.,heat 2
-BRK_H2_070,ENFORCER UNIT 12,Sorry about the ram! Is that a ram? That was a ram!,"heat 2, ram hit"
+BRK_H2_070,ENFORCER UNIT 12,Sorry about the shot! Is that a shot? That was a shot!,"heat 2, shot hit"
 BRK_H2_080,ENFORCER UNIT 7,Citation: Reckless Delivery in a Delivery Zone.,heat 2
 BRK_H3_010,ENFORCER UNIT 7,We are going to need you to stop being a problem.,heat 3
 BRK_H3_020,ENFORCER UNIT 7-AND-A-HALF,Tractor beam engaged. Please enjoy it.,heat 3
 BRK_H3_030,ENFORCER UNIT 12,Beam on! I did it! Did you see me do it?,heat 3
 BRK_H3_040,ENFORCER UNIT 7,"All units, the pizza courier. All of them. All units.",heat 3
-BRK_H3_050,ENFORCER UNIT 7,Please hold still. This will only take three seconds.,"heat 3, beam"
+BRK_H3_050,ENFORCER UNIT 7,Please hold still. The beam arrives in three seconds.,"heat 3, beam charging"
 BRK_H3_060,ENFORCER UNIT 7-AND-A-HALF,Your cooperation is not optional. It is thanked.,heat 3
-BRK_H3_070,ENFORCER UNIT 12,"Whatever you do, do not roll away. That would be hard for me.","heat 3, beam"
-BRK_H3_080,ENFORCER UNIT 7,Our cruisers are armoured against everything but manners.,heat 3
+BRK_H3_070,ENFORCER UNIT 12,"Whatever you do, do not roll when it fires. That would be hard for me.","heat 3, beam"
+BRK_H3_080,ENFORCER UNIT 7,Our cruisers are sturdy. Twelve hits sturdy. Please do not count.,heat 3
 BRK_CAP_010,ENFORCER UNIT 7,Got you. Thank you for your cooperation.,capture
 BRK_CAP_020,ENFORCER UNIT 12,"I caught one! Unit 7, I caught one!",capture
 BRK_CAP_030,ENFORCER UNIT 7-AND-A-HALF,You are under arrest. The pizza may go.,capture

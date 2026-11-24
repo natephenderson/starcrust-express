@@ -21,11 +21,21 @@ UI_HUD_HEAT_DOWN,Cooling Off
 UI_HUD_HEAT_1,Courtesy Warning
 UI_HUD_HEAT_2,Official Concern
 UI_HUD_HEAT_3,Big Problem
-UI_HUD_CAPTURE_RING,Tractor Beam
-UI_HUD_CAPTURE_WARNING,Tractor Beam! Roll out!
 UI_HUD_CAPTURE_BROKEN,Beam Broken
+UI_HUD_BEAM_CHARGING,Beam Charging
+UI_HUD_BEAM_INCOMING,Tractor Beam Incoming!
+UI_HUD_BEAM_ESCAPE,Roll or Blink NOW!
+UI_HUD_BEAM_DODGED,Beam Dodged!
 UI_HUD_ENFORCER_NEAR,Enforcer
+UI_HUD_ENFORCER_DOWN,Enforcer Down! Heat Up!
 UI_HUD_OFF_LIMITS,Not shootable. Sorry.
+UI_HUD_LOCK_ON,Lock-On
+UI_HUD_LOCKED,Locked!
+UI_HUD_LOCK_LOST,Lock Lost
+UI_HUD_BOOST_REFILL,Boost Refill!
+UI_HUD_CARGO_CLOUD,Cargo Cloud! Style Up
+UI_HUD_SPEED_LOST,Slowed Down!
+UI_OPT_RETICLE_NUDGE,Reticle Nudge
 UI_HUD_STYLE,Style Drive
 UI_HUD_STYLE_READY,Ready
 UI_HUD_STYLE_CHARGING,Charging
@@ -45,7 +55,7 @@ UI_HUD_BOOST_READY,Boost Ready
 UI_HUD_BOOST_EMPTY,Boost Empty
 UI_HUD_BOOST_RECHARGING,Recharging
 UI_HUD_EXTRA_CRISPY,Extra Crispy!
-UI_HUD_EXTRA_CRISPY_EXTENDED,Extra Crispy +2.5s
+UI_HUD_EXTRA_CRISPY_EXTENDED,Extra Crispy +1.5s
 UI_HUD_COOLING_DOWN,Cooling Down
 UI_HUD_RING_BOOST,+10% Boost
 UI_HUD_RING,Pepperoni Ring
@@ -53,7 +63,6 @@ UI_HUD_GATE,Boost Gate
 UI_HUD_THRUST_UP,Thrust Up
 UI_HUD_THRUST_DOWN,Thrust Down
 UI_HUD_BARREL_ROLL,Barrel Roll!
-UI_OPT_CAMERA_PAN,Camera Pan
 UI_HUD_ALT_ABOVE,above
 UI_HUD_ALT_BELOW,below
 UI_HUD_ALT_LEVEL,level
@@ -77,7 +86,7 @@ UI_FAIL_SUB_CAPTURED,Your ticket is in the post. Sorry about the paperwork.
 UI_FAIL_SUB_TIME,Late Is Free. The pizza is free. You are not.
 UI_FAIL_RETRY,Retry
 UI_FAIL_QUIT,Route Map
-UI_FAIL_RETRY_HINT,Press R or Back to retry
+UI_FAIL_RETRY_HINT,Press R or A to retry
 UI_FAIL_STAMP,FREE PIZZA
 UI_REVIEW_TITLE,Customer Review
 UI_REVIEW_BY,Reviewed by
@@ -222,3 +231,6 @@ UI_CUST_GULLY_NAME,The Blorp Triplets
 UI_CUST_GULLY_DESC,"Three small aliens in a gully, chanting PIZZA! PIZZA! PIZZA!"
 UI_CUST_SPIRE_NAME,Mr. Nix Dobbins
 UI_CUST_SPIRE_DESC,Counts pepperonis from a tall spire. Secretly hopes you are late.
+UI_HUD_CAPTURE_RING,Tractor Beam
+UI_HUD_CAPTURE_WARNING,Tractor Beam! Roll out!
+UI_OPT_CAMERA_PAN,Camera Pan

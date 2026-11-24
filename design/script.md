@@ -100,12 +100,12 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 ## Enforcer radio: heat 2 (formal)
 
 [BRK_H2_010] ENFORCER UNIT 7: This is your second courtesy warning. (heat 2)
-[BRK_H2_020] ENFORCER UNIT 7-AND-A-HALF: We are permitted to bump you. We are sorry. (heat 2)
+[BRK_H2_020] ENFORCER UNIT 7-AND-A-HALF: We are permitted to shoot at you. We are sorry. (heat 2)
 [BRK_H2_030] ENFORCER UNIT 12: I have been told to fire. Please stand still for it. (heat 2)
 [BRK_H2_040] ENFORCER UNIT 7: Courier, you are being a problem. Politely. (heat 2)
 [BRK_H2_050] ENFORCER UNIT 7: Pizza deliveries do not outrank traffic law. Sadly. (heat 2)
 [BRK_H2_060] ENFORCER UNIT 7-AND-A-HALF: Please stop. Our paperwork is getting long. (heat 2)
-[BRK_H2_070] ENFORCER UNIT 12: Sorry about the ram! Is that a ram? That was a ram! (heat 2, ram hit)
+[BRK_H2_070] ENFORCER UNIT 12: Sorry about the shot! Is that a shot? That was a shot! (heat 2, shot hit)
 [BRK_H2_080] ENFORCER UNIT 7: Citation: Reckless Delivery in a Delivery Zone. (heat 2)
 
 ## Enforcer radio: heat 3 (tractor beams)
@@ -114,10 +114,10 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 [BRK_H3_020] ENFORCER UNIT 7-AND-A-HALF: Tractor beam engaged. Please enjoy it. (heat 3)
 [BRK_H3_030] ENFORCER UNIT 12: Beam on! I did it! Did you see me do it? (heat 3)
 [BRK_H3_040] ENFORCER UNIT 7: All units, the pizza courier. All of them. All units. (heat 3)
-[BRK_H3_050] ENFORCER UNIT 7: Please hold still. This will only take three seconds. (heat 3, beam)
+[BRK_H3_050] ENFORCER UNIT 7: Please hold still. The beam arrives in three seconds. (heat 3, beam charging)
 [BRK_H3_060] ENFORCER UNIT 7-AND-A-HALF: Your cooperation is not optional. It is thanked. (heat 3)
-[BRK_H3_070] ENFORCER UNIT 12: Whatever you do, do not roll away. That would be hard for me. (heat 3, beam)
-[BRK_H3_080] ENFORCER UNIT 7: Our cruisers are armoured against everything but manners. (heat 3)
+[BRK_H3_070] ENFORCER UNIT 12: Whatever you do, do not roll when it fires. That would be hard for me. (heat 3, beam)
+[BRK_H3_080] ENFORCER UNIT 7: Our cruisers are sturdy. Twelve hits sturdy. Please do not count. (heat 3)
 
 ## Enforcer radio: capture
 
@@ -334,11 +334,24 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 [UI_HUD_HEAT_1] Courtesy Warning
 [UI_HUD_HEAT_2] Official Concern
 [UI_HUD_HEAT_3] Big Problem
-[UI_HUD_CAPTURE_RING] Tractor Beam
-[UI_HUD_CAPTURE_WARNING] Tractor Beam! Roll out!
 [UI_HUD_CAPTURE_BROKEN] Beam Broken
+[UI_HUD_BEAM_CHARGING] Beam Charging
+[UI_HUD_BEAM_INCOMING] Tractor Beam Incoming!
+[UI_HUD_BEAM_ESCAPE] Roll or Blink NOW!
+[UI_HUD_BEAM_DODGED] Beam Dodged!
 [UI_HUD_ENFORCER_NEAR] Enforcer
+[UI_HUD_ENFORCER_DOWN] Enforcer Down! Heat Up!
 [UI_HUD_OFF_LIMITS] Not shootable. Sorry.
+
+## HUD: reticle and lock-on
+
+[UI_HUD_LOCK_ON] Lock-On
+[UI_HUD_LOCKED] Locked!
+[UI_HUD_LOCK_LOST] Lock Lost
+[UI_HUD_BOOST_REFILL] Boost Refill!
+[UI_HUD_CARGO_CLOUD] Cargo Cloud! Style Up
+[UI_HUD_SPEED_LOST] Slowed Down!
+[UI_OPT_RETICLE_NUDGE] Reticle Nudge
 
 ## HUD: style drive and abilities
 
@@ -364,7 +377,7 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 [UI_HUD_BOOST_EMPTY] Boost Empty
 [UI_HUD_BOOST_RECHARGING] Recharging
 [UI_HUD_EXTRA_CRISPY] Extra Crispy!
-[UI_HUD_EXTRA_CRISPY_EXTENDED] Extra Crispy +2.5s
+[UI_HUD_EXTRA_CRISPY_EXTENDED] Extra Crispy +1.5s
 [UI_HUD_COOLING_DOWN] Cooling Down
 [UI_HUD_RING_BOOST] +10% Boost
 [UI_HUD_RING] Pepperoni Ring
@@ -372,7 +385,6 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 [UI_HUD_THRUST_UP] Thrust Up
 [UI_HUD_THRUST_DOWN] Thrust Down
 [UI_HUD_BARREL_ROLL] Barrel Roll!
-[UI_OPT_CAMERA_PAN] Camera Pan
 [UI_HUD_ALT_ABOVE] above
 [UI_HUD_ALT_BELOW] below
 [UI_HUD_ALT_LEVEL] level
@@ -607,3 +619,11 @@ Superseded by the v2 redesign (T-062). Kept so IDs never change and existing cod
 [UI_CUST_GULLY_DESC] Three small aliens in a gully, chanting PIZZA! PIZZA! PIZZA!
 [UI_CUST_SPIRE_NAME] Mr. Nix Dobbins
 [UI_CUST_SPIRE_DESC] Counts pepperonis from a tall spire. Secretly hopes you are late.
+
+## Retired: M2 round 2 (T-069)
+
+Replaced by the telegraphed tractor beam countdown and the removal of camera pan. Kept so IDs never change and existing code and tests keep working. Do not use these in new content.
+
+[UI_HUD_CAPTURE_RING] Tractor Beam
+[UI_HUD_CAPTURE_WARNING] Tractor Beam! Roll out!
+[UI_OPT_CAMERA_PAN] Camera Pan

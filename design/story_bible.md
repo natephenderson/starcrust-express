@@ -89,7 +89,7 @@ These keep the laser lovably terrible and not grim (open question 4, recommended
 3. **Cargo spills.** Cargo ships burst into their cargo (see Traffic). It is only for laughs.
 4. **Consequences are paperwork.** The cost of a kill is heat, tickets, a fine on the review card and a one-star mark, never an injury.
 5. **Pip does not die either.** When the Crust Bucket blows up, it bursts into a cloud of toppings and Pip ejects in a pizza-box escape pod, holding a "REVIEW ME" sign. When captured, Pip gets a ticket and a stern talking-to.
-6. **Off-limits targets are funny too.** Star cruisers, large asteroids and Enforcer cruisers cannot be destroyed, and the game says why in a joke (a bolt pinging off a cruiser, an Enforcer saying "Please stop that").
+6. **Off-limits targets are funny too.** Star cruisers and large asteroids cannot be destroyed, and the game says why in a joke (a bolt pinging off a cruiser). Enforcers can be shot down, and say "Please stop that" while it happens.
 7. **No real-world tragedy.** No references to real disasters or injuries. Keep the tone as cartoon slapstick.
 
 ### Customer reviews and the driver rating
@@ -197,7 +197,7 @@ A regulator whose inspectors never show up (everyone is afraid of the Gorgonzola
 
 Writer proposal: the Enforcers sit beside the Board, they do not replace it. The Director decides.
 - Who they are: the Tunnel Enforcement Patrol, the traffic police of the Warp Roads, run by the Spiral Transit Authority. People just say "the Enforcers". Unlike the Board's inspectors, the Enforcers always show up, and fast, because they are paid per ticket.
-- Gameplay role: they appear when the player's heat rises, chase, shoot, ram and finally use tractor beams (see Design Doc, Heat and enforcers). A few patrol cruisers also sit in tunnels as avoid-only objects.
+- Gameplay role: they appear when the player's heat rises, arrive from ahead, hold station in front of Pip, shoot back at him and finally charge tractor beams with a countdown (see Design Doc, Heat and enforcers). They no longer ram, and they can be shot down. A few patrols also sit in tunnels.
 - Look: chunky, round blue-and-white cruisers with big flashing sirens and a "WE ARE HERE TO HELP" sign. Art decides the final look.
 - Personality: polite, procedural, endlessly patient, sorry about the paperwork. They never swear and they never get angry. They only get more formal.
 - Voice (radio chatter, escalating with heat): heat 1 "Please slow down. Please." Heat 2 "This is your second courtesy warning." Heat 3 "We are going to need you to stop being a problem."
@@ -271,8 +271,8 @@ Terms to use consistently in the Script and UI.
 - Extra Crispy: the held-speed state at boost speed.
 - Laser: the ship's forward weapon (R2). It has a laser coil bar for overheating.
 - Heat: the wanted level, 0 to 3 stars. Rises with offences; brings the Enforcers.
-- Enforcers: the Tunnel Enforcement Patrol. They chase, shoot, ram and tractor-beam.
-- Capture: a tractor beam held on Pip for 3 seconds.
+- Enforcers: the Tunnel Enforcement Patrol. They hold station ahead, shoot and tractor-beam.
+- Capture: a tractor beam that Pip fails to escape (barrel roll or style ability) in its half-second window after a 3 second countdown.
 - Hull: the ship's health.
 - Style drive: the meter charged by near misses, gates and barrel rolls.
 - Style ability: Blink, Crust Shield or Warp, fired with Y.
