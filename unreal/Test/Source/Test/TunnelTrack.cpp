@@ -3,6 +3,7 @@
 #include "DeliveryOrder.h"
 #include "PlorzodShop.h"
 #include "TrafficObject.h"
+#include "HeatComponent.h"
 #include "BoostGate.h"
 #include "Components/DynamicMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -584,6 +585,7 @@ void ATunnelTrack::NotifyRingCrossed()
 				for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
 				{
 					RunOutcome.HullLeft = It->GetHull();
+					RunOutcome.HeatPeak = It->HeatComp ? It->HeatComp->GetHeatPeak() : 0.f;
 					break;
 				}
 			}
@@ -610,6 +612,7 @@ void ATunnelTrack::FailRun(ERunFailReason Reason)
 		for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
 		{
 			RunOutcome.HullLeft = It->GetHull();
+			RunOutcome.HeatPeak = It->HeatComp ? It->HeatComp->GetHeatPeak() : 0.f;
 			break;
 		}
 	}

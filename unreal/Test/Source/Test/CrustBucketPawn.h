@@ -17,6 +17,7 @@ class UInputMappingContext;
 class UWarpDriveComponent;
 class UShipLeanComponent;
 class UPowerUpInventoryComponent;
+class UHeatComponent;
 class ATrafficObject;
 
 DECLARE_MULTICAST_DELEGATE(FOnUsePowerUpRequested);
@@ -163,6 +164,8 @@ public:
 	UFUNCTION(Exec) void CbBrake(int32 Held);
 	/** Holds the camera pan stick at (X, Y) until called again with 0 0 (screenshots). */
 	UFUNCTION(Exec) void CbPan(float X, float Y);
+	/** Sets the heat to Value stars (0 to 3) as an offence (playtest and screenshots). */
+	UFUNCTION(Exec) void CbHeat(float Value);
 	/** Applies Amount hull damage (playtest and screenshots). */
 	UFUNCTION(Exec) void CbHurt(float Amount);
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
@@ -247,6 +250,8 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UWarpDriveComponent> WarpDrive;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPowerUpInventoryComponent> Inventory;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UShipLeanComponent> Lean;
+	/** Heat, the chasing Enforcers and the tractor beam capture (T-056). */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UHeatComponent> HeatComp;
 	/** Placeholder warp trail: a long stretched mesh behind the ship, visible only while warping. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> WarpTrail;
 	/** Placeholder Extra Crispy flame trail: a long stretched mesh behind the ship, shown during the hold and shrinking through the ease. */

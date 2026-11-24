@@ -58,7 +58,7 @@ public:
 	/** Seconds the pop stays before the actor is removed (Design Doc: debris cleans up after 3 seconds). */
 	static constexpr float PopLifeSec = 2.5f;
 
-private:
+protected:
 	void BuildLook();
 	void AddPart(const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour, bool bStripes);
 	void PlaceOnTrack();

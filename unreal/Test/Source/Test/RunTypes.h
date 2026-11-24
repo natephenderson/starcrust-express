@@ -26,6 +26,8 @@ struct FTunnelRunOutcome
 	int32 Payout = 0;
 	float HullLeft = 0.f;
 	float SecondsRemaining = 0.f;
+	/** The highest heat of the run (T-056), set when the run ends. */
+	float HeatPeak = 0.f;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnTunnelRunFailed, const FTunnelRunOutcome&);

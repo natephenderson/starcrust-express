@@ -1,6 +1,7 @@
 #include "TrafficObject.h"
 #include "TunnelTrack.h"
 #include "CrustBucketPawn.h"
+#include "HeatComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -118,6 +119,11 @@ void ATrafficObject::Tick(float DeltaSeconds)
 			E.Pawn = Pawn;
 			OnPlayerCollision.Broadcast(E);
 			Pawn->ApplyHullDamage(Spec.HullDamage);
+			// Ramming a civilian or cargo ship is an offence (not while warping, which flies through traffic).
+			if (Spec.bCivilian && Pawn->HeatComp && !Pawn->IsWarping())
+			{
+				Pawn->HeatComp->AddHeat(Pawn->HeatComp->OffenceHeat);
+			}
 		}
 	}
 }

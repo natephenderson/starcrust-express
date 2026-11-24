@@ -90,6 +90,26 @@ struct TEST_API FCrustBucketHudData
 	/** Seconds since the laser last destroyed something (large before the first) and whether it raised heat: the crosshair and screen flash. */
 	float SecondsSinceLaserKill = 1.0e6f;
 	bool bLastKillRaisedHeat = false;
+
+	// ---- Heat and the tractor beam (T-056) ----
+	/** The fractional heat, 0..3: the widget may draw partial stars. */
+	float HeatValue = 0.f;
+	/** Whole stars, 0..3. */
+	int32 HeatStars = 0;
+	/** UI_HUD_HEAT. */
+	FString HeatLabel;
+	/** UI_HUD_HEAT_1 / _2 / _3 for 1, 2, 3 whole stars; empty at 0. */
+	FString HeatStageText;
+	/** Seconds since heat last rose (the stars flash for a moment). */
+	float SecondsSinceHeatRise = 1.0e6f;
+	/** The capture progress, 0..1: rises with a beam, drains after it breaks. */
+	float CaptureRingFraction = 0.f;
+	/** A Cruiser beam is on Pip now. */
+	bool bCaptureActive = false;
+	/** UI_HUD_CAPTURE_RING. */
+	FString CaptureLabel;
+	/** UI_HUD_CAPTURE_WARNING while a beam is on, else empty. */
+	FString CaptureWarningText;
 };
 
 /** Canvas HUD: pizza timer, tip tier, destination arrow and distance, warp charges, late stamp and the payout screen. */
@@ -135,6 +155,9 @@ private:
 	void DrawHullBar(float S);
 	void DrawFailPanel(float S);
 	void DrawLaserCoilBar(float S);
+	void DrawHeatPanel(float S);
+	void DrawCaptureRing(const ACrustBucketPawn* Pawn, float S);
+	void DrawStar(float CX, float CY, float Radius, const FLinearColor& Fill);
 	void DrawCrosshair(const ACrustBucketPawn* Pawn, float S);
 	static FLinearColor TierColor(EDeliveryTier Tier);
 	static FString TierText(EDeliveryTier Tier);
