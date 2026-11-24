@@ -25,7 +25,8 @@ struct FShipInput
 	/** -1..1, rolls the ship around its forward axis. Cosmetic: does not change heading. */
 	float Roll = 0.f;
 	bool bBoost = false;
-	bool bAirbrake = false;
+	/** Accelerate is held (L2 / LT past 30 percent, Left Ctrl): the ship flies up to TopSpeed. Released, it autobrakes to a stop. */
+	bool bAccelerate = false;
 	/** A tap (true for even one frame) latches a smooth return of pitch and roll to level, keeping the heading. Pitch steering (Steer.Y != 0) cancels it. */
 	bool bLevelOut = false;
 	/** The thruster button is held this frame. A press (false to true between two Steps) picks the maneuver from Steer on that frame. */
@@ -35,31 +36,31 @@ struct FShipInput
 struct TEST_API FShipFlightModel
 {
 	// Tunables (cm/s, cm/s^2, deg/s, meter units per second).
-	float CruiseSpeed = 3000.f;
-	float BoostSpeed = 5500.f;
-	float AirbrakeSpeed = 1500.f;
+	/** Throttle top speed: where Accelerate takes the ship. Also the timer formula's base speed. */
+	float TopSpeed = 5500.f;
+	float BoostSpeed = 8250.f;
 	float Accel = 4000.f;
+	/** Deceleration when not accelerating (and not boosting): slows to a full stop. TUNE. */
+	float AutobrakeDecel = 4000.f;
 	float TurnRate = 90.f;
 	float RollRate = 120.f;
-	float BoostDrainPerSec = 0.25f;
-	float BoostRefillPerSec = 0.10f;
+	float BoostDrainPerSec = 0.125f;
+	float BoostRefillPerSec = 0.05f;
 	/** After the meter runs dry, boost is usable again once it refills to this (Design Doc: HUD, boost meter). TUNE. */
 	float BoostReuseThreshold = 0.25f;
 	/** A hazard hit never drops the ship below this (cm/s), so it can never stop. */
 	float MinSpeedAfterHazard = 100.f;
 	float CameraFOVCruise = 75.f;
 	float CameraFOVBoost = 100.f;
-	/** Degrees per second that roll returns to level when there is no steering and no roll input. Pitch never auto-levels. */
-	float AutoLevelRate = 65.f;
 	/** Degrees per second that pitch and roll each return to level during a latched Level Out. */
 	float LevelOutRate = 120.f;
 
 	// Extra Crispy (Design Doc: Boost, Extra Crispy and Pepperoni Rings). All TUNE.
-	/** Boosting up to this fraction of BoostSpeed (5225 cm/s) enters Extra Crispy. */
+	/** Boosting up to this fraction of BoostSpeed (7837.5 cm/s) enters Extra Crispy. */
 	float ExtraCrispySpeedFraction = 0.95f;
 	/** Seconds the ship holds BoostSpeed, with or without boost input. */
 	float ExtraCrispyHoldSec = 2.5f;
-	/** Seconds to ease from BoostSpeed down to CruiseSpeed after the hold. */
+	/** Seconds to ease from BoostSpeed down after the hold (toward TopSpeed if Accelerate is held, otherwise toward 0). */
 	float ExtraCrispyEaseSec = 1.5f;
 	/** Cap on the remaining hold when rings extend it. */
 	float ExtraCrispyMaxHoldSec = 6.f;
@@ -69,11 +70,6 @@ struct TEST_API FShipFlightModel
 	float RingHoldExtendSec = 2.5f;
 
 	// Thruster maneuvers (Design Doc: Controls, Thruster maneuvers; T-034). All TUNE.
-	/** Thrust up is a burst along the ship's own up axis: starts at the peak speed (cm/s) and eases out to zero over ThrustBurstSec. Holding does nothing more. */
-	float ThrustBurstSec = 0.35f;
-	float ThrustBurstPeakSpeed = 2500.f;
-	/** Seconds after a thrust press before the next one works. */
-	float ThrustCooldownSec = 1.2f;
 	/** Barrel roll: sideways slide (cm), spin time (s), pause after it ends (s), and the hitbox scale while it spins. */
 	float BarrelRollDistance = 3000.f;
 	float BarrelRollSec = 0.6f;
@@ -120,25 +116,24 @@ struct TEST_API FShipFlightModel
 	int32 GetLastBarrelRollDirection() const { return RollDirection; }
 	int32 GetBarrelRollCount() const { return RollCount; }
 	float GetHitboxScale() const { return bRolling ? BarrelRollHitboxScale : 1.f; }
-	/** 0..1, the burst's current speed as a fraction of the peak (for the visual). */
-	float GetThrustLevel() const { return ThrustLevel; }
-	/** True from an accepted thrust press until a new press would work. */
-	bool IsThrustOnCooldown() const { return ThrustCooldownLeft > 0.f; }
+	/** The orientation without the barrel roll's spin: what the chase camera follows (loops, pitch and manual roll still count). */
+	FQuat GetCameraOrientation() const;
 
-	/** CameraFOVCruise at CruiseSpeed rising linearly to CameraFOVBoost at BoostSpeed, clamped. */
+	/** CameraFOVCruise at TopSpeed rising linearly to CameraFOVBoost at BoostSpeed, clamped. */
 	float GetCameraFOV() const;
 
 private:
 	/** The horizontal right for the current heading (Cross(Up, Forward)); falls back to the ship right flattened onto the horizon when the nose is vertical. */
 	FVector HorizontalRight() const;
-	void AutoLevel(float Dt);
 	void LevelOut(float Dt, bool bLevelRoll);
 	void StepRollToLevel(float MaxDeg);
 	void StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn);
+	/** One frame of speed: Extra Crispy hold and ease, boost, accelerate and autobrake. */
+	void StepSpeed(float Dt, const FShipInput& In);
 
 	void EndExtraCrispy() { HoldRemaining = 0.f; EaseRemaining = 0.f; }
 
-	float Speed = 3000.f;
+	float Speed = 5500.f;
 	float HoldRemaining = 0.f;
 	float EaseRemaining = 0.f;
 	float BoostMeter = 1.f;
@@ -150,10 +145,6 @@ private:
 
 	// Thruster state.
 	bool bPrevThruster = false;
-	bool bThrusting = false;
-	float ThrustTime = 0.f;
-	float ThrustCooldownLeft = 0.f;
-	float ThrustLevel = 0.f;
 	bool bRolling = false;
 	int32 RollDirection = 0;
 	int32 RollCount = 0;

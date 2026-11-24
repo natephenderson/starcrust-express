@@ -7,66 +7,14 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 		return;
 	}
 
-	// A barrel roll spins on top of the steered orientation: take the spin off first so steering and auto-level act on the unrolled ship.
+	// A barrel roll spins on top of the steered orientation: take the spin off first so steering and level out act on the unrolled ship.
 	if (RollSpinDeg != 0.f)
 	{
 		Orientation = Orientation * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-static_cast<double>(RollSpinDeg)));
 		Orientation.Normalize();
 	}
 
-	// Speed and boost meter. Airbrake wins over boost; boost needs meter; ignored boost costs nothing.
-	const bool bBoostWanted = In.bBoost && !In.bAirbrake;
-	const bool bBoosting = bBoostWanted && !bBoostLocked && BoostMeter > 0.f;
-	bBoostThrusting = bBoosting;
-	if (In.bAirbrake)
-	{
-		EndExtraCrispy();
-	}
-	if (HoldRemaining > 0.f)
-	{
-		// Extra Crispy hold: boost speed whatever the input; when it runs out the ease-down begins.
-		Speed = BoostSpeed;
-		HoldRemaining -= Dt;
-		if (HoldRemaining <= 0.f)
-		{
-			HoldRemaining = 0.f;
-			EaseRemaining = FMath::Max(ExtraCrispyEaseSec, UE_KINDA_SMALL_NUMBER);
-		}
-	}
-	else if (EaseRemaining > 0.f && !bBoosting)
-	{
-		EaseRemaining = FMath::Max(0.f, EaseRemaining - Dt);
-		Speed = FMath::Lerp(CruiseSpeed, BoostSpeed, EaseRemaining / FMath::Max(ExtraCrispyEaseSec, UE_KINDA_SMALL_NUMBER));
-	}
-	else
-	{
-		// Boosting during the ease hands control back to normal acceleration (and may re-enter below).
-		EaseRemaining = 0.f;
-		const float Target = In.bAirbrake ? AirbrakeSpeed : (bBoosting ? BoostSpeed : CruiseSpeed);
-		Speed = FMath::FInterpConstantTo(Speed, Target, Dt, Accel);
-		if (bBoosting && Speed >= ExtraCrispySpeedFraction * BoostSpeed)
-		{
-			HoldRemaining = ExtraCrispyHoldSec;
-		}
-	}
-
-	if (bBoosting)
-	{
-		BoostMeter = FMath::Max(0.f, BoostMeter - BoostDrainPerSec * Dt);
-		if (BoostMeter <= 0.f)
-		{
-			bBoostLocked = true;
-		}
-	}
-	else if (!bBoostWanted)
-	{
-		// Refills only when boost is not being asked for (holding boost on an empty meter stays empty).
-		BoostMeter = FMath::Min(1.f, BoostMeter + BoostRefillPerSec * Dt);
-	}
-	if (bBoostLocked && BoostMeter >= BoostReuseThreshold)
-	{
-		bBoostLocked = false;
-	}
+	StepSpeed(Dt, In);
 
 	// Steering: one combined rotation whose angle is <= TurnRate * Dt.
 	FVector2D Steer = In.Steer;
@@ -94,6 +42,7 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	}
 	Orientation.Normalize();
 
+	// No roll auto-level: with no roll input the ship keeps its roll. Level Out (below) is the only way back to flat.
 	// Level Out: a tap latches it, any pitch steering cancels it. Roll input still wins over the roll part.
 	if (In.bLevelOut)
 	{
@@ -109,12 +58,63 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	{
 		LevelOut(Dt, !bRollInput);
 	}
-	else if (FMath::IsNearlyZero(Steer.X) && FMath::IsNearlyZero(Steer.Y) && !bRollInput)
-	{
-		AutoLevel(Dt);
-	}
 
 	StepThruster(Dt, In, Steer);
+}
+
+void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
+{
+	// Boost needs meter and no run-dry lockout; it works with or without Accelerate.
+	const bool bBoosting = In.bBoost && !bBoostLocked && BoostMeter > 0.f;
+	bBoostThrusting = bBoosting;
+	const float Normal = In.bAccelerate ? TopSpeed : 0.f;
+	if (HoldRemaining > 0.f)
+	{
+		// Extra Crispy hold: boost speed whatever the input (only a collision ends it early); when it runs out the ease-down begins.
+		Speed = BoostSpeed;
+		HoldRemaining -= Dt;
+		if (HoldRemaining <= 0.f)
+		{
+			HoldRemaining = 0.f;
+			EaseRemaining = FMath::Max(ExtraCrispyEaseSec, UE_KINDA_SMALL_NUMBER);
+		}
+	}
+	else if (EaseRemaining > 0.f && !bBoosting)
+	{
+		// Ease from boost speed toward the normal target: TopSpeed while accelerating, otherwise 0. Never speeds up.
+		EaseRemaining = FMath::Max(0.f, EaseRemaining - Dt);
+		Speed = FMath::Min(Speed, FMath::Lerp(Normal, BoostSpeed, EaseRemaining / FMath::Max(ExtraCrispyEaseSec, UE_KINDA_SMALL_NUMBER)));
+	}
+	else
+	{
+		// Boosting during the ease hands control back to normal acceleration (and may re-enter below).
+		EaseRemaining = 0.f;
+		const float Target = bBoosting ? BoostSpeed : Normal;
+		Speed = FMath::FInterpConstantTo(Speed, Target, Dt, Speed > Target ? AutobrakeDecel : Accel);
+		if (bBoosting && Speed >= ExtraCrispySpeedFraction * BoostSpeed)
+		{
+			HoldRemaining = ExtraCrispyHoldSec;
+		}
+	}
+	Speed = FMath::Max(Speed, 0.f);
+
+	if (bBoosting)
+	{
+		BoostMeter = FMath::Max(0.f, BoostMeter - BoostDrainPerSec * Dt);
+		if (BoostMeter <= 0.f)
+		{
+			bBoostLocked = true;
+		}
+	}
+	else
+	{
+		// Refills whenever the ship is not actually boosting, including holding the button while locked out.
+		BoostMeter = FMath::Min(1.f, BoostMeter + BoostRefillPerSec * Dt);
+	}
+	if (bBoostLocked && BoostMeter >= BoostReuseThreshold)
+	{
+		bBoostLocked = false;
+	}
 }
 
 void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn)
@@ -123,51 +123,25 @@ void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVecto
 	const bool bPressed = In.bThruster && !bPrevThruster;
 	bPrevThruster = In.bThruster;
 	CooldownLeft = FMath::Max(0.f, CooldownLeft - Dt);
-	ThrustCooldownLeft = FMath::Max(0.f, ThrustCooldownLeft - Dt);
 
 	if (bPressed && !bRolling)
 	{
-		// The stick on the press frame picks the maneuver: left/right = barrel roll, down = nothing, otherwise thrust up.
+		// The stick on the press frame picks the maneuver: left/right = barrel roll; anything else (none, up, down) does nothing.
 		const float AbsX = FMath::Abs(static_cast<float>(Steer.X));
 		const float AbsY = FMath::Abs(static_cast<float>(Steer.Y));
 		const bool bSideways = AbsX > ThrusterDirectionThreshold && AbsX > AbsY;
-		const bool bDown = !bSideways && Steer.Y < 0.0 && AbsY > ThrusterDirectionThreshold && AbsY > AbsX;
-		if (bSideways)
+		if (bSideways && CooldownLeft <= 0.f)
 		{
-			if (CooldownLeft <= 0.f)
-			{
-				bRolling = true;
-				RollDirection = Steer.X < 0.0 ? -1 : 1;
-				++RollCount;
-				RollTime = 0.f;
-				RollSpinDeg = 0.f;
-				RollRight = Orientation.GetRightVector();
-			}
-		}
-		else if (!bDown && ThrustCooldownLeft <= 0.f)
-		{
-			bThrusting = true;
-			ThrustTime = 0.f;
-			ThrustCooldownLeft = ThrustCooldownSec;
+			bRolling = true;
+			RollDirection = Steer.X < 0.0 ? -1 : 1;
+			++RollCount;
+			RollTime = 0.f;
+			RollSpinDeg = 0.f;
+			RollRight = Orientation.GetRightVector();
 		}
 	}
 
-	// Thrust up: a burst that starts at the peak and eases out to zero. Holding the button gives nothing more.
 	FVector Velocity = FVector::ZeroVector;
-	ThrustLevel = 0.f;
-	if (bThrusting)
-	{
-		const float Burst = FMath::Max(ThrustBurstSec, UE_KINDA_SMALL_NUMBER);
-		// Speed at the start of this frame, so the first frame is exactly the peak.
-		const float Rest = 1.f - ThrustTime / Burst;
-		ThrustLevel = Rest * Rest;
-		Velocity += Orientation.GetUpVector() * (ThrustBurstPeakSpeed * ThrustLevel);
-		ThrustTime += Dt;
-		if (ThrustTime >= Burst)
-		{
-			bThrusting = false;
-		}
-	}
 
 	// Barrel roll: a linear spin and an eased slide along the right vector the ship had when the roll began.
 	if (bRolling)
@@ -232,12 +206,6 @@ void FShipFlightModel::StepRollToLevel(float MaxDeg)
 		Orientation = Orientation * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(static_cast<double>(Delta)) * (Roll > 0.f ? -1.0 : 1.0));
 		Orientation.Normalize();
 	}
-}
-
-void FShipFlightModel::AutoLevel(float Dt)
-{
-	// Roll only: pitch holds until the player steers or taps Level Out.
-	StepRollToLevel(AutoLevelRate * Dt);
 }
 
 void FShipFlightModel::LevelOut(float Dt, bool bLevelRoll)
@@ -309,7 +277,16 @@ float FShipFlightModel::GetCameraFOV() const
 	{
 		return CameraFOVBoost;
 	}
-	const float Range = BoostSpeed - CruiseSpeed;
-	const float Alpha = Range > UE_KINDA_SMALL_NUMBER ? FMath::Clamp((Speed - CruiseSpeed) / Range, 0.f, 1.f) : (Speed >= BoostSpeed ? 1.f : 0.f);
+	const float Range = BoostSpeed - TopSpeed;
+	const float Alpha = Range > UE_KINDA_SMALL_NUMBER ? FMath::Clamp((Speed - TopSpeed) / Range, 0.f, 1.f) : (Speed >= BoostSpeed ? 1.f : 0.f);
 	return FMath::Lerp(CameraFOVCruise, CameraFOVBoost, Alpha);
+}
+
+FQuat FShipFlightModel::GetCameraOrientation() const
+{
+	if (RollSpinDeg == 0.f)
+	{
+		return Orientation;
+	}
+	return (Orientation * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-static_cast<double>(RollSpinDeg)))).GetNormalized();
 }

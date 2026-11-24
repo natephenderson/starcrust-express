@@ -8,7 +8,8 @@ warp shortcut that beats the safe route.
 import math
 import random
 
-CRUISE = 3000.0
+CRUISE = 3000.0  # layout reference speed (pacing, par times, tiers): unchanged for now (T-042 did not re-tune the layout)
+TOP_SPEED = 5500.0  # throttle top speed: the timer formula's base speed since T-042
 GRACE = 10.0
 WARP_DIST = 80000.0
 WARP_SEC = 1.2
@@ -90,7 +91,7 @@ SAFE_LEN = path_len([S0] + SAFE + [C0])
 WARP_REST = dist(S0, WARP_ENTRY) + dist(WARP_EXIT, C0)
 SAFE_SEC = SAFE_LEN / CRUISE
 WARP_SEC_TOTAL = WARP_REST / CRUISE + WARP_SEC
-TIMER0 = SAFE_LEN / CRUISE + GRACE
+TIMER0 = SAFE_LEN / TOP_SPEED + GRACE
 
 
 def order_specs():
@@ -102,7 +103,7 @@ def order_specs():
         if i == 0:
             timer = TIMER0
         else:
-            timer = dist(sp, cp) * 1.12 / CRUISE + GRACE
+            timer = dist(sp, cp) * 1.12 / TOP_SPEED + GRACE
         par = math.ceil(dist(called, sp) * 1.35 / CRUISE)
         out.append((s, c, fare, round(timer, 2), float(par)))
         called = cp

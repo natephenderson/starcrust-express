@@ -206,9 +206,9 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		{
 			Data.RingNoticeText = GetUIText(Pawn->DidLastRingExtend() ? TEXT("UI_HUD_EXTRA_CRISPY_EXTENDED") : TEXT("UI_HUD_RING_BOOST"));
 		}
-		if (const int32 Notice = Pawn->GetManeuverNotice())
+		if (Pawn->GetManeuverNotice() == 2)
 		{
-			Data.ManeuverNoticeText = GetUIText(Notice == 2 ? TEXT("UI_HUD_BARREL_ROLL") : TEXT("UI_HUD_THRUST_UP"));
+			Data.ManeuverNoticeText = GetUIText(TEXT("UI_HUD_BARREL_ROLL"));
 		}
 		switch (Data.BoostState)
 		{
