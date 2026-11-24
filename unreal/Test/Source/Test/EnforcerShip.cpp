@@ -399,7 +399,7 @@ void AEnforcerShip::TickLook(float DeltaSeconds)
 			const float Len = static_cast<float>(Axis.Size());
 			const float Pulse = 1.f + 0.15f * FMath::Sin(Age * 14.f);
 			BeamMesh->SetWorldLocationAndRotation((From + To) * 0.5, FRotationMatrix::MakeFromZ(Axis.GetSafeNormal()).Rotator());
-			BeamMesh->SetWorldScale3D(FVector(7.f * Pulse, 7.f * Pulse, FMath::Max(Len, 1.f) / 100.f));
+			BeamMesh->SetWorldScale3D(FVector(BeamWidthCm / 100.f * Pulse, BeamWidthCm / 100.f * Pulse, FMath::Max(Len, 1.f) / 100.f));
 		}
 	}
 }

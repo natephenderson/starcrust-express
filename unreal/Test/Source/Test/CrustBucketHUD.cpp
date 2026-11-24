@@ -749,15 +749,18 @@ void ACrustBucketHUD::DrawCaptureRing(const ACrustBucketPawn* Pawn, float S)
 void ACrustBucketHUD::DrawCrosshair(const ACrustBucketPawn* Pawn, float S)
 {
 	if (!Pawn || Pawn->IsBlownUp()) { return; }
-	// Where the nose points, a good way ahead, projected to the screen.
-	const FVector Aim = Pawn->GetActorLocation() + Pawn->GetFlightModel().GetForward() * 6000.0;
+	// Where the bolt would land: on the first target in line, otherwise a good way ahead (the camera sits above the nose line, so a close target
+	// projects lower than a far point; drawing the crosshair on the target keeps it on what the player is shooting).
+	bool bOnTarget = false;
+	const float AimDist = Pawn->GetAimDistanceCm(&bOnTarget);
+	const FVector Aim = Pawn->GetActorLocation() + Pawn->GetFlightModel().GetForward() * static_cast<double>(AimDist);
 	const FVector P = Project(Aim);
 	if (P.Z <= 0.0) { return; }
 	const float X = static_cast<float>(P.X), Y = static_cast<float>(P.Y);
 	const float KillT = Data.SecondsSinceLaserKill;
 	const bool bFlash = KillT < 0.25f;
 	const FLinearColor Col = bFlash ? (Data.bLastKillRaisedHeat ? FLinearColor(1.f, 0.1f, 0.05f) : Yellow) : FLinearColor(Cream.R, Cream.G, Cream.B, 0.8f);
-	const float Open = (bFlash ? 14.f : 22.f) * S, Arm = (bFlash ? 28.f : 14.f) * S, Th = (bFlash ? 6.f : 3.f) * S;
+	const float Open = (bFlash ? 14.f : (bOnTarget ? 16.f : 22.f)) * S, Arm = (bFlash ? 28.f : 14.f) * S, Th = (bFlash ? 6.f : 3.f) * S;
 	DrawRect(Ink, X - Th * 0.5f - 1.f, Y - Th * 0.5f - 1.f, Th + 2.f, Th + 2.f);
 	DrawRect(Col, X - Th * 0.5f, Y - Th * 0.5f, Th, Th);
 	for (int32 i = 0; i < 4; ++i)

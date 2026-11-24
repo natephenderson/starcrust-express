@@ -58,6 +58,8 @@ public:
 	/** False while staggered and while leaving. */
 	bool IsChasing() const { return !bLeaving && StaggerLeft <= 0.f; }
 	bool IsTractorBeamOn() const { return bBeamOn; }
+	/** Width of the tractor beam (cm): about the ship's width, so the camera is not inside it (T-061). */
+	UPROPERTY(EditAnywhere, Category = "Beam") float BeamWidthCm = 320.f;
 	bool IsLeaving() const { return bLeaving; }
 	bool IsLeaveDone() const { return bLeaving && LeaveLeft <= 0.f; }
 	/** A laser bolt landed: staggers for Seconds (restarts, never stacks) and breaks this ship's beam. */

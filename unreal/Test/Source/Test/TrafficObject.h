@@ -40,6 +40,8 @@ public:
 	bool IsIndestructible() const { return Spec.IsIndestructible(); }
 	bool IsCivilian() const { return Spec.bCivilian; }
 	float GetCollisionRadius() const { return Spec.RadiusCm; }
+	/** Drift swing across the lane (cm, 0 = none). */
+	float GetDriftAmplitudeCm() const { return DriftAmplitudeCm; }
 	/** Current (Right, Up) drift offset from the lane. */
 	FVector2D GetDriftOffsetCm() const;
 

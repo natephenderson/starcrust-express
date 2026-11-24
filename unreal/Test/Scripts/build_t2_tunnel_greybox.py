@@ -1,18 +1,28 @@
-"""Builds /Game/Maps/T2_TunnelGreybox headless (T-048): one winding warp tunnel, about 2 minutes at cruise.
+"""Builds /Game/Maps/T2_TunnelGreybox headless (T-048, authored and tuned in T-061): Cheddar Reach Run, one winding warp tunnel of about 2 min 15 s at cruise.
 
 The tunnel is generated from a heading and pitch profile (cm, +X at the start, Z up), sampled every 100 m into the ATunnelTrack control points
-with a radius profile of 50 to 75 m (100 to 150 m across). The track builds its own shell from those points. Around it: a galaxy skybox
+with a radius profile of 60 to 74 m (120 to 148 m across). The track builds its own shell from those points. Path, traffic, patrol Enforcers and
+gate chains come from Scripts/t2_layout.py (pure Python); the rating tunables and the look values for this map are set at the end of this script. Around it: a galaxy skybox
 (procedural M_T2Sky: approved magenta nebula palette, planets, stars), a few planets and nebulae outside the shell, a PlayerStart at the tunnel start and the drop ring at the exit.
 Run: python tools/unreal/run_python.py unreal/Test/Scripts/build_t2_tunnel_greybox.py --render
 """
 import math
+import os
+import re
+import sys
 
 import unreal
 
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+except NameError:
+    sys.path.insert(0, os.path.join(unreal.Paths.project_dir(), "Scripts"))
+import t2_layout as L
+
 MAP = "/Game/Maps/T2_TunnelGreybox"
 ZDIR = "/Game/Art/T2"
-SPACING = 10000.0          # control point spacing (cm)
-POINTS = 67                # 66 spans = 660,000 cm = 120 s at 5500 cm/s
+SPACING = L.SPACING        # control point spacing (cm)
+POINTS = L.POINTS          # 75 spans = 750,000 cm = 136 s at 5500 cm/s
 
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -311,16 +321,19 @@ def make_planet_instance(name, base_hex, emissive_hex=None, strength=0.0):
     return mi
 
 
-build_lit_material()
-build_shell_material()
-build_sky_material()
-PLANETS = [make_planet_instance("MI_T2_PlanetCream", "#EAC6B9"), make_planet_instance("MI_T2_PlanetTeal", "#6CB8BA"),
-           make_planet_instance("MI_T2_Nebula", "#D9399D", "#D9399D", 1.2)]
+# The look materials are rebuilt only when missing (or with T2_REBUILD_MATERIALS=1): they are committed assets and the rebuild is the slow part.
+if os.environ.get("T2_REBUILD_MATERIALS") == "1" or not EAL.does_asset_exist(f"{ZDIR}/M_TunnelLit"):
+    build_lit_material()
+    build_shell_material()
+    build_sky_material()
+PLANETS = [unreal.load_asset(f"{ZDIR}/MI_T2_PlanetCream"), unreal.load_asset(f"{ZDIR}/MI_T2_PlanetTeal"), unreal.load_asset(f"{ZDIR}/MI_T2_Nebula")]
+if os.environ.get("T2_REBUILD_MATERIALS") == "1" or not all(PLANETS):
+    PLANETS = [make_planet_instance("MI_T2_PlanetCream", "#EAC6B9"), make_planet_instance("MI_T2_PlanetTeal", "#6CB8BA"),
+               make_planet_instance("MI_T2_Nebula", "#D9399D", "#D9399D", 1.2)]
 
 
 # ------------------------------------------------------------------ the path
-# (start index, end index, total turn in degrees, positive = left). Straights in between.
-TURNS = [(6, 16, 110.0), (22, 30, -80.0), (34, 46, 160.0), (50, 58, -100.0), (60, 66, 70.0)]
+TURNS = L.TURNS
 
 
 def heading_rate(i):
@@ -355,9 +368,8 @@ for i in range(len(pts)):
 unreal.log(f"T2 path: closest approach of non-adjacent points {worst / 100.0:.0f} m")
 assert worst > 2 * 7500 + 3000, "tunnel crosses itself"
 
-# Radius profile (distance along the tunnel, radius): 50 to 75 m, wide in the bends, narrow on the straights.
-PROFILE = [(0, 6500), (60000, 6000), (160000, 7200), (220000, 5500), (300000, 6800), (340000, 5200), (460000, 7400),
-           (500000, 5600), (580000, 7000), (660000, 6000)]
+# Radius profile (distance along the tunnel, radius): wide in the bends, narrow on the straights.
+PROFILE = L.PROFILE
 
 # ------------------------------------------------------------------ level
 EAL.make_directory("/Game/Maps")
@@ -424,117 +436,64 @@ for d, r in PROFILE:
 track.set_editor_property("radius_profile", keys)
 track.set_editor_property("auto_start_run", True)
 track.set_editor_property("shell_opacity", 0.25)   # look tunables (T-068) keep their class defaults: see TunnelTrack.h, category Look
-# ------------------------------------------------------------------ traffic, obstacles and gates (T-050 first pass)
-import random
-
-
-def radius_at(d):
-    if d <= PROFILE[0][0]:
-        return PROFILE[0][1]
-    for (d0, r0), (d1, r1) in zip(PROFILE, PROFILE[1:]):
-        if d <= d1:
-            return r0 + (r1 - r0) * (d - d0) / (d1 - d0)
-    return PROFILE[-1][1]
-
-
-LANE_OFF = 2800.0
-LANES = {"CENTRE": (0, 0), "LEFT": (-LANE_OFF, 0), "RIGHT": (LANE_OFF, 0), "TOP": (0, LANE_OFF), "BOTTOM": (0, -LANE_OFF)}
-RADIUS = {"SMALL_DEBRIS": 150, "CIVILIAN": 350, "MEDIUM_ASTEROID": 600, "CARGO": 700, "LARGE_ASTEROID": 1500, "STAR_CRUISER": 1900}
-SAFE = 27500.0
-END_CLEAR = 15000.0
-TUNNEL_LEN = 660000.0
-AVOID = ("LARGE_ASTEROID", "STAR_CRUISER")
-rng = random.Random(50)
-plan = []   # (type, distance, lane, speed, drift amplitude)
-
-
-def add(t, d, lane, speed=0.0, amp=0.0):
-    plan.append((t, float(d), lane, float(speed), float(amp)))
-
-
-# Avoid-only objects: on straights, in pairs that block at most two lanes. BOTTOM is never used, so a pure weave is always possible.
-for d, lane in [(170000, "TOP"), (310000, "RIGHT"), (470000, "LEFT"), (590000, "CENTRE")]:
-    add("LARGE_ASTEROID", d, lane)
-for d, lane in [(190000, "LEFT"), (330000, "CENTRE"), (490000, "TOP")]:
-    add("STAR_CRUISER", d, lane, 1500)
-
-# Destructible clutter along the whole tunnel.
-LANE_NAMES = list(LANES)
-slots = []
-d = 32000.0
-while d < 640000.0:
-    slots.append(d)
-    d += rng.choice([6000, 8000, 10000, 12000])
-kinds = ["CIVILIAN", "CIVILIAN", "CIVILIAN", "SMALL_DEBRIS", "CARGO", "MEDIUM_ASTEROID", "CIVILIAN", "SMALL_DEBRIS"]
-for i, d in enumerate(slots):
-    kind = kinds[i % len(kinds)]
-    lane = rng.choice(LANE_NAMES)
-    if kind in ("CIVILIAN", "CARGO"):
-        speed = rng.choice([2500, 3000, 3500]) if kind == "CIVILIAN" else rng.choice([2000, 2500])
-        if i % 9 == 4:
-            speed = -2500   # oncoming
-        add(kind, d, lane, speed)
-    elif kind == "MEDIUM_ASTEROID":
-        add(kind, d, lane, 0, 700 if i % 2 == 0 else 0)
-    else:
-        add(kind, d, lane, 0, 500 if i % 3 == 0 else 0)
-
-# Same lane apart, nothing in the safe start or the last 150 m, everything inside the tube including the drift swing.
-plan.sort(key=lambda p: (p[1], p[0] not in AVOID))
-kept = []
-for t, d, lane, speed, amp in plan:
-    if d < SAFE or d > TUNNEL_LEN - END_CLEAR:
-        continue
-    if any(q[2] == lane and abs(q[1] - d) < 4000 for q in kept):
-        continue
-    ox, oy = LANES[lane]
-    assert math.hypot(abs(ox) + amp, abs(oy)) + RADIUS[t] + 300 < radius_at(d), (t, d, lane, amp)
-    kept.append((t, d, lane, speed, amp))
-plan = kept
-
+# ------------------------------------------------------------------ traffic, obstacles, patrol Enforcers and gates (T-061: planned in t2_layout.py)
+plan_raw, patrol_raw, gate_raw = L.build()
+plan, dropped = L.finish(plan_raw, patrol_raw, gate_raw)
+for d in dropped:
+    unreal.log(f"T2 layout dropped {d}")
 enum_t = {"SMALL_DEBRIS": unreal.TrafficType.SMALL_DEBRIS, "CIVILIAN": unreal.TrafficType.CIVILIAN, "MEDIUM_ASTEROID": unreal.TrafficType.MEDIUM_ASTEROID,
-          "CARGO": unreal.TrafficType.CARGO, "LARGE_ASTEROID": unreal.TrafficType.LARGE_ASTEROID, "STAR_CRUISER": unreal.TrafficType.STAR_CRUISER}
+          "CARGO": unreal.TrafficType.CARGO, "LARGE_ASTEROID": unreal.TrafficType.LARGE_ASTEROID, "STAR_CRUISER": unreal.TrafficType.STAR_CRUISER,
+          "ENFORCER": unreal.TrafficType.ENFORCER}
 enum_l = {"CENTRE": unreal.TunnelLane.CENTRE, "LEFT": unreal.TunnelLane.LEFT, "RIGHT": unreal.TunnelLane.RIGHT, "TOP": unreal.TunnelLane.TOP, "BOTTOM": unreal.TunnelLane.BOTTOM}
-placements = []
-for t, d, lane, speed, amp in plan:
-    p = unreal.TunnelTrafficPlacement()
-    p.set_editor_property("type", enum_t[t])
-    p.set_editor_property("distance_cm", d)
-    p.set_editor_property("lane", enum_l[lane])
-    p.set_editor_property("speed_cm_per_sec", speed)
-    p.set_editor_property("drift_amplitude_cm", amp)
-    p.set_editor_property("drift_period_sec", 5.0)
-    # Drift across the lane: sideways for the top and bottom lanes, up and down for the side lanes.
-    p.set_editor_property("drift_dir", unreal.Vector2D(1.0, 0.0) if lane in ("TOP", "BOTTOM", "CENTRE") else unreal.Vector2D(0.0, 1.0))
-    placements.append(p)
-track.set_editor_property("traffic_placements", placements)
-counts = {}
-for t, *_ in plan:
-    counts[t] = counts.get(t, 0) + 1
-unreal.log(f"T2 traffic: {len(plan)} placements {counts}")
 
-# Gate chains: 5 gates, 110 m apart, about one chain every 30 s of flying; lanes zig-zag, two gates per chain off the line.
-CHAINS = [(48000, ["CENTRE", "RIGHT", "RIGHT", "CENTRE", "LEFT"]), (200000, ["TOP", "TOP", "CENTRE", "BOTTOM", "BOTTOM"]),
-          (350000, ["LEFT", "CENTRE", "RIGHT", "RIGHT", "TOP"]), (500000, ["BOTTOM", "CENTRE", "CENTRE", "LEFT", "LEFT"]),
-          (585000, ["RIGHT", "TOP", "CENTRE", "BOTTOM", "LEFT"])]
+
+def make_placement(it):
+    p = unreal.TunnelTrafficPlacement()
+    p.set_editor_property("type", enum_t[it["type"]])
+    p.set_editor_property("distance_cm", it["d"])
+    p.set_editor_property("lane", enum_l[it["lane"]])
+    p.set_editor_property("speed_cm_per_sec", it["speed"])
+    p.set_editor_property("drift_amplitude_cm", it["amp"])
+    p.set_editor_property("drift_period_sec", 5.0)
+    # Drift across the lane: sideways for the top, bottom and centre lanes, up and down for the side lanes.
+    p.set_editor_property("drift_dir", unreal.Vector2D(1.0, 0.0) if it["lane"] in ("TOP", "BOTTOM", "CENTRE") else unreal.Vector2D(0.0, 1.0))
+    return p
+
+
+track.set_editor_property("traffic_placements", [make_placement(i) for i in plan if not i["patrol"]])
+track.set_editor_property("patrol_placements", [make_placement(i) for i in plan if i["patrol"]])
+unreal.log(f"T2 traffic: {L.stats(plan, gate_raw)}")
+
+enum_gate_l = enum_l
 gates = []
-for start, lanes in CHAINS:
-    for k, lane in enumerate(lanes):
-        d = start + 11000.0 * k
-        off = (0.0, 0.0)
-        if k == 1:
-            off = (900.0, -700.0)
-        elif k == 3:
-            off = (-800.0, 800.0)
-        ox, oy = LANES[lane]
-        assert math.hypot(ox + off[0], oy + off[1]) < radius_at(d) - 300, (d, lane)
-        g = unreal.TunnelGatePlacement()
-        g.set_editor_property("distance_cm", d)
-        g.set_editor_property("lane", enum_l[lane])
-        g.set_editor_property("offset_cm", unreal.Vector2D(*off))
-        gates.append(g)
+for g in gate_raw:
+    ox, oy = L.LANES[g["lane"]]
+    # The 40 m hoop (radius 2000) must fit inside the shell too.
+    assert math.hypot(ox + g["off"][0], oy + g["off"][1]) + 2000 + 300 < L.radius_at(g["d"]), g
+    gp = unreal.TunnelGatePlacement()
+    gp.set_editor_property("distance_cm", g["d"])
+    gp.set_editor_property("lane", enum_l[g["lane"]])
+    gp.set_editor_property("offset_cm", unreal.Vector2D(*g["off"]))
+    gates.append(gp)
 track.set_editor_property("gate_placements", gates)
-unreal.log(f"T2 gates: {len(gates)} in {len(CHAINS)} chains")
+unreal.log(f"T2 gates: {len(gates)}")
+
+# ------------------------------------------------------------------ rating and look tuning for this map (T-061)
+# Class defaults stay as the tests pin them; this map overrides them per instance. Numbers and how they were found: work/T-061/handoff.md.
+track.set_editor_property("difficulty", unreal.TunnelDifficulty.EASY)
+track.set_editor_property("customer_type", unreal.CustomerType.HANGRY_HORDES)   # Story Bible: Cheddar Reach Run is a Hangry Hordes tunnel
+track.set_editor_property("low_time_warn_sec", 10.0)
+track.set_editor_property("star_thresholds", [float(v) for v in L.STAR_THRESHOLDS])
+tuning = track.get_editor_property("score_tuning")
+for k, v in L.SCORE_TUNING.items():
+    tuning.set_editor_property(re.sub(r"(?<!^)(?=[A-Z])", "_", k).lower(), float(v))
+track.set_editor_property("score_tuning", tuning)
+# Look: thicker ribs (about 0.1 R), dimmer rails.
+track.set_editor_property("minor_rib_thickness_r", 0.10)
+track.set_editor_property("minor_rib_depth_r", 0.07)
+track.set_editor_property("major_rib_thickness_r", 0.14)
+track.set_editor_property("major_rib_depth_r", 0.10)
+track.set_editor_property("rail_glow", 0.5)
 
 ring = spawn(unreal.TunnelDropRing, (0, 0, 0), label="DropRing")
 track.set_editor_property("drop_ring", ring)
