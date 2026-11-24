@@ -1,0 +1,589 @@
+#include "TunnelTrack.h"
+#include "CrustBucketPawn.h"
+#include "DeliveryOrder.h"
+#include "PlorzodShop.h"
+#include "Components/DynamicMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "DynamicMesh/DynamicMesh3.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
+#include "EngineUtils.h"
+#include "Algo/BinarySearch.h"
+
+namespace
+{
+	constexpr int32 SubdivisionsPerSegment = 16;
+	constexpr int32 RingSides = 24;
+	constexpr float MeshStepCm = 1500.f;
+	constexpr float RibSpacingCm = 6000.f;
+	constexpr int32 RingSegmentCount = 16;
+	constexpr float RingDesignRadius = 2000.f;
+
+	UMaterialInterface* LoadQuiet(const TCHAR* Path)
+	{
+		return LoadObject<UMaterialInterface>(nullptr, Path, nullptr, LOAD_Quiet | LOAD_NoWarn);
+	}
+
+	/** Catmull-Rom position and derivative (per unit t) for the span P1..P2. */
+	FVector CatmullPos(const FVector& P0, const FVector& P1, const FVector& P2, const FVector& P3, double T)
+	{
+		const double T2 = T * T, T3 = T2 * T;
+		return 0.5 * ((2.0 * P1) + (-P0 + P2) * T + (2.0 * P0 - 5.0 * P1 + 4.0 * P2 - P3) * T2 + (-P0 + 3.0 * P1 - 3.0 * P2 + P3) * T3);
+	}
+
+	FVector CatmullTangent(const FVector& P0, const FVector& P1, const FVector& P2, const FVector& P3, double T)
+	{
+		const double T2 = T * T;
+		return 0.5 * ((-P0 + P2) + 2.0 * (2.0 * P0 - 5.0 * P1 + 4.0 * P2 - P3) * T + 3.0 * (-P0 + 3.0 * P1 - 3.0 * P2 + P3) * T2);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ drop ring
+
+ATunnelDropRing::ATunnelDropRing()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Blockout = CreateDefaultSubobject<USceneComponent>(TEXT("Blockout"));
+	Blockout->SetupAttachment(RootComponent);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(TEXT("/Game/Art/M1/MI_ShopLit.MI_ShopLit"));
+
+	// A chunky hoop of boxes in the plane the ship flies through (YZ), like the Pepperoni Ring but yellow. No collision.
+	const float Tangent = 2.f * PI * RingDesignRadius / RingSegmentCount * 1.15f;
+	for (int32 i = 0; i < RingSegmentCount; ++i)
+	{
+		const float AngleDeg = 360.f * i / RingSegmentCount;
+		const float A = FMath::DegreesToRadians(AngleDeg);
+		UStaticMeshComponent* Seg = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Seg%02d"), i));
+		Seg->SetupAttachment(Blockout);
+		if (Cube.Succeeded()) { Seg->SetStaticMesh(Cube.Object); }
+		if (Mat.Succeeded()) { Seg->SetMaterial(0, Mat.Object); }
+		Seg->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Seg->SetCastShadow(false);
+		Seg->SetRelativeLocation(FVector(0.f, RingDesignRadius * FMath::Cos(A), RingDesignRadius * FMath::Sin(A)));
+		Seg->SetRelativeRotation(FRotator(0.f, 0.f, -AngleDeg - 90.f));
+		Seg->SetRelativeScale3D(FVector(3.f, Tangent / 100.f, 3.f));
+		Segments.Add(Seg);
+	}
+}
+
+void ATunnelDropRing::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	Blockout->SetRelativeScale3D(FVector(RadiusCm / RingDesignRadius));
+}
+
+void ATunnelDropRing::SetTrack(ATunnelTrack* InTrack)
+{
+	Track = InTrack;
+}
+
+void ATunnelDropRing::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	for (TActorIterator<ACrustBucketPawn> Pawn(World); Pawn; ++Pawn)
+	{
+		const FVector Now = Pawn->GetActorLocation();
+		const FVector* Previous = LastPositions.Find(*Pawn);
+		const bool bCrossing = Previous && FMath::Abs(FVector::DotProduct((Now - *Previous).GetSafeNormal(), GetActorForwardVector())) > 0.05;
+		if (!bDelivered && bCrossing && Track && Track->GetActiveOrder() && !Track->GetActiveOrder()->IsComplete()
+			&& FHatchRing::SegmentPassesThrough(GetActorLocation(), GetActorForwardVector(), RadiusCm, *Previous, Now))
+		{
+			bDelivered = true;
+			Track->NotifyRingCrossed();
+		}
+		LastPositions.Add(*Pawn, Now);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ track
+
+ATunnelTrack::ATunnelTrack()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	// After the pawn (pre-physics): at the end of every world tick the ship is back inside the tube.
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent = Root;
+
+	auto MakeMesh = [this](const TCHAR* Name)
+	{
+		// Transient: rebuilt from the control points, never saved with the level.
+		UDynamicMeshComponent* C = CreateDefaultSubobject<UDynamicMeshComponent>(Name, true);
+		C->SetupAttachment(Root);
+		C->SetCollisionProfileName(TEXT("NoCollision"));
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCastShadow(false);
+		C->SetCanEverAffectNavigation(false);
+		return C;
+	};
+	Shell = MakeMesh(TEXT("Shell"));
+	Markings = MakeMesh(TEXT("Markings"));
+}
+
+void ATunnelTrack::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	Rebuild();
+}
+
+void ATunnelTrack::BeginPlay()
+{
+	Super::BeginPlay();
+	EnsureDropRing();
+	if (DropRing) { DropRing->SetTrack(this); }
+	if (bAutoStartRun && !ActiveOrder)
+	{
+		StartRun(DefaultFare);
+	}
+}
+
+void ATunnelTrack::BuildFromPoints(const TArray<FVector>& WorldPoints, float RadiusCm)
+{
+	TArray<FTunnelRadiusKey> Profile;
+	Profile.Add(FTunnelRadiusKey{0.f, RadiusCm});
+	BuildFromPoints(WorldPoints, Profile);
+}
+
+void ATunnelTrack::BuildFromPoints(const TArray<FVector>& WorldPoints, const TArray<FTunnelRadiusKey>& Profile)
+{
+	ControlPoints = WorldPoints;
+	RadiusProfile = Profile;
+	Rebuild();
+	if (UWorld* World = GetWorld(); World && World->IsGameWorld())
+	{
+		EnsureDropRing();
+	}
+}
+
+void ATunnelTrack::Rebuild()
+{
+	bSampled = false;
+	Samples.Reset();
+	EnsureSampled();
+	RebuildMeshes();
+	PlaceDropRing();
+}
+
+void ATunnelTrack::EnsureSampled() const
+{
+	if (!bSampled)
+	{
+		Resample();
+	}
+}
+
+void ATunnelTrack::Resample() const
+{
+	bSampled = true;
+	Samples.Reset();
+	const int32 N = ControlPoints.Num();
+	if (N < 2)
+	{
+		return;
+	}
+
+	// Phantom end points: a quadratic through the first (last) three points sets the end tangent, so a circle sampled evenly keeps its heading at the ends.
+	auto Point = [&](int32 i) -> FVector
+	{
+		if (i >= 0 && i < N) { return ControlPoints[i]; }
+		if (N == 2)
+		{
+			return i < 0 ? ControlPoints[0] - (ControlPoints[1] - ControlPoints[0]) : ControlPoints[1] + (ControlPoints[1] - ControlPoints[0]);
+		}
+		if (i < 0)
+		{
+			const FVector T0 = 2.0 * (ControlPoints[1] - ControlPoints[0]) - 0.5 * (ControlPoints[2] - ControlPoints[0]);
+			return ControlPoints[1] - 2.0 * T0;
+		}
+		const FVector Tn = 2.0 * (ControlPoints[N - 1] - ControlPoints[N - 2]) - 0.5 * (ControlPoints[N - 1] - ControlPoints[N - 3]);
+		return ControlPoints[N - 2] + 2.0 * Tn;
+	};
+
+	float Dist = 0.f;
+	FVector Up = FVector::ZeroVector;
+	for (int32 Seg = 0; Seg < N - 1; ++Seg)
+	{
+		const FVector P0 = Point(Seg - 1), P1 = Point(Seg), P2 = Point(Seg + 1), P3 = Point(Seg + 2);
+		const int32 Count = (Seg == N - 2) ? SubdivisionsPerSegment + 1 : SubdivisionsPerSegment;
+		for (int32 k = 0; k < Count; ++k)
+		{
+			const double T = static_cast<double>(k) / SubdivisionsPerSegment;
+			FSample S;
+			S.Pos = CatmullPos(P0, P1, P2, P3, T);
+			FVector Tan = CatmullTangent(P0, P1, P2, P3, T);
+			if (Tan.SizeSquared() < 1.0)
+			{
+				Tan = P2 - P1;
+			}
+			S.Fwd = Tan.GetSafeNormal();
+			if (Samples.Num() > 0)
+			{
+				Dist += static_cast<float>(FVector::Dist(S.Pos, Samples.Last().Pos));
+				// Parallel transport: carry Up along by the smallest rotation between the two headings.
+				Up = FQuat::FindBetweenNormals(Samples.Last().Fwd, S.Fwd).RotateVector(Samples.Last().Up);
+			}
+			else
+			{
+				const FVector Ref = FMath::Abs(S.Fwd.Z) > 0.99 ? FVector::ForwardVector : FVector::UpVector;
+				Up = Ref;
+			}
+			Up = (Up - S.Fwd * FVector::DotProduct(Up, S.Fwd)).GetSafeNormal();
+			S.Up = Up;
+			S.Dist = Dist;
+			Samples.Add(S);
+		}
+	}
+}
+
+float ATunnelTrack::GetLengthCm() const
+{
+	EnsureSampled();
+	return Samples.Num() > 0 ? Samples.Last().Dist : 0.f;
+}
+
+FTunnelFrame ATunnelTrack::GetTunnelFrameAt(float DistanceCm) const
+{
+	EnsureSampled();
+	FTunnelFrame F;
+	if (Samples.Num() == 0)
+	{
+		return F;
+	}
+	const float D = FMath::Clamp(DistanceCm, 0.f, Samples.Last().Dist);
+	int32 Hi = Algo::UpperBoundBy(Samples, D, &FSample::Dist);
+	Hi = FMath::Clamp(Hi, 1, Samples.Num() - 1);
+	const FSample& A = Samples[Hi - 1];
+	const FSample& B = Samples[Hi];
+	const float Span = B.Dist - A.Dist;
+	const double Alpha = Span > KINDA_SMALL_NUMBER ? FMath::Clamp((D - A.Dist) / Span, 0.f, 1.f) : 0.0;
+	F.Center = FMath::Lerp(A.Pos, B.Pos, Alpha);
+	F.Forward = FMath::Lerp(A.Fwd, B.Fwd, Alpha).GetSafeNormal();
+	const FVector Up = FMath::Lerp(A.Up, B.Up, Alpha);
+	F.Up = (Up - F.Forward * FVector::DotProduct(Up, F.Forward)).GetSafeNormal();
+	F.Right = FVector::CrossProduct(F.Up, F.Forward).GetSafeNormal();
+	return F;
+}
+
+float ATunnelTrack::GetRadiusAt(float DistanceCm) const
+{
+	if (RadiusProfile.Num() == 0)
+	{
+		return DefaultRadiusCm;
+	}
+	if (DistanceCm <= RadiusProfile[0].DistanceCm)
+	{
+		return RadiusProfile[0].RadiusCm;
+	}
+	for (int32 i = 1; i < RadiusProfile.Num(); ++i)
+	{
+		const FTunnelRadiusKey& B = RadiusProfile[i];
+		if (DistanceCm <= B.DistanceCm)
+		{
+			const FTunnelRadiusKey& A = RadiusProfile[i - 1];
+			const float Span = B.DistanceCm - A.DistanceCm;
+			return Span > KINDA_SMALL_NUMBER ? FMath::Lerp(A.RadiusCm, B.RadiusCm, (DistanceCm - A.DistanceCm) / Span) : B.RadiusCm;
+		}
+	}
+	return RadiusProfile.Last().RadiusCm;
+}
+
+bool ATunnelTrack::FindNearest(const FVector& Location, FNearest& Out) const
+{
+	EnsureSampled();
+	const int32 Count = Samples.Num();
+	if (Count < 2)
+	{
+		return false;
+	}
+	double BestSq = TNumericLimits<double>::Max();
+	for (int32 i = 0; i < Count - 1; ++i)
+	{
+		const FVector A = Samples[i].Pos;
+		const FVector AB = Samples[i + 1].Pos - A;
+		const double LenSq = AB.SizeSquared();
+		if (LenSq < KINDA_SMALL_NUMBER)
+		{
+			continue;
+		}
+		double T = FVector::DotProduct(Location - A, AB) / LenSq;
+		// The tube continues straight past both ends.
+		const double Lo = (i == 0) ? -TNumericLimits<double>::Max() : 0.0;
+		const double Hi = (i == Count - 2) ? TNumericLimits<double>::Max() : 1.0;
+		T = FMath::Clamp(T, Lo, Hi);
+		const FVector P = A + AB * T;
+		const double Sq = FVector::DistSquared(Location, P);
+		if (Sq < BestSq)
+		{
+			BestSq = Sq;
+			Out.Closest = P;
+			Out.Radial = Location - P;
+			Out.Dist = Samples[i].Dist + static_cast<float>(FMath::Clamp(T, 0.0, 1.0) * FMath::Sqrt(LenSq));
+		}
+	}
+	Out.Dist = FMath::Clamp(Out.Dist, 0.f, Samples.Last().Dist);
+	return BestSq < TNumericLimits<double>::Max();
+}
+
+float ATunnelTrack::GetClosestDistanceAlongTunnel(const FVector& Location) const
+{
+	FNearest N;
+	return FindNearest(Location, N) ? N.Dist : 0.f;
+}
+
+bool ATunnelTrack::IsInside(const FVector& Location, float MarginCm) const
+{
+	FNearest N;
+	if (!FindNearest(Location, N))
+	{
+		return false;
+	}
+	return N.Radial.Size() < GetRadiusAt(N.Dist) - MarginCm;
+}
+
+FTransform ATunnelTrack::GetStartTransform() const
+{
+	const FTunnelFrame F = GetTunnelFrameAt(0.f);
+	return FTransform(FRotationMatrix::MakeFromXZ(F.Forward, F.Up).ToQuat(), F.Center);
+}
+
+float ATunnelTrack::GetParSeconds() const
+{
+	return CruiseSpeedCmPerSec > KINDA_SMALL_NUMBER ? GetLengthCm() / CruiseSpeedCmPerSec : 0.f;
+}
+
+float ATunnelTrack::GetTimerSeconds() const
+{
+	return FDeliveryRules::ComputeTimer(GetLengthCm(), CruiseSpeedCmPerSec, TimerGraceSec);
+}
+
+FTunnelWallContact ATunnelTrack::ResolveWall(const FVector& Location, const FVector& Velocity, float ShipRadiusCm) const
+{
+	FTunnelWallContact C;
+	C.Location = Location;
+	C.Velocity = Velocity;
+	FNearest N;
+	if (!FindNearest(Location, N))
+	{
+		return C;
+	}
+	const double Radius = GetRadiusAt(N.Dist);
+	const double Radial = N.Radial.Size();
+	if (Radial + ShipRadiusCm <= Radius)
+	{
+		return C;
+	}
+	C.bHit = true;
+	// Outward direction. On the centre line itself (only possible in a tube thinner than the ship) any perpendicular will do.
+	FVector Out = N.Radial;
+	if (Radial > 1.0e-3)
+	{
+		Out /= Radial;
+	}
+	else
+	{
+		Out = GetTunnelFrameAt(N.Dist).Up;
+	}
+	const double MaxRadial = FMath::Max(0.0, Radius - ShipRadiusCm);
+	C.Location = Location - Out * (Radial - MaxRadial);
+	const double Into = FVector::DotProduct(Velocity, Out);
+	if (Into > 0.0)
+	{
+		C.ImpactSpeed = static_cast<float>(Into);
+		C.Velocity = Velocity - Out * (Into * (1.0 + WallBounce));
+	}
+	return C;
+}
+
+// ------------------------------------------------------------------------------------------------ ships and the run
+
+void ATunnelTrack::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	WallCooldownLeft = FMath::Max(0.f, WallCooldownLeft - DeltaSeconds);
+	if (ActiveOrder && !ActiveOrder->IsComplete())
+	{
+		ActiveOrder->Tick(DeltaSeconds);
+	}
+	UpdateRunWalls(DeltaSeconds);
+}
+
+void ATunnelTrack::UpdateRunWalls(float DeltaSeconds)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
+	{
+		ACrustBucketPawn* Pawn = *It;
+		const FShipFlightModel& Flight = Pawn->GetFlightModel();
+		const FVector Velocity = Flight.GetForward() * Flight.GetSpeed() + Flight.GetManeuverVelocity();
+		const FTunnelWallContact C = ResolveWall(Pawn->GetActorLocation(), Velocity, Pawn->GetShipRadius());
+		if (!C.bHit)
+		{
+			continue;
+		}
+		Pawn->ApplyTunnelWallResponse(C.Location, C.Velocity - Velocity);
+		if (C.ImpactSpeed > 0.f)
+		{
+			// A scrape that keeps touching is one hit: the cooldown restarts on every contact frame.
+			if (WallCooldownLeft <= 0.f && C.ImpactSpeed >= MinCountedImpactSpeed)
+			{
+				++WallHitCount;
+				OnWallHit.Broadcast(C.ImpactSpeed);
+			}
+			WallCooldownLeft = WallHitCooldown;
+		}
+	}
+}
+
+UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
+{
+	ActiveOrder = NewObject<UDeliveryOrder>(this);
+	ActiveOrder->Start(Fare, GetTimerSeconds());
+	LastPayout = FDeliveryPayout();
+	if (DropRing) { DropRing->ResetDelivered(); }
+	return ActiveOrder;
+}
+
+void ATunnelTrack::NotifyRingCrossed()
+{
+	if (ActiveOrder && !ActiveOrder->IsComplete())
+	{
+		LastPayout = ActiveOrder->Complete();
+		OnDelivered.Broadcast(ActiveOrder->GetRemaining());
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ ring and meshes
+
+void ATunnelTrack::EnsureDropRing()
+{
+	UWorld* World = GetWorld();
+	if (DropRing || !World || GetLengthCm() <= 0.f)
+	{
+		return;
+	}
+	const FTunnelFrame End = GetTunnelFrameAt(GetLengthCm());
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	DropRing = World->SpawnActor<ATunnelDropRing>(ATunnelDropRing::StaticClass(), End.Center, FRotationMatrix::MakeFromXZ(End.Forward, End.Up).Rotator(), Params);
+	if (DropRing) { DropRing->SetTrack(this); }
+}
+
+void ATunnelTrack::PlaceDropRing()
+{
+	if (!DropRing || GetLengthCm() <= 0.f)
+	{
+		return;
+	}
+	const FTunnelFrame End = GetTunnelFrameAt(GetLengthCm());
+	DropRing->SetActorLocationAndRotation(End.Center, FRotationMatrix::MakeFromXZ(End.Forward, End.Up).Rotator());
+	DropRing->SetTrack(this);
+}
+
+void ATunnelTrack::RebuildMeshes()
+{
+	using namespace UE::Geometry;
+	const float Length = GetLengthCm();
+	const int32 Steps = Length > 0.f ? FMath::Max(1, FMath::CeilToInt(Length / MeshStepCm)) : 0;
+
+	// The shell: a tube seen from inside, one vertex ring per step.
+	Shell->EditMesh([&](FDynamicMesh3& Mesh)
+	{
+		Mesh.Clear();
+		if (Steps == 0) { return; }
+		Mesh.EnableVertexNormals(FVector3f::UpVector);
+		for (int32 s = 0; s <= Steps; ++s)
+		{
+			const float D = Length * s / Steps;
+			const FTunnelFrame F = GetTunnelFrameAt(D);
+			const float R = GetRadiusAt(D);
+			for (int32 k = 0; k < RingSides; ++k)
+			{
+				const float A = 2.f * PI * k / RingSides;
+				const FVector Dir = F.Right * FMath::Cos(A) + F.Up * FMath::Sin(A);
+				Mesh.AppendVertex(FVertexInfo(F.Center + Dir * R, FVector3f(-Dir)));
+			}
+		}
+		for (int32 s = 0; s < Steps; ++s)
+		{
+			for (int32 k = 0; k < RingSides; ++k)
+			{
+				const int32 A0 = s * RingSides + k, A1 = s * RingSides + (k + 1) % RingSides;
+				const int32 B0 = A0 + RingSides, B1 = A1 + RingSides;
+				Mesh.AppendTriangle(A0, B0, A1);
+				Mesh.AppendTriangle(A1, B0, B1);
+			}
+		}
+	});
+
+	// Markings: a band every RibSpacingCm and four lane lines, just inside the shell so the bends and the speed read.
+	Markings->EditMesh([&](FDynamicMesh3& Mesh)
+	{
+		Mesh.Clear();
+		if (Steps == 0) { return; }
+		Mesh.EnableVertexNormals(FVector3f::UpVector);
+		auto Quad = [&](const FVector& A, const FVector& B, const FVector& C, const FVector& D, const FVector& Normal)
+		{
+			const FVector3f N(Normal);
+			const int32 a = Mesh.AppendVertex(FVertexInfo(A, N));
+			const int32 b = Mesh.AppendVertex(FVertexInfo(B, N));
+			const int32 c = Mesh.AppendVertex(FVertexInfo(C, N));
+			const int32 d = Mesh.AppendVertex(FVertexInfo(D, N));
+			Mesh.AppendTriangle(a, b, c);
+			Mesh.AppendTriangle(c, b, d);
+		};
+		// Lane lines.
+		const float LineHalfWidthDeg = 1.2f;
+		for (int32 Lane = 0; Lane < 4; ++Lane)
+		{
+			const float Base = 360.f / 4.f * Lane + 45.f;
+			for (int32 s = 0; s < Steps; ++s)
+			{
+				const float D0 = Length * s / Steps, D1 = Length * (s + 1) / Steps;
+				const FTunnelFrame F0 = GetTunnelFrameAt(D0), F1 = GetTunnelFrameAt(D1);
+				const float R0 = GetRadiusAt(D0) - 15.f, R1 = GetRadiusAt(D1) - 15.f;
+				auto At = [&](const FTunnelFrame& F, float R, float AngDeg)
+				{
+					const float A = FMath::DegreesToRadians(AngDeg);
+					return F.Center + (F.Right * FMath::Cos(A) + F.Up * FMath::Sin(A)) * R;
+				};
+				const FVector Inward = -(F0.Right * FMath::Cos(FMath::DegreesToRadians(Base)) + F0.Up * FMath::Sin(FMath::DegreesToRadians(Base)));
+				Quad(At(F0, R0, Base - LineHalfWidthDeg), At(F0, R0, Base + LineHalfWidthDeg), At(F1, R1, Base - LineHalfWidthDeg), At(F1, R1, Base + LineHalfWidthDeg), Inward);
+			}
+		}
+		// Bands.
+		for (float D = 0.f; D <= Length; D += RibSpacingCm)
+		{
+			const float D1 = FMath::Min(D + 250.f, Length);
+			const FTunnelFrame F0 = GetTunnelFrameAt(D), F1 = GetTunnelFrameAt(D1);
+			const float R0 = GetRadiusAt(D) - 20.f, R1 = GetRadiusAt(D1) - 20.f;
+			for (int32 k = 0; k < RingSides; ++k)
+			{
+				const float A0 = 2.f * PI * k / RingSides, A1 = 2.f * PI * (k + 1) / RingSides;
+				auto At = [&](const FTunnelFrame& F, float R, float A) { return F.Center + (F.Right * FMath::Cos(A) + F.Up * FMath::Sin(A)) * R; };
+				const FVector Inward = -(F0.Right * FMath::Cos(A0) + F0.Up * FMath::Sin(A0));
+				Quad(At(F0, R0, A0), At(F0, R0, A1), At(F1, R1, A0), At(F1, R1, A1), Inward);
+			}
+		}
+	});
+
+	// Materials are made by Scripts/build_t2_tunnel_greybox.py; without them the meshes show the default material.
+	static const TCHAR* ShellMat = TEXT("/Game/Art/T2/M_TunnelShell.M_TunnelShell");
+	static const TCHAR* MarkMat = TEXT("/Game/Art/T2/M_TunnelMarking.M_TunnelMarking");
+	if (UMaterialInterface* M = LoadQuiet(ShellMat)) { Shell->SetMaterial(0, M); }
+	if (UMaterialInterface* M = LoadQuiet(MarkMat)) { Markings->SetMaterial(0, M); }
+}

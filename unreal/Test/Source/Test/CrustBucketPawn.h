@@ -62,6 +62,13 @@ public:
 	bool DidLastRingExtend() const { return bLastRingExtended; }
 	/** Reports a hazard hit. Ignored while warping (the ship is invulnerable). */
 	void NotifyHazardHit();
+	/** Radius of the hitbox in cm (shrinks during a barrel roll). The tunnel wall uses it as the ship radius. */
+	float GetShipRadius() const;
+	/**
+	 * Tunnel wall response (T-048): moves the ship to NewLocation (no sweep) and turns its heading by HeadingVelocityDelta, the change the wall made
+	 * to the ship's velocity. The new heading is the direction of (Forward * Speed + Delta); speed, boost and cruise are untouched.
+	 */
+	void ApplyTunnelWallResponse(const FVector& NewLocation, const FVector& HeadingVelocityDelta);
 
 	// ---- Console commands (used by the screenshot scripts and for playtesting) ----
 	/** Adds one Warp Drive charge. */
@@ -86,6 +93,8 @@ public:
 	UFUNCTION(Exec) void CbPan(float X, float Y);
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
 	UFUNCTION(Exec) void CbTeleport(float XMeters, float YMeters, float ZMeters);
+	/** Moves onto the tunnel's centre line DistanceMeters from the start, facing down the tunnel (playtest and screenshots). */
+	UFUNCTION(Exec) void CbToTunnel(float DistanceMeters);
 
 	/** Visual lean of the ship meshes in degrees (positive = right side lowered). Cosmetic only. */
 	float GetVisualLeanDeg() const;

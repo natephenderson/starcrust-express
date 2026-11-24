@@ -1,4 +1,5 @@
 #include "CrustBucketPawn.h"
+#include "TunnelTrack.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Camera/CameraComponent.h"
@@ -234,6 +235,42 @@ bool ACrustBucketPawn::UsePowerUp()
 {
 	OnUsePowerUpRequested.Broadcast();
 	return WarpDrive && WarpDrive->TryUse(Flight.GetForward());
+}
+
+void ACrustBucketPawn::CbToTunnel(float DistanceMeters)
+{
+	for (TActorIterator<ATunnelTrack> It(GetWorld()); It; ++It)
+	{
+		const FTunnelFrame F = It->GetTunnelFrameAt(DistanceMeters * 100.f);
+		Flight.SetOrientation(FRotationMatrix::MakeFromXZ(F.Forward, F.Up).ToQuat());
+		SetActorLocationAndRotation(F.Center, Flight.GetOrientation(), false);
+		break;
+	}
+}
+
+float ACrustBucketPawn::GetShipRadius() const
+{
+	return Collision ? Collision->GetUnscaledSphereRadius() : 160.f;
+}
+
+void ACrustBucketPawn::ApplyTunnelWallResponse(const FVector& NewLocation, const FVector& HeadingVelocityDelta)
+{
+	SetActorLocation(NewLocation, false);
+	if (HeadingVelocityDelta.IsNearlyZero(0.01) || HeadingVelocityDelta.ContainsNaN())
+	{
+		return;
+	}
+	const FVector OldForward = Flight.GetForward();
+	const FVector NewHeading = OldForward * Flight.GetSpeed() + HeadingVelocityDelta;
+	const FVector NewForward = NewHeading.GetSafeNormal();
+	if (NewForward.IsNearlyZero())
+	{
+		return;
+	}
+	// Rotate the whole orientation by the heading change, so the ship keeps its roll and up vector.
+	const FQuat Turn = FQuat::FindBetweenNormals(OldForward, NewForward);
+	Flight.SetOrientation(Turn * Flight.GetOrientation());
+	SetActorRotation(Flight.GetOrientation());
 }
 
 void ACrustBucketPawn::NotifyHazardHit()

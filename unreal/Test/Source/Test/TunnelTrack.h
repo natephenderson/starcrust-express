@@ -1,0 +1,197 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "DeliveryRules.h"
+#include "TunnelTrack.generated.h"
+
+class UDeliveryOrder;
+class UDynamicMeshComponent;
+class UMaterialInterface;
+class UStaticMeshComponent;
+class ATunnelTrack;
+class ATunnelDropRing;
+
+/** One key of the radius profile: the tube radius at a distance along the centre line (linear between keys, clamped outside). */
+USTRUCT(BlueprintType)
+struct TEST_API FTunnelRadiusKey
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere) float DistanceCm = 0.f;
+	UPROPERTY(EditAnywhere) float RadiusCm = 6000.f;
+};
+
+/** A point on the centre line with an orthonormal frame. Right is Cross(Up, Forward). */
+struct FTunnelFrame
+{
+	FVector Center = FVector::ZeroVector;
+	FVector Forward = FVector::ForwardVector;
+	FVector Up = FVector::UpVector;
+	FVector Right = FVector::RightVector;
+};
+
+/** Result of ATunnelTrack::ResolveWall. */
+struct FTunnelWallContact
+{
+	bool bHit = false;
+	FVector Location = FVector::ZeroVector;
+	FVector Velocity = FVector::ZeroVector;
+	float ImpactSpeed = 0.f;
+};
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnTunnelWallHit, float /*ImpactSpeedCmPerSec*/);
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnTunnelDelivered, float /*SecondsRemaining*/);
+
+/**
+ * The drop ring at the end of a warp tunnel (placeholder blockout, 40 m across). A ship that flies through the disc (either way) inside RadiusCm
+ * while the track has a running order completes that order. Like the Pepperoni Ring it watches every ship by position, so it works in any world.
+ */
+UCLASS()
+class TEST_API ATunnelDropRing : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ATunnelDropRing();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+
+	UPROPERTY(EditAnywhere, Category = "Ring") float RadiusCm = 2000.f;
+
+	bool IsDelivered() const { return bDelivered; }
+	void ResetDelivered() { bDelivered = false; }
+	void SetTrack(ATunnelTrack* InTrack);
+
+private:
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Blockout;
+	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Segments;
+	UPROPERTY() TObjectPtr<ATunnelTrack> Track;
+
+	TMap<TWeakObjectPtr<AActor>, FVector> LastPositions;
+	bool bDelivered = false;
+};
+
+/**
+ * A warp tunnel (Design Doc: Tunnels). A tube of circular cross section around a smooth centre line (Catmull-Rom through the control points),
+ * 100 to 150 m across, with a transparent greybox shell. It answers where a point is along and inside the tube, keeps ships inside it
+ * (a wall hit scrapes along the wall and bounces a little), owns the delivery order for the run and the drop ring at the exit.
+ *
+ * The track builds itself from the saved ControlPoints and RadiusProfile in OnConstruction (and lazily on the first query), so a level that
+ * is not played can be queried. The track ticks after the pawn each frame so no ship ends a frame outside the tube.
+ */
+UCLASS()
+class TEST_API ATunnelTrack : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ATunnelTrack();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
+
+	// ---- Building ----
+	/** Uniform radius. WorldPoints are the control points of the centre line (at least two). Also spawns the drop ring in a game world. */
+	void BuildFromPoints(const TArray<FVector>& WorldPoints, float RadiusCm);
+	/** Radius along the length. */
+	void BuildFromPoints(const TArray<FVector>& WorldPoints, const TArray<FTunnelRadiusKey>& Profile);
+	/** Rebuilds the centre line, shell and ring placement from the saved ControlPoints and RadiusProfile. */
+	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Tunnel") void Rebuild();
+
+	/** Saved centre line control points (world space). */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") TArray<FVector> ControlPoints;
+	/** Saved radius profile. Empty means DefaultRadiusCm everywhere. */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") TArray<FTunnelRadiusKey> RadiusProfile;
+	/** 120 m across. Must stay within 5000..7500 (Design Doc: 100 to 150 m). */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") float DefaultRadiusCm = 6000.f;
+	/** Fraction of the into-wall speed that comes back inward after a wall hit. */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") float WallBounce = 0.3f;
+	/** Safe stretch at the junction start (no traffic: later task). */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") float SafeStartSeconds = 5.f;
+	/** Timer = par + this. */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") float TimerGraceSec = 15.f;
+	/** Cruise speed used for par, timer and the safe stretch. */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") float CruiseSpeedCmPerSec = 5500.f;
+	/** Seconds between counted wall hits; a scrape that keeps touching is one hit. */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") float WallHitCooldown = 0.3f;
+	/** Wall contacts slower than this into the wall are pushed back but not counted as a hit. */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") float MinCountedImpactSpeed = 100.f;
+	/** The map starts the delivery order at BeginPlay with DefaultFare. */
+	UPROPERTY(EditAnywhere, Category = "Delivery") bool bAutoStartRun = false;
+	UPROPERTY(EditAnywhere, Category = "Delivery") int32 DefaultFare = 100;
+	/** The exit ring (spawned by BuildFromPoints or BeginPlay when missing; the map saves one). */
+	UPROPERTY(EditAnywhere, Category = "Delivery") TObjectPtr<ATunnelDropRing> DropRing;
+
+	// ---- Queries ----
+	/** Arc length of the centre line (cm). */
+	UFUNCTION(BlueprintCallable, Category = "Tunnel") float GetLengthCm() const;
+	/** Distance along the centre line of the point nearest to Location, clamped to 0..Length. */
+	float GetClosestDistanceAlongTunnel(const FVector& Location) const;
+	/** Frame at a distance along the tunnel (clamped). Up is parallel transported, so it stays world up on flat tunnels. */
+	FTunnelFrame GetTunnelFrameAt(float DistanceCm) const;
+	float GetRadiusAt(float DistanceCm) const;
+	/** Radial distance from the centre line is less than the radius minus the margin. The tube continues straight past both ends. */
+	bool IsInside(const FVector& Location, float MarginCm = 0.f) const;
+	/** Location at the first frame, facing down the tunnel. */
+	UFUNCTION(BlueprintCallable, Category = "Tunnel") FTransform GetStartTransform() const;
+	float GetSafeStartLengthCm() const { return SafeStartSeconds * CruiseSpeedCmPerSec; }
+	UFUNCTION(BlueprintCallable, Category = "Tunnel") float GetParSeconds() const;
+	UFUNCTION(BlueprintCallable, Category = "Tunnel") float GetTimerSeconds() const;
+
+	/**
+	 * Pure wall response. Touching means radial distance + ShipRadius > radius. A touching ship is pushed back inside; the velocity along the wall
+	 * is kept, the into-wall part is replaced by WallBounce times itself pointing inward. ImpactSpeed is the into-wall speed before (0 if already moving inward).
+	 */
+	FTunnelWallContact ResolveWall(const FVector& Location, const FVector& Velocity, float ShipRadiusCm) const;
+
+	// ---- Run state ----
+	int32 GetWallHitCount() const { return WallHitCount; }
+	FOnTunnelWallHit OnWallHit;
+	ATunnelDropRing* GetDropRing() const { return DropRing; }
+	/** Starts the delivery order with the tunnel's timer (par + grace). */
+	UDeliveryOrder* StartRun(int32 Fare);
+	UDeliveryOrder* GetActiveOrder() const { return ActiveOrder; }
+	FOnTunnelDelivered OnDelivered;
+	const FDeliveryPayout& GetLastPayout() const { return LastPayout; }
+	/** Called by the drop ring when a ship flew through it. Completes the running order once. */
+	void NotifyRingCrossed();
+
+private:
+	struct FSample
+	{
+		float Dist = 0.f;
+		FVector Pos = FVector::ZeroVector;
+		FVector Fwd = FVector::ForwardVector;
+		FVector Up = FVector::UpVector;
+	};
+	struct FNearest
+	{
+		float Dist = 0.f;
+		/** Closest point on the (end-extended) centre line and the vector from it to the query point. */
+		FVector Closest = FVector::ZeroVector;
+		FVector Radial = FVector::ZeroVector;
+	};
+
+	void EnsureSampled() const;
+	void Resample() const;
+	bool FindNearest(const FVector& Location, FNearest& Out) const;
+	void RebuildMeshes();
+	void EnsureDropRing();
+	void PlaceDropRing();
+	void UpdateRunWalls(float DeltaSeconds);
+
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UDynamicMeshComponent> Shell;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UDynamicMeshComponent> Markings;
+	UPROPERTY(Transient) TObjectPtr<UDeliveryOrder> ActiveOrder;
+
+	mutable TArray<FSample> Samples;
+	mutable bool bSampled = false;
+
+	FDeliveryPayout LastPayout;
+	int32 WallHitCount = 0;
+	float WallCooldownLeft = 0.f;
+};
