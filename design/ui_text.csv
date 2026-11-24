@@ -77,7 +77,7 @@ UI_FAIL_SUB_CAPTURED,Your ticket is in the post. Sorry about the paperwork.
 UI_FAIL_SUB_TIME,Late Is Free. The pizza is free. You are not.
 UI_FAIL_RETRY,Retry
 UI_FAIL_QUIT,Route Map
-UI_FAIL_RETRY_HINT,Press R or A to retry
+UI_FAIL_RETRY_HINT,Press R or Back to retry
 UI_FAIL_STAMP,FREE PIZZA
 UI_REVIEW_TITLE,Customer Review
 UI_REVIEW_BY,Reviewed by
