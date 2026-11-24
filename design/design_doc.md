@@ -1,426 +1,478 @@
 # Pitch
 
+**Proposed v2, pending Nate's approval (T-046).** Design Doc v2 replaces the open-zone delivery game with a warp-tunnel racer (Nate's direction, 2026-11-24). The old pitch is kept in git history. Items marked "Writer proposal" are my reading of the redesign plan and need a Director check.
+
 Title: "Starcrust Express" (approved by Nate, 2026-11-22). "Late Is Free" stays as the Plorzod Guarantee slogan. The project folder and code module are still named "Test".
-You are a delivery pilot for Peppy Plorzod's, the galaxy's worst pizza chain. Every order has a timer. Get the pizza to the customer before it runs out, or they get it for free and you get no tip. Beat the clock by a wide margin and the tip gets bigger.
-To get there ASAP you use power-ups: warp drives, gravity shifters and wormholes. They are not just speed boosts. They open shortcuts, so the best route is the one you work out and pull off. Tips buy ship upgrades and cosmetics, so you zip across space and time looking cool.
-One-line hook: "Delivery driving, but the map is the galaxy and the boss is a menace."
+Pip Calzoni delivers pizza for Peppy Plorzod's down the galaxy's warp-tunnel highways. Blast, weave and boost through traffic to reach the customer before the timer runs out, without getting wrecked or arrested. Every delivery earns a 1 to 5 star customer review, and your driver rating sets your pay.
+Each level is one winding, fully enclosed warp tunnel, "Rainbow Road, but completely enclosed" (Nate), with a transparent shell so the galaxy shows outside. The tunnel is full of traffic, debris, asteroids and boost gates. The player gets there "by any means necessary" (Nate): a laser clears small and medium objects, weaving charges the style drive, and recklessness raises heat until the Enforcers come.
+One-line hook: "Rainbow Road, but enclosed, with a laser and a customer rating."
 
 ### Key facts
 
-- Genre: arcade space delivery / time-attack racer with light upgrade progression.
+- Genre: arcade tunnel racer with combat and style scoring, and light upgrade progression.
 - Perspective: 3D, single-player, third-person (camera behind the ship).
 - Engine: Unreal Engine.
-- Tone: comedic, bright, cartoony sci-fi. Affectionate satire of fast food chains. No real brands.
-- Target session: an order (pickup flight, then the timed delivery) takes 2 to 4 minutes; a shift (5 orders) takes about 12 to 18 minutes.
-- Scope target: small team, so one hub, 4 delivery zones, 3 power-ups, one ship chassis with upgrade and cosmetic slots.
+- Tone: comedic, bright, cartoony sci-fi. Affectionate satire of fast food chains and ride-share reviews. No real brands. Lovably terrible, never grim (see Story Bible, comedic destruction rules).
+- Target session: one tunnel takes 2 to 3 minutes at cruise speed, plus an instant retry on a fail. A sitting is a handful of tunnels (TUNE).
+- Scope target (Writer proposal, Director to confirm): the vertical slice has 3 tunnels. Launch has about 8 (TUNE). One ship chassis, 3 style abilities, one currency, menu-based meta screens.
 
 ### Working title
 
-Three suggestions, in order of preference:
-- Late Is Free (the core joke and the core rule in three words)
-- Warp Speed Pepperoni (bright, says what it is)
-- Plorzod's Pizza Hyperdrive (leans on the chain; long)
+Approved: "Starcrust Express". No change in v2.
 
-### Open questions for Nate
+### Open questions for Nate (T-046)
 
-- Pizza condition (heat, sauce slosh, toppings sliding off) as an extra layer on top of the timer: in or out for v1? Recommendation: out for M1 and M2, revisit at M3. See Systems.
-- One order at a time, or can the player stack 2 or 3 orders on a run (more tips, more risk)? Recommendation: one at a time for v1; stacking is a stretch goal.
-- Do you like "Cheddar" as the currency name (tips are paid in Cheddar), or do you want something else?
-- Fallout for a late delivery: the draft is comedic only (free-pizza stamp, customer rant, shift rating drops), with no fail state. Is that the right level of consequence?
-- Is the courier a fixed character (default name Pip Calzoni) or a fully customisable blank slate? Draft says fixed default, rename allowed, look customisable.
-- Is the game PC first (gamepad and keyboard/mouse)? Any console target?
-- Approval needed: the pillar wording tweaks listed under Pillars.
-- Hazards: bumping into things costs time, not lives. Fine, or do you want damage or repair costs?
-- Are you happy with ship upgrades being permanent purchases, and power-ups being consumable charges that cost Cheddar per run?
+Each has the Director's recommendation first.
+1. **Flight in the tunnel.**
+   - (A) Free flight inside the tube. Walls scrape and bounce, and the camera keeps following the ship. Recommended first: it reuses everything built so far.
+   - (B) Wall-riding. The nearest wall is "down", so the player runs around the inside like Rainbow Road or F-Zero.
+   - (C) On rails. Forward is automatic and the stick moves the ship around the cross-section (Star Fox style).
+   - Prototype A, with B as the first experiment if A feels aimless. This doc is written for A.
+2. **Late equals fail?** Recommended: yes. The level fails and the player retries at once. The alternative is a late delivery that still counts, as a 1-star review.
+3. **Style ability button.** Recommended: Y.
+4. **Comedic destruction.** Recommended: civilians eject in escape pods and nobody visibly dies.
+5. **Meta screens.** Recommended: menu-based Profile, Garage and Route map for now, not a flyable hub.
+
+Other old open questions are closed by the redesign: pizza condition is out for good, one order at a time (a level is one delivery), Cheddar stays as the currency, PC first (gamepad and keyboard/mouse), the courier is a fixed default (Pip Calzoni) with a customisable look, and upgrades are permanent purchases.
 
 # Pillars
 
-Four pillars. When two ideas conflict, the lower number loses to the higher priority (1 beats 4).
+**Proposed v2, pending Nate's approval (T-046).** Four pillars in priority order. When two ideas conflict, the lower number wins (1 beats 4).
 
-### 1. Speed is money
+### 1. Faster is better
 
-Faster delivery means a visibly bigger tip. The tip curve is shown on screen during the flight (a tip meter that drains), and the payout is shown as a number counting up on delivery. The player should always know what going faster is worth.
+The timer is always on screen and every second counts toward the rating. The player should always know what going faster is worth.
 
-### 2. Power-ups are routes
+### 2. Any means necessary
 
-Warp drives, gravity shifters and wormholes are not simple speed boosts. Each one opens a different shortcut through the level, so using them well means choosing a route. Levels are built around spots where a power-up creates a shortcut, and different power-ups serve different routes.
+The laser and recklessness are always an option, and heat is the price. Weave or blast is the player's choice in every stretch of tunnel. Neither path is "the correct one": levels must be fun and fast both ways.
 
-### 3. Look cool doing it
+### 3. Style pays
 
-Upgrades make the ship feel faster and handle better. Cosmetics (paint, decals, trails, toppers) make it look better. Everything the player buys must be visible in motion: on the ship, in its trail or in its effects.
+Near misses, boost gates and clean lines charge the style drive and raise the rating. The best players do it fast and stylishly. Style comes only from finesse, never from kills, which keeps the two paths separate.
 
 ### 4. Lovably terrible
 
-Peppy Plorzod's is a running joke told with affection: bad management, worse pizza, absurd customers. The comedy never blocks play. Jokes live in the UI, the radio chatter, customers' reactions and the world, and the failure state (a late pizza) is funny, never punishing.
+Comedy lives in reviews, Enforcer chatter and exploding cargo. Failing is funny and instant to retry. The comedy never blocks play and nobody visibly dies.
 
-### Changes from the draft pillars (for Director and Nate)
+### Changes from the v1 pillars (for Director and Nate)
 
-- Pillar 2: added "shortcuts through the level" as the test of a good power-up, and the rule that levels are built around power-up shortcuts. The draft was correct but gave no guidance for building levels.
-- Pillar 3: added "must be visible in motion". It keeps the cosmetics economy honest (no invisible upgrades) and helps the Concept Artist and 3D Artist.
-- Pillar 4: added "never blocks play, never punishing". It protects the other three from the comedy.
-- Pillar 1: added the on-screen tip meter, since the pillar is only true if the player can read it.
-- Added a priority order. No pillar was added or removed.
+- "Speed is money" became "Faster is better": the tip meter is gone, the rating replaces it.
+- "Power-ups are routes" is retired with the power-ups. Its job (route choice) moves to "Any means necessary" (weave or blast).
+- "Look cool doing it" became "Style pays": style is now a mechanic, not only cosmetics. Cosmetics remain in the Garage and must be visible in motion.
+- "Lovably terrible" is kept and now also covers the new fail states.
 
 # Core Loop
 
-Moment to moment (2 to 4 minutes per order):
-- Get the order: Auto-Plorzod calls in the next order on the radio. An order card names the pickup shop (a Peppy Plorzod's branch in the zone), the customer and the pizza, and shows the par time. The shop is marked on screen. The timer has not started.
-- Pick up: the player flies to that shop and through its pickup hatch to grab the box. This is a fly-through grab, with no stop. The timer starts the moment the box is on board, and the marker swaps from the shop to the customer.
-- Fly: the player flies the loaded ship to the customer through hazards, picking up and using power-ups to cut the route. The timer and tip meter are draining.
-- Deliver: the player reaches the customer's drop zone (a fly-through "toss" with a short animation) and the timer stops.
-- Tip: the customer reacts, the tip is calculated from time remaining and paid in Cheddar. If the player was late, the customer gets the pizza free and there is no tip.
-Session to session (12 to 18 minutes, one shift):
-- A shift is 5 orders (3 for a short shift). Each order is a pickup then a delivery, and the next order is called in right after each drop. At the end the shift report shows total Cheddar, best delivery, quick pickups and the manager's rating.
-- Spend: the player visits the hub shop and spends Cheddar on ship upgrades (stats), power-up charges and cosmetics.
-- Harder orders: spending and good ratings unlock further zones and harder orders (longer routes, tighter timers, more hazards, pickier customers who tip more).
+One level (2 to 3 minutes):
+- Pick a tunnel on the Route map. The order card shows the customer, the pizza, the fare and the timer.
+- Launch: the ship starts on the ramp of a Peppy Plorzod's junction with the box already loaded. The start line is the pickup, so there is no pickup leg. The timer starts at the launch.
+- Fly: race down the tunnel through traffic, debris and asteroids. Weave, boost through gates, or shoot a way clear. Timer, hull, heat and style are on screen.
+- Handle trouble: crashes cost hull. Offences raise heat. High heat brings Enforcers. Full style charge fires the selected style ability.
+- Deliver: reach the customer's exit ramp. A short drop-in animation hands over the box and stops the timer.
+- Review: the customer leaves a 1 to 5 star review with a line of text. Score sets the stars, stars set the tip, and the driver rating sets the pay multiplier. Cheddar is paid.
+- Fail: blown up, captured by Enforcers, or out of time. The customer leaves a funny 1-star review and the player retries at once (one button).
+Between levels (menu screens):
+- Spend Cheddar in the Garage (upgrades, style abilities, cosmetics), read the Profile (driver rating and reviews), and pick the next tunnel on the Route map.
 ```
-Get order > Fly to shop > Pick up (timer starts) > Fly to customer > Deliver > Tip > Spend > Harder orders > Get order
+Route map > Launch at junction > Weave or blast > Deliver > Review > Pay > Garage > Route map
+                                      \> Fail (hull, capture, time) > Instant retry
 ```
-Why it loops: each delivery gives the player a reason to try a faster route, and each purchase makes the next route faster or cooler. The player is always one upgrade or one shortcut away from a better time. The pickup leg adds a second route to read on every order (the way to the shop, then the way from the shop), and it sends the player across the whole zone instead of straight from a dock to a customer. See Systems, Order pickup at Plorzod's.
+Why it loops: every tunnel is short, authored and replayable. The player can always find a faster or stylisher line for a higher star count. A better driver rating pays more, and Cheddar makes the ship faster, tougher or cooler.
 
 # Player Character
 
 ### The courier
 
-The player is a new hire at Peppy Plorzod's: an underpaid, over-caffeinated delivery pilot. The default name is Pip Calzoni (rename allowed in the first menu). The courier is never seen in a cutscene closeup in v1; they appear as a small figure in the cockpit and in the hub, and on the shift report. Appearance (suit colour, visor, headset, mascot hat) is customisable. Personality and voice are in the Story Bible. The courier does not speak in v1 (the comedy comes from the radio, Plorzod and the customers).
+The player is a new hire at Peppy Plorzod's: an underpaid, over-caffeinated delivery pilot. The default name is Pip Calzoni (rename allowed in the first menu). The courier appears as a small figure in the cockpit, on the Profile screen and on review cards, never in a cutscene closeup in v1. Appearance (suit colour, visor, headset, mascot hat) is customisable. Personality and voice are in the Story Bible. The courier does not speak in v1 (the comedy comes from the radio, Plorzod, the Enforcers and the customers' reviews).
+Pip keeps a driver rating, the average of the stars from the last 20 reviews (see Rating and reviews).
 
 ### The ship
 
-The ship is a Plorzod's Delivery Pod, nicknamed "the Crust Bucket": a small, slightly dented flying saucer with a clear glass dome over the cockpit, so the courier is always visible inside, and a Peppy Plorzod's topper (a lit-up company sign, like a delivery car's roof sign) mounted on top of the dome. (Ship shape per Nate, 2026-11-22.) One chassis for v1 and M2; extra chassis are a post-launch stretch.
-Ship stats (all upgradeable, see Systems):
-- Top speed (the throttle top speed, held with Accelerate)
-- Boost (speed, meter size and refill; see Boost, Extra Crispy and Pepperoni Rings)
+The ship is a Plorzod's Delivery Pod, nicknamed "the Crust Bucket": a small, slightly dented flying saucer with a clear glass dome over the cockpit, so the courier is always visible inside, and a Peppy Plorzod's topper (a lit-up company sign) mounted on top of the dome. (Ship shape per Nate, 2026-11-22.) The laser fires from the topper (Writer proposal, art to confirm). One chassis for v1; extra chassis are a post-launch stretch.
+Ship stats (all upgradeable, see Currency and the Garage):
+- Top speed (the cruise speed the ship accelerates to by itself)
+- Boost (speed, meter size and refill; see Boost, Extra Crispy and Boost gates)
 - Handling (turn rate and drift grip)
-- Brakes (how strong the autobrake is when Accelerate is released)
-- Magnet (pickup range for power-ups and Cheddar)
-- Power-up slots (how many charges the ship can carry: 1 at start, up to 3)
-The ship has no health bar. Hitting hazards costs time (a bounce and a speed loss), not lives. Ship feel target: forgiving, bouncy, slightly floaty, with a clear sense of speed (FOV, trails, sound).
+- Brakes (how strong the brake is)
+- Hull (maximum hull)
+- Laser (damage and cooling)
+- Heat sink (how fast heat decays)
+- Style capacitor (how fast the style drive charges)
+The ship now has a hull bar (see Hull and fail states). Ship feel target: forgiving, bouncy, slightly floaty, with a clear sense of speed (FOV, trails, sound).
 
 # Controls
 
-Arcade flight, not a sim: no realistic inertia, no roll-pitch-yaw tedium. The ship has one speed control, Accelerate (T-039 playtest): hold it to fly at the throttle top speed, let go and the ship autobrakes to a stop and hovers. The player steers, boosts and uses thruster maneuvers to line up rings and shortcuts. Gamepad (DualSense or Xbox layout) is the primary scheme; keyboard and mouse is fully supported. All bindings are remappable. Movement is the heart of the loop (Nate, T-027 playtest), so the maneuvers below are core, not optional.
+Arcade flight, not a sim: no realistic inertia, no roll-pitch-yaw tedium. The ship accelerates to its cruise speed by itself. The player steers, boosts, brakes, shoots and fires style abilities. Gamepad (DualSense or Xbox layout) is the primary scheme; keyboard and mouse is fully supported. All bindings are remappable. Movement is the heart of the loop (Nate, T-027 playtest), so the maneuvers below are core, not optional. The whole movement model below was tuned in the M1 playtests and carries over to the tunnel unchanged, except where this section says otherwise.
+This section includes the T-043 changes (auto-cruise, Brake, barrel roll cooldown, sharp turn), which are being built now.
 | Action | Gamepad | Keyboard and mouse |
 | --- | --- | --- |
 | Steer (pitch and yaw) | Left stick | Mouse, or W/S (pitch) and A/D (yaw) |
 | Roll left / roll right | Left bumper (LB) / right bumper (RB) | Q (left) / E (right) |
+| Sharp turn (hold while steering to that side) | LB for left, RB for right | Q for left, E for right |
 | Thruster: barrel roll left / right | A + left stick left / right | Space + A / D |
 | Boost (uses boost meter) | B (east face button) | Left Shift |
-| Accelerate (hold to fly at top speed; release to autobrake) | Left trigger (L2 / LT) | Left Ctrl |
-| Use power-up (selected slot) | Y (north face button) / Triangle | F |
-| Cycle power-up slot | X (west face button) / Square | Mouse wheel |
+| Brake (hold to slow to a drift) | Left trigger (L2 / LT) | Left Ctrl |
+| Laser (hold to fire) | Right trigger (R2 / RT) | Left mouse button |
+| Style ability (fire the selected one) | Y (north face button) / Triangle | F |
+| Select style ability | D-pad left / right | 1, 2, 3 |
+| Honk (the pizza horn) | D-pad down | H |
 | Camera pan (look around the ship) | Right stick | Hold right mouse button and move the mouse |
 | Recentre camera | Left stick click (L3) | Middle mouse button |
 | Look back (hold) | Right stick click (R3) | V |
 | Level out (pitch and roll back to flat) | L3 + R3 pressed together | C |
-| Honk (the pizza horn) | D-pad right | H |
-| Right trigger (RT) | Reserved for future shooting, unbound | none |
 | Pause | Start | Esc |
-Binding decisions (T-034, Nate's scheme; replaces the T-031 bindings):
-- Nate: "Let's bind all thruster movements to one button + a directional input." One thruster button (A on gamepad, Space on keyboard) does every thruster maneuver, and the direction held with it picks which one. This replaces the double-tap barrel roll and the D-pad thrust.
-- Thruster with no direction held does nothing (T-039 playtest: thrust up was removed, see Thruster maneuvers). The thruster button with the stick (or A / D) pushed left or right is a barrel roll left or right. With the stick pushed up it also does nothing.
-- Thrust down is cut for now. Nate will decide after playing. The thruster button with the stick pushed down does nothing until then (the slot is kept free for it).
-- Direction is read from the left stick (or the keyboard A / D) at the moment the thruster button is pressed. The stick counts as left or right when its horizontal push is past 50 percent and larger than its vertical push (TUNE). On keyboard, W / S still pitch as normal and do not change what Space does.
-- A barrel roll fires once per press (see Thruster maneuvers), so holding the button after a roll does not repeat it.
-- RT is reserved for possible future shooting (Nate). It is deliberately left unbound; no feature may use it until he decides.
-- Boost moves from RT to B. Use power-up is now Y / Triangle and Cycle power-up is X / Square (T-039 playtest: Use power-up moved to Y so it is easy to press while holding boost on B; it was X / Square in T-034). Keyboard is unchanged: F uses, the mouse wheel cycles. The old D-pad left/right and Tab cycle aliases are gone because D-pad right is now Honk.
-- The right stick is camera pan. Look back moves to R3 (hold) and Recentre camera to L3 (a tap that snaps the camera back behind the ship). On keyboard, Look back stays on V, Recentre on the middle mouse button and Honk on H.
-- Level out is L3 and R3 pressed together, because both clicks are used alone. To keep a Recentre tap or a Look back hold from firing first, each starts only after a 0.15 second delay (TUNE) in which the other click has not been pressed. Pressing both inside that window fires Level out instead.
-- Accelerate (T-039 playtest): L2 / LT is Accelerate (it was the airbrake) and Left Ctrl is the keyboard key (the old airbrake key). The trigger counts as held past 30 percent pull (TUNE). It is digital: there is no analog throttle for now.
-- Removed: double-tap barrel roll, D-pad up/down thrust, the R / F thrust keys, B look back, X honk and the Tab cycle key. R is only the restart key on the delivery payout screen, which is not in flight.
-- The right mouse button is free (the mouse otherwise steers). While it is held, mouse movement pans the camera and does not steer; on release the camera eases back and steering returns to normal.
-Flight model (updated after the M1 playtest, 2026-11-22, and the T-027 playtest):
-- The ship flies the way it points. Pitch up or down and the ship keeps climbing or diving along that line. This is what makes the game feel three-dimensional.
-- Pitch holds: the ship does NOT auto-level its pitch. When the player lets go of up/down, it keeps its current pitch and direction until the player steers again. There is no pitch limit (T-037, Nate: "when holding up or down to attempt a loop, the ship eventually flips over with respect to the camera and you can't execute the loop"). The old 70 degree limit is removed: holding up or down flies a full loop, over the top and back to level flight. The chase camera follows the ship's own up vector (see Camera), so the ship never flips relative to the camera mid-loop.
-- No roll auto-level (T-039 playtest, Nate: "Now that the camera moves with the ship, it feels like the ship is doing something that you aren't controlling."): with no roll input the ship keeps its current roll, the same way pitch holds. Roll input (Q / E, bumpers) changes it. Level out is the only way the ship returns to flat. This replaces the old auto-level at 65 degrees per second.
-- Q rolls the ship left and E rolls it right (the M1 build had them reversed). The left and right bumpers match.
-- Nothing pulls the ship back toward a "flat" heading or roll on its own.
-- Accelerate and autobrake (T-039 playtest): holding Accelerate takes the ship up to the throttle top speed, 5500 cm/s, at 4000 cm/s^2 (TUNE). Not holding Accelerate (and not boosting) autobrakes: the ship slows to a full stop at 4000 cm/s^2 (TUNE) and hovers. The ship can still steer, roll, pitch and barrel roll while slow or stopped. Boost works with or without Accelerate held. The Brakes upgrade makes the autobrake stronger.
-- Level out (Nate, T-023; bindings T-034): pressing L3 and R3 together (C on keyboard) smoothly returns pitch and roll to flat at 120 degrees per second (TUNE), keeping the current heading. Any pitch input cancels it. It is never automatic, and since the roll auto-level was removed (T-039 playtest) it is the only way back to flat. It returns the ship to flat from any attitude, including upside down or mid-loop.
-Thruster maneuvers (one button plus a direction, T-034):
-- Barrel roll (thruster button with left or right): a 360 degree spin about the ship's long axis in 0.6 seconds (TUNE) that eases out (T-037, Nate: "barrel rolls look too jerky"): the spin is fastest at the start and slows as the ship comes level (ease-out cubic, TUNE), ending at zero spin speed with no snap. It also slides the ship sideways 30 m (TUNE) in the roll direction (distance unchanged by the new easing), relative to the ship, without changing heading, pitch or forward speed. Use it to dodge hazards and to line up a ring that is a little off the line. Cooldown 1.0 second after it ends (TUNE). It costs no boost and does not start, end or extend Extra Crispy. During the roll the hitbox is 30 percent smaller (TUNE), so tight gaps become passable. The Big Spender customer counts barrel rolls.
-- Thrust up: removed (T-039 playtest, Nate: "It doesn't feel it adds anything."). The thruster button with no direction, or with up or down, does nothing. The burst, its cooldown and its tunables are gone. A ring that sits off the line is reached by steering or a barrel roll.
-- Thrust down: still cut (Nate will decide after playing). The HUD strings for thrust up and down are kept in the Script in case a thrust returns.
-- Visual lean (T-037, Nate: "the ship should lean into turns. When turning left, the left side of the ship should lower"): the ship model banks into turns in proportion to yaw rate, up to 35 degrees (TUNE) at full yaw. A left turn lowers the left side, a right turn lowers the right side. The lean is smoothed over about 0.15 seconds (TUNE). It is cosmetic only: it moves the mesh, not the flight model, steering or hitbox, and it is added on top of manual roll and barrel roll.
-- All maneuvers work normally during boost and Extra Crispy. They are the fine steering for rings: rings are big enough to hit, but some are placed so a small sidestep or climb is needed.
+| Free for later | X, D-pad up | Mouse wheel |
+Binding decisions:
+- Nate (T-034): "Let's bind all thruster movements to one button + a directional input." One thruster button (A on gamepad, Space on keyboard) does every thruster maneuver, and the direction held with it picks which one. The thruster button with the stick (or A / D) pushed left or right is a barrel roll. With no direction, up or down it does nothing (thrust up was removed in the T-039 playtest and thrust down is cut). Direction is read at the moment the button is pressed; the stick counts as left or right when its horizontal push is past 50 percent and larger than its vertical push (TUNE). A barrel roll fires once per press.
+- Boost is B / Left Shift (T-034). Brake is L2 / LT / Left Ctrl.
+- The trigger counts as held past 30 percent pull (TUNE). Brake and laser are digital: there is no analog throttle or analog fire rate.
+- Laser is R2 / left mouse (v2). RT was reserved for shooting (Nate, T-034), so this is the reserved slot in use.
+- Style ability is Y / F (v2, answers open question 3). It took over from "Use power-up". Select ability is D-pad left / right, with 1, 2, 3 as direct keys. Honk moved from D-pad right to D-pad down (v2) because D-pad left / right now select the ability. X is free.
+- Removed in v2: Use power-up, Cycle power-up (X / Square, mouse wheel).
+- The right stick is camera pan. Look back is R3 (hold) and Recentre camera is L3 (a tap that snaps the camera back behind the ship). Level out is L3 and R3 pressed together. To keep a Recentre tap or a Look back hold from firing first, each starts only after a 0.15 second delay (TUNE) in which the other click has not been pressed. Pressing both inside that window fires Level out instead.
+- The right mouse button is free for camera pan (the mouse otherwise steers). While it is held, mouse movement pans the camera and does not steer; on release the camera eases back and steering returns to normal. The left mouse button is the laser.
+- Removed earlier: double-tap barrel roll, D-pad up/down thrust, the R / F thrust keys, B look back, X honk and the Tab cycle key. R is only the restart key on the review and fail screens, which are not in flight.
+Flight model (M1 playtests, 2026-11-22, T-027, T-037, T-039; T-043 changes marked):
+- The ship flies the way it points. Pitch up or down and the ship keeps climbing or diving along that line. Inside a tunnel this lets the ship use the whole cross-section.
+- Pitch holds: the ship does NOT auto-level its pitch. When the player lets go of up/down, it keeps its current pitch and direction until the player steers again. There is no pitch limit (T-037): holding up or down flies a full loop. The chase camera follows the ship's own up vector (see Camera). Inside a tube, a loop usually meets the wall (see Flight in the tunnel, below).
+- No roll auto-level (T-039): with no roll input the ship keeps its current roll. Roll input (Q / E, bumpers) changes it. Level out is the only way the ship returns to flat.
+- Q rolls the ship left and E rolls it right. The left and right bumpers match.
+- Auto-cruise and Brake (T-043, Nate: "Make the ship accelerate up to max cruising speed on its own and L2 be the brake again - this frees up both fingers for LB and RB maneuvers at high speeds."):
+  - With no input the ship accelerates to the cruise top speed, 5500 cm/s, at 4000 cm/s^2 (TUNE).
+  - Holding Brake slows the ship at 4000 cm/s^2 (TUNE, BrakeDecel) down to a slow drift of 800 cm/s (TUNE, BrakeDriftSpeed). It never fully stops (Nate: "it should keep a slow drift"). Releasing Brake returns to cruise. The Brakes upgrade makes the brake stronger.
+  - Brake ends Extra Crispy early, as does a collision. After the hold ends, Extra Crispy eases to 5500 (or toward the drift speed if braking).
+  - Nothing named Accelerate remains as an input (IA_Brake replaces IA_Accelerate).
+- Sharp turn (T-043, Nate: "Holding LB or RB increases the sharpness of your turn on the corresponding side (LB for left turns and RB for right turns)."): while LB (Q) is held and the steer input yaws left, yaw rate is multiplied by 1.75 (TUNE, SharpTurnMultiplier). The same for RB (E) and right. Holding LB while steering right does nothing extra. LB and RB keep their manual roll (Director call, flagged to Nate: if the roll fights the sharp turn in play, the fix is to drop the roll from the bumpers). Visual lean follows the actual yaw rate, so a sharp turn leans further (capped at 35 degrees).
+- Level out (Nate, T-023): pressing L3 and R3 together (C) smoothly returns pitch and roll to flat at 120 degrees per second (TUNE), keeping the current heading. Any pitch input cancels it. It is never automatic.
+- Boost speeds and meter are in Boost, Extra Crispy and Boost gates.
+Thruster maneuvers (one button plus a direction):
+- Barrel roll (thruster button with left or right): a 360 degree spin about the ship's long axis in 0.6 seconds (TUNE) that eases out (ease-out cubic, TUNE, T-037: "barrel rolls look too jerky"). It also slides the ship sideways 30 m (TUNE) in the roll direction, relative to the ship, without changing heading, pitch or forward speed. Use it to dodge traffic, slip through a gap or line up a gate. Cooldown is 0.6 seconds after it ends (TUNE, T-043; it was 1.0 s). It costs no boost and does not start, end or extend Extra Crispy. During the roll the hitbox is 30 percent smaller (TUNE), so tight gaps become passable. A barrel roll through a gap near a hazard charges the style drive (see Style drive and abilities).
+- Visual lean (T-037, Nate: "the ship should lean into turns. When turning left, the left side of the ship should lower"): the ship model banks into turns in proportion to yaw rate, up to 35 degrees (TUNE) at full yaw, smoothed over about 0.15 seconds (TUNE). It is cosmetic only: it moves the mesh, not the flight model, steering or hitbox, and it is added on top of manual roll and barrel roll.
+- All maneuvers work normally during boost and Extra Crispy.
+Flight in the tunnel (open question 1, option A is the working default, TUNE):
+- Free flight inside the tube. The tube is wide enough for the 30 m barrel roll slide and for traffic lanes (see Tunnels).
+- Walls scrape and bounce: touching the wall costs speed and bounces the ship back toward the centre. A hard hit costs 5 hull (Writer proposal, TUNE). Scraping along the wall at a shallow angle costs speed only.
+- The ship cannot leave the tube. Turning around is allowed, and a "Wrong Way" marker shows after 3 seconds facing backwards.
+- The M2 tunnel builder task includes the decision. If A feels aimless, the first experiment is B (wall-riding).
 Notes:
-- Aim-assist style steering: gentle "magnet" help toward the active marker (the shop before pickup, the customer after) is a toggle in options (accessibility).
 - Menus: standard navigation on the d-pad/stick and mouse.
-- Accessibility: hold or toggle boost, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script). Camera pan can be switched off. Barrel roll needs no double-tap, so the old "separate barrel roll buttons" option is dropped; all bindings stay remappable.
+- Accessibility: hold or toggle boost and laser, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script). Camera pan can be switched off. All bindings stay remappable.
 
 # Camera
 
-Third-person chase camera behind and slightly above the ship.
+Third-person chase camera behind and slightly above the ship. Inside the tunnel it must stay readable in tight bends.
 - Default position: about 8 ship-lengths behind and 2 above, looking slightly ahead of the ship, not at it.
-- Follows the ship's up vector (T-037): the chase camera takes its up direction from the ship, not the world, so in a full loop the camera swings over the top with the ship and the ship never appears to flip relative to the camera. It also follows manual roll (Q / E, bumpers). Camera pan still works on top of this.
-- Barrel-roll camera (T-039 playtest, Nate: "Have the camera stay fixed relative to the ship for barrel rolls only."): during a barrel roll the camera ignores the roll's 360 degree spin and keeps the up vector it had when the roll started. Any manual pitch or roll during the roll still applies. When the roll ends the ship is back at its starting roll, so there is no snap. The cosmetic lean (see Controls) is mesh-only and never moves the camera.
+- Follows the ship's up vector (T-037): the camera takes its up direction from the ship, not the world, so in a full loop the camera swings over the top with the ship and the ship never appears to flip relative to the camera. It also follows manual roll (Q / E, bumpers). Camera pan still works on top of this.
+- Barrel-roll camera (T-039, Nate: "Have the camera stay fixed relative to the ship for barrel rolls only."): during a barrel roll the camera ignores the roll's 360 degree spin and keeps the up vector it had when the roll started. Any manual pitch or roll during the roll still applies. The cosmetic lean is mesh-only and never moves the camera.
 - Lag and lead: the camera follows with a small lag on turns, and swings out slightly into the turn so the player can see where they are heading.
-- Speed feel: the FOV stays at the cruise FOV (75 degrees) at and below the throttle top speed (5500 cm/s) and widens from there to the boost FOV (100 degrees) at boost speed (8250 cm/s), and holds at 100 in Extra Crispy. There is a subtle radial blur and a tiny shake on boost, each with an option to reduce. Motion blur is set to 0.2 project-wide (TUNE; it was the engine default of 0.5, T-039 playtest), and the reduce option stays in Accessibility.
-- Special camera moments: a short pull-back on a warp, a wide swing on a wormhole entry, and a drop-in on delivery. All are quick (under 1.5 seconds) and never take control away for long.
-- Look back: hold R3 / V to see behind the ship. Camera never clips into planets or hazards (spring arm with collision, and the arm shortens near obstacles).
-- Camera pan (T-027 playtest): the right stick (or holding the right mouse button and moving the mouse) swings the camera around the ship on an orbit, up to 120 degrees left or right, 30 degrees down and 60 degrees up (TUNE), at the chase distance. It only moves the view and never steers the ship. 10 percent dead zone. On release the camera eases back behind the ship over 0.4 seconds (TUNE); L3 or the middle mouse button snaps it back at once. The collision spring arm still applies, so pan never clips into planets or hazards. Pan stays active during warp, boost and Extra Crispy, and can be switched off in options.
+- Speed feel: the FOV stays at the cruise FOV (75 degrees) at and below the cruise top speed (5500 cm/s) and widens from there to the boost FOV (100 degrees) at boost speed (8250 cm/s), and holds at 100 in Extra Crispy. There is a subtle radial blur and a tiny shake on boost, each with an option to reduce. Motion blur is set to 0.2 project-wide (TUNE, T-039), and the reduce option stays in Accessibility.
+- Camera pan (T-027): the right stick (or holding the right mouse button and moving the mouse) swings the camera around the ship on an orbit, up to 120 degrees left or right, 30 degrees down and 60 degrees up (TUNE), at the chase distance. It only moves the view and never steers the ship. 10 percent dead zone. On release the camera eases back behind the ship over 0.4 seconds (TUNE); L3 or the middle mouse button snaps it back at once. Pan can be switched off in options.
 - Extra Crispy camera: the FOV stays at its maximum (100 degrees) while the state lasts and eases back to the cruise FOV as the ship slows.
-- Lock-on helper: the active marker (the shop before pickup, the customer after) is always on screen as an edge arrow when off screen, with distance.
+- Special camera moments: a short pull-back on a Warp, a flash and pop on a Blink, a drop-in on delivery, a quick shake on a hull hit and a slow-motion beat when the ship blows up. All are quick (under 1.5 seconds) and never take control away for long.
+- Look back: hold R3 / V to see behind the ship (useful when Enforcers chase). The camera never clips into the tunnel wall or traffic (spring arm with collision, and the arm shortens near obstacles). The tunnel shell is transparent from inside, so the galaxy outside is always visible.
+- Lock-on helper: the tunnel exit is shown as a distance-remaining readout and a progress bar. There are no edge arrows (the tunnel is a one-way line).
 - No first-person view in v1 (an optional cockpit view is a stretch goal).
 
 # Systems
 
-All numbers are first-pass values to tune in the M1 prototype (marked TUNE).
+All numbers are first-pass values to tune in the M2 prototype (marked TUNE). Numbers from the redesign plan are the Director's starting defaults. Numbers marked "Writer proposal" are mine and need a check.
 
-### Delivery timer
+### Tunnels
 
-- Each order has a par distance (the shortest safe route from the shop's pickup hatch to the customer's drop zone, measured in 3D) and a timer set from it.
-- The timer starts at pickup, when the box is on board, not when the order is called in. The flight to the shop is untimed, so par time stays honest: it measures only the leg the timer covers.
-- Timer = par distance / base speed x 1.0, plus a 10 second grace (TUNE). Base speed is the throttle top speed, 5500 cm/s (T-039 playtest; it was the old cruise speed, 3000 cm/s, which is no longer flown), so timers stay as tight as before relative to how fast the ship really flies. At base speed with no power-ups and a clean line, the player arrives with about 10 to 20 percent of time left. Using a shortcut, boost and upgrades brings that to 50 percent or more.
-- Typical timers: Easy order 60 to 90 s; Medium 90 to 150 s; Hard 150 to 240 s. These cover the delivery leg only. The pickup leg adds about 20 to 40 s on top (see Order pickup at Plorzod's).
-- The timer is always visible after pickup as a pizza-shaped clock that gets burnt-looking as time runs out. Before pickup it shows the par time, greyed out.
-- The timer does not pause. Only the delivery drop (a short animation) stops it.
+- A level is one warp tunnel: a winding, fully enclosed tube built along a spline. Length is 2 to 3 minutes at cruise (about 6.6 to 9.9 km at 5500 cm/s, TUNE).
+- The shell is a transparent tube with lane markings, and the galaxy shows outside it (planets, nebulae, other tunnels). Nothing outside the shell can be hit or interacted with.
+- Width: the tube is wide enough that the 30 m barrel roll slide and a loop both fit. Starting value: 150 m across at the widest, 100 m at the narrowest (Writer proposal, TUNE).
+- Lanes: traffic follows fixed lanes along the spline. There are 5 lanes (centre, left, right, top, bottom, TUNE), and a stretch may use 1 to 5 of them.
+- Start: the ship launches from a Peppy Plorzod's junction (see Story Bible). The start ramp is a short, safe stretch (no traffic for the first 5 seconds).
+- Exit: the tunnel ends in the customer's exit ramp, a wide bay. Flying through the drop ring (about 40 m across, TUNE) is the delivery.
+- Every tunnel has a par time (the time to fly the main line at cruise with no boost). Timer = par time + 15 seconds (TUNE). Typical par times: Easy 105 s, Medium 135 s, Hard 165 s (TUNE).
+- Retry is instant: a fail restarts from the junction in under 3 seconds (TUNE). There are no checkpoints inside a tunnel.
+- Tunnel rules for authors are in Levels, Level design rules.
 
-### Order pickup at Plorzod's
+### Traffic and obstacles
 
-Every order starts at a Peppy Plorzod's branch. Each zone has several (3 to 5; the M2 zones have at least 3 each), placed at different heights and distances across the whole zone, so the player is always flying somewhere new. All numbers are TUNE.
-- How orders are offered: Auto-Plorzod assigns the order with a radio call and an order card (shop, customer, pizza, fare, par time). The first call comes when the shift starts and each next call comes right after the previous drop. One order at a time (no stacking). Orders are authored as shop-and-customer pairs from the zone's pool, so the designer controls the route. The next shop is always 15 to 40 seconds of flying from the last drop, at a different height where possible. A choice of two offered orders (an order board) is a stretch idea for M3, not M2. Overlapping orders (a second order called in while one is still running, for urgency and stress) are an experiment for after the M2 playtest (Nate, T-023).
-- Which shop: only the assigned shop is lit with a beacon. Flying into another branch's hatch does nothing except trigger a joke line ("That is not your shop. It is also ours.").
-- Picking up: each shop has a pickup hatch (a drive-thru ring about 40 m wide). Fly through it at any speed. The box is grabbed in a half-second animation without stopping the ship, then the box appears on the ship's topper, the timer starts, the tip meter begins to drain, the shop marker swaps to the customer marker and the radio says so. Missing the ring or bumping the shop wall is an ordinary hazard (a bounce and speed loss), and the hatch stays open.
-- Shop quirks (lovably terrible, never blocking): each branch has a comic fault that changes how it is approached. Examples: the hatch is on the underside, so the player must dive under and come up; a rotating sign sweeps across the hatch every few seconds; the hatch is at the end of a slow conveyor of identical boxes; a "BACK IN 5 MINUTES" sign slides across it in a cycle (a 2 to 3 second window); the shop is bolted to the inside of an asteroid. A quirk is always a puzzle in the flying, never a wait that costs time.
-- Quick Pickup bonus: each order has a pickup par (the shortest safe route to the shop from where the order was called in). Reaching the hatch within pickup par earns a Quick Pickup bonus of +10% of the fare. A slow pickup just misses the bonus; it never costs anything. This keeps Pillar 1 alive on the first leg while the tip depends only on the timed leg. Cut the bonus first if the HUD gets too busy.
-- Par and tips: tip tiers (Blazing, Hot, Warm, Lukewarm, Late) work exactly as before, as a share of the timer that started at pickup. Fare is set by the delivery leg's par, not by the pickup leg.
-- Power-ups and shops: charges and shortcuts work on the pickup leg too. Each zone should have at least one shortcut on a shop approach, so the way to the shop is also a route (Pillar 2).
-- Shifts: a 5-order shift is 5 pickups and 5 drops. The shift report adds a "Quick pickups" count. Lates and the manager's rating only count the timed leg.
-- Customers: customer modifiers apply from pickup. The Critic counts collisions, and the Big Spender counts barrel rolls and power-up use, only between pickup and drop (bumps on the way to the shop are free). The Hangry Hordes and the Sleepy Hermit are good "short pickup" orders (a branch near their home). The Clock-Watcher and the Cheapskate are good "long pickup" orders (a shop on the far side of the zone). Customers do not change the shop itself.
-- There is no timeout on the pickup leg and no fail state. If the player wanders, the marker's arrow and distance stay on screen (see Camera).
+Traffic is authored per tunnel, flows along the lanes and reacts to nothing but collisions. Everything has a toughness (laser hits to destroy) and a collision damage to the hull.
+| Object | Toughness | Collision hull damage | Laser | Notes |
+| --- | --- | --- | --- | --- |
+| Small debris | 1 hit | 10 | Free to destroy | Crates, panels, loose cargo |
+| Civilian ship | 2 hits | 20 | Raises heat | Commuter pods, bubble cars, tour pods |
+| Medium asteroid | 4 hits | 20 | Free to destroy | Drifting or static |
+| Cargo ship | 4 hits | 20 | Raises heat | Spills cargo when destroyed |
+| Large asteroid | Cannot be destroyed | 40 | Avoid | Static, fills a lane or two |
+| Star cruiser | Cannot be destroyed | 40 | Avoid | Huge, slow, lane-hogging |
+| Enforcer cruiser | Cannot be destroyed | 40 | Shooting raises heat | Patrol cruisers, see Heat and enforcers |
+- Civilian and cargo ships drive along their lane, mostly in the same direction as the player and slower than cruise, so the player overtakes. Some oncoming lanes appear in harder tunnels (TUNE).
+- Debris and asteroids can be static or drifting across a lane.
+- Avoid-only objects (large asteroids, star cruisers, Enforcer cruisers) are marked with a red-and-white stripe and a warning flash so they read at speed. This is part of the "avoid" language: red stripes mean "do not shoot".
+- Damage numbers are the Director's defaults (Debris 10, ship collision 20, large asteroid or cruiser 40). Toughness and the per-ship values in the table follow the plan's laser defaults.
+- Destroyed objects do not block the lane for long: debris cleans up after 3 seconds.
+- Hitting a civilian or cargo ship counts as ramming (heat) and as a "civilian hit" in the score. Destroying debris and asteroids is free.
+
+### Hull and fail states
+
+- Hull starts at 100 each level and does not regenerate inside the level. The Hull upgrade raises it.
+- Damage: see Traffic and obstacles. A hard wall hit costs 5 (Writer proposal, TUNE). Enforcer shots and rams cost hull too (see Heat and enforcers).
+- After a hit the ship has 1 second of invulnerability (TUNE) so one scrape cannot hit twice.
+- There are three ways to fail:
+  - **Blown up:** hull reaches 0. The Crust Bucket pops in a cloud of toppings and Pip ejects in an escape pod (see Story Bible, comedic destruction).
+  - **Captured:** an Enforcer tractor beam stays on the ship for 3 seconds (see Heat and enforcers).
+  - **Out of time:** the timer reaches 0 before the ship passes the drop ring (answers open question 2, recommended yes; Nate decides).
+- A fail shows a funny 1-star review and a Retry button. The review counts as 1 star in the driver rating. A fail pays nothing.
+- Retry returns to the junction start in under 3 seconds (TUNE). The player can also quit to the Route map.
+- If Nate picks "late still counts" for question 2, the timer fail becomes a 1-star delivery with no tip.
+
+### Laser
+
+- Fire: hold R2 / left mouse. The laser fires hitscan bolts straight ahead, about 5 per second (TUNE).
+- Overheat meter: each bolt adds heat to the laser. At full the laser locks out ("Overheated") until it cools to 40 percent (TUNE). Starting values: full in 4 seconds of continuous fire, cools at 0.25 per second (Writer proposal, TUNE). This is separate from Heat (the wanted level). The player sees it as the laser bar. Writer proposal: call it the "laser coil" in UI text so the two meters do not clash (see handoff).
+- Damage: each bolt does 1 hit of toughness. Debris dies in 1, civilian ships in 2, medium asteroids and cargo ships in 4. Large asteroids, star cruisers and Enforcer cruisers ignore the laser (bolts spark off them).
+- Bolts do not hurt the shell or the player.
+- Hit feedback: a spark on hit, a bigger flash and a sound on a kill, a crosshair that flashes on a kill, and a red flash if the target raises heat (so the player learns which targets are costly).
+- Destroyed civilian and cargo ships pop comically (see Story Bible).
+- The laser never auto-aims (Writer proposal): bolts fly along the ship's nose, so lining up still takes steering.
+- Laser upgrades (Garage): more cooling, and one extra point of damage at level 5 (Writer proposal, TUNE).
+
+### Heat and enforcers
+
+Heat is the wanted level, 0 to 3 stars, shown on the HUD. It rises with offences and decays when the player behaves.
+- Offences (TUNE, Writer proposal for the numbers): destroying a civilian or cargo ship +0.5 star, ramming a ship +0.5 star, shooting an Enforcer +0.5 star per hit. Destroying debris and asteroids is free.
+- Decay: after 8 seconds without an offence heat falls by 1 star every 4 seconds (TUNE, the plan gives only the 8 seconds). The Heat sink upgrade shortens this.
+- Heat 1: Enforcers appear behind the ship and chase. They shout at the player on the radio.
+- Heat 2: they shoot (5 hull per hit, TUNE) and ram (15 hull per ram, TUNE).
+- Heat 3: Enforcer cruisers use tractor beams. A beam reaches 80 m (TUNE). A beam held on Pip for 3 seconds is a capture, and the level fails. The HUD shows a capture ring that fills while a beam is on Pip and drains when it breaks. A barrel roll, a Blink or a Warp breaks a beam.
+- Enforcers cannot be destroyed. The laser only staggers an Enforcer for half a second (Writer proposal) and raises heat.
+- Authored patrol Enforcers sit in some tunnels as avoid-only objects and do not chase until heat 1 (Writer interpretation of "Enforcers" as traffic).
+- Heat counts toward the rating: the highest heat reached is subtracted from the score (see Rating and reviews).
+- Enforcers vanish when the level ends.
+
+### Style drive and abilities
+
+The style drive is a meter charged only by finesse.
+- Charges from (TUNE): a near miss (passing within about 3 m of a ship or hazard at speed), a boost gate, a barrel roll through a gap near a hazard, and chains of these within 2 seconds (each link in the chain adds to the value). Writer proposal for values: near miss 10, gate 15, barrel-roll gap 20, chain bonus +5 per extra link (TUNE). Full is 100.
+- Kills charge nothing. This is on purpose: blasting and weaving earn different things.
+- Full charge fires the selected style ability with Y / F. The meter must be full. The ability drains it. The Style capacitor upgrade makes it charge faster.
+- Selection: D-pad left / right (or 1, 2, 3) picks the ability. The selected ability shows beside the meter.
+- Pip starts with one ability (Blink). The others are bought in the Garage.
+Abilities (Nate's early ideas, adapted; all TUNE):
+- **Blink:** a short teleport in any direction, through objects. The player aims with the steer input at the moment of firing. Distance about 60 m (Writer proposal). Brief invulnerability during the blink.
+- **Crust Shield:** the ship is indestructible and faster for 4 seconds. Collisions do no hull damage and ramming through civilian ships still counts for heat. Speed becomes the boost speed for the duration (without draining the meter). It cannot break a beam.
+- **Warp:** a jump about 400 m ahead along the tunnel, then flight resumes. It is the old Warp Drive, adapted: no longer a pickup, and it follows the tunnel's curve (Writer interpretation). The ship is invulnerable during the jump and steering is locked for about 1 second. 400 m is about 7 seconds of cruise.
+- Abilities do not stack and cannot be fired during another ability.
+
+### Rating and reviews
+
+Every finished level ends with a customer review. The level's score sets the stars.
+- Score = time left + style earned + hull left - heat peak - civilians hit. Writer proposal for weights (TUNE): 10 points per second left, 1 point per style point earned, 1 point per hull left, 50 points per heat star at the peak, 25 points per civilian ship hit or destroyed.
+- Stars: each tunnel has score thresholds for 1 to 5 stars. A fail is always 1 star. Thresholds are set per tunnel during greybox tuning. A first-try clean run on the main line should earn 3 stars. 5 stars needs a fast and stylish line (TUNE).
+- Customer types are reviewers with quirks. Each type applies a multiplier to one score term (see Story Bible, Recurring customer types). Examples (Writer proposal): the Clock-Watcher doubles time left, the Big Spender doubles style, the Critic doubles hull left and civilians hit, the Cheapskate makes every star threshold 20 percent harder, the Hangry Hordes ignore heat and civilians hit, the Sleepy Hermit ignores heat and gets 10 extra seconds.
+- Review card: stars, a one-line comment and 1 to 3 tags driven by what happened (for example "Fast", "Stylish", "Reckless", "Smelled of pepperoni"). The text comes from the Script pool.
+- The driver rating is the average of the last 20 reviews (stars, including fails). It starts at 3.0 with 5 placeholder reviews (Writer proposal, TUNE). It shows on the Profile screen with the review history, best and worst reviews and the rating trend.
+- Pay: Pay = base fare x rating multiplier. The multiplier runs from 0.6x at a rating of 1.0 to 1.4x at 5.0, in a straight line: 0.6 + 0.2 x (rating - 1) (the plan gives the end points).
+- Fare: Easy 100, Medium 200, Hard 400 Cheddar (the old fares, TUNE).
+- Tip: the stars also set a tip, as a share of fare (the old tip curve reused, Writer proposal): 5 stars 100 percent, 4 stars 60, 3 stars 30, 2 stars 10, 1 star 0. The rating multiplier applies to fare plus tip.
+- The payout screen counts the fare and tip up, then shows the multiplier.
+
+### Boost, Extra Crispy and Boost gates
+
+Movement is the core of the loop (Nate, T-027 playtest: "traversal/movement is key to making this gameplay loop feel fun"). The M1 movement work carries over unchanged, and the Pepperoni Rings become boost gates. All numbers are TUNE.
+Boost meter:
+- Speeds: cruise top speed is 5500 cm/s, reached on its own (T-043). Boost accelerates the ship to boost speed, 8250 cm/s (1.5 times cruise). Boost works at any time.
+- The meter drains at 0.125 per second while boosting (8 seconds from full) and refills at 0.05 per second whenever the ship is not actually boosting (20 seconds from empty). The slow refill always runs, including while the player holds boost in the Recharging lockout. The reuse threshold is 25 percent.
+- At empty the meter shows "Boost Empty", then "Recharging" until it refills to 25 percent, when it flashes once and is usable again. If boost is still held when the meter reaches 25 percent, boost starts at once. Boost tank upgrades make the bar longer and faster to refill.
+Extra Crispy (the held-speed state, Nate's T-027 idea):
+- Entering: when the ship's speed reaches 95 percent of boost speed (7837.5 cm/s) while boosting, or when it flies through a boost gate, the ship goes Extra Crispy.
+- While Extra Crispy the ship holds boost speed (8250 cm/s) for 2.5 seconds, with or without boosting. If the player lets go of boost, the meter stops draining and the speed carries on for free.
+- After the 2.5 seconds the ship eases over 1.5 seconds toward its normal target: cruise (5500 cm/s), or the drift speed if the player is braking.
+- Boosting during the state still drains the meter but does not extend the hold. The best play is to enter, let go, and aim for the next gate.
+- Re-entering: if the player boosts back up to 7837.5 cm/s while easing down, or flies through a gate, the state starts again with a fresh 2.5 second hold.
+- Ending early: a collision that costs speed, or Brake, ends the state at once, and the ship eases to its lower speed. Maneuvers (barrel roll, roll, level out) do not end it.
+- Feedback: a HUD "Extra Crispy" badge with a ring that drains with the remaining hold time, then "Cooling Down". A long flame trail, FOV at 100 degrees, a strong whoosh and a short radial blur. Shake and blur follow the existing reduce options.
+Boost gates (converted from Pepperoni Rings):
+- Large glowing hoops (about 40 m across, TUNE): pepperoni red with a melted-cheese glow, floating along the lanes. Flying through the opening collects the gate.
+- Each gate gives three things: +10 percent of the boost meter (capped at full), an instant Extra Crispy, and a charge for the style drive (see Style drive and abilities).
+- If the ship is already Extra Crispy, the gate instead adds 2.5 seconds to the remaining hold. The remaining hold is capped at 6 seconds.
+- A gate taken during Recharging counts toward the 25 percent needed to unlock boost.
+- A collected gate dims for the rest of the run (there is no respawn: a level is one run).
+- Placement: gates are laid in chains so the hold from one just carries the ship to the next. 2.5 seconds at 8250 cm/s is about 206 m, so spacing of 90 to 130 m keeps the state alive. A few gates sit slightly off the line, so they need steering or a barrel roll. Gates show a small marker only within 400 m (TUNE), never edge arrows.
+- Gates cannot be shot (the laser passes through them).
+Why it works: the player boosts to enter the state, lets go, uses the free speed to dive for the next gate, and gets style charge along the way. The meter refills slowly in between and the gates feed it. A skilled player chains gates and stays Extra Crispy through a whole tunnel. This is also the "faster is better" and "style pays" link.
+Tuning note: the timer uses cruise speed (5500 cm/s), so gates and Extra Crispy are what turn a 3-star run into a 5-star run.
 
 ### HUD
 
-Before pickup:
-- Order card (top centre): "Pick Up At" with the shop name, then the customer and pizza. A radio line plays.
-- Shop marker: a lit, pulsing pizza-box icon on the shop, with an edge arrow when off screen. Every marker (shop or customer) shows distance in metres and a height readout, for example "420 m, 80 m above" or "300 m, 150 m below", because the world is fully 3D.
-- Timer and tip meter: idle (timer greyed out and showing the par time, tip meter full at "Blazing" and not draining), with the note "Timer starts at pickup".
-- Quick Pickup bar: a thin bar by the shop marker that drains toward the pickup par. "Quick Pickup" flashes if the hatch is reached in time.
-After pickup:
-- The marker swaps to the customer (same distance and height readout), the timer and tip meter run, and the radio confirms.
 Always:
-- Boost meter: a bar near the bottom centre, beside the power-up slots, always visible so the player can tell when boost is available. Full and bright with "Boost Ready" when boost can be used; it drains while boosting (0.125 per second, 8 seconds from full); at empty it shows "Boost Empty", then "Recharging" until it refills to 25% (TUNE), when it flashes once and is usable again. It refills at 0.05 per second whenever the ship is not actually boosting, including while the player holds boost during Recharging (T-039 playtest, Nate: "Make the boost continue to recharge under the threshold even when the player holds the boost button"); if boost is still held when the meter reaches 25%, boost starts at once. Boost tank upgrades make the bar longer and faster to refill. A Pepperoni Ring pickup makes the bar pop with a "+10%" tick.
-- Extra Crispy badge: while the held-speed state is active a flaming "Extra Crispy" badge sits above the boost bar with a ring that drains with the hold time left; during the ease-down it changes to "Cooling Down". A flame trail follows the ship (see Boost, Extra Crispy and Pepperoni Rings).
-- Ring markers: Pepperoni Rings within 400 m show a small marker dot. No edge arrows.
+- Timer: a pizza-shaped clock that gets burnt-looking as time runs out, top centre, with a number. Always on screen from launch (Pillar 1).
+- Hull bar: a bar with the number.
+- Heat stars: 0 to 3 stars, flashing when heat rises, and a capture ring during a beam.
+- Style drive: a bar with the selected ability's icon and name. It flashes when full ("Ready").
+- Laser coil bar: shows the laser's overheat. "Overheated" when locked out.
+- Boost meter: a bar near the bottom centre. "Boost Ready" when usable; it drains while boosting; at empty it shows "Boost Empty", then "Recharging" until 25 percent, when it flashes once. A boost gate pops the bar with a "+10%" tick.
+- Extra Crispy badge: while the held-speed state is active, a flaming badge above the boost bar with a draining ring. "Cooling Down" during the ease-down.
+- Progress bar: a line showing the distance to the exit, with a marker for the ship.
+- Gate markers: boost gates within 400 m show a small marker dot. No edge arrows.
+- Enforcer indicators: an arrow at the screen edge showing where a chasing Enforcer is, only at heat 1 and above.
+- Radio subtitle: one line at the bottom for radio and Enforcer chatter.
+Review and fail screens:
+- Review card, stars, score breakdown, Cheddar payout and driver rating change. R or A restarts at once. See Rating and reviews.
 
+### Currency and the Garage
 
-### Boost, Extra Crispy and Pepperoni Rings
-
-Movement is the core of the loop (Nate, T-027 playtest: "traversal/movement is key to making this gameplay loop feel fun"). In M1 the boost ran out too quickly, so the trip to the next pickup or delivery felt slow and empty. This section replaces that with a boost meter, a held-speed state and rings to chase. All numbers are TUNE.
-Boost meter:
-- Speeds (T-039 playtest): the throttle top speed is 5500 cm/s, held with Accelerate. Boost accelerates the ship to boost speed, 8250 cm/s (1.5 times the old 5500). Boost works with or without Accelerate held. There is no cruise speed any more; with Accelerate released the ship autobrakes (see Controls).
-- The meter drains at 0.125 per second while boosting (8 seconds from full, was 4) and refills at 0.05 per second whenever the ship is not actually boosting (20 seconds from empty, was 10). The slow refill is always on, so the meter creeps back as the player flies, and it keeps refilling while the player holds boost in the Recharging lockout (T-039 playtest). The reuse threshold stays 25 percent.
-- At empty the meter shows "Boost Empty", then "Recharging" until it refills to 25 percent, when it flashes once and is usable again (unchanged). Boost tank upgrades make the bar longer and faster to refill.
-Extra Crispy (the held-speed state, Nate's T-027 idea):
-- Entering: when the ship's speed reaches 95 percent of boost speed (7837.5 cm/s) while boosting, or when it flies through a Pepperoni Ring, the ship goes Extra Crispy.
-- While Extra Crispy the ship holds boost speed (8250 cm/s) for 2.5 seconds, with or without boosting. If the player lets go of boost, the meter stops draining and the speed carries on for free. Releasing Accelerate during the hold does not end it or brake: the free speed is the reward.
-- After the 2.5 seconds the ship eases over 1.5 seconds toward its normal target: the throttle top speed (5500 cm/s) if Accelerate is held, otherwise it then autobrakes to a stop. Then it flies normally.
-- Boosting during the state still drains the meter but does not extend the hold. The best play is to enter, let go, and aim for the next ring.
-- Re-entering: if the player boosts back up to 7837.5 cm/s while easing down, or flies through a ring, the state starts again with a fresh 2.5 second hold.
-- Ending early: only a collision that costs speed ends the state at once, and the ship eases to its lower speed (there is no airbrake any more). Maneuvers (barrel roll, roll, level out) and releasing Accelerate do not end it.
-- Feedback: the HUD shows an "Extra Crispy" badge with a ring that drains with the remaining hold time, then "Cooling Down" during the ease-down. The ship gets a long flame trail (the cosmetic trail colour is kept, at double length), the FOV stays at its maximum (100 degrees), with a strong whoosh and a short radial blur. Shake and blur follow the existing reduce options. The trail and FOV relax as the ship slows.
-Pepperoni Rings:
-- Large glowing hoops (about 40 m across, TUNE): pepperoni red with a melted-cheese glow, floating along the routes. Flying through the opening collects the ring.
-- Each ring gives two things: +10 percent of the boost meter (capped at full) and an instant Extra Crispy.
-- If the ship is already Extra Crispy, the ring instead adds 2.5 seconds to the remaining hold. The remaining hold is capped at 6 seconds.
-- A ring taken during Recharging counts toward the 25 percent needed to unlock boost.
-- A collected ring dims and respawns after 10 seconds (TUNE), so a route can be flown again within a shift.
-- Placement: rings are part of route design. They run along the main route and the shortcut routes in all three height bands (low, middle, high); no band holds more than half of a zone's rings. Rings are laid in chains spaced so the hold from one just carries the ship to the next (2.5 seconds at 8250 cm/s is about 206 m, so the existing spacing of 90 to 130 m keeps the state alive more easily; the layout is unchanged for now, TUNE). A few rings sit slightly off the line so they need steering or a barrel roll. Rings are not power-ups and are not counted in the power-up placement rules.
-- Rings show a small marker only within 400 m (TUNE) and never as edge arrows, so they do not compete with the shop and customer markers.
-Why it works: the player boosts to enter the state, lets go, and uses the free speed to dive for the next ring, using steering and barrel rolls to hit it. The meter refills slowly in between and the rings feed it. A skilled player chains rings and stays Extra Crispy for a whole route.
-Tuning notes: the timer formula uses the throttle top speed (5500 cm/s), so rings and Extra Crispy are what push the player from Hot toward Blazing. Expose every number above as a tunable.
-
-### Tip curve
-
-Fare is the order's base pay (Easy 100, Medium 200, Hard 400 Cheddar, TUNE). The tip is fare x a multiplier set by the share of timer remaining at the drop:
-| Time remaining | Rating | Tip (share of fare) |
-| --- | --- | --- |
-| 70% or more | "Blazing" | 100% |
-| 40% to 70% | "Hot" | 60% |
-| 15% to 40% | "Warm" | 30% |
-| 0% to 15% | "Lukewarm" | 10% |
-| Past zero | "Late" | no tip, no fare, pizza is free |
-- The tip meter is shown on the HUD as a drain bar with the current tier. It steps down at each threshold with a sound, so the player feels the cost of each mistake.
-- The tip is modified by the customer's personality (see Story Bible): some are generous on fast deliveries, some tip less overall, some pay a bonus for a style (a barrel roll at drop, a power-up used on the route). The modifier is a multiplier of 0.5x to 1.5x on the tip only (TUNE).
-- Combo bonus: delivering 3 in a row at "Hot" or better in a shift gives a "Hot Streak" bonus of +10% on the shift total.
-
-### Late delivery
-
-When the timer hits zero:
-- The pizza is free: the customer gets it at no charge. The player's fare and tip for the order are zero.
-- The player can keep flying and finish the delivery (to free up the order and to keep the shift going), but earns nothing.
-- Comedic fallout (no fail state): a big "FREE PIZZA" stamp on the HUD; Plorzod's automatic apology; a customer reaction line (ranging from relieved to feral); and one ding on the shift rating. Three or more lates in a shift gives a rating of "Needs Improvement" and a funny performance note from the manager, but the shift always completes.
-- A late delivery never takes away Cheddar the player already holds.
-
-### Power-ups
-
-Power-ups are charges carried in slots (1 slot at start, up to 3 with upgrades). They are used with one button. Each charge is single-use. Charges are bought at the pre-shift dispenser (price in Cheddar) and there are free charge pickups floating in zones (placed by hand, at shortcut entrances, not random).
-Warp Drive (first to build)
-- What it does: on use, the ship aims straight ahead and jumps forward in a fixed-length hyperspace burst (about 800 m in 1.2 seconds, TUNE). The ship is invulnerable and passes through small hazards during the burst. Steering is locked during the warp.
-- How you get it: dispenser (starting price 50 Cheddar) and pickups.
-- Route choice: it rewards committing to a straight line. The player has to line up before activating. Warp across a gap in an asteroid belt or through a traffic jam instead of weaving around it. It shortens a route that has a clear line but a long way round.
-Gravity Shifter
-- What it does: for 8 seconds (TUNE) the ship carries a gravity pulse that flips the pull of nearby massive objects (planets, moons, black holes, big asteroids). Wells that normally pull become repellers and the reverse. The player can also hold the button to flip back. Used well, the player falls into a planet's well to sling around it, or repels off a big mass to launch across a gap.
-- How you get it: dispenser (starting price 80 Cheddar) and pickups, which appear near large masses.
-- Route choice: it makes planets and moons into slingshot routes. The player chooses which mass to use and in which order, rather than flying around them. Great in ring systems and gravity pockets.
-Wormhole
-- What it does: opens a wormhole mouth at a designated Plorzod's Transit Anchor (fixed anchors in each zone). Flying into the mouth takes the ship to the paired anchor elsewhere in the zone. Anchors come in pairs; a zone has 2 to 4 pairs. The wormhole stays open for 6 seconds.
-- How you get it: dispenser (starting price 120 Cheddar) and rare pickups. A charge is spent by opening an anchor, so the player may only open a limited number.
-- Route choice: the wormhole is the largest shortcut, but only between fixed pairs. The player has to plan the route to pass an anchor, and decide which pair is worth a charge. Possible detours: a wormhole that goes the wrong way, an exit among hazards.
-Build order: Warp Drive (M1), then Gravity Shifter (M2), then Wormhole (M2/M3, the most level-design work).
-
-### Optional idea: pizza condition (scope question for Nate)
-
-The pizza could have a condition meter (heat, sauce slosh, slices sliding) that drops with hard hits, adding a quality score on top of speed. It adds a second axis to the tip, which fights Pillar 1 (speed is money). It also adds UI, animation and tuning. Recommendation: out of scope for M1 and M2; revisit at M3 as a bonus ("Intact bonus", +10% tip for no bumps).
-
-### Currency and the shop
-
-- Currency: Cheddar. Earned from fare and tips. One currency only (no premium currency, no real-money store).
-- Where it is spent: the Peppy Plorzod's Depot in the hub (see Levels). A single shop screen with 4 tabs: Upgrades, Power-ups, Paint & Parts (cosmetics) and Wardrobe (courier cosmetics).
-- Prices are first-pass. A new player earns about 800 to 1,200 Cheddar in the first shift (TUNE). Power-up charges are cheap, upgrades mid, cosmetics span cheap to prestige.
-
-### Ship upgrades (stats)
-
-Each stat has 5 levels. Costs rise per level (TUNE: 150, 300, 600, 1,200, 2,400 Cheddar).
-- Engine: throttle top speed (+6% per level).
+- Currency: Cheddar. Earned from fare and tip. One currency only (no premium currency, no real-money store).
+- Where it is spent: the Garage, a menu screen with 4 tabs: Upgrades, Style abilities, Paint and Parts (cosmetics) and Wardrobe (courier cosmetics). It is a menu, not a flyable hub (open question 5).
+- Other menu screens: the Profile (driver rating, review history) and the Route map (junctions and tunnels, see Levels).
+- Prices are first-pass. A new player earns about 300 to 500 Cheddar over the first three tunnels (Writer proposal, TUNE). Upgrades are mid-priced, cosmetics span cheap to prestige.
+Ship upgrades (5 levels each, cost 150, 300, 600, 1,200, 2,400 Cheddar, TUNE):
+- Engine: cruise top speed (+6 percent per level).
 - Boost tank: boost duration and refill rate.
 - Steering: turn rate and drift grip.
-- Brakes: stronger autobrake (faster deceleration when Accelerate is released).
-- Magnet: pickup range.
-- Cargo Rack: power-up slots (unlocks at levels 2 and 4, so max 3 slots).
-Upgrades are also tied to the timer: harder orders assume the player has some upgrades.
-
-### Cosmetics
-
-Cosmetics have no stats; they are bought with Cheddar and show on the ship in the hub, in flight and in the shift report.
+- Brakes: stronger Brake.
+- Hull plating: +10 maximum hull per level (Writer proposal).
+- Laser coil: slower overheat, faster cooling.
+- Heat sink: heat decays faster.
+- Style capacitor: faster style charging.
+Style abilities (Garage, TUNE): Blink is the starting ability. Crust Shield costs 400 Cheddar and Warp costs 600 Cheddar (Writer proposal). More abilities after launch are a stretch goal.
+Cosmetics (no stats; bought with Cheddar; they show on the ship in the Garage, in flight and on the review card):
 - Paint: colours and patterns (solid, stripes, flames, cheese-wedge, burnt-crust).
 - Decals: stickers on the hull (fake sponsors, mascot faces, "How's My Driving?").
 - Trails: the engine and boost trail (sparks, melted cheese, rainbow, confetti, pepperoni).
 - Toppers: the rooftop sign (shapes and animated signs).
+- Laser colours: the bolt colour and sound (Writer proposal).
 - Courier wardrobe (stretch): suit, visor, headset, hat.
 Prices: 100 to 600 Cheddar for common, 1,000 to 3,000 for prestige items. Each purchase shows a preview on the ship.
 
 ### Progression
 
-Zones unlock with a Cheddar milestone and a rating in the previous zone (the manager's rating). Ranks (Trainee, Courier, Senior Courier, Shift Lead, Employee of the Month) are cosmetic titles tied to total tips, with a small free item at each rank.
+- Tunnels unlock on the Route map with a total of stars and a driver rating (TUNE). Writer proposal: the second tunnel needs 3 stars total, and later tunnels need a driver rating of 3.0, 3.5 and so on.
+- Ranks (Trainee, Courier, Senior Courier, Shift Lead, Employee of the Month) are cosmetic titles tied to total Cheddar earned, with a small free item at each rank.
+- Driver rating changes pay only. It never locks the player out of replaying a tunnel.
+
+### Retired in v2
+
+These v1 systems are removed. They are kept here so the history is visible; details are in git.
+- Open delivery zones with three height bands and the "flat level" design rules.
+- The shop pickup loop and the Quick Pickup bonus (the start line is the pickup).
+- Power-up pickups, slots and charges, including Gravity Shifter and Wormhole (Warp Drive became a style ability).
+- The flyable hub station, Plorzod Station Prime as a place to fly around (menu screens replace it).
+- The 5-order shift and the shift report.
+- The tip tiers (Blazing, Hot, Warm, Lukewarm) and "Late is free" (late is now a fail and a 1-star review).
+- Customer tip modifiers (replaced by reviewer quirks).
+- Magnet and Cargo Rack upgrades.
+- Pepperoni Rings as a pickup (now boost gates).
 
 ### Scope guardrails
 
-- One ship chassis; one currency; no combat; no multiplayer; no procedural generation (levels are hand-built).
-- Orders are authored per zone (a pool of order routes per zone) with random customers.
+- One ship chassis; one currency; no multiplayer; no procedural generation (tunnels are hand-built).
+- The new systems (tunnels, traffic, laser, heat, style, ratings) are proven in one greybox tunnel before any art or meta progression (see Milestones).
+- Hull, heat and fail states must keep retry instant, or the "lovably terrible" pillar breaks.
 
 # Levels
 
 ### Structure
 
-A hub plus four delivery zones. A shift is one trip from the hub: choose a zone, take up to 5 orders one after another (one at a time, each picked up at a Peppy Plorzod's branch in the zone and then delivered), and return to the hub for the shift report. Zones are open flying spaces (not tunnels) with authored order routes, and every zone is fully 3D (see Level design rules).
+The game is a network of warp tunnels linked at junctions. A Peppy Plorzod's sits at every junction (see Story Bible). Each level is one tunnel from a junction to a customer's exit ramp. There is no flyable hub. Between levels the player uses menu screens: the Route map (junctions linked to tunnels, with the best star count on each), the Garage and the Profile.
 
-### The hub: Plorzod Station Prime
+### Tunnels (proposed, for M3)
 
-A small, cluttered space station orbiting a failing sun. The player flies the ship around the station and docks at menu points (no on-foot play):
-- The Counter: take the shift and pick a zone.
-- The Depot: shop (upgrades, power-up charges, cosmetics).
-- The Garage: ship preview and paint.
-- The Break Room: records, ranks and the "Employee of the Month" wall.
-The hub is also the tutorial and the place for comedy (Plorzod's announcements).
-
-### Delivery zones
-
-Each zone has a theme, a set of hazards and at least one shortcut for each power-up.
-1. Cheddar Reach (starter): suburban asteroid belt. Wide lanes, slow hazards. Teaches the tip curve and the warp drive. Orders 60 to 90 s.
-2. Sauce Nebula: a red gas cloud with low visibility, pulses of gas and gravity pockets. Introduces the gravity shifter. Orders 90 to 150 s.
-3. Pepperoni Rings: a ringed gas giant with many moons and a ring of debris. Slingshot country. Orders 90 to 180 s.
-4. The Gorgonzola Gap: a stinky, busy interchange of traffic, a black hole and a wormhole network. The most complex zone. Orders 150 to 240 s.
-Detail in the Story Bible.
-
-### Shift structure
-
-1. Clock in at the Counter (pick zone and shift length: 3 orders for a short shift, 5 for a standard shift).
-2. Pre-shift: buy power-up charges at the dispenser.
-3. Orders: Auto-Plorzod calls in an order and marks the shop. Fly to the shop and pick up (the timer starts), fly to the customer, deliver, tip. The next order is called in right after the drop.
-4. Clock out: the shift report (Cheddar, best time, quick pickups, lates, rating, a note from the manager). Then the shop.
-The game is not time-of-day based; a shift is the unit of progress.
+Names reuse the v1 zones as the places the tunnels pass through. Detail in the Story Bible. Writer proposal, Director to confirm.
+1. Cheddar Reach Run (starter): a wide, gentle tunnel through an asteroid-belt suburb. Light traffic, few avoid-only objects. Teaches the laser, gates and the heat stars.
+2. Sauce Nebula Bypass: a winding tunnel through a red gas cloud. Heavier traffic and the first star cruisers. Teaches the style drive.
+3. Pepperoni Rings Loop: a tunnel that coils around a ringed gas giant, with ring debris outside the shell. Many gate chains. Teaches Enforcer pressure.
+4. The Gorgonzola Gap Interchange (post-slice): the busiest tunnel, oncoming lanes, patrol Enforcers and the most stars on offer.
 
 ### Level design rules
 
-- Each zone has a "straight line" route, a "safe" route and shortcuts that each need a power-up.
-- A shortcut should save 25 to 40 percent of the time and always have a risk (a tight window, hazard, or a charge cost).
-- Place pickups at the entrances to shortcuts, not randomly.
-- Greybox every zone first and test the tip curve in the greybox before art goes in.
-- Every zone has 3 to 5 Peppy Plorzod's branches (pickup shops) placed across the whole zone. Each has a comic quirk (see Systems, Order pickup at Plorzod's).
-Full 3D layout (added after the M1 playtest, when planets, warps and deliveries all sat at about the same height and the level felt flat):
-- Build each zone as a volume with three height bands (low, middle, high) and use all of them. No band may hold more than half of the shops, customers, power-ups or hazards in a zone, and no band may be empty. Pepperoni Rings follow the same rule: chains run along the main route and shortcuts in every band, and no band holds more than half of a zone's rings (see Boost, Extra Crispy and Pepperoni Rings).
-- Spread shops, customers, power-up pickups, warp lines, wormhole anchors and hazards across height and depth, not only left and right. Planets, moons and asteroid belts sit at different levels so that there is something above and something below the player almost everywhere.
-- Every order needs a real height change between shop and customer: at least a quarter of the straight-line distance should be vertical, and the next shop should be at a different height from the last drop. No two legs in a row at the same height.
-- Every zone has routes that need climbing or diving: a straight line blocked by a belt or a planet that is cleared by going over or under it, a gap in a layered ring or belt, a hatch on the underside of a shop. Shortcuts should use height (a warp line down through a ring's gap, a gravity slingshot up and over a moon).
-- Layer hazards: belts, rings, traffic lanes and gas pockets stack at several heights, so no single flat lane is safe from end to end.
-- The HUD markers show the height of the target ("80 m above"), and add landmarks at each height (a big moon above, a glowing nebula below) so the player can read up and down in motion.
-- Because pitch holds (see Controls), place vertical lanes and open space so a player who dives or climbs and lets go is rewarded, not trapped. Pitch no longer has a limit (T-037), so a player can loop at any point: leave open space for a full loop (about 150 m across, TUNE) in vertical lanes and do not wall in a lane with a ceiling just above a shop or ring, so a dive or a loop is never a trap. The old 70 degree exit rule no longer applies.
-- Greybox test: for each zone, fly from the lowest shop to the highest customer and from the highest shop to the lowest. Both must be fun, and both must be shorter with a power-up.
+- Length: 2 to 3 minutes at cruise. Greybox first, and tune the timer and star thresholds in the greybox.
+- Shape: a winding spline with bends the player can read 3 seconds ahead (about 165 m at cruise). No blind turns that end in an avoid-only object.
+- Lanes: 5 lanes. Every stretch must leave at least one lane fully clear of avoid-only objects for the whole length of the tunnel (so a pure weave is always possible).
+- Traffic density: starter tunnel 1 to 2 ships per 100 m, mid tunnels 3, hard tunnels 5 (TUNE, Writer proposal). A blast through a dense stretch must be faster than weaving it (otherwise the laser is not a real option, Pillar 2), and weaving must charge style.
+- Gate chains: one chain of 4 to 6 gates at least every 30 seconds of flying. Spacing 90 to 130 m. A chain should have at least one gate that is off the line. Gates sit in all lanes over the tunnel, not only the centre.
+- Avoid-only objects (large asteroids, star cruisers, Enforcer cruisers): place them in weave sections, in front of a dense lane, never as the last thing before a tight bend and never in the first 10 seconds. Never block more than 3 of the 5 lanes at once. Always mark them with stripes. A star cruiser is a good "wall" that forces a choice of side.
+- Destructible clutter (debris, medium asteroids, civilian and cargo ships) fills the straights so the laser has targets and the player can see the benefit.
+- Pacing: three beats per tunnel. Opening (calm, 20 percent, teach), middle (busy, 60 percent, choices and gate chains) and finale (a gauntlet, 20 percent, then a clear run to the exit).
+- Junction start: the level starts at a Peppy Plorzod's junction, with a short launch ramp and a glimpse of the storefront. There is nothing to destroy in the first 5 seconds.
+- Customer exit: the tunnel ends in a wide exit bay with the customer's building outside. The drop ring is large and lit. The last 150 m is clear of traffic.
+- Transparent shell and the galaxy outside: the view outside should change over the level (a planet passing, a nebula, another tunnel crossing above). Landmarks outside tell the player how far along they are. The outside is never interactive and never blocks the camera.
+- Enforcers: no Enforcers are scripted at heat 0 except patrol cruisers as avoid-only objects. Chasers come from the heat system.
+- Greybox test: fly each tunnel three ways (weave only, blast only, and the best line). All three must be fun, the best line must be fastest, and blast-only should be faster than weave-only by 10 to 20 percent but end with high heat (TUNE).
+- Every tunnel needs a clear "best line" that rewards boost gates and near misses, and a visibly "lazy line" that is safe and slow.
 
 ### Scope note
 
-Zones 3 and 4 are the first to cut if production is behind; the game ships with 2 zones plus the hub as the minimum.
+Tunnels 3 and 4 (and later tunnels) are the first to cut if production is behind. The vertical slice minimum is 3 tunnels.
 
 # Art Direction
 
 Direction only. The look is being explored in parallel style frames, so this section will be updated once Nate picks a style; nothing here locks the look.
-- Mood: bright, cartoony, saturated sci-fi. Chunky readable shapes. A clean silhouette for the ship, power-ups and hazards at high speed.
-- Satire in the details: signs, packaging, uniforms and the chain's mascot are used as a visual joke (the cheerful chain logo on everything, mostly peeling).
-- Readability first: the player moves fast, so the destination marker, hazards and pickups need strong colour and shape coding.
-- Cosmetic-friendly: the ship is built from separate, swappable parts and a paint system (trails, decals, toppers) and these must read in motion.
-- Technical aims for a small team: modular kit-based environments, simple stylised materials, few unique assets, and lots of effects (trails, warp, wormhole) to carry the spectacle.
+- Mood: bright, cartoony, saturated sci-fi. Chunky readable shapes. A clean silhouette for the ship, traffic, Enforcers and gates at high speed.
+- The tunnel (key look): a transparent tube with lane markings and glowing rails, with the galaxy visible outside. It must read as "Rainbow Road, but completely enclosed" (Nate). The concept artist's first style frames cover the tunnel interior, then the Enforcer ship, then civilian, cargo and star-cruiser ships. This is a key location, so it goes to Nate.
+- Readability first: the player moves fast, so avoid-only objects (red-and-white stripes), destructible clutter, gates and the exit need strong colour and shape coding.
+- Satire in the details: signs, packaging, uniforms and the chain's mascot are used as a visual joke (the cheerful chain logo on everything, mostly peeling). The Plorzod's junction is a recurring landmark.
+- Comic destruction: confetti and sparkle pops, escape pods with rude signs, spilled cargo (see Story Bible). No gore, no bodies, no realistic fire.
+- Cosmetic-friendly: the ship is built from separate, swappable parts and a paint system (trails, decals, toppers, laser colour) and these must read in motion.
+- Technical aims for a small team: a modular tunnel kit built along splines, simple stylised materials, few unique assets, and lots of effects (trails, laser, blink, warp) to carry the spectacle.
 - No real brands, logos or recognisable trade dress.
 
 # Audio Direction
 
 Music needs Nate's approval.
-- Music: upbeat, funky, tongue-in-cheek. Think cheesy "fast-food jingle" meets arcade racer: a driving groove during flights, a cheerful elevator-style loop in the hub, and a short win sting after each delivery (bigger for higher tip tiers). Intensity layers rise as the timer drops.
-- SFX: chunky and punchy; strong audio for every key moment: tip tier changes (the timer steps), warp, gravity shift, wormhole open and enter, a satisfying "drop" on delivery, a sad trombone-style "free pizza" on late delivery.
-- Radio and voice: the dispatch radio with Plorzod's automated voice and customer lines; most spoken lines are short barks. Voice is a stretch goal (placeholder text-to-speech or text only in M1). All lines are in the Script doc.
-- Mix priority: the timer and tip cues must stay audible over the music at all times.
+- Music: upbeat, funky, tongue-in-cheek. Think cheesy "fast-food jingle" meets arcade racer: a driving groove during flights, with intensity layers that rise as the timer drops and as heat climbs, a short win sting after each delivery (bigger for higher stars) and a menu loop for the Garage and Route map.
+- SFX: chunky and punchy; strong audio for every key moment: laser fire and kills, hull hits, heat star ticks, Enforcer sirens, a tractor beam hum, style ability fires, boost gate pickups, the timer's last 10 seconds, the exit drop and the explosion pop. A sad trombone-style sting on a fail.
+- Radio and voice: Auto-Plorzod, Enforcer chatter and customer lines; most spoken lines are short barks. Voice is a stretch goal (placeholder text-to-speech or text only). All lines are in the Script doc.
+- Mix priority: the timer and hull-warning cues must stay audible over the music and the laser.
 - UI sounds: cheeky, like a till or a kitchen bell.
 
 # Milestones
 
-### M0 Pre-production (now, due 2026-12-06)
+### M0 Pre-production (done)
 
 - Design Doc v1 and Story Bible v1 approved by Nate.
 - Visual style chosen from the style frames.
 - M1 plan written.
 
-### M1 Playable prototype (greybox only)
+### M1 Playable prototype (greybox only, done)
 
 Goal: prove that flying the ship is fun and that speed-for-tips works.
-- Fly the ship: arcade flight, boost, Accelerate and autobrake, chase camera, gamepad and keyboard/mouse.
-- One small greybox test zone with a hub-less start (spawn at the dock).
-- One delivery: take an order, destination marker, timer, tip meter with the 5-tier tip curve, a delivery drop, a payout screen, a "Late" result.
-- One power-up: Warp Drive (cheapest to build: a forward burst), placed pickups, and one shortcut in the test zone that needs it.
-- Placeholder UI and text from the Script. No art pass, no shop, no cosmetics, no save.
-- Exit test: at throttle top speed the warp route reaches "Hot" or better and the safe route does not (the shortcut saves 30 to 45 percent). Blazing needs warp plus boost (and later upgrades). (Director tuning, 2026-11-22: the original Blazing target conflicted with the timer formula.)
+- Fly the ship: arcade flight, boost, throttle and autobrake, chase camera, gamepad and keyboard/mouse.
+- One small greybox test zone, one delivery with timer, tip meter and payout, and one power-up (Warp Drive).
+- Result: the movement feels good (Nate, T-042 playtest), but the open zone felt slow and empty ("nothing happening"). This led to the v2 redesign. The M1 movement work (boost, Extra Crispy, barrel roll, lean, chase camera, Level out) carries over.
 
-### M2 Vertical slice (outline)
+### M2 Tunnel prototype (greybox, about 4 to 5 weeks)
 
-- Hub with the Depot (shop), save game and Cheddar.
-- Ship upgrades (6 stats) and basic cosmetics (paint, trails).
-- Gravity Shifter, a second zone (Cheddar Reach plus Sauce Nebula) and a 5-order shift with a report.
-- Order pickup loop: at least 3 Peppy Plorzod's branches per zone, each with a comic quirk; order call-in with a marked shop; timer starting at pickup; shop marker swapping to the customer marker; the Quick Pickup bonus; the shift report's quick pickup count.
-- Fully 3D zone layouts: shops, customers, power-ups and hazards spread over three height bands, with climb and dive routes, height readouts on the HUD markers, and a greybox pass that checks the lowest-to-highest flights.
-- Flight feel as set after the M1 playtest and the T-039 playtest: pitch holds (no limit since T-037, full loops), roll holds with no auto-level (Level out is the only way back to flat), Q rolls left and E rolls right, Accelerate (L2 / LT, Left Ctrl) with autobrake, and a barrel-roll camera that ignores the spin.
-- HUD boost meter (Boost Ready, Boost Empty, Recharging).
-- Movement pass (T-027 playtest): boost meter 8 seconds of boost (T-039 retune) with a slow refill that also runs while boost is held in lockout, the Extra Crispy held-speed state, Pepperoni Rings in all three height bands, thruster maneuvers on one button plus a direction (barrel roll left/right; thrust up removed after the T-039 playtest; thrust down cut), and camera pan (right stick or hold right mouse button), with the HUD badge and trail.
-- Customer types and tip modifiers. First art pass in the chosen style. Placeholder music.
+Goal: one greybox tunnel that proves the loop is fun. Each code task gets a QA test task first. Exit: a Windows build of the tunnel for Nate's playtest.
+1. Tunnel builder: a spline-based tube mesh (transparent greybox shell, galaxy skybox outside), wall collision, start junction, customer exit. It includes the flight-in-tube decision (open question 1).
+2. Traffic and obstacles: civilian and cargo ships flowing along lanes, debris, asteroids (drifting and static), and boost gates (converted from rings).
+3. Hull, damage, fail and retry: the blow-up fail, the timer fail and an instant restart.
+4. Laser (R2): destructible small and medium objects, indestructible large ones, the overheat meter and hit feedback.
+5. Heat and enforcers: heat levels, Enforcer chase, attack and tractor-beam capture, and the HUD heat stars.
+6. Style drive: near-miss detection, charging and the HUD. Blink first, then Crust Shield and the adapted Warp, with D-pad selection.
+7. Rating and review screen: the score, the 1 to 5 stars, and a review card with placeholder text from the Writer.
+8. One authored greybox tunnel, tuned to 2 to 3 minutes, then a Windows build for Nate's playtest.
+Alongside (does not block the code):
+- Concept Artist: the warp-tunnel look as style frames, then the Enforcer ship, then civilian, cargo and star-cruiser ships.
+- Writer: a pool of customer reviews per star level and per customer type, Enforcer radio barks, and junction and route names.
+- T-043 / T-044 movement changes (auto-cruise, Brake, barrel roll cooldown, sharp turn) land first.
+- Retired M2 tasks: the hub, Gravity Shifter, second zone, shop pickup loop and storefront concept (the Plorzod's junction keeps the storefront concept alive later).
+Exit test (Writer proposal, TUNE): in the one tunnel, the weave, blast and best lines are all playable, the best line is fastest, and a first-time player finishes in 2 to 3 minutes with a 3 star review or better.
 
-### M3 Content complete (outline)
+### M3 Vertical slice
 
-- Wormhole, all four zones, the full shop (decals, toppers, wardrobe) and ranks.
-- Full script and UI text, voice barks. Pizza-condition review.
+- Screens: the Profile with rating history and reviews, the Garage with cosmetics and abilities, and a Route map (junctions to tunnels).
+- Content: 3 tunnels.
+- Art: the first art pass on the tunnel, traffic and Enforcers, the HUD art pass, and the 3D rebuild of Pip.
+- Audio: placeholder music and SFX.
+- Save game and Cheddar.
+
+### M4 Content complete (outline)
+
+- All tunnels (about 8, TUNE), all upgrades, all style abilities and the full cosmetics set.
+- Full script and UI text: review pools, Enforcer barks, customer lines.
 - Real music and SFX pass.
 
-### M4 Beta and polish (outline)
+### M5 Beta and polish (outline)
 
-- Balancing the tip curve, timers and prices; accessibility options; bug fixing; performance; final art and audio.
+- Balancing the star thresholds, timers, heat and prices; accessibility options; bug fixing; performance; final art and audio.
 
-### M5 Release (outline)
+### M6 Release (outline)
 
-- Release candidate and shipping. Cut list if behind: zones 3 and 4, wardrobe, decals.
+- Release candidate and shipping. Cut list if behind: later tunnels, the wardrobe, decals.

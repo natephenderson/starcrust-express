@@ -1,13 +1,16 @@
 # World
 
-Tone: bright, cartoony, affectionate satire of fast food chains. The galaxy is a cheerful, cluttered place where everything is slightly broken and nobody minds. Nothing here refers to real brands, people or places. This section matches the Design Doc (Levels, Systems, Player Character).
+**Updated for Design Doc v2 (warp-tunnel redesign, pending Nate's approval on T-046).** Anything marked "Superseded in v2" is kept for history.
+
+Tone: bright, cartoony, affectionate satire of fast food chains and ride-share reviews. The galaxy is a cheerful, cluttered place where everything is slightly broken and nobody minds. Nothing here refers to real brands, people or places. This section matches the Design Doc (Levels, Systems, Player Character).
 
 ### Peppy Plorzod's: the chain
 
 - What it is: the galaxy's largest and worst pizza chain, with more than 40,000 outlets (mostly in the same three systems). It delivers by courier ship because its ovens do not travel and its customers will not leave their couches.
-- The promise ("Late Is Free"): every order carries the Plorzod Guarantee: if the pizza is late, the customer gets it for free. Plorzod invented it as an ad stunt, never expecting to lose a bet against his own routes. The courier, not the chain, pays for lateness (no tip, no fare).
+- The promise ("Late Is Free"): every order carries the Plorzod Guarantee: if the pizza is late, the customer gets it for free. Plorzod invented it as an ad stunt, never expecting to lose a bet against his own routes. The small print (added after the warp roads opened) says the pizza must also arrive "in one piece". The courier, not the chain, pays for failure: no fare, and a one-star review on the courier's record.
+- v2 change: the Guarantee used to cost the courier only a tip. Now a late, wrecked or arrested courier fails the delivery and gets a one-star review that drags down the driver rating (see Customer reviews and the driver rating).
 - Slogan: "Peppy Plorzod's: It's Pizza, Probably!"
-- Alternate slogans used on signs and radio: "Hot-ish. Fast-ish. Yours!", "Now With 11% More Pepperoni (Terms Apply)", "We Deliver. Eventually."
+- Alternate slogans used on signs and radio: "Hot-ish. Fast-ish. Yours!", "Now With 11% More Pepperoni (Terms Apply)", "We Deliver. Eventually.", and on every junction sign "Plorzod's: Next Exit, Every Exit."
 
 ### History
 
@@ -45,18 +48,66 @@ Sides and drinks:
 
 ### Galaxy overview
 
-The galaxy is called "the Spiral" by everyone, because it is one. The Plorzod's delivery region is a cluster of small zones around Plorzod Station Prime. Players fly four delivery zones, introduced in order:
-1. Cheddar Reach (starter zone). A suburb in an asteroid belt: cul-de-sacs carved into rocks, tidy lawns of moss, mailboxes on tethers. Friendly, slow, forgiving. Customers: families, retirees, the Hangry Hordes. Hazards: slow drifting rocks and garden gnomes (wandering hazards). First power-up: Warp Drive.
-2. Sauce Nebula. A red, warm gas cloud with floating restaurants and "sauce storms" (gas pulses that slow the ship). Low visibility; gravity pockets (the first Gravity Shifter shortcuts). Customers: nightclub owners, sleepy hermits, the Clock-Watchers. Orders feel steamy and late.
-3. Pepperoni Rings. A huge ringed gas giant with a ring of spinning round rocks (the "pepperoni") and many moons. Slingshot country. Customers: ring-side resorts, moon barons, critics. Hazards: ring debris and moon shadows.
-4. The Gorgonzola Gap. A smelly, busy interchange in front of a black hole: orbital highways, jams, and the Plorzod Transit Anchors (the wormhole network). The hardest zone; the customers tip the most and complain the loudest.
-Hub: Plorzod Station Prime, a small, cluttered station orbiting a failing sun (see Design Doc, Levels). Locations: the Counter, the Depot (shop), the Garage and the Break Room.
+The galaxy is called "the Spiral" by everyone, because it is one. In v2 nobody flies through open space any more. The Spiral is linked by warp-tunnel highways (see The warp-tunnel network). The four old delivery zones are now regions that the tunnels run through, and each gives its name to a tunnel. Superseded in v2: free flying in open zones, the hub station as a place to fly around, and the Transit Anchor wormhole network.
+1. Cheddar Reach (starter region). A suburb in an asteroid belt: cul-de-sacs carved into rocks, tidy lawns of moss, mailboxes on tethers. The Cheddar Reach Run tunnel passes the back gardens, so civilians wave from their lawns. Friendly, slow, forgiving. Customers: families, retirees, the Hangry Hordes. Debris: garden gnomes (loose ones drift into the lanes).
+2. Sauce Nebula. A red, warm gas cloud with floating restaurants and "sauce storms" (the gas outside the shell glows and pulses). The Sauce Nebula Bypass is a winding, steamy tunnel. Customers: nightclub owners, sleepy hermits, the Clock-Watchers.
+3. Pepperoni Rings. A huge ringed gas giant with a ring of spinning round rocks (the "pepperoni") and many moons. The Pepperoni Rings Loop coils around the planet. Customers: ring-side resorts, moon barons, critics. Outside the shell: ring debris and moon shadows.
+4. The Gorgonzola Gap. A smelly, busy interchange in front of a black hole. The Gorgonzola Gap Interchange is the busiest tunnel in the Spiral: oncoming lanes, patrol Enforcers and endless jams. The customers tip the most and complain the loudest.
+Other places: Plorzod Station Prime, the old hub, is now just the junction where Plorzod's HQ sits (see Design Doc, Levels). The menu screens keep the old location names: the Route map (Mort), the Garage (Wrench-Wrench), the Break Room (ranks and records) and the Profile (driver rating). The Depot is retired (the Garage sells everything).
+
+### The warp-tunnel network
+
+- What it is: the Warp Roads, a web of enclosed warp tunnels linking every settled region of the Spiral. They are run by the Spiral Transit Authority (the old public works department). Open space between regions takes 400 years to cross and has no cup holders, so nobody goes there on purpose.
+- Why they are transparent: the Authority's brochure says "Scenic by law". A ship in a tunnel can see the stars, planets and nebulae outside, and the tourists like it. The shell cannot be touched from outside and has never been cleaned.
+- How they work: each tunnel is a long winding tube with lane markings. Traffic follows the lanes. Everything in a tunnel moves at "tunnel speed", which is whatever the ships can manage.
+- Why they are crowded: the Authority built the roads, sold the lane space, and then stopped counting. Commuters, haulers and tour liners all share the tube. There is debris because the cleaning crew "is on its way".
+- Gags: the tunnel speed limit sign says "Suggested speed: yes." Every tunnel has an emergency exit that is a painting of an exit.
+
+### Junctions: a Plorzod's at every one
+
+- A junction is where tunnels meet: a roundabout of lanes with a ring of lights and a lot of signs. Each junction has a Peppy Plorzod's on it. Every single one.
+- The reason: when the Authority ran short of money it sold "naming and everything-else rights" for the junctions to the only bidder, Peppy Plorzod's, for one bucket of Cheddar. The contract is 4,000 pages. Nobody has read it, including Plorzod.
+- Why it is funny: the Plorzod's at each junction is identical, down to the same peeling sign, the same broken menu board and the same name. People give directions like "turn left at the Plorzod's, then right at the Plorzod's, then left at the other Plorzod's". The tunnel map labels junctions "Junction 7 (Plorzod's)" and "Junction 8 (also Plorzod's)". Nobody remembers any of them being built.
+- How it works in play: these Plorzod's cannot be entered. Each one is a drive-through launch ramp built into the junction. The kitchen loads the box, the courier launches down the tunnel, and the customer is at the other end. The start of every level is a Plorzod's.
+- The cooks never come out, and the same unseen kitchen seems to serve every junction at once. Nobody has asked how.
+- Junction names (seeds for the Script): Crust Junction, Mozzarella Merge, Pineapple Fork (a disputed junction), Anchovy Avenue (banned in four systems), Stuffed Crust Roundabout, Gorgonzola Gap Interchange.
+
+### Traffic
+
+Everything below is a visible traffic type in the tunnels. See the Design Doc (Traffic and obstacles) for how each one plays.
+- **Civilian ships:** commuters and tourists in bubble pods, saucer hatchbacks, tour pods and the occasional unicycle with a force field. Slow, polite, always in the wrong lane. Other Plorzod's couriers (the other 200 pilots) appear as civilians too, and shooting a colleague is "an HR matter". Orbital Oven Co. pods appear as the quietest, tidiest traffic. All of them can be shot, and shooting any of them raises heat.
+- **Cargo ships:** big, slow haulers with a lot of rope. Their cargo is silly and spills when they pop: rubber ducks, mattresses, garden gnomes, crates of one-size-fits-all socks, space-hamster wheels, tubs of mystery dip. Spilled cargo is comic only. It bounces off the shell and is gone in seconds.
+- **Star cruisers:** huge luxury liners and tour barges full of waving VIPs, with ice-cream decks and rooftop pools. They cannot be shot: the hull is "armoured against everything except being embarrassing". They sit across lanes at their own speed. They are the tunnel's walls and the player has to go around.
+- **Enforcers:** the police of the Warp Roads (see Factions).
+- **Debris and asteroids:** lost hubcaps, loose panels, a floating sofa, spare gnomes, and rocks. Small and medium ones can be shot. Large asteroids are marked red and white and cannot.
+
+### Comedic destruction rules
+
+These keep the laser lovably terrible and not grim (open question 4, recommended; Nate decides). Every writer, artist and animator follows them.
+1. **Nobody visibly dies.** Every destroyed ship ejects an escape pod with a pilot waving a small rude sign. The pod always shows and always flies off. Sign ideas: "I HAVE A LAWYER", "I WAS GOING TO SIGNAL", "SEE YOU IN THE REVIEW", "NOT THE MINT CONDITION", "THIS IS FINE".
+2. **Pop, don't blast.** A destroyed ship goes off with confetti, toppings, sparkles and a cartoon puff of smoke. No fire, no wreckage with people in it, no gore.
+3. **Cargo spills.** Cargo ships burst into their cargo (see Traffic). It is only for laughs.
+4. **Consequences are paperwork.** The cost of a kill is heat, tickets, a fine on the review card and a one-star mark, never an injury.
+5. **Pip does not die either.** When the Crust Bucket blows up, it bursts into a cloud of toppings and Pip ejects in a pizza-box escape pod, holding a "REVIEW ME" sign. When captured, Pip gets a ticket and a stern talking-to.
+6. **Off-limits targets are funny too.** Star cruisers, large asteroids and Enforcer cruisers cannot be destroyed, and the game says why in a joke (a bolt pinging off a cruiser, an Enforcer saying "Please stop that").
+7. **No real-world tragedy.** No references to real disasters or injuries. Keep the tone as cartoon slapstick.
+
+### Customer reviews and the driver rating
+
+- After every delivery the customer posts a review in the style of a ride-share app: a 1 to 5 star rating, a short comment, and 1 to 3 tags (for example "Fast", "Stylish", "Reckless", "Smelled of pepperoni", "Hit my cousin").
+- Plorzod's sends each customer a "trip summary" showing how many ships the courier shot. Customers react to it, which is how a reviewer knows everything that happened in the tunnel.
+- Reviews match the customer type (see Recurring customer types). A fail is always a one-star review and it is always funny. Tone samples (not Script IDs): "Never arrived. Courier exploded. Would not recommend. Was entertaining." and "Arrived in a bucket. 5 stars. Don't ask."
+- Pip cannot reply to reviews. Pip's replies, if the player ever sees them, are always "Thanks for ordering!"
+- The driver rating is the average of the last 20 reviews. It shows on the Profile with the review history. Plorzod's calls it the "Courier Excellence Index". Management says that anything over 3.0 is "elite".
+- The rating changes pay: lower than 3.0 pays less, higher than 3.0 pays more (see Design Doc, Rating and reviews).
+- A courier with a very low rating gets funny perks (a free paper hat and a message from HR). A courier with a high rating gets a "Top Rated*" badge (*terms apply).
 
 ### Space, time and the Spiral's rules (for gags and consistency)
 
-- Warp, gravity and wormholes are all in common use. Plorzod's "borrowed" the Transit Anchors from a public works project. Nobody has asked to return them.
+- Warp roads and warp drives are in common use. Gravity tricks are old news. Superseded in v2: wormholes and the Transit Anchors. The Anchors were the public-works gates the Warp Roads replaced. Plorzod's "borrowed" them and still has a few in a shed.
 - Time is slightly off near the Gorgonzola Gap. Deliveries there sometimes arrive before they were ordered. Customers do not complain about this.
 - The currency is Cheddar. Everyone in the galaxy uses it, even people who do not like cheese.
+- Nobody is ever hurt in the Spiral. This is a rule of the world (see Comedic destruction rules).
 
 # Characters
 
@@ -68,13 +119,13 @@ Voices below are binding for the Script. Keep lines short (under about 90 charac
 - Appearance: short, round and orange, with a very tall chef hat that is also his hair, and a moustache that points in two different directions. A name badge that says "PEPPY" in letters of different sizes. Always smiling, always sweating.
 - Personality: relentlessly upbeat, proud, forgetful about anything unpleasant, and never at fault. He believes the Guarantee is a sign of confidence, not a risk. He loves his couriers as long as he does not have to pay them. He does not know how his own pizza is made.
 - Voice: bubbly and loud; catchphrases; likes numbers he has made up; says "team" and "family" a lot; mangles words slightly ("deliverationally"); never swears; turns every complaint into a promotion. Examples: "That's what I call HOT service, team!", "Late? We prefer the term 'bonus free pizza opportunity.'", "Remember: there is no I in Plorzod's. There IS a Z, which is better."
-- Role in play: the dispatch radio intro for each shift, reactions on Late deliveries, rank ceremonies and the Employee of the Month wall.
+- Role in play: the dispatch radio intro for each tunnel, reactions on fails and one-star reviews, rank ceremonies and the Employee of the Month wall.
 
 ### Auto-Plorzod (the dispatch system)
 
-- A recorded Plorzod voice with a "smart" phone menu. Gives orders and reads out tip tiers. Cheerful, flat, slightly wrong ("Your order is ... a pizza. Deliver it to ... the customer.").
-- Voice: tidy, clipped, announcer-style; reports on rating and lateness; always sounds sorry in the wrong places.
-- Stands in for any speaking part in M1 (text only).
+- A recorded Plorzod voice with a "smart" phone menu. Gives orders and reads out review stars and the driver rating. Cheerful, flat, slightly wrong ("Your order is ... a pizza. Deliver it to ... the customer.").
+- Voice: tidy, clipped, announcer-style; reports on stars, rating and failure; always sounds sorry in the wrong places.
+- Stands in for any speaking part in M1 (text only). In v2 it also reads the countdown and the junction announcements.
 
 ### The courier (the player): default name Pip Calzoni
 
@@ -82,91 +133,108 @@ Voices below are binding for the Script. Keep lines short (under about 90 charac
 - Role: a new hire, level Trainee, a pilot in the Crust Bucket. Silent in play (no voice in v1). Is the player's avatar and the butt of most jokes.
 - Appearance (default): a man in his mid-20s with dark skin, wearing the bright orange Peppy Plorzod's courier jacket (light-strip trim) with matching orange trousers and boots, an orange visor and a headset with a boom mic. Carries a pizza box. Name tag "PIP (ASK ME ABOUT FREE PIZZA)". Reference: art/reference/pip/r2_B_jacket_visor.png. Wardrobe options come later (suit, visor, headset, hat).
 - Personality (shown by animation and UI text): fast, a bit reckless, determined, cheerfully broke. Wants the tip, loves the speed, quietly proud of the ship.
+- Driver rating (v2): Pip keeps a driver rating, the average of the last 20 reviews, shown on the Profile. It starts at an "elite" 3.0. Pip never replies to reviews and is cheerfully broke either way.
 - Why they work here: rent. Also, the best tip jar in the Spiral is not here, but Pip does not know that yet.
-- Ship: "the Crust Bucket", a Plorzod's Delivery Pod (see Design Doc). A small, dented flying saucer with a glass cockpit dome (Pip is always visible inside) and a flickering Peppy Plorzod's topper sign on top of the dome. It rattles at high speed and sounds happy about it.
+- Ship: "the Crust Bucket", a Plorzod's Delivery Pod (see Design Doc). A small, dented flying saucer with a glass cockpit dome (Pip is always visible inside) and a flickering Peppy Plorzod's topper sign on top of the dome (in v2 the laser comes out of the topper). It rattles at high speed and sounds happy about it.
 
 ### Recurring customer types
 
-The tip modifier is a multiplier on the tip only (0.5x to 1.5x). It is applied after the tip curve in the Design Doc. Customers appear in several zones, and each has several names and looks. Late deliveries still give no tip.
+In v2 the customers are reviewers. Each type leaves a star review, and has a quirk that changes how the score is counted (the multiplier applies to one term of the score; see Design Doc, Rating and reviews). Superseded in v2: the old tip modifiers (0.5x to 1.5x on the tip). Customers appear in several tunnels, and each has several names and looks. A failed delivery is always a one-star review, whatever the type.
 1. The Clock-Watcher (examples: Mrs. Vesna Thrum, Mr. Orlo Tick)
-- Personality: precise, stern, stopwatch in hand, dislikes excuses. Tips for speed and nothing else.
-- Tip: x1.5 on "Blazing" and "Hot"; x0.5 on "Warm" and "Lukewarm".
+- Personality: precise, stern, stopwatch in hand, dislikes excuses. Cares about time and nothing else.
+- Review quirk: time left counts double. Their review always says the exact number of seconds.
 - Voice: crisp, formal. Counts seconds out loud. "Eleven seconds early. Acceptable." "You are late. Do not explain."
-- Zones: Sauce Nebula, Gorgonzola Gap.
+- Tunnels: Sauce Nebula Bypass, Gorgonzola Gap Interchange.
 2. The Big Spender (examples: Baron Quill Fanshaw, Lady Brisket-Vance)
-- Personality: rich, bored, wants a show. Tips for style.
-- Tip: x1.0 base; +50% of the tip (so x1.5) if the player did a barrel roll at the drop or used a power-up on the route. Always x0.5 if they did neither.
+- Personality: rich, bored, wants a show. Rates style.
+- Review quirk: style earned counts double. If the player earned no style at all, the review is capped at 3 stars.
 - Voice: lordly, dramatic. "Make it dazzling." "Bravo, bravo! Do it again!"
-- Zones: Pepperoni Rings, Gorgonzola Gap.
+- Tunnels: Pepperoni Rings Loop, Gorgonzola Gap Interchange.
 3. The Hangry Hordes (examples: the Blorp Triplets, Moon Base 4's Under-Fives)
-- Personality: a gang of small aliens who will cry, chant and bounce on the couch. They love anything that moves fast. Not picky.
-- Tip: x1.0 flat, with +10% on top for a "Hot" delivery or better (a cheer). Easy, short orders.
+- Personality: a gang of small aliens who will cry, chant and bounce on the couch. They love anything that moves fast and anything that goes pop. Not picky.
+- Review quirk: lenient. Heat and civilians hit are ignored. Their reviews are mostly exclamation marks.
 - Voice: loud, simple, a lot of repeated words. "PIZZA! PIZZA! PIZZA!" "Again! Again!"
-- Zones: Cheddar Reach, Pepperoni Rings.
+- Tunnels: Cheddar Reach Run, Pepperoni Rings Loop.
 4. The Sleepy Hermit (examples: Old Gorb, Madame Snoozle)
 - Personality: lives alone, has forgotten they ordered, falls asleep waiting. Kind, easy-going. Orders have longer timers.
-- Tip: x0.75 on everything, but the timer is generous. Late still means no fare and no tip, like everyone else, but the Hermit is the one customer who never complains and thanks you anyway.
+- Review quirk: heat is ignored and the timer is 10 seconds longer. The Hermit is the one customer who never complains and thanks you anyway, even after a fail, and still leaves one star "because the system makes me".
 - Voice: slow, mumbling, kind. "Oh, is it Tuesday?" "Thank you, dear. Take a mint."
-- Zones: Cheddar Reach, Sauce Nebula.
+- Tunnels: Cheddar Reach Run, Sauce Nebula Bypass.
 5. The Cheapskate (examples: Mr. Nix Dobbins, Penny Pinch III)
-- Personality: wants free stuff. Hopes the courier is late. Haggles, counts the toppings, takes a photo to prove they were late.
-- Tip: x0.5 on everything. Orders have the biggest fare for the zone. When late, he cheers (a funny reaction), and a "Blazing" delivery makes him sulk.
+- Personality: wants free stuff. Hopes the courier fails. Haggles, counts the toppings, takes a photo to prove it was late.
+- Review quirk: every star threshold is 20 percent harder, and the fare is the biggest for the tunnel. When the courier fails, he cheers (a funny reaction), and a five-star delivery makes him sulk.
 - Voice: whining, calculating. "Hmm, 3 pepperonis. I paid for 4." "Late? I mean ... oh, what a shame."
-- Zones: all.
+- Tunnels: all.
 6. The Critic (examples: Chef Marguerite Vol, Sir Crustus Lowe)
 - Personality: a food critic trapped in the wrong chain; rates the delivery, not the pizza. Wants a smooth, tidy flight.
-- Tip: x1.5 if the player had no collisions on this order; x0.75 otherwise.
+- Review quirk: hull left and civilians hit both count double. Their reviews read like theatre reviews.
 - Voice: lofty, scathing, poetic. "A bold landing, if reckless." "I give it two stars. One for the speed."
-- Zones: Pepperoni Rings, Gorgonzola Gap, Sauce Nebula.
-Notes for Design: the Critic and the Big Spender need the game to track collisions and the style actions (barrel roll, power-up used) per order. These can come in M2; in M1 every customer uses x1.0.
+- Tunnels: Pepperoni Rings Loop, Gorgonzola Gap Interchange, Sauce Nebula Bypass.
+Notes for Design: the quirks above are my proposals (they use the score terms in the Design Doc). In the first greybox tunnel every customer uses the plain score.
 
 # Factions
 
 ### Peppy Plorzod's Staff
 
 - Management: Peppy Plorzod and Auto-Plorzod. The only two management positions. Both are optimistic.
-- The Kitchen: unseen cooks who send pizzas out on a conveyor belt and never come out. The Counter is staffed by Mort the Counter Clerk (a bored robot who reads out shift lists).
-- Couriers: the player and about 200 other pilots. Other couriers are seen only as background traffic (small pods with the chain's logo).
-- Mechanic: Wrench-Wrench, a two-headed engineer in the Garage who sells paint and trails and explains nothing.
+- The Kitchen: unseen cooks who send pizzas out on a conveyor belt and never come out. The Route map screen is run by Mort the Counter Clerk (a bored robot who reads out the tunnel list).
+- Couriers: the player and about 200 other pilots. Other couriers are seen only as background traffic (small pods with the chain's logo), and can be shot.
+- Mechanic: Wrench-Wrench, a two-headed engineer in the Garage (a menu screen in v2) who sells upgrades, abilities, paint and trails and explains nothing.
 
 ### Customers
 
-The Spiral's customers, grouped by zone. See Characters for the six recurring types. They have no politics: they want food, fast.
+The Spiral's customers, grouped by tunnel. See Characters for the six recurring types, who leave the reviews. They have no politics: they want food, fast.
 
 ### Rival: Orbital Oven Co.
 
-A smaller, cleaner pizza chain. Its pods are quiet and its pizza is nice. It never delivers fast enough, so people still use Plorzod's. Appears as ads, signs and jokes. Not a gameplay enemy in v1 (no combat).
+A smaller, cleaner pizza chain. Its pods are quiet and its pizza is nice. It never delivers fast enough, so people still use Plorzod's. Appears as ads, signs and jokes. Not a gameplay enemy in v1. Its pods can appear as quiet traffic.
 
 ### The Board of Galactic Cleanliness
 
-A regulator whose inspectors never show up (everyone is afraid of the Gorgonzola Gap). A running joke: "The inspector is on his way." Used for loading screens and radio chatter only.
+A regulator whose inspectors never show up (everyone is afraid of the Gorgonzola Gap). A running joke: "The inspector is on his way." Used for loading screens and radio chatter only. Unchanged in v2. It sits beside the Enforcers: the Board checks the food and never arrives; the Enforcers check the roads and always arrive.
+
+### The Tunnel Enforcers (v2)
+
+Writer proposal: the Enforcers sit beside the Board, they do not replace it. The Director decides.
+- Who they are: the Tunnel Enforcement Patrol, the traffic police of the Warp Roads, run by the Spiral Transit Authority. People just say "the Enforcers". Unlike the Board's inspectors, the Enforcers always show up, and fast, because they are paid per ticket.
+- Gameplay role: they appear when the player's heat rises, chase, shoot, ram and finally use tractor beams (see Design Doc, Heat and enforcers). A few patrol cruisers also sit in tunnels as avoid-only objects.
+- Look: chunky, round blue-and-white cruisers with big flashing sirens and a "WE ARE HERE TO HELP" sign. Art decides the final look.
+- Personality: polite, procedural, endlessly patient, sorry about the paperwork. They never swear and they never get angry. They only get more formal.
+- Voice (radio chatter, escalating with heat): heat 1 "Please slow down. Please." Heat 2 "This is your second courtesy warning." Heat 3 "We are going to need you to stop being a problem."
+- Callsigns: Unit 7, Unit 7-and-a-half, and Unit 12 (who is on his first day).
+- On a capture: Pip gets a ticket ("Reckless Delivery in a Delivery Zone") and a stern talking-to, then goes back to the junction to try again. Nobody is hurt.
+- Running gag: the Enforcers' favourite citations are made up on the spot ("Excessive Sauce", "Driving While Hungry").
 
 # Quests
 
-There are no branching quests in v1. Progress is made through shifts. These are the story beats that give the shifts context. They are optional flavour and can be cut without changing the Design Doc.
+There are no branching quests in v1. Progress is made through tunnels, stars and the driver rating. These are the story beats that give the tunnels context. They are optional flavour and can be cut without changing the Design Doc.
+Superseded in v2: shifts of 3 to 5 orders and the shift report.
 
-### Shift goals (the "orders of the day")
+### Route goals (the "orders of the day")
 
-- Trainee shift: "Your first five orders. Smile, fly, don't ask." Teaches the tip curve and the Warp Drive (Cheddar Reach).
-- Hot Streak shift: deliver three "Hot" or better in a row for a bonus.
-- Free Pizza Friday: a themed shift in which the manager announces Plorzod's will accept lateness (it does not). Comedy only.
-- Employee of the Month shift: a higher-tipping shift at each rank, with a ceremony.
+- Trainee Run: "Your first delivery. Smile, fly, don't ask." Teaches the laser, boost gates and heat (Cheddar Reach Run).
+- Five-Star Streak: three 4-star or better reviews in a row for a bonus.
+- Free Pizza Friday: a themed route in which the manager announces Plorzod's will accept lateness (it does not). Comedy only.
+- Employee of the Month run: a higher-paying route at each rank, with a ceremony.
 
 ### Rank ceremonies
 
-Ranks: Trainee, Courier, Senior Courier, Shift Lead, Employee of the Month. Each promotion is a short scene on the radio: Plorzod congratulates the courier, gives a small free cosmetic (a paper hat, a plaque, a golden sign) and quietly tells them the pay is the same.
+Ranks: Trainee, Courier, Senior Courier, Shift Lead, Employee of the Month. Each promotion is a short scene on the radio: Plorzod congratulates the courier, gives a small free cosmetic (a paper hat, a plaque, a golden sign) and quietly tells them the pay is the same. (Pay is set by the driver rating.)
 
-### Running gags (usable across shifts)
+### Running gags (usable across tunnels)
 
 - The inspector is on his way.
-- A customer who always orders from the same address, no matter where the zone.
-- Mort the Counter Clerk's endless sign-in sheet.
+- The cleaning crew is on its way.
+- A customer who always orders from the same address, no matter which tunnel.
+- Mort the Counter Clerk's endless sign-in sheet (now on the Route map screen).
 - Orbital Oven Co. ads on the radio.
 - The Black Hole Calzone.
+- Every junction has a Plorzod's.
+- The Enforcers' made-up citations.
 
 ### Final beat (stretch)
 
-A "mega-order" at the Gorgonzola Gap's wormhole network: deliver Plorzod's own birthday pizza across the entire zone in one run. If late, Plorzod gets it free. He is delighted either way.
+A "mega-order" through the Gorgonzola Gap Interchange: deliver Plorzod's own birthday pizza across the busiest tunnel in the Spiral in one run. If it fails, Plorzod gets it free and leaves himself a five-star review. He is delighted either way.
 
 # Timeline
 
@@ -176,34 +244,51 @@ Years are "years before now" at the start of the game. Good enough for jokes; no
 - 36 years ago: the Delivery Pod is invented (by leaving a door open on a regular pod).
 - 29 years ago: the Plorzod Guarantee ("Late Is Free") is announced, and the whole planet of Blorp 7 wins a free pizza by ordering at once.
 - 21 years ago: the HQ moves to Plorzod Station Prime.
+- 15 years ago (v2): the Spiral Transit Authority opens the Warp Roads. The same week, Plorzod's signs the junction leases, a 4,000-page contract nobody reads.
 - 10 years ago: the Great Cheese Shortage.
-- 2 years ago: the Transit Anchors are "borrowed" from public works.
-- Now: a new courier clocks in at Plorzod Station Prime.
+- 8 years ago (v2): the Tunnel Enforcement Patrol is formed. It starts handing out tickets on its first day.
+- 2 years ago: the old Transit Anchors are "borrowed" from public works. Superseded in v2: they are no longer a working wormhole network.
+- Now: a new courier clocks in at the Plorzod's at Junction 1.
 
 # Glossary
 
 Terms to use consistently in the Script and UI.
-- Cheddar: the currency. Earned from fare and tips.
-- Fare: the base pay for an order.
-- Tip: the bonus paid for speed (see tip tiers).
-- Tip tiers: Blazing, Hot, Warm, Lukewarm. Past zero is Late.
-- Late: the timer ran out. The pizza is free and there is no fare or tip.
+- Cheddar: the currency. Earned from fare and tip.
+- Fare: the base pay for a delivery.
+- Tip: extra pay set by the review stars (5 stars is the biggest).
+- Review: the customer's 1 to 5 star rating of a delivery, with a comment and tags.
+- Driver rating: the average of the last 20 reviews. Plorzod's calls it the Courier Excellence Index.
+- Pay multiplier: the driver rating's effect on pay (0.6x at 1.0 stars to 1.4x at 5.0).
+- Fail: blown up, captured, or out of time. Always a funny one-star review.
+- Late: the timer ran out before the drop. The level fails and the pizza is free.
 - The Guarantee / Plorzod Guarantee: "Late Is Free".
-- Shift: a run of 3 to 5 orders from the hub.
+- Warp Roads: the network of warp-tunnel highways. Also "the tunnels".
+- Tunnel: one level; a winding, enclosed, transparent tube between a junction and a customer.
+- Junction: where tunnels meet. Every junction has a Peppy Plorzod's.
+- Lane: one of the fixed paths traffic follows along a tunnel.
+- Traffic: civilian ships, cargo ships, star cruisers and Enforcers.
+- Boost gate: a glowing hoop in a tunnel (the old Pepperoni Ring). +10 percent boost, Extra Crispy and style.
+- Extra Crispy: the held-speed state at boost speed.
+- Laser: the ship's forward weapon (R2). It has a laser coil bar for overheating.
+- Heat: the wanted level, 0 to 3 stars. Rises with offences; brings the Enforcers.
+- Enforcers: the Tunnel Enforcement Patrol. They chase, shoot, ram and tractor-beam.
+- Capture: a tractor beam held on Pip for 3 seconds.
+- Hull: the ship's health.
+- Style drive: the meter charged by near misses, gates and barrel rolls.
+- Style ability: Blink, Crust Shield or Warp, fired with Y.
+- Blink: a short teleport in any direction.
+- Crust Shield: indestructible and faster for a few seconds.
+- Warp: a jump forward along the tunnel.
+- Escape pod: where every destroyed ship's pilot goes, with a rude sign.
 - Crust Bucket: the player's Delivery Pod.
 - Delivery Pod: the chain's standard courier ship.
-- Warp Drive: power-up, a short straight-line hyperspace jump.
-- Gravity Shifter: power-up, flips the pull of nearby masses.
-- Wormhole: power-up, opens a link between a pair of Transit Anchors.
-- Transit Anchor: a fixed wormhole gate in a zone, always in pairs.
-- Charge: one use of a power-up.
-- Depot: the shop in the hub.
-- Counter: where shifts are taken (Mort).
-- Garage: ship preview and paint (Wrench-Wrench).
+- Garage: the menu screen for upgrades, abilities and cosmetics (Wrench-Wrench).
+- Route map: the menu screen for picking a tunnel (Mort).
+- Profile: the menu screen for the driver rating and reviews.
 - Break Room: ranks and records.
 - Topper: the rooftop sign on the ship.
-- Zones: Cheddar Reach, Sauce Nebula, Pepperoni Rings, The Gorgonzola Gap.
-- Hub: Plorzod Station Prime.
+- Tunnels: Cheddar Reach Run, Sauce Nebula Bypass, Pepperoni Rings Loop, Gorgonzola Gap Interchange.
 - The Spiral: the galaxy.
 - Napkin algorithm: Plorzod's routing method.
 - Rival: Orbital Oven Co.
+- Retired in v2: shift, order pickup, Quick Pickup, power-up, charge, Warp Drive (as a power-up), Gravity Shifter, Wormhole, Transit Anchor, Depot, tip tiers (Blazing, Hot, Warm, Lukewarm).
