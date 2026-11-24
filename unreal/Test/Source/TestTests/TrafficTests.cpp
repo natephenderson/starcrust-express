@@ -147,9 +147,9 @@ bool FLaneFive::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("Left lane is to the left (%f,%f)"), L.X, L.Y), L.X < -500.f && FMath::Abs(L.Y) < 1.f);
 	TestTrue(FString::Printf(TEXT("Top lane is above (%f,%f)"), Tp.X, Tp.Y), Tp.Y > 500.f && FMath::Abs(Tp.X) < 1.f);
 	TestTrue(FString::Printf(TEXT("Bottom lane is below (%f,%f)"), B.X, B.Y), B.Y < -500.f && FMath::Abs(B.X) < 1.f);
-	TestNearlyEqual(TEXT("Left and right are the same distance out"), -L.X, R.X, 1.f);
-	TestNearlyEqual(TEXT("Top and bottom are the same distance out"), -B.Y, Tp.Y, 1.f);
-	TestNearlyEqual(TEXT("Side and vertical lanes are the same distance out"), R.X, Tp.Y, 1.f);
+	TestNearlyEqual(TEXT("Left and right are the same distance out"), -L.X, R.X, 1.0);
+	TestNearlyEqual(TEXT("Top and bottom are the same distance out"), -B.Y, Tp.Y, 1.0);
+	TestNearlyEqual(TEXT("Side and vertical lanes are the same distance out"), R.X, Tp.Y, 1.0);
 
 	// GetLanePosition agrees with the offset in the frame.
 	for (ETunnelLane Lane : AllLanes)
