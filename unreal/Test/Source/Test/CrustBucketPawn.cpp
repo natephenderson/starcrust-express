@@ -389,6 +389,14 @@ void ACrustBucketPawn::RequestRetry()
 	}
 }
 
+void ACrustBucketPawn::RequestContinue()
+{
+	if (ATunnelTrack* Tunnel = FindTunnelIn(GetWorld()))
+	{
+		Tunnel->ContinueRun();
+	}
+}
+
 void ACrustBucketPawn::CbHeat(float Value)
 {
 	if (HeatComp) { HeatComp->SetHeat(Value); }
@@ -516,6 +524,7 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	bLaserOverheated = false;
 	LaserCooldown = 0.f;
 	CivilianKills = 0;
+	CiviliansHit = 0;
 	SecondsSinceKill = 1.0e6f;
 	bLastKillRaisedHeat = false;
 	if (HeatComp) { HeatComp->ResetForRetry(); }
@@ -584,6 +593,10 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 
 	UpdateChord(DeltaSeconds);
 	UpdateCameraPan(DeltaSeconds);
+	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)) { RequestContinue(); }
+	}
 
 	SecondsSinceKill += DeltaSeconds;
 	TickLaserFx(DeltaSeconds);
@@ -752,6 +765,8 @@ void ACrustBucketPawn::BuildInputAssets()
 	PauseAction->ValueType = EInputActionValueType::Boolean;
 	RetryAction = NewObject<UInputAction>(this, TEXT("IA_Retry"));
 	RetryAction->ValueType = EInputActionValueType::Boolean;
+	ContinueAction = NewObject<UInputAction>(this, TEXT("IA_Continue"));
+	ContinueAction->ValueType = EInputActionValueType::Boolean;
 	LaserAction = NewObject<UInputAction>(this, TEXT("IA_Laser"));
 	LaserAction->ValueType = EInputActionValueType::Boolean;
 
@@ -877,6 +892,8 @@ void ACrustBucketPawn::BuildInputAssets()
 	AddPressed(PauseAction, EKeys::Escape);
 	AddPressed(RetryAction, EKeys::R);
 	AddPressed(RetryAction, EKeys::Gamepad_Special_Left);
+	// Continue after a delivery (T-060): Enter here; the A button is polled in Tick because A stays mapped to the thruster alone (Test.Controls.Map).
+	AddPressed(ContinueAction, EKeys::Enter);
 }
 
 void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -926,6 +943,7 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(HonkAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnHonkRequested.Broadcast(); });
 		EIC->BindActionInstanceLambda(PauseAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnPauseRequested.Broadcast(); });
 		EIC->BindActionInstanceLambda(RetryAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestRetry(); });
+		EIC->BindActionInstanceLambda(ContinueAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestContinue(); });
 		EIC->BindActionInstanceLambda(LevelOutAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestLevelOut(); });
 		EIC->BindActionInstanceLambda(RecentreAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RecentreCamera(); });
 		EIC->BindActionInstanceLambda(LookBackAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { bLookBackKey = true; });
@@ -1186,6 +1204,7 @@ void ACrustBucketPawn::FireLaserBolt()
 		SecondsSinceKill = 0.f;
 		bLastKillRaisedHeat = bRaisesHeat;
 		if (bRaisesHeat) { ++CivilianKills; }
+		if (Bolt.Target->IsCivilian()) { ++CiviliansHit; }
 		FLaserKillEvent Kill;
 		Kill.Type = Bolt.Target->GetTrafficType();
 		Kill.bRaisesHeat = bRaisesHeat;

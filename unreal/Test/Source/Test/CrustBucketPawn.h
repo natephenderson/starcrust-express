@@ -111,6 +111,8 @@ public:
 	void ResetForRetry(const FTransform& Start);
 	/** The retry button (R / Back): restarts the tunnel in this world. Does nothing without one. */
 	void RequestRetry();
+	/** Continue (Enter / A): after a delivery, goes on (for now the same as a retry). Does nothing mid-run or after a fail. */
+	void RequestContinue();
 	/** Seconds the ship stays invulnerable after a hit. */
 	UPROPERTY(EditAnywhere, Category = "Hull") float InvulnerabilitySec = 1.f;
 	UPROPERTY(EditAnywhere, Category = "Hull") float MaxHull = 100.f;
@@ -132,6 +134,10 @@ public:
 	bool IsLaserOverheated() const { return bLaserOverheated; }
 	/** Civilian and cargo ships destroyed by the laser this run (the offence count). */
 	int32 GetCivilianKills() const { return CivilianKills; }
+	/** Civilian and cargo ships hit or destroyed this run (T-060: the score reads it; debris, asteroids and Enforcers do not count). */
+	int32 GetCiviliansHit() const { return CiviliansHit; }
+	/** Called by a traffic object on a civilian collision episode (not while phasing) and by the laser on a civilian kill. */
+	void NotifyCivilianHit() { ++CiviliansHit; }
 	/** Seconds since the last kill (large before the first), and whether it raised heat. HUD flashes. */
 	float GetSecondsSinceLaserKill() const { return SecondsSinceKill; }
 	bool DidLastKillRaiseHeat() const { return bLastKillRaisedHeat; }
@@ -334,6 +340,7 @@ private:
 	/** Seconds until the next bolt may fire; may dip one frame below zero so the average rate holds. */
 	float LaserCooldown = 0.f;
 	int32 CivilianKills = 0;
+	int32 CiviliansHit = 0;
 	float SecondsSinceKill = 1.0e6f;
 	bool bLastKillRaisedHeat = false;
 	/** The bolt line from the topper (greybox) and its local-space end. */
@@ -384,5 +391,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> HonkAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> PauseAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RetryAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ContinueAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LaserAction;
 };

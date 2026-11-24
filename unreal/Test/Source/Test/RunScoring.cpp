@@ -1,0 +1,264 @@
+#include "RunScoring.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+namespace
+{
+	struct FCommentTable
+	{
+		TArray<FName> Ids;
+		TMap<FName, FString> Lines;
+	};
+
+	/** Minimal CSV: quoted fields, doubled quotes, commas and newlines inside quotes. Returns rows of fields. */
+	void ParseCsv(const FString& Text, TArray<TArray<FString>>& Rows)
+	{
+		TArray<FString> Row;
+		FString Field;
+		bool bQuoted = false;
+		const int32 N = Text.Len();
+		for (int32 i = 0; i < N; ++i)
+		{
+			const TCHAR C = Text[i];
+			if (bQuoted)
+			{
+				if (C == TEXT('"'))
+				{
+					if (i + 1 < N && Text[i + 1] == TEXT('"')) { Field.AppendChar(TEXT('"')); ++i; }
+					else { bQuoted = false; }
+				}
+				else { Field.AppendChar(C); }
+			}
+			else if (C == TEXT('"')) { bQuoted = true; }
+			else if (C == TEXT(',')) { Row.Add(Field); Field.Reset(); }
+			else if (C == TEXT('\n') || C == TEXT('\r'))
+			{
+				if (C == TEXT('\r') && i + 1 < N && Text[i + 1] == TEXT('\n')) { ++i; }
+				Row.Add(Field); Field.Reset();
+				Rows.Add(MoveTemp(Row)); Row.Reset();
+			}
+			else { Field.AppendChar(C); }
+		}
+		if (!Field.IsEmpty() || Row.Num() > 0) { Row.Add(Field); Rows.Add(MoveTemp(Row)); }
+	}
+
+	const FCommentTable& Comments()
+	{
+		static FCommentTable Table;
+		static bool bLoaded = false;
+		if (!bLoaded)
+		{
+			bLoaded = true;
+			// design/dialogue.csv wins when it exists (editor, tests); a packaged build reads a copy staged in Content/Data/.
+			FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../../design/dialogue.csv")));
+			if (!FPaths::FileExists(Path))
+			{
+				Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data/dialogue.csv"));
+			}
+			FString Text;
+			if (FFileHelper::LoadFileToString(Text, *Path))
+			{
+				TArray<TArray<FString>> Rows;
+				ParseCsv(Text, Rows);
+				for (int32 r = 1; r < Rows.Num(); ++r)
+				{
+					if (Rows[r].Num() >= 3 && Rows[r][0].StartsWith(TEXT("REV_")))
+					{
+						const FName Id(*Rows[r][0].TrimStartAndEnd());
+						Table.Ids.Add(Id);
+						Table.Lines.Add(Id, Rows[r][2].TrimStartAndEnd());
+					}
+				}
+			}
+		}
+		return Table;
+	}
+
+	const TCHAR* TypeCode(ECustomerType C)
+	{
+		switch (C)
+		{
+		case ECustomerType::ClockWatcher: return TEXT("CLK");
+		case ECustomerType::BigSpender: return TEXT("SPN");
+		case ECustomerType::Critic: return TEXT("CRT");
+		case ECustomerType::Cheapskate: return TEXT("CHP");
+		case ECustomerType::HangryHordes: return TEXT("HRD");
+		case ECustomerType::SleepyHermit: return TEXT("HRM");
+		default: return TEXT("");
+		}
+	}
+
+	TArray<FName> PoolWithPrefix(const FString& Prefix)
+	{
+		TArray<FName> Pool;
+		for (const FName& Id : Comments().Ids)
+		{
+			if (Id.ToString().StartsWith(Prefix)) { Pool.Add(Id); }
+		}
+		if (Pool.Num() == 0) { Pool.Add(FName(*(Prefix + TEXT("010")))); }
+		return Pool;
+	}
+}
+
+FRunScoreTerms FRunScoring::ComputeScore(const FRunScoreInput& In, const FRunScoreTuning& Tuning)
+{
+	FRunScoreTerms T;
+	T.Time = In.SecondsLeft * Tuning.PointsPerSecond;
+	T.Style = In.StyleEarned * Tuning.PointsPerStyle;
+	T.Hull = In.HullLeft * Tuning.PointsPerHull;
+	T.Heat = In.HeatStars * Tuning.PointsPerHeatStar;
+	T.Civilians = In.CiviliansHit * Tuning.PointsPerCivilian;
+	switch (In.Customer)
+	{
+	case ECustomerType::ClockWatcher: T.Time *= 2.f; break;
+	case ECustomerType::BigSpender: T.Style *= 2.f; break;
+	case ECustomerType::Critic: T.Hull *= 2.f; T.Civilians *= 2.f; break;
+	case ECustomerType::HangryHordes: T.Heat = 0.f; T.Civilians = 0.f; break;
+	case ECustomerType::SleepyHermit: T.Heat = 0.f; break;
+	default: break;
+	}
+	T.Total = T.Time + T.Style + T.Hull - T.Heat - T.Civilians;
+	return T;
+}
+
+int32 FRunScoring::ComputeStars(float Score, const TArray<float>& Thresholds, ECustomerType Customer, float StyleEarned, const FRunScoreTuning& Tuning)
+{
+	const float Scale = Customer == ECustomerType::Cheapskate ? Tuning.CheapskateThresholdScale : 1.f;
+	int32 Stars = 1;
+	for (float Th : Thresholds)
+	{
+		// A hair of slack: 100 x 1.2f lands a hair above 120, and a score of exactly 120 must still earn the star.
+		if (Score + 0.001f >= Th * Scale) { ++Stars; }
+	}
+	Stars = FMath::Min(Stars, 5);
+	if (Customer == ECustomerType::BigSpender && StyleEarned <= 0.f)
+	{
+		Stars = FMath::Min(Stars, 3);
+	}
+	return Stars;
+}
+
+float FRunScoring::RatingMultiplier(float Rating)
+{
+	return 0.6f + 0.2f * (Rating - 1.f);
+}
+
+float FRunScoring::TipShare(int32 Stars)
+{
+	switch (FMath::Clamp(Stars, 1, 5))
+	{
+	case 5: return 1.0f;
+	case 4: return 0.6f;
+	case 3: return 0.3f;
+	case 2: return 0.1f;
+	default: return 0.f;
+	}
+}
+
+int32 FRunScoring::FareFor(ETunnelDifficulty Difficulty)
+{
+	switch (Difficulty)
+	{
+	case ETunnelDifficulty::Medium: return 200;
+	case ETunnelDifficulty::Hard: return 400;
+	default: return 100;
+	}
+}
+
+FRunPay FRunScoring::ComputePay(int32 Fare, int32 Stars, float Rating)
+{
+	FRunPay P;
+	P.Fare = Fare;
+	P.Tip = FMath::RoundToInt(Fare * TipShare(Stars));
+	P.Multiplier = RatingMultiplier(Rating);
+	P.Total = FMath::RoundToInt((P.Fare + P.Tip) * P.Multiplier);
+	return P;
+}
+
+TArray<FName> FRunScoring::GetCommentPool(ECustomerType Customer, int32 Stars, ERunFailReason FailReason)
+{
+	if (FailReason != ERunFailReason::None)
+	{
+		if (Customer == ECustomerType::None)
+		{
+			const TCHAR* Prefix = FailReason == ERunFailReason::BlownUp ? TEXT("REV_FAILBOOM_") : (FailReason == ERunFailReason::Captured ? TEXT("REV_FAILCAP_") : TEXT("REV_FAILTIME_"));
+			return PoolWithPrefix(Prefix);
+		}
+		const TCHAR* Suffix = FailReason == ERunFailReason::BlownUp ? TEXT("010") : (FailReason == ERunFailReason::Captured ? TEXT("020") : TEXT("030"));
+		return { FName(*FString::Printf(TEXT("REV_%s_FAIL_%s"), TypeCode(Customer), Suffix)) };
+	}
+	Stars = FMath::Clamp(Stars, 1, 5);
+	if (Customer == ECustomerType::None)
+	{
+		return PoolWithPrefix(FString::Printf(TEXT("REV_GEN%d_"), Stars));
+	}
+	const TCHAR* Band = Stars <= 2 ? TEXT("LO") : (Stars == 3 ? TEXT("MID") : TEXT("HI"));
+	return PoolWithPrefix(FString::Printf(TEXT("REV_%s_%s_"), TypeCode(Customer), Band));
+}
+
+FString FRunScoring::GetCommentText(FName Id)
+{
+	const FString* Line = Comments().Lines.Find(Id);
+	return Line ? *Line : FString();
+}
+
+TArray<FName> FRunScoring::PickTags(const FRunTagInput& In, const FRunScoreTuning& Tuning)
+{
+	TArray<FName> Tags;
+	if (In.FailReason != ERunFailReason::None)
+	{
+		Tags.Add(FName(In.FailReason == ERunFailReason::BlownUp ? TEXT("UI_REVIEW_TAG_EXPLODED") : (In.FailReason == ERunFailReason::Captured ? TEXT("UI_REVIEW_TAG_ARRESTED") : TEXT("UI_REVIEW_TAG_LATE"))));
+		return Tags;
+	}
+	if (In.SecondsLeft < Tuning.JustInTimeSeconds) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_JUST_IN_TIME"))); }
+	if (In.SecondsLeft >= Tuning.FastTimeFraction * In.TimerSec) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_FAST"))); }
+	if (In.StyleEarned >= Tuning.StylishStyle) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_STYLISH"))); }
+	if (In.StyleEarned <= 0.f) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_NO_FLAIR"))); }
+	if (In.CiviliansHit >= 1 || In.HeatPeakStars >= 2) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_RECKLESS"))); }
+	if (In.CiviliansHit == 0 && In.HeatPeakStars == 0 && In.HullLeft >= In.MaxHull) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_CLEAN"))); }
+	if (Tags.Num() == 0) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_PEPPERONI"))); }
+	if (Tags.Num() > 3) { Tags.SetNum(3); }
+	return Tags;
+}
+
+const TCHAR* FRunScoring::CustomerUiId(ECustomerType Customer)
+{
+	switch (Customer)
+	{
+	case ECustomerType::ClockWatcher: return TEXT("UI_CUSTTYPE_CLOCK");
+	case ECustomerType::BigSpender: return TEXT("UI_CUSTTYPE_SPENDER");
+	case ECustomerType::Critic: return TEXT("UI_CUSTTYPE_CRITIC");
+	case ECustomerType::Cheapskate: return TEXT("UI_CUSTTYPE_CHEAP");
+	case ECustomerType::HangryHordes: return TEXT("UI_CUSTTYPE_HORDES");
+	case ECustomerType::SleepyHermit: return TEXT("UI_CUSTTYPE_HERMIT");
+	default: return TEXT("");
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ driver profile
+
+FDriverProfile& FDriverProfile::Get()
+{
+	static FDriverProfile Instance;
+	return Instance;
+}
+
+void FDriverProfile::Reset()
+{
+	Stars = { 3, 3, 3, 3, 3 };
+	Cheddar = 0;
+}
+
+float FDriverProfile::GetRating() const
+{
+	if (Stars.Num() == 0) { return 3.f; }
+	int32 Sum = 0;
+	for (int32 S : Stars) { Sum += S; }
+	return static_cast<float>(Sum) / Stars.Num();
+}
+
+void FDriverProfile::AddReview(int32 InStars)
+{
+	Stars.Add(FMath::Clamp(InStars, 1, 5));
+	while (Stars.Num() > MaxReviews) { Stars.RemoveAt(0); }
+}

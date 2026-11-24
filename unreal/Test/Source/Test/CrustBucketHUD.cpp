@@ -4,6 +4,8 @@
 #include "DeliveryOrder.h"
 #include "OrderDirector.h"
 #include "StyleDriveComponent.h"
+#include "TunnelTrack.h"
+#include "RunScoring.h"
 #include "HeatComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -288,6 +290,43 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		}
 	}
 
+	// The tunnel timer and the review card (T-060).
+	if (UWorld* World = Pawn ? Pawn->GetWorld() : GetWorld())
+	{
+		for (TActorIterator<ATunnelTrack> It(World); It; ++It)
+		{
+			const ATunnelTrack* Tunnel = *It;
+			const UDeliveryOrder* TunnelOrder = Tunnel->GetActiveOrder();
+			if (!TunnelOrder)
+			{
+				break;
+			}
+			const FTunnelRunOutcome& Out = Tunnel->GetRunOutcome();
+			Data.bTunnelTimerActive = true;
+			Data.TunnelTimerSec = FMath::Max(0.f, Out.bFinished ? Out.SecondsRemaining : TunnelOrder->GetRemaining());
+			Data.bTunnelTimerLow = !Out.bFinished && Data.TunnelTimerSec <= Tunnel->LowTimeWarnSec;
+			Data.TunnelTimerLabel = GetUIText(TEXT("UI_HUD_TIMER"));
+			if (Data.bTunnelTimerLow) { Data.TunnelTimerLowText = GetUIText(TEXT("UI_HUD_TIMER_LOW")); }
+			if (Out.bFinished)
+			{
+				Data.bReviewShown = true;
+				Data.ReviewStars = Out.Stars;
+				Data.ReviewScore = Out.Score;
+				Data.ReviewPayout = Out.Payout;
+				const FString CustId = FRunScoring::CustomerUiId(Out.CustomerType);
+				if (!CustId.IsEmpty())
+				{
+					Data.ReviewCustomerName = GetUIText(CustId);
+				}
+				Data.ReviewComment = Out.CommentText;
+				for (const FName& Tag : Out.Tags) { Data.ReviewTags.Add(GetUIText(Tag.ToString())); }
+				if (Out.bDelivered) { Data.ReviewContinueText = GetUIText(TEXT("UI_REVIEW_CONTINUE")); }
+				Data.ReviewOutcome = Out;
+			}
+			break;
+		}
+	}
+
 	if (!Dir || Dir->GetFlow().GetState() == EOrderState::None)
 	{
 		return;
@@ -396,6 +435,14 @@ void ACrustBucketHUD::DrawHUD()
 	if (bPayoutShown && Dir && !Dir->IsShiftComplete() && GetWorld() && GetWorld()->GetTimeSeconds() - PayoutShownAtSec > PayoutCardSec)
 	{
 		bPayoutShown = false;
+	}
+
+	const float NowSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	if (Data.bReviewShown && !bReviewWasShown) { ReviewShownAtSec = NowSec; }
+	bReviewWasShown = Data.bReviewShown;
+	if (Data.bTunnelTimerActive && !Data.bHasOrder)
+	{
+		DrawTunnelTimer(S);
 	}
 
 	if (Data.bHasOrder)
@@ -510,9 +557,13 @@ void ACrustBucketHUD::DrawHUD()
 		DrawCaptureRing(Pawn, S);
 		DrawCrosshair(Pawn, S);
 	}
-	if (Data.bFailed && !bPayoutShown)
+	if (Data.bFailed && !bPayoutShown && !Data.bReviewShown)
 	{
 		DrawFailPanel(S);
+	}
+	if (Data.bReviewShown && !bPayoutShown)
+	{
+		DrawReviewCard(S);
 	}
 
 	if (bPayoutShown)
@@ -883,5 +934,225 @@ void ACrustBucketHUD::DrawPayoutScreen(bool bShowRestart)
 	if (bShowRestart)
 	{
 		DrawLabel(GetUIText(TEXT("UI_PAYOUT_RESTART")), SW * 0.5f, PY + PH - 90.f * S, Cream, S * 1.0f, true);
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ tunnel timer and review card (T-060)
+
+void ACrustBucketHUD::DrawLabelRight(const FString& Text, float RightX, float Y, const FLinearColor& Color, float Scale)
+{
+	float W = 0.f, H = 0.f;
+	GetTextSize(Text, W, H, GEngine->GetLargeFont(), Scale * TextBoost);
+	DrawLabel(Text, RightX - W, Y, Color, Scale);
+}
+
+TArray<FString> ACrustBucketHUD::WrapText(const FString& Text, float MaxWidth, float Scale)
+{
+	TArray<FString> Lines;
+	TArray<FString> Words;
+	Text.ParseIntoArray(Words, TEXT(" "), true);
+	FString Line;
+	for (const FString& Word : Words)
+	{
+		const FString Try = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+		float W = 0.f, H = 0.f;
+		GetTextSize(Try, W, H, GEngine->GetLargeFont(), Scale * TextBoost);
+		if (W > MaxWidth && !Line.IsEmpty())
+		{
+			Lines.Add(Line);
+			Line = Word;
+		}
+		else
+		{
+			Line = Try;
+		}
+	}
+	if (!Line.IsEmpty()) { Lines.Add(Line); }
+	return Lines;
+}
+
+void ACrustBucketHUD::DrawTunnelTimer(float S)
+{
+	// Top centre, always on screen during a run. Under the low-time threshold the plate pulses red and "Hurry Up!" shows under it.
+	const float SW = Canvas->ClipX;
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	const bool bLow = Data.bTunnelTimerLow;
+	const float Pulse = 0.5f + 0.5f * FMath::Sin(Now * 10.f);
+	const int32 Secs = FMath::CeilToInt(Data.TunnelTimerSec);
+	const FString Clock = FString::Printf(TEXT("%d:%02d"), Secs / 60, Secs % 60);
+	const float PX = SW * 0.5f - 150.f * S, PY = 24.f * S;
+	DrawPlate(PX, PY, 300.f * S, 92.f * S, bLow ? FMath::Lerp(Red, Orange, Pulse) : Purple);
+	DrawLabel(Data.TunnelTimerLabel, PX + 15.f * S, PY + 6.f * S, Cream, S * 0.7f);
+	DrawLabel(Clock, SW * 0.5f + 20.f * S, PY + 12.f * S, bLow ? Yellow : Cream, S * 1.3f);
+	if (bLow)
+	{
+		DrawLabel(Data.TunnelTimerLowText, SW * 0.5f, PY + 108.f * S, Yellow, S * 0.9f, true);
+	}
+}
+
+void ACrustBucketHUD::DrawReviewCard(float S)
+{
+	const float SW = Canvas->ClipX;
+	const float SH = Canvas->ClipY;
+	const FTunnelRunOutcome& O = Data.ReviewOutcome;
+	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	const float T = FMath::Max(0.f, Now - ReviewShownAtSec);
+	const bool bOk = O.bDelivered;
+	const FLinearColor Good(0.18f, 0.70f, 0.25f);
+	const FLinearColor Dim(0.30f, 0.26f, 0.42f);
+
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), 0.f, 0.f, SW, SH);
+	const float PW = 1120.f * S, PH = 880.f * S;
+	const float PX = SW * 0.5f - PW * 0.5f, PY = SH * 0.5f - PH * 0.5f;
+	DrawPlate(PX, PY, PW, PH, Purple);
+
+	// Header: the review title (the fail panel's title replaces it on a fail).
+	DrawRect(bOk ? Orange : Red, PX, PY, PW, 84.f * S);
+	DrawLabel(bOk ? GetUIText(TEXT("UI_REVIEW_TITLE")) : Data.FailTitle, SW * 0.5f, PY + 14.f * S, Cream, S * 1.5f, true);
+
+	float Y = PY + 100.f * S;
+	if (!Data.ReviewCustomerName.IsEmpty())
+	{
+		DrawLabel(GetUIText(TEXT("UI_REVIEW_BY")) + TEXT(": ") + Data.ReviewCustomerName, SW * 0.5f, Y, Blue, S * 0.7f, true);
+	}
+	Y += 44.f * S;
+
+	// Stars pop in one by one.
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const float CX = SW * 0.5f + (i - 2) * 110.f * S;
+		const float CY = Y + 46.f * S;
+		const float Since = T - (0.3f + 0.28f * i);
+		const bool bLit = i < Data.ReviewStars && Since > 0.f;
+		const float Pop = bLit ? 1.f + 0.35f * FMath::Clamp(1.f - Since * 4.f, 0.f, 1.f) : 1.f;
+		DrawStar(CX, CY, 56.f * S * Pop, Ink);
+		DrawStar(CX, CY, 46.f * S * Pop, bLit ? Yellow : Dim);
+	}
+	Y += 108.f * S;
+
+	// The comment, in quotes, wrapped.
+	{
+		const TArray<FString> Lines = WrapText(TEXT("\"") + Data.ReviewComment + TEXT("\""), PW - 120.f * S, S * 0.72f);
+		const int32 Count = FMath::Min(Lines.Num(), 3);
+		for (int32 i = 0; i < Count; ++i)
+		{
+			DrawLabel(Lines[i], SW * 0.5f, Y + i * 40.f * S, Cream, S * 0.72f, true);
+		}
+		Y += FMath::Max(2, Count) * 40.f * S + 14.f * S;
+	}
+
+	// Tag chips.
+	{
+		float TotalW = 0.f;
+		TArray<float> Widths;
+		for (const FString& Tag : Data.ReviewTags)
+		{
+			float W = 0.f, H = 0.f;
+			GetTextSize(Tag, W, H, GEngine->GetLargeFont(), S * 0.6f * TextBoost);
+			Widths.Add(W + 44.f * S);
+			TotalW += W + 44.f * S + 16.f * S;
+		}
+		float X = SW * 0.5f - (TotalW - 16.f * S) * 0.5f;
+		for (int32 i = 0; i < Data.ReviewTags.Num(); ++i)
+		{
+			DrawPlate(X, Y, Widths[i], 44.f * S, Blue);
+			DrawLabel(Data.ReviewTags[i], X + Widths[i] * 0.5f, Y + 5.f * S, Ink, S * 0.6f, true);
+			X += Widths[i] + 16.f * S;
+		}
+		Y += 70.f * S;
+	}
+
+	// Two columns: the score breakdown (left) and the pay and driver rating (right).
+	const float LX = PX + 50.f * S, LR = PX + PW * 0.5f - 30.f * S;
+	const float RX = PX + PW * 0.5f + 30.f * S, RR = PX + PW - 50.f * S;
+	const float RowH = 42.f * S;
+	const float RowScale = S * 0.62f;
+	DrawRect(Dim, PX + PW * 0.5f - 2.f * S, Y, 4.f * S, 330.f * S);
+	if (bOk)
+	{
+		struct FRow { const TCHAR* Id; FString Detail; float Points; bool bMinus; };
+		const FRow Rows[5] = {
+			{ TEXT("UI_REVIEW_TIME_LEFT"), FString::Printf(TEXT("%.1f s"), FMath::Max(0.f, O.SecondsRemaining)), O.ScoreTime, false },
+			{ TEXT("UI_REVIEW_STYLE"), FString::FromInt(FMath::RoundToInt(O.StyleEarned)), O.ScoreStyle, false },
+			{ TEXT("UI_REVIEW_HULL_LEFT"), FString::FromInt(FMath::RoundToInt(O.HullLeft)), O.ScoreHull, false },
+			{ TEXT("UI_REVIEW_HEAT_PEAK"), FString::FromInt(O.HeatPeakStars), O.ScoreHeat, true },
+			{ TEXT("UI_REVIEW_CIVILIANS_HIT"), FString::FromInt(O.CiviliansHit), O.ScoreCivilians, true } };
+		for (int32 i = 0; i < 5; ++i)
+		{
+			const float RY = Y + i * RowH;
+			DrawLabel(GetUIText(Rows[i].Id), LX, RY, Cream, RowScale);
+			if (T <= 0.2f + 0.12f * i) { continue; }
+			DrawLabelRight(Rows[i].Detail, LR - 150.f * S, RY, Blue, RowScale);
+			const FString Pts = FString::Printf(TEXT("%s%d"), Rows[i].bMinus ? TEXT("-") : TEXT("+"), FMath::RoundToInt(Rows[i].Points));
+			DrawLabelRight(Pts, LR, RY, Rows[i].bMinus && Rows[i].Points > 0.f ? Orange : Cream, RowScale);
+		}
+		DrawRect(Cream, LX, Y + 5.f * RowH - 4.f * S, LR - LX, 3.f * S);
+		DrawLabel(GetUIText(TEXT("UI_REVIEW_SCORE")), LX, Y + 5.f * RowH + 4.f * S, Yellow, S * 0.8f);
+		DrawLabelRight(FString::FromInt(FMath::RoundToInt(O.Score)), LR, Y + 5.f * RowH + 4.f * S, Yellow, S * 0.8f);
+	}
+	else
+	{
+		float LY = Y;
+		for (const FString& Line : WrapText(Data.FailSubtitle, LR - LX, S * 0.7f))
+		{
+			DrawLabel(Line, LX, LY, Cream, S * 0.7f);
+			LY += 40.f * S;
+		}
+	}
+
+	// Pay: fare + tip x the rating multiplier, counting up.
+	const float P = FMath::Clamp((T - 0.9f) / 1.6f, 0.f, 1.f);
+	if (bOk)
+	{
+		DrawLabel(GetUIText(TEXT("UI_PAYOUT_FARE")), RX, Y, Cream, RowScale);
+		DrawLabelRight(FString::FromInt(FMath::RoundToInt(O.Fare * P)), RR, Y, Cream, RowScale);
+		DrawLabel(GetUIText(TEXT("UI_PAYOUT_TIP")), RX, Y + RowH, Cream, RowScale);
+		DrawLabelRight(TEXT("+") + FString::FromInt(FMath::RoundToInt(O.Tip * P)), RR, Y + RowH, Cream, RowScale);
+		DrawLabel(GetUIText(TEXT("UI_PAYOUT_MULTIPLIER")), RX, Y + 2.f * RowH, Cream, RowScale);
+		DrawLabelRight(FString::Printf(TEXT("x%.2f"), O.PayMultiplier), RR, Y + 2.f * RowH, P > 0.8f ? Yellow : Dim, RowScale);
+		DrawRect(Cream, RX, Y + 3.f * RowH - 4.f * S, RR - RX, 3.f * S);
+		DrawLabel(GetUIText(TEXT("UI_PAYOUT_TOTAL")), RX, Y + 3.f * RowH + 4.f * S, Yellow, S * 0.8f);
+		DrawLabelRight(FString::Printf(TEXT("%d %s"), FMath::RoundToInt(Data.ReviewPayout * P), *GetUIText(TEXT("UI_PAYOUT_CURRENCY"))), RR, Y + 3.f * RowH + 4.f * S, Yellow, S * 0.8f);
+	}
+	else
+	{
+		DrawLabel(GetUIText(TEXT("UI_PAYOUT_FAIL_NOTE")), RX, Y, Orange, RowScale);
+	}
+
+	// Driver rating before and after, with the up / down arrow.
+	if (T > 2.4f)
+	{
+		const float RatY = Y + 4.5f * RowH + 10.f * S;
+		const bool bUp = O.RatingAfter > O.RatingBefore + 0.0001f;
+		const bool bDown = O.RatingAfter < O.RatingBefore - 0.0001f;
+		const FLinearColor Col = bUp ? Good : (bDown ? Orange : Cream);
+		DrawLabel(GetUIText(TEXT("UI_REVIEW_DRIVER_RATING")), RX, RatY, Cream, RowScale);
+		DrawLabelRight(FString::Printf(TEXT("%.2f  >  %.2f"), O.RatingBefore, O.RatingAfter), RR - 40.f * S, RatY, Col, RowScale);
+		if (bUp || bDown)
+		{
+			// A little triangle built from three bars.
+			const float AX = RR - 18.f * S, AY = RatY + 14.f * S;
+			for (int32 i = 0; i < 3; ++i)
+			{
+				const float W = (6.f + 8.f * (bUp ? i : 2 - i)) * S;
+				DrawRect(Col, AX - W * 0.5f, AY + (i * 7.f - 7.f) * S, W, 7.f * S);
+			}
+			DrawLabelRight(GetUIText(bUp ? TEXT("UI_REVIEW_RATING_UP") : TEXT("UI_REVIEW_RATING_DOWN")), RR, RatY + RowH, Col, S * 0.5f);
+		}
+	}
+
+	// Buttons: Continue (Enter / A) after a delivery, Retry (R / Back) always.
+	const float BY = PY + PH - 96.f * S;
+	if (bOk)
+	{
+		DrawPlate(PX + 60.f * S, BY, 480.f * S, 62.f * S, Yellow);
+		DrawLabel(TEXT("[Enter / A]  ") + Data.ReviewContinueText, PX + 300.f * S, BY + 9.f * S, Ink, S * 0.8f, true);
+		DrawPlate(PX + PW - 540.f * S, BY, 480.f * S, 62.f * S, Blue);
+		DrawLabel(TEXT("[R / Back]  ") + GetUIText(TEXT("UI_FAIL_RETRY")), PX + PW - 300.f * S, BY + 9.f * S, Ink, S * 0.8f, true);
+	}
+	else
+	{
+		DrawPlate(SW * 0.5f - 300.f * S, BY, 600.f * S, 62.f * S, Yellow);
+		DrawLabel(Data.FailRetryText, SW * 0.5f, BY + 9.f * S, Ink, S * 0.8f, true);
 	}
 }

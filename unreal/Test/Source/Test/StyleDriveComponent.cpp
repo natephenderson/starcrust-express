@@ -38,7 +38,9 @@ void UStyleDriveComponent::AddStyleCharge(float Amount)
 {
 	if (Amount > 0.f)
 	{
+		const float Before = Style;
 		Style = FMath::Clamp(Style + Amount, 0.f, MaxStyle);
+		StyleEarned += Style - Before;
 	}
 }
 
@@ -249,6 +251,7 @@ float UStyleDriveComponent::GetActiveProgress() const
 void UStyleDriveComponent::ResetForRetry()
 {
 	Style = 0.f;
+	StyleEarned = 0.f;
 	EndAbility();
 	SteerLockLeft = 0.f;
 	SinceFire = 1.0e6f;

@@ -5,6 +5,7 @@
 #include "DeliveryRules.h"
 #include "TrafficTypes.h"
 #include "RunTypes.h"
+#include "RunScoring.h"
 #include "TunnelTrack.generated.h"
 
 class UDeliveryOrder;
@@ -169,6 +170,18 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Look|Haze", meta = (ClampMin = "0", ClampMax = "1")) float HazeStrength = 0.55f;
 	UPROPERTY(EditAnywhere, Category = "Look|Haze") float HazeDistanceR = 40.f;
 
+	// ---- Rating and reviews (T-060, Design Doc: Rating and reviews) ----
+	/** The reviewer of this run (read when StartRun / RestartRun begins it). */
+	UPROPERTY(EditAnywhere, Category = "Rating") ECustomerType CustomerType = ECustomerType::None;
+	/** Sets the fare: Easy 100, Medium 200, Hard 400. */
+	UPROPERTY(EditAnywhere, Category = "Rating") ETunnelDifficulty Difficulty = ETunnelDifficulty::Easy;
+	/** The scores needed for 2, 3, 4 and 5 stars (ascending). Per tunnel; see docs in work/T-060/handoff.md for how the defaults were chosen. */
+	UPROPERTY(EditAnywhere, Category = "Rating") TArray<float> StarThresholds;
+	/** The HUD low-time warning shows at or under this many seconds left. */
+	UPROPERTY(EditAnywhere, Category = "Rating") float LowTimeWarnSec = 10.f;
+	/** Score weights, quirk numbers and tag limits (read live). */
+	FRunScoreTuning ScoreTuning;
+
 	/** The map starts the delivery order at BeginPlay with DefaultFare. */
 	UPROPERTY(EditAnywhere, Category = "Delivery") bool bAutoStartRun = false;
 	UPROPERTY(EditAnywhere, Category = "Delivery") int32 DefaultFare = 100;
@@ -221,8 +234,10 @@ public:
 	int32 GetWallHitCount() const { return WallHitCount; }
 	FOnTunnelWallHit OnWallHit;
 	ATunnelDropRing* GetDropRing() const { return DropRing; }
-	/** Starts the delivery order with the tunnel's timer (par + grace). */
+	/** Starts the delivery order with the tunnel's timer (par + grace, plus the Hermit's extra seconds). */
 	UDeliveryOrder* StartRun(int32 Fare);
+	/** As above with the fare of the tunnel's Difficulty. */
+	UDeliveryOrder* StartRun();
 	UDeliveryOrder* GetActiveOrder() const { return ActiveOrder; }
 	FOnTunnelDelivered OnDelivered;
 	const FDeliveryPayout& GetLastPayout() const { return LastPayout; }
@@ -238,6 +253,8 @@ public:
 	FOnTunnelRunFailed OnRunFailed;
 	/** Instant retry, synchronous: ships back to the start with full hull and meter, a fresh order with the full timer, traffic and gates respawned. */
 	void RestartRun();
+	/** After a delivery (Enter / A on the review card): for now the same as RestartRun. Does nothing before the run ended or after a fail. */
+	void ContinueRun();
 
 private:
 	struct FSample
@@ -262,6 +279,8 @@ private:
 	void EnsureDropRing();
 	void PlaceDropRing();
 	void UpdateRunWalls(float DeltaSeconds);
+	/** Fills RunOutcome for a delivery or a fail: run totals, score, stars, pay, comment and tags; then adds the review and the Cheddar once. */
+	void FinishRun(bool bDelivered, ERunFailReason Reason);
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UDynamicMeshComponent> Shell;
@@ -286,4 +305,5 @@ private:
 	float WallCooldownLeft = 0.f;
 	FTunnelRunOutcome RunOutcome;
 	int32 RunFare = 0;
+	ECustomerType RunCustomer = ECustomerType::None;
 };
