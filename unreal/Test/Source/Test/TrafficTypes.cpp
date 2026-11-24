@@ -1,0 +1,21 @@
+#include "TrafficTypes.h"
+
+FTrafficSpec FTrafficSpec::For(ETrafficType Type)
+{
+	FTrafficSpec S;
+	auto Set = [&S](int32 Toughness, float Damage, ETrafficLaserRule Rule, bool bAvoid, bool bCivilian, float Radius)
+	{
+		S.Toughness = Toughness; S.HullDamage = Damage; S.LaserRule = Rule; S.bAvoidOnly = bAvoid; S.bCivilian = bCivilian; S.RadiusCm = Radius;
+	};
+	switch (Type)
+	{
+	case ETrafficType::SmallDebris:    Set(1, 10.f, ETrafficLaserRule::Free,       false, false, 150.f); break;
+	case ETrafficType::Civilian:       Set(2, 20.f, ETrafficLaserRule::RaisesHeat, false, true,  350.f); break;
+	case ETrafficType::MediumAsteroid: Set(4, 20.f, ETrafficLaserRule::Free,       false, false, 600.f); break;
+	case ETrafficType::Cargo:          Set(4, 20.f, ETrafficLaserRule::RaisesHeat, false, true,  700.f); break;
+	case ETrafficType::LargeAsteroid:  Set(0, 40.f, ETrafficLaserRule::Avoid,      true,  false, 1500.f); break;
+	case ETrafficType::StarCruiser:    Set(0, 40.f, ETrafficLaserRule::Avoid,      true,  false, 1900.f); break;
+	case ETrafficType::Enforcer:       Set(0, 40.f, ETrafficLaserRule::RaisesHeat, true,  false, 1700.f); break;
+	}
+	return S;
+}

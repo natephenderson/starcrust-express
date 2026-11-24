@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "DeliveryRules.h"
+#include "TrafficTypes.h"
 #include "TunnelTrack.generated.h"
 
 class UDeliveryOrder;
@@ -11,6 +12,8 @@ class UMaterialInterface;
 class UStaticMeshComponent;
 class ATunnelTrack;
 class ATunnelDropRing;
+class ATrafficObject;
+class ABoostGate;
 
 /** One key of the radius profile: the tube radius at a distance along the centre line (linear between keys, clamped outside). */
 USTRUCT(BlueprintType)
@@ -124,6 +127,12 @@ public:
 	/** The map starts the delivery order at BeginPlay with DefaultFare. */
 	UPROPERTY(EditAnywhere, Category = "Delivery") bool bAutoStartRun = false;
 	UPROPERTY(EditAnywhere, Category = "Delivery") int32 DefaultFare = 100;
+	/** How far the four outer lanes sit from the centre line (cm). Every lane stays well inside the narrowest tube (50 m). */
+	UPROPERTY(EditAnywhere, Category = "Traffic") float LaneOffsetCm = 2800.f;
+	/** Authored traffic and obstacles (Design Doc: Level design rules). SpawnPlacements turns them into actors. */
+	UPROPERTY(EditAnywhere, Category = "Traffic") TArray<FTunnelTrafficPlacement> TrafficPlacements;
+	/** Authored boost gates. */
+	UPROPERTY(EditAnywhere, Category = "Traffic") TArray<FTunnelGatePlacement> GatePlacements;
 	/** The exit ring (spawned by BuildFromPoints or BeginPlay when missing; the map saves one). */
 	UPROPERTY(EditAnywhere, Category = "Delivery") TObjectPtr<ATunnelDropRing> DropRing;
 
@@ -150,6 +159,18 @@ public:
 	 * is kept, the into-wall part is replaced by WallBounce times itself pointing inward. ImpactSpeed is the into-wall speed before (0 if already moving inward).
 	 */
 	FTunnelWallContact ResolveWall(const FVector& Location, const FVector& Velocity, float ShipRadiusCm) const;
+
+	// ---- Lanes, traffic and gates ----
+	/** (Right, Up) offset of the lane in the tunnel frame. Centre is (0,0). */
+	FVector2D GetLaneOffsetCm(ETunnelLane Lane, float DistanceCm) const;
+	/** Frame.Center + Right * x + Up * y. */
+	FVector GetLanePosition(ETunnelLane Lane, float DistanceCm) const;
+	/** Clears what it spawned before, then spawns a traffic object per traffic placement (none inside the safe start) and a gate per gate
+	 *  placement. Returns the number of traffic actors. Never duplicates. Also runs from BeginPlay when nothing is spawned yet. */
+	UFUNCTION(CallInEditor, Category = "Traffic") int32 SpawnPlacements();
+	UFUNCTION(CallInEditor, Category = "Traffic") void ClearSpawnedPlacements();
+	const TArray<ATrafficObject*>& GetSpawnedTraffic() const { return SpawnedTraffic; }
+	const TArray<ABoostGate*>& GetSpawnedGates() const { return SpawnedGates; }
 
 	// ---- Run state ----
 	int32 GetWallHitCount() const { return WallHitCount; }
@@ -191,6 +212,9 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UDynamicMeshComponent> Shell;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UDynamicMeshComponent> Markings;
 	UPROPERTY(Transient) TObjectPtr<UDeliveryOrder> ActiveOrder;
+
+	UPROPERTY(Transient) TArray<ATrafficObject*> SpawnedTraffic;
+	UPROPERTY(Transient) TArray<ABoostGate*> SpawnedGates;
 
 	mutable TArray<FSample> Samples;
 	mutable bool bSampled = false;

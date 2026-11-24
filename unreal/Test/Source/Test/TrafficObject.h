@@ -1,0 +1,71 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "TrafficTypes.h"
+#include "TrafficObject.generated.h"
+
+class ATunnelTrack;
+class ACrustBucketPawn;
+class UStaticMeshComponent;
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnTrafficCollision, const FTrafficCollisionEvent&);
+
+/**
+ * A traffic ship, asteroid or piece of debris in a warp tunnel (greybox shapes). It rides a lane of its ATunnelTrack at a signed speed
+ * (negative = oncoming), optionally drifts across the lane, and broadcasts OnPlayerCollision once per overlap episode with each
+ * Crust Bucket (sphere distance, no physics; the object is not destroyed). Avoid-only objects get the red-and-white warning material.
+ */
+UCLASS()
+class TEST_API ATrafficObject : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ATrafficObject();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Snaps to the lane at that distance (forward = tunnel forward, flipped when oncoming) and copies the type's data. */
+	void InitOnTrack(ATunnelTrack* InTrack, ETrafficType InType, ETunnelLane InLane, float InDistanceCm, float InSpeedCmPerSec,
+		float InDriftAmplitudeCm = 0.f, float InDriftPeriodSec = 4.f, FVector2D InDriftDir = FVector2D(1.0, 0.0));
+
+	ETrafficType GetTrafficType() const { return Type; }
+	ETunnelLane GetLane() const { return Lane; }
+	float GetDistanceAlongTunnel() const { return DistanceCm; }
+	float GetLaneSpeed() const { return SpeedCmPerSec; }
+	int32 GetToughness() const { return Spec.Toughness; }
+	float GetHullDamage() const { return Spec.HullDamage; }
+	ETrafficLaserRule GetLaserRule() const { return Spec.LaserRule; }
+	bool IsIndestructible() const { return Spec.IsIndestructible(); }
+	bool IsCivilian() const { return Spec.bCivilian; }
+	float GetCollisionRadius() const { return Spec.RadiusCm; }
+	/** Current (Right, Up) drift offset from the lane. */
+	FVector2D GetDriftOffsetCm() const;
+
+	/** The red-and-white marking is driven by this. */
+	UPROPERTY(VisibleAnywhere, Category = "Traffic") bool bAvoidOnly = false;
+
+	FOnTrafficCollision OnPlayerCollision;
+
+private:
+	void BuildLook();
+	void AddPart(const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour, bool bStripes);
+	void PlaceOnTrack();
+
+	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;
+	UPROPERTY(Transient) TObjectPtr<ATunnelTrack> Track;
+
+	ETrafficType Type = ETrafficType::SmallDebris;
+	ETunnelLane Lane = ETunnelLane::Centre;
+	FTrafficSpec Spec;
+	float DistanceCm = 0.f;
+	float SpeedCmPerSec = 0.f;
+	float DriftAmplitudeCm = 0.f;
+	float DriftPeriodSec = 4.f;
+	FVector2D DriftDir = FVector2D(1.0, 0.0);
+	float Age = 0.f;
+
+	TSet<TWeakObjectPtr<ACrustBucketPawn>> Overlapping;
+};
