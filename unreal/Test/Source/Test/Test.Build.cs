@@ -19,7 +19,9 @@ public class Test : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
-			"DeveloperSettings"
+			"DeveloperSettings",
+			"GeometryCore",
+			"GeometryFramework"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
