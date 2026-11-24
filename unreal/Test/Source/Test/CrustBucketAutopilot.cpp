@@ -76,7 +76,14 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 		const int32 Flags = AutoFlags;
 		AutoMode = 0;
 		Input = FShipInput();
-		if (Flags & 16) { GEngine->Exec(World, TEXT("QUIT_EDITOR")); }
+		if (Flags & 16)
+		{
+#if WITH_EDITOR
+			GEngine->Exec(World, TEXT("QUIT_EDITOR"));
+#else
+			GEngine->Exec(World, TEXT("quit"));
+#endif
+		}
 		return;
 	}
 	if (Hull < AutoLastHull - 0.01f)
