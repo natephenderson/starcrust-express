@@ -60,7 +60,7 @@ public:
 	/** Invulnerable (and passing through objects) for this long after a Blink. */
 	UPROPERTY(EditAnywhere, Category = "StyleBlink") float BlinkInvulnSec = 0.6f;
 	UPROPERTY(EditAnywhere, Category = "StyleShield") float CrustShieldSec = 4.f;
-	UPROPERTY(EditAnywhere, Category = "StyleWarp") float WarpDistanceCm = 40000.f;
+	UPROPERTY(EditAnywhere, Category = "StyleWarp") float WarpDistanceCm = 80000.f;
 	/** How long the jump itself takes (invulnerable throughout). */
 	UPROPERTY(EditAnywhere, Category = "StyleWarp") float WarpJumpSec = 0.8f;
 	UPROPERTY(EditAnywhere, Category = "StyleWarp") float WarpSteerLockSec = 1.f;

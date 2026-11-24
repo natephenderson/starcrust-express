@@ -554,7 +554,7 @@ void ATunnelTrack::UpdateRunWalls(float DeltaSeconds)
 	{
 		ACrustBucketPawn* Pawn = *It;
 		const FShipFlightModel& Flight = Pawn->GetFlightModel();
-		const FVector Velocity = Flight.GetForward() * Flight.GetSpeed() + Flight.GetManeuverVelocity();
+		const FVector Velocity = Flight.GetVelocity();
 		const FTunnelWallContact C = ResolveWall(Pawn->GetActorLocation(), Velocity, Pawn->GetShipRadius());
 		if (!C.bHit)
 		{

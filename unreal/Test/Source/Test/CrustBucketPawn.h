@@ -121,7 +121,7 @@ public:
 	/** Bolts per second while fire is held. */
 	UPROPERTY(EditAnywhere, Category = "Laser") float LaserFireRate = 5.f;
 	/** Hitscan range from the ship along its nose (cm). */
-	UPROPERTY(EditAnywhere, Category = "Laser") float LaserRangeCm = 15000.f;
+	UPROPERTY(EditAnywhere, Category = "Laser") float LaserRangeCm = 30000.f;
 	/** Continuous fire fills the coil in this long: heat per bolt = 1 / (LaserFireRate * LaserFullSeconds). */
 	UPROPERTY(EditAnywhere, Category = "Laser") float LaserFullSeconds = 4.f;
 	/** Coil cooling per second while not firing (also while locked out with fire held). */
@@ -171,6 +171,8 @@ public:
 	UFUNCTION(Exec) void CbThruster(float StickX, int32 HoldFrames);
 	/** Holds the left stick at (X, Y) until called again with 0 0 (screenshots and playtests; real input overrides it next frame). */
 	UFUNCTION(Exec) void CbSteer(float X, float Y);
+	/** Holds Boost (1) or releases it (0) until the real input changes it (screenshots and playtests). */
+	UFUNCTION(Exec) void CbBoost(int32 Held);
 	/** Holds Brake (1) or releases it (0) until the real input changes it (screenshots and playtests). */
 	UFUNCTION(Exec) void CbBrake(int32 Held);
 	/** Holds the camera pan stick at (X, Y) until called again with 0 0 (screenshots). */
@@ -211,14 +213,18 @@ public:
 	FOnBarrelRollStarted OnBarrelRollStarted;
 
 	/** Tunables, copied into the flight model at BeginPlay. */
-	UPROPERTY(EditAnywhere, Category = "Flight") float TopSpeed = 5500.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float BoostSpeed = 8250.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float Accel = 4000.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float TopSpeed = 11000.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BoostSpeed = 16500.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float Accel = 8000.f;
 	/** Deceleration while braking. */
-	UPROPERTY(EditAnywhere, Category = "Flight") float BrakeDecel = 4000.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float BrakeDecel = 8000.f;
 	/** Degrees per second that Level Out returns pitch and roll to flat. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float LevelOutRate = 120.f;
-	UPROPERTY(EditAnywhere, Category = "Flight") float TurnRate = 90.f;
+	UPROPERTY(EditAnywhere, Category = "Flight") float TurnRate = 63.f;
+	/** Seconds for the turn rate to ramp from 0 to TurnRate (<= 0 instant). */
+	UPROPERTY(EditAnywhere, Category = "Flight") float TurnRampSec = 0.35f;
+	/** Time constant (s) of the velocity direction following the nose (<= 0 follows at once). */
+	UPROPERTY(EditAnywhere, Category = "Flight") float VelocityLagSec = 0.3f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostDrainPerSec = 0.125f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostRefillPerSec = 0.05f;
 	/** Extra Crispy and Pepperoni Ring tunables (Design Doc), copied into the flight model at BeginPlay. */
@@ -227,7 +233,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispyEaseSec = 1.5f;
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispyMaxHoldSec = 6.f;
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float RingMeterBonus = 0.10f;
-	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float RingHoldExtendSec = 2.5f;
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float RingHoldExtendSec = 1.5f;
+	/** Seconds of Extra Crispy a ring or boost gate gives when none is running. */
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float RingHoldSec = 1.5f;
 	/** Seconds between hazard hits counted, so scraping a wall is one hit, not 60. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float HazardCooldown = 0.3f;
 	/** Camera swings out sideways by this much (cm) at full steer. */

@@ -43,16 +43,21 @@ struct TEST_API FShipFlightModel
 {
 	// Tunables (cm/s, cm/s^2, deg/s, meter units per second).
 	/** Cruise speed: the ship accelerates to this on its own. Also the timer formula's base speed. */
-	float TopSpeed = 5500.f;
-	float BoostSpeed = 8250.f;
-	float Accel = 4000.f;
+	float TopSpeed = 11000.f;
+	float BoostSpeed = 16500.f;
+	float Accel = 8000.f;
 	/** Deceleration while braking (and when above the target speed). TUNE. */
-	float BrakeDecel = 4000.f;
+	float BrakeDecel = 8000.f;
 	/** Speed the brake slows the ship to; it never goes lower. TUNE. */
-	float BrakeDriftSpeed = 800.f;
+	float BrakeDriftSpeed = 1600.f;
 	/** Yaw rate multiplier while LB / RB is held and the steer yaws to that side. TUNE. */
 	float SharpTurnMultiplier = 1.75f;
-	float TurnRate = 90.f;
+	/** Top yaw and pitch rate (deg/s). T-072: 70 percent of the old 90. */
+	float TurnRate = 63.f;
+	/** Seconds for the yaw / pitch rate to go from 0 to TurnRate (constant angular acceleration TurnRate / TurnRampSec, up and down). <= 0 is the old instant response. TUNE. */
+	float TurnRampSec = 0.35f;
+	/** Time constant (s) of the velocity direction following the nose; the ship carries momentum and drifts wide in turns. <= 0 makes velocity follow the nose. TUNE. */
+	float VelocityLagSec = 0.3f;
 	float RollRate = 120.f;
 	float BoostDrainPerSec = 0.125f;
 	float BoostRefillPerSec = 0.05f;
@@ -66,7 +71,7 @@ struct TEST_API FShipFlightModel
 	float LevelOutRate = 120.f;
 
 	// Extra Crispy (Design Doc: Boost, Extra Crispy and Pepperoni Rings). All TUNE.
-	/** Boosting up to this fraction of BoostSpeed (7837.5 cm/s) enters Extra Crispy. */
+	/** Boosting up to this fraction of BoostSpeed (15675 cm/s) enters Extra Crispy. */
 	float ExtraCrispySpeedFraction = 0.95f;
 	/** Seconds the ship holds BoostSpeed, with or without boost input. */
 	float ExtraCrispyHoldSec = 2.5f;
@@ -77,7 +82,9 @@ struct TEST_API FShipFlightModel
 	/** Boost meter a Pepperoni Ring adds (clamped at full). */
 	float RingMeterBonus = 0.10f;
 	/** Seconds a ring adds to a hold already running. */
-	float RingHoldExtendSec = 2.5f;
+	float RingHoldExtendSec = 1.5f;
+	/** Seconds of Extra Crispy a ring or boost gate gives when none is running (T-072: 2.5 -> 1.5). */
+	float RingHoldSec = 1.5f;
 
 	// Thruster maneuvers (Design Doc: Controls, Thruster maneuvers; T-034). All TUNE.
 	/** Barrel roll: sideways slide (cm), spin time (s), pause after it ends (s), and the hitbox scale while it spins. */
@@ -112,7 +119,12 @@ struct TEST_API FShipFlightModel
 	/** True while a Level Out is latched and has not yet finished or been cancelled. */
 	bool IsLevelingOut() const { return bLevelingOut; }
 	FQuat GetOrientation() const { return Orientation; }
-	void SetOrientation(const FQuat& NewOrientation) { Orientation = NewOrientation.GetNormalized(); }
+	/** Sets the nose and snaps the velocity direction to it (a teleport or setup call has no momentum). */
+	void SetOrientation(const FQuat& NewOrientation) { Orientation = NewOrientation.GetNormalized(); VelocityDir = GetForward(); }
+	/** Unit vector the ship is moving along; lags the nose by VelocityLagSec. */
+	FVector GetVelocityDirection() const { return VelocityDir; }
+	/** GetVelocityDirection() * GetSpeed() + GetManeuverVelocity(). */
+	FVector GetVelocity() const { return VelocityDir * static_cast<double>(Speed) + ManeuverVelocity; }
 
 	/** Elevation of the nose above the horizon in degrees (nose up positive): asin(Forward.Z). */
 	float GetPitchDeg() const;
@@ -139,6 +151,7 @@ private:
 	/** The horizontal right for the current heading (Cross(Up, Forward)); falls back to the ship right flattened onto the horizon when the nose is vertical. */
 	FVector HorizontalRight() const;
 	void LevelOut(float Dt, bool bLevelRoll);
+	void StepVelocityDirection(float Dt);
 	void StepRollToLevel(float MaxDeg);
 	void StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn);
 	/** One frame of speed: Extra Crispy hold and ease, boost, cruise and brake. */
@@ -146,7 +159,11 @@ private:
 
 	void EndExtraCrispy() { HoldRemaining = 0.f; EaseRemaining = 0.f; }
 
-	float Speed = 5500.f;
+	float Speed = 11000.f;
+	/** Current yaw and pitch rates as fractions of TurnRate (yaw includes the sharp multiplier), ramped toward the stick. */
+	double YawRate = 0.0;
+	double PitchRate = 0.0;
+	FVector VelocityDir = FVector::ForwardVector;
 	float HoldRemaining = 0.f;
 	float EaseRemaining = 0.f;
 	float BoostMeter = 1.f;

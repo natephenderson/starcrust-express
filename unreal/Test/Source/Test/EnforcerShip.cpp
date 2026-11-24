@@ -343,7 +343,7 @@ void AEnforcerShip::Fire()
 	UWorld* World = GetWorld();
 	if (!Pawn || !H || !World) { return; }
 	const FVector Start = GetActorLocation() + GetActorForwardVector() * Spec.RadiusCm;
-	const FVector ShipVel = Pawn->GetFlightModel().GetForward() * Pawn->GetFlightModel().GetSpeed();
+	const FVector ShipVel = Pawn->GetFlightModel().GetVelocity();
 	float Time = FVector::Dist(Start, Pawn->GetActorLocation()) / BoltSpeed;
 	for (int32 i = 0; i < 3; ++i)
 	{
