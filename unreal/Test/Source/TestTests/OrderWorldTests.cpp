@@ -244,14 +244,13 @@ bool FOrderWorldInsideRing::RunTest(const FString&)
 	return true;
 }
 
-ORDER_WORLD_TEST(FOrderWorldAnySpeed, "Test.Order.Pickup.WorksAtTopSpeedAndAtBoostSpeedWithOrWithoutAccelerate")
+ORDER_WORLD_TEST(FOrderWorldAnySpeed, "Test.Order.Pickup.WorksAtTopSpeedAndAtBoostSpeedWithNoInput")
 bool FOrderWorldAnySpeed::RunTest(const FString&)
 {
-	struct FCase { const TCHAR* Name; bool bBoost; bool bAccelerate; float Seconds; };
+	struct FCase { const TCHAR* Name; bool bBoost; float Seconds; };
 	const FCase Cases[] = {
-		{ TEXT("top speed (5500 cm/s)"), false, true, 11.f },
-		{ TEXT("boost with Accelerate (8250 cm/s)"), true, true, 8.f },
-		{ TEXT("boost alone, Accelerate released (8250 cm/s)"), true, false, 8.f },
+		{ TEXT("top speed (5500 cm/s)"), false, 11.f },
+		{ TEXT("boost (8250 cm/s)"), true, 8.f },
 	};
 	for (const FCase& C : Cases)
 	{
@@ -260,7 +259,6 @@ bool FOrderWorldAnySpeed::RunTest(const FString&)
 		Standard(S);
 		FShipInput In;
 		In.bBoost = C.bBoost;
-		In.bAccelerate = C.bAccelerate;
 		S.Pawn->SetDebugInput(In);
 		S.Start({ Spec(TEXT("Shop_A"), TEXT("Cust_1"), 100, 60.f, 40.f) });
 		S.World.Tick(C.Seconds);

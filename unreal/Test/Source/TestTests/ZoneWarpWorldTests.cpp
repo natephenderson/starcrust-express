@@ -22,7 +22,6 @@ namespace ZoneWarp
 		In.Steer = FVector2D(1.f, 0.5f);
 		In.Roll = 1.f;
 		In.bBoost = bBoost;
-		In.bAccelerate = true;
 		return In;
 	}
 }

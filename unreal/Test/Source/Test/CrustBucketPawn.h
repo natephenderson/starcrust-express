@@ -27,7 +27,7 @@ DECLARE_MULTICAST_DELEGATE(FOnLevelOutRequested);
 /** A barrel roll started. Direction: -1 left, +1 right. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnBarrelRollStarted, int32);
 
-/** The Crust Bucket: arcade flight pawn with chase camera. Steer, roll, accelerate (it autobrakes to a stop otherwise), boost. */
+/** The Crust Bucket: arcade flight pawn with chase camera. Steer, roll, auto-cruise (brake slows to a drift), LB/RB sharp turn, boost. */
 UCLASS()
 class TEST_API ACrustBucketPawn : public APawn
 {
@@ -80,8 +80,8 @@ public:
 	UFUNCTION(Exec) void CbThruster(float StickX, int32 HoldFrames);
 	/** Holds the left stick at (X, Y) until called again with 0 0 (screenshots and playtests; real input overrides it next frame). */
 	UFUNCTION(Exec) void CbSteer(float X, float Y);
-	/** Holds Accelerate (1) or releases it (0) until the real input changes it (screenshots and playtests). */
-	UFUNCTION(Exec) void CbAccelerate(int32 Held);
+	/** Holds Brake (1) or releases it (0) until the real input changes it (screenshots and playtests). */
+	UFUNCTION(Exec) void CbBrake(int32 Held);
 	/** Holds the camera pan stick at (X, Y) until called again with 0 0 (screenshots). */
 	UFUNCTION(Exec) void CbPan(float X, float Y);
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
@@ -113,8 +113,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Flight") float TopSpeed = 5500.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostSpeed = 8250.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float Accel = 4000.f;
-	/** Deceleration to a full stop when Accelerate is not held. */
-	UPROPERTY(EditAnywhere, Category = "Flight") float AutobrakeDecel = 4000.f;
+	/** Deceleration while braking. */
+	UPROPERTY(EditAnywhere, Category = "Flight") float BrakeDecel = 4000.f;
 	/** Degrees per second that Level Out returns pitch and roll to flat. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float LevelOutRate = 120.f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float TurnRate = 90.f;
@@ -221,7 +221,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SteerAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RollAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BoostAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> AccelerateAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> BrakeAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SharpTurnLeftAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SharpTurnRightAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> UsePowerUpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LevelOutAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ThrusterAction;

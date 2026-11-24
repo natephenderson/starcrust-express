@@ -49,13 +49,13 @@ ZONE_FLIGHT_TEST(FZonePitchReadout, "Test.Zone.Pitch.GetPitchMatchesForwardEleva
 bool FZonePitchReadout::RunTest(const FString&)
 {
 	FShipFlightModel M;
-	Run(M, 0.3f, MakeInput(false, true, FVector2D(0, 1)));   // nose up ~27 deg
+	Run(M, 0.3f, MakeInput(false, FVector2D(0, 1)));   // nose up ~27 deg
 	const float Expected = FMath::RadiansToDegrees(FMath::Asin(static_cast<float>(M.GetForward().Z)));
 	TestTrue(FString::Printf(TEXT("GetPitchDeg %f vs asin(Forward.Z) %f"), M.GetPitchDeg(), Expected), FMath::IsNearlyEqual(M.GetPitchDeg(), Expected, 0.05f));
 	TestTrue(TEXT("Nose up is positive"), M.GetPitchDeg() > 20.f);
 
 	FShipFlightModel D;
-	Run(D, 0.3f, MakeInput(false, true, FVector2D(0, -1)));
+	Run(D, 0.3f, MakeInput(false, FVector2D(0, -1)));
 	TestTrue(TEXT("Nose down is negative"), D.GetPitchDeg() < -20.f);
 	return true;
 }
@@ -67,7 +67,7 @@ bool FZonePitchClampUp::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	const FShipInput In = MakeInput(false, true, FVector2D(0, 1));
+	const FShipInput In = MakeInput(false, FVector2D(0, 1));
 	float Max = -1000.f;
 	for (int32 i = 0; i < 60 * 10; ++i)   // 10 s of holding up: 900 deg, two and a half loops
 	{
@@ -86,7 +86,7 @@ bool FZonePitchClampDown::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	const FShipInput In = MakeInput(false, true, FVector2D(0, -1));
+	const FShipInput In = MakeInput(false, FVector2D(0, -1));
 	float Min = 1000.f;
 	for (int32 i = 0; i < 60 * 10; ++i)
 	{
@@ -106,7 +106,7 @@ bool FZonePitchClampDiagonal::RunTest(const FString&)
 	{
 		FShipFlightModel M;
 		Settle(M);
-		const FShipInput In = MakeInput(false, true, Steer, 1.f);   // rolling the whole time as well
+		const FShipInput In = MakeInput(false, Steer, 1.f);   // rolling the whole time as well
 		for (int32 i = 0; i < 60 * 10; ++i)
 		{
 			M.Step(Dt, In);
@@ -122,9 +122,9 @@ bool FZonePitchClampStillYaws::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.5f, MakeInput(false, true, FVector2D(0, 1)));   // nose up 45 deg
+	Run(M, 0.5f, MakeInput(false, FVector2D(0, 1)));   // nose up 45 deg
 	const FVector Fwd0 = M.GetForward();
-	Run(M, 1.f, MakeInput(false, true, FVector2D(1, 0)));
+	Run(M, 1.f, MakeInput(false, FVector2D(1, 0)));
 	// Yaw turns the nose about the ship's own up axis, so a pitched ship's nose swings round a cone: it must move a long way.
 	TestTrue(FString::Printf(TEXT("Yaw still turns the nose (%f deg)"), AngleDeg(Fwd0, M.GetForward())), AngleDeg(Fwd0, M.GetForward()) > 40.f);
 	TestTrue(TEXT("Forward finite"), IsFiniteVec(M.GetForward()));
@@ -137,7 +137,7 @@ bool FZonePitchNoEffectBelowClamp::RunTest(const FString&)
 	// 0.4 s at TurnRate 90 = 36 deg: well inside the clamp, so the heading must match the unclamped rate (within the held-steer tolerance).
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.4f, MakeInput(false, true, FVector2D(0, 1)));
+	Run(M, 0.4f, MakeInput(false, FVector2D(0, 1)));
 	TestTrue(FString::Printf(TEXT("Pitch %f ~ TurnRate*0.4 = %f"), M.GetPitchDeg(), M.TurnRate * 0.4f), FMath::IsNearlyEqual(M.GetPitchDeg(), M.TurnRate * 0.4f, 1.5f));
 	return true;
 }
@@ -152,7 +152,7 @@ bool FZoneAutoLevelPitchUp::RunTest(const FString&)
 	{
 		FShipFlightModel M;
 		Settle(M);
-		Run(M, 0.4f, MakeInput(false, true, FVector2D(0, Dir)));
+		Run(M, 0.4f, MakeInput(false, FVector2D(0, Dir)));
 		const float P0 = M.GetPitchDeg();
 		if (!TestTrue(FString::Printf(TEXT("Dir %g: pitched away from level (%f)"), Dir, P0), FMath::Abs(P0) > 20.f)) { continue; }
 		const FVector Fwd0 = M.GetForward();
@@ -176,7 +176,7 @@ bool FZoneAutoLevelRoll::RunTest(const FString&)
 	{
 		FShipFlightModel M;
 		Settle(M);
-		Run(M, 0.5f, MakeInput(false, true, FVector2D::ZeroVector, Dir));   // ~60 deg of roll
+		Run(M, 0.5f, MakeInput(false, FVector2D::ZeroVector, Dir));   // ~60 deg of roll
 		const float R0 = M.GetRollDeg();
 		if (!TestTrue(FString::Printf(TEXT("Dir %g: rolled away from level (%f)"), Dir, R0), FMath::Abs(R0) > 20.f)) { continue; }
 
@@ -199,8 +199,8 @@ bool FZoneAutoLevelKeepsHeading::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 0.6f, MakeInput(false, true, FVector2D(0.7f, 0.7f), 0.f));   // yaw and pitch away from the start heading
-	Run(M, 0.3f, MakeInput(false, true, FVector2D::ZeroVector, 1.f));   // and roll
+	Run(M, 0.6f, MakeInput(false, FVector2D(0.7f, 0.7f), 0.f));   // yaw and pitch away from the start heading
+	Run(M, 0.3f, MakeInput(false, FVector2D::ZeroVector, 1.f));   // and roll
 	TestTrue(TEXT("Pitched up"), M.GetPitchDeg() > 20.f);
 	TestTrue(TEXT("Rolled"), FMath::Abs(M.GetRollDeg()) > 20.f);
 	const float Yaw0 = HeadingYawDeg(M);
@@ -234,33 +234,33 @@ bool FZoneAutoLevelNotWhileSteering::RunTest(const FString&)
 	// Gentle held steer: 0.2 * TurnRate = 18 deg/s. If auto-level were active during steering it would eat into this.
 	FShipFlightModel M;
 	Settle(M);
-	Run(M, 1.f, MakeInput(false, true, FVector2D(0, 0.2f)));
+	Run(M, 1.f, MakeInput(false, FVector2D(0, 0.2f)));
 	const float Expected = 0.2f * M.TurnRate;
 	TestTrue(FString::Printf(TEXT("Pitch after 1 s of held steer %f ~ %f"), M.GetPitchDeg(), Expected), M.GetPitchDeg() >= Expected - 1.5f);
 
 	// Held roll is not leveled either (RollRate 120 deg/s, 0.5 s).
 	FShipFlightModel R;
 	Settle(R);
-	Run(R, 0.5f, MakeInput(false, true, FVector2D::ZeroVector, 1.f));
+	Run(R, 0.5f, MakeInput(false, FVector2D::ZeroVector, 1.f));
 	TestTrue(FString::Printf(TEXT("Roll after 0.5 s of held roll %f ~ %f"), FMath::Abs(R.GetRollDeg()), 0.5f * R.RollRate), FMath::Abs(R.GetRollDeg()) >= 0.5f * R.RollRate - 1.5f);
 	return true;
 }
 
-// Boost, accelerate and autobrake are not steering and do not level anything.
-ZONE_FLIGHT_TEST(FZoneAutoLevelBoostIsNotSteering, "Test.Zone.AutoLevel.BoostAcceleratingAndBrakingDoNotLevelRollOrPitch")
+// Boost, cruise and brake are not steering and do not level anything.
+ZONE_FLIGHT_TEST(FZoneAutoLevelBoostIsNotSteering, "Test.Zone.AutoLevel.BoostCruisingAndBrakingDoNotLevelRollOrPitch")
 bool FZoneAutoLevelBoostIsNotSteering::RunTest(const FString&)
 {
-	struct FMode { const TCHAR* Name; bool bBoost; bool bAccelerate; };
-	for (const FMode& Mode : { FMode{ TEXT("Boost"), true, false }, FMode{ TEXT("Accelerate"), false, true }, FMode{ TEXT("Autobrake"), false, false } })
+	struct FMode { const TCHAR* Name; bool bBoost; bool bBrake; };
+	for (const FMode& Mode : { FMode{ TEXT("Boost"), true, false }, FMode{ TEXT("Cruise"), false, false }, FMode{ TEXT("Brake"), false, true } })
 	{
 		FShipFlightModel M;
 		Settle(M);
-		Run(M, 0.4f, MakeInput(false, true, FVector2D(0, 1)));
-		Run(M, 0.4f, MakeInput(false, true, FVector2D::ZeroVector, 1.f));
+		Run(M, 0.4f, MakeInput(false, FVector2D(0, 1)));
+		Run(M, 0.4f, MakeInput(false, FVector2D::ZeroVector, 1.f));
 		const float R0 = M.GetRollDeg();
 		const float P0 = M.GetPitchDeg();
 		TestTrue(FString::Printf(TEXT("Rolled (%f)"), R0), FMath::Abs(R0) > 20.f);
-		Run(M, 1.f, MakeInput(Mode.bBoost, Mode.bAccelerate));
+		Run(M, 1.f, (Mode.bBrake ? MakeBrake(Mode.bBoost) : MakeInput(Mode.bBoost)));
 		TestTrue(FString::Printf(TEXT("%s: roll holds (%f -> %f)"), Mode.Name, R0, M.GetRollDeg()), FMath::Abs(M.GetRollDeg() - R0) < 0.1f);
 		TestTrue(FString::Printf(TEXT("%s: pitch holds (%f -> %f)"), Mode.Name, P0, M.GetPitchDeg()), FMath::Abs(M.GetPitchDeg() - P0) < 0.1f);
 	}

@@ -25,8 +25,12 @@ struct FShipInput
 	/** -1..1, rolls the ship around its forward axis. Cosmetic: does not change heading. */
 	float Roll = 0.f;
 	bool bBoost = false;
-	/** Accelerate is held (L2 / LT past 30 percent, Left Ctrl): the ship flies up to TopSpeed. Released, it autobrakes to a stop. */
-	bool bAccelerate = false;
+	/** Brake is held (L2 / LT past 30 percent, Left Ctrl): the ship slows to BrakeDriftSpeed (never stops). Released, it returns to TopSpeed. */
+	bool bBrake = false;
+	/** LB / Q held: yaw to the left is multiplied by SharpTurnMultiplier. */
+	bool bSharpTurnLeft = false;
+	/** RB / E held: yaw to the right is multiplied by SharpTurnMultiplier. */
+	bool bSharpTurnRight = false;
 	/** A tap (true for even one frame) latches a smooth return of pitch and roll to level, keeping the heading. Pitch steering (Steer.Y != 0) cancels it. */
 	bool bLevelOut = false;
 	/** The thruster button is held this frame. A press (false to true between two Steps) picks the maneuver from Steer on that frame. */
@@ -36,12 +40,16 @@ struct FShipInput
 struct TEST_API FShipFlightModel
 {
 	// Tunables (cm/s, cm/s^2, deg/s, meter units per second).
-	/** Throttle top speed: where Accelerate takes the ship. Also the timer formula's base speed. */
+	/** Cruise speed: the ship accelerates to this on its own. Also the timer formula's base speed. */
 	float TopSpeed = 5500.f;
 	float BoostSpeed = 8250.f;
 	float Accel = 4000.f;
-	/** Deceleration when not accelerating (and not boosting): slows to a full stop. TUNE. */
-	float AutobrakeDecel = 4000.f;
+	/** Deceleration while braking (and when above the target speed). TUNE. */
+	float BrakeDecel = 4000.f;
+	/** Speed the brake slows the ship to; it never goes lower. TUNE. */
+	float BrakeDriftSpeed = 800.f;
+	/** Yaw rate multiplier while LB / RB is held and the steer yaws to that side. TUNE. */
+	float SharpTurnMultiplier = 1.75f;
 	float TurnRate = 90.f;
 	float RollRate = 120.f;
 	float BoostDrainPerSec = 0.125f;
@@ -60,7 +68,7 @@ struct TEST_API FShipFlightModel
 	float ExtraCrispySpeedFraction = 0.95f;
 	/** Seconds the ship holds BoostSpeed, with or without boost input. */
 	float ExtraCrispyHoldSec = 2.5f;
-	/** Seconds to ease from BoostSpeed down after the hold (toward TopSpeed if Accelerate is held, otherwise toward 0). */
+	/** Seconds to ease from BoostSpeed down after the hold (toward TopSpeed, or BrakeDriftSpeed if Brake is held). */
 	float ExtraCrispyEaseSec = 1.5f;
 	/** Cap on the remaining hold when rings extend it. */
 	float ExtraCrispyMaxHoldSec = 6.f;
@@ -73,7 +81,7 @@ struct TEST_API FShipFlightModel
 	/** Barrel roll: sideways slide (cm), spin time (s), pause after it ends (s), and the hitbox scale while it spins. */
 	float BarrelRollDistance = 3000.f;
 	float BarrelRollSec = 0.6f;
-	float BarrelRollCooldownSec = 1.f;
+	float BarrelRollCooldownSec = 0.6f;
 	float BarrelRollHitboxScale = 0.7f;
 	/** The press reads the stick as left or right past this fraction (and larger than the vertical push). */
 	float ThrusterDirectionThreshold = 0.5f;
@@ -128,7 +136,7 @@ private:
 	void LevelOut(float Dt, bool bLevelRoll);
 	void StepRollToLevel(float MaxDeg);
 	void StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn);
-	/** One frame of speed: Extra Crispy hold and ease, boost, accelerate and autobrake. */
+	/** One frame of speed: Extra Crispy hold and ease, boost, cruise and brake. */
 	void StepSpeed(float Dt, const FShipInput& In);
 
 	void EndExtraCrispy() { HoldRemaining = 0.f; EaseRemaining = 0.f; }

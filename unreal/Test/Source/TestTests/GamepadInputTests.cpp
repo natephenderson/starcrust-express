@@ -1,8 +1,8 @@
 // T-024 (M2): roll direction (Q left, E right, LB left, RB right) and gamepad input, tested through the player's real input path.
 // T-035: updated to the T-034 control scheme. Boost moved from RT to B (west/east face buttons: B = Gamepad_FaceButton_Right),
 // Use power-up moved from A to X (Gamepad_FaceButton_Left), RT is unbound. See Test.Controls.* for the full binding table.
-// T-041 (code task T-042): the left trigger is ACCELERATE now (the airbrake is gone), use power-up is Y (Gamepad_FaceButton_Top), cycle is X (Gamepad_FaceButton_Left).
-// Roll no longer auto-levels: releasing Q keeps the bank. The ship only holds top speed while Accelerate is held, so Setup() holds it on the debug input.
+// T-043 (code task T-044): the left trigger is BRAKE again (auto-cruise, no Accelerate), LB / RB also sharpen the turn. T-041 (code task T-042): use power-up is Y (Gamepad_FaceButton_Top), cycle is X (Gamepad_FaceButton_Left).
+// Roll no longer auto-levels: releasing Q keeps the bank. The ship cruises at top speed with no input.
 // The tests create a local player + player controller in a transient world, possess the Crust Bucket, and inject key events
 // into the controller (APlayerController::InputKey with simulated events, which is what a device or viewport produces).
 // That exercises the pawn's Enhanced Input mapping context, modifiers and bindings, not the SetDebugInput shortcut.
@@ -11,9 +11,9 @@
 //   Q / LB   : roll LEFT  = left wing down = the pawn's right vector Z > 0, flight model GetRollDeg() > 0 ("right wing up positive").
 //   E / RB   : roll RIGHT = right wing down = right vector Z < 0.
 //   Left stick (Gamepad_Left2D, i.e. Gamepad_LeftX / Gamepad_LeftY): steer. Right = yaw right (+Y when facing +X), up = nose up.
-//   B (face button right): boost. Left trigger: accelerate. Y (face button top): use power-up. X (face button left): cycle. A (face button bottom): thruster. RT: unbound.
+//   B (face button right): boost. Left trigger: brake. Y (face button top): use power-up. X (face button left): cycle. A (face button bottom): thruster. RT: unbound.
 //
-// ASSUME: the pawn's Enhanced Input actions keep the names IA_Steer, IA_Roll, IA_Boost, IA_UsePowerUp (as in M1); IA_Accelerate is new (T-042) and IA_Airbrake is gone.
+// ASSUME: the pawn's Enhanced Input actions keep the names IA_Steer, IA_Roll, IA_Boost, IA_UsePowerUp (as in M1); IA_Brake replaces IA_Accelerate (T-044); IA_Airbrake is gone.
 // NOT AUTOMATED: a real controller in a packaged build (device detection, XInput/platform input), see the T-024 handoff.
 
 #include "Misc/AutomationTest.h"
@@ -32,7 +32,7 @@
 namespace GamepadTest
 {
 	// Spawns the world, the local player and a possessed pawn, and lets input settle for a frame. Returns false (after reporting) if setup failed.
-	inline bool Setup(FAutomationTestBase& T, FQaPlayerWorld& W, ACrustBucketPawn*& OutPawn, bool bAccelerate = true)
+	inline bool Setup(FAutomationTestBase& T, FQaPlayerWorld& W, ACrustBucketPawn*& OutPawn)
 	{
 		if (!T.TestTrue(TEXT("Test world began play"), W.IsReady())) { return false; }
 		if (!T.TestNotNull(TEXT("Local player created"), W.LocalPlayer)) { return false; }
@@ -42,7 +42,6 @@ namespace GamepadTest
 		T.TestTrue(TEXT("Controller possesses the pawn"), W.PC->GetPawn() == OutPawn);
 		if (!T.TestNotNull(TEXT("Player input is Enhanced Player Input"), W.GetEnhancedInput())) { return false; }
 		if (!T.TestNotNull(TEXT("Enhanced Input subsystem exists for the local player"), W.LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>())) { return false; }
-		if (bAccelerate) { OutPawn->SetDebugInput(FlightTest::MakeInput()); }
 		W.Tick(0.1f);
 		return true;
 	}
@@ -111,7 +110,7 @@ bool FGamepadMapRoll::RunTest(const FString&)
 	return true;
 }
 
-GAMEPAD_TEST(FGamepadMapTriggers, "Test.Input.Gamepad.MappingContextMapsLeftTriggerToAccelerateAndLeavesRightTriggerUnbound")
+GAMEPAD_TEST(FGamepadMapTriggers, "Test.Input.Gamepad.MappingContextMapsLeftTriggerToBrakeAndLeavesRightTriggerUnbound")
 bool FGamepadMapTriggers::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -121,7 +120,8 @@ bool FGamepadMapTriggers::RunTest(const FString&)
 	const FString RT = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_RightTriggerAxis);
 	const FString LT = ActionNameForKey(W.GetEnhancedInput(), EKeys::Gamepad_LeftTriggerAxis);
 	TestTrue(FString::Printf(TEXT("Right trigger is unbound, reserved for shooting (got '%s')"), *RT), RT.IsEmpty());
-	TestTrue(FString::Printf(TEXT("Left trigger maps to accelerate (got '%s')"), *LT), LT.Contains(TEXT("Accelerate")));
+	TestTrue(FString::Printf(TEXT("Left trigger maps to brake (got '%s')"), *LT), LT.Contains(TEXT("Brake")));
+	TestFalse(FString::Printf(TEXT("Left trigger is not an Accelerate action (got '%s')"), *LT), LT.Contains(TEXT("Accelerate")));
 	return true;
 }
 
@@ -334,21 +334,23 @@ bool FGamepadBoost::RunTest(const FString&)
 	return true;
 }
 
-GAMEPAD_TEST(FGamepadAccelerate, "Test.Input.Gamepad.LeftTriggerAcceleratesAndReleasingItBrakes")
+GAMEPAD_TEST(FGamepadAccelerate, "Test.Input.Gamepad.LeftTriggerBrakesToTheDriftSpeedAndReleasingItReturnsToCruise")
 bool FGamepadAccelerate::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P, false)) { return false; }
+	if (!Setup(*this, W, P)) { return false; }
 	CtlTest::FReleaseAll ReleaseGuard(W);
 	W.Tick(2.f);
-	TestTrue(FString::Printf(TEXT("Nothing held: stopped (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+	TestTrue(FString::Printf(TEXT("Nothing held: cruising at top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 5.f));
 	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 1.f, 0.5f);
-	TestTrue(FString::Printf(TEXT("Left trigger held 0.5 s: speeding up (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 1200.f && P->GetFlightModel().GetSpeed() < 2600.f);
+	TestTrue(FString::Printf(TEXT("Left trigger held 0.5 s: slowing (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > 3000.f && P->GetFlightModel().GetSpeed() < 4200.f);
 	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 1.f, 1.5f);
-	TestTrue(FString::Printf(TEXT("Held 2 s: top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
+	TestTrue(FString::Printf(TEXT("Held 2 s: at the drift speed, not stopped (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), 800.f, 5.f));
+	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 1.f, 2.f);
+	TestTrue(FString::Printf(TEXT("Held 4 s: still drifting, never below (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), 800.f, 5.f));
 	W.HoldAxis(EKeys::Gamepad_LeftTriggerAxis, 0.f, 2.f);
-	TestTrue(FString::Printf(TEXT("Released: braked to a stop (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < 1.f);
+	TestTrue(FString::Printf(TEXT("Released: back to top speed (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 5.f));
 	return true;
 }
 

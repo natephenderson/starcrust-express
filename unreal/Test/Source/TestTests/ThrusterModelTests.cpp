@@ -8,7 +8,7 @@
 // ACrustBucketPawn's ThrustJet component and the thrust part of GetManeuverNotice(). Nothing is added here.
 // Existing API used (unchanged): FShipInput::bThruster, GetManeuverVelocity(), IsBarrelRolling(), GetBarrelRollDirection(), GetBarrelRollCount(), GetHitboxScale().
 //
-// Barrel roll spin (0.6 s, ease-out cubic), slide (3000 cm), 1 s cooldown after the roll ends, 0.7 hitbox: all as before.
+// Barrel roll spin (0.6 s, ease-out cubic), slide (3000 cm), 0.6 s cooldown after the roll ends (was 1 s, T-043), 0.7 hitbox: all as before.
 // Direction is read from FShipInput::Steer on the press frame (the left stick after the pawn's dead zone, or A/D on keyboard).
 
 #include "Misc/AutomationTest.h"
@@ -28,7 +28,6 @@ namespace ThrusterModel
 		FShipInput In;
 		In.bThruster = bHeld;
 		In.Steer = Steer;
-		In.bAccelerate = true;   // flying: keeps the ship at top speed so runs with and without the thruster stay comparable
 		return In;
 	}
 
@@ -181,7 +180,7 @@ bool FNoThrusterNoManeuver::RunTest(const FString&)
 	FShipFlightModel M = Fresh();
 	for (const FVector2D S : { FVector2D(0, 0), FVector2D(1, 0), FVector2D(-1, 0), FVector2D(0, 1), FVector2D(0, -1) })
 	{
-		Run(M, 1.f, MakeInput(false, true, S));
+		Run(M, 1.f, MakeInput(false, S));
 		TestTrue(FString::Printf(TEXT("Steer (%g,%g) without the button: no maneuver velocity"), S.X, S.Y), M.GetManeuverVelocity().Size() == 0.0);
 	}
 	TestEqual(TEXT("No rolls"), M.GetBarrelRollCount(), 0);
@@ -394,10 +393,10 @@ bool FRollNeverTurnsTheShip::RunTest(const FString&)
 		FShipFlightModel C = Fresh();
 		// A pitched, yawed ship so heading and pitch are non-trivial. The press frame pushes the stick sideways in both models,
 		// so any difference left is the maneuver itself.
-		Run(M, 0.3f, MakeInput(false, true, FVector2D(1, 0)));
-		Run(C, 0.3f, MakeInput(false, true, FVector2D(1, 0)));
-		Run(M, 0.2f, MakeInput(false, true, FVector2D(0, 1)));
-		Run(C, 0.2f, MakeInput(false, true, FVector2D(0, 1)));
+		Run(M, 0.3f, MakeInput(false, FVector2D(1, 0)));
+		Run(C, 0.3f, MakeInput(false, FVector2D(1, 0)));
+		Run(M, 0.2f, MakeInput(false, FVector2D(0, 1)));
+		Run(C, 0.2f, MakeInput(false, FVector2D(0, 1)));
 		// The press frame may legitimately apply the stick's yaw (one frame, the same in both runs, or dropped in the roll run).
 		// After that frame the two runs must never drift apart: the roll itself adds no turn.
 		float FwdAt1 = 0.f, PitchAt1 = 0.f, MaxFwdDrift = 0.f, MaxPitchDrift = 0.f, MaxSpeed = 0.f;
@@ -437,7 +436,7 @@ bool FRollEndsLevelAndAutoLevelDoesNotFight::RunTest(const FString&)
 	}
 	// Started from a banked ship (Q held 0.4 s) it does one clean 360 spin and ends at the bank it started with (nothing levels it: roll auto-level is gone).
 	FShipFlightModel B = Fresh();
-	Run(B, 0.4f, MakeInput(false, true, FVector2D::ZeroVector, 1.f));
+	Run(B, 0.4f, MakeInput(false, FVector2D::ZeroVector, 1.f));
 	const float Bank = B.GetRollDeg();
 	TraceRoll(B, 1, 90);
 	TestTrue(FString::Printf(TEXT("From a banked ship the roll ends at the same bank (%f, started %f)"), B.GetRollDeg(), Bank), FMath::Abs(B.GetRollDeg() - Bank) < 1.5f);
@@ -524,27 +523,28 @@ bool FRollIgnoredDuringRoll::RunTest(const FString&)
 	return true;
 }
 
-THR_TEST(FRollCooldown, "Test.Thruster.Model.BarrelRollCooldownIsOneSecondAfterTheRollEnds")
+THR_TEST(FRollCooldown, "Test.Thruster.Model.BarrelRollCooldownIsPointSixSecondsAfterTheRollEnds")
 bool FRollCooldown::RunTest(const FString&)
 {
-	// First roll starts at t = 0 and ends at 0.6 s, so the next one may start at 1.6 s. Second press at 1.3 s (0.7 s into the cooldown) and 1.8 s.
+	// T-043: First roll starts at t = 0 and ends at 0.6 s, so the next one may start at 1.2 s (was 1.6 s). Second press at 0.95 s (0.35 s into the cooldown) and 1.4 s
+	// (0.8 s after the roll ended: the old 1.0 s cooldown would still have blocked it).
 	for (const int32 SecondDir : { -1, 1 })
 	{
 		FShipFlightModel M = Fresh();
 		Tap(M, FVector2D(-1.f, 0.f));
-		Idle(M, 1.3f - Dt);   // the first roll's slide is long over
+		Idle(M, 0.95f - Dt);   // the first roll's slide is long over
 		float MaxVel = 0.f;
 		for (int32 i = 0; i < 10; ++i)   // early press, inside the cooldown
 		{
 			M.Step(Dt, Thr(i < 4, i == 0 ? FVector2D(SecondDir, 0.f) : FVector2D::ZeroVector));
 			MaxVel = FMath::Max(MaxVel, static_cast<float>(M.GetManeuverVelocity().Size()));
 		}
-		TestEqual(FString::Printf(TEXT("Second dir %d: press 0.7 s into the cooldown does nothing"), SecondDir), M.GetBarrelRollCount(), 1);
+		TestEqual(FString::Printf(TEXT("Second dir %d: press 0.35 s into the cooldown does nothing"), SecondDir), M.GetBarrelRollCount(), 1);
 		TestTrue(FString::Printf(TEXT("No slide and no thrust up from the early press (max velocity %f)"), MaxVel), MaxVel < 0.01f);
 		// Late press: the cooldown is over.
-		Idle(M, 1.8f - 1.3f - 10 * Dt);
+		Idle(M, 1.4f - 0.95f - 10 * Dt);
 		M.Step(Dt, Thr(true, FVector2D(SecondDir, 0.f)));
-		TestEqual(FString::Printf(TEXT("Second dir %d: press 1.2 s after the roll ended (1.8 s) rolls again"), SecondDir), M.GetBarrelRollCount(), 2);
+		TestEqual(FString::Printf(TEXT("Second dir %d: press 0.8 s after the roll ended (1.4 s) rolls again"), SecondDir), M.GetBarrelRollCount(), 2);
 	}
 	return true;
 }
@@ -579,7 +579,7 @@ bool FRollCountsEachRoll::RunTest(const FString&)
 	for (int32 n = 1; n <= 4; ++n)
 	{
 		Tap(M, FVector2D((n % 2) ? 1.f : -1.f, 0.f));
-		Idle(M, 1.8f);   // roll 0.6 + cooldown 1.0 + margin
+		Idle(M, 1.8f);   // roll 0.6 + cooldown 0.6 + margin
 		TestEqual(FString::Printf(TEXT("%d rolls counted"), n), M.GetBarrelRollCount(), n);
 	}
 	return true;
@@ -596,7 +596,9 @@ bool FThrusterRobust::RunTest(const FString&)
 		In.bThruster = Rng.FRand() < 0.5f;
 		In.Steer = FVector2D(Rng.FRandRange(-1.f, 1.f), Rng.FRandRange(-1.f, 1.f));
 		In.bBoost = Rng.FRand() < 0.3f;
-		In.bAccelerate = Rng.FRand() < 0.6f;
+		In.bBrake = Rng.FRand() < 0.4f;
+		In.bSharpTurnLeft = Rng.FRand() < 0.3f;
+		In.bSharpTurnRight = Rng.FRand() < 0.3f;
 		In.Roll = Rng.FRandRange(-1.f, 1.f);
 		const float StepDt = Rng.FRand() < 0.05f ? 0.f : Dt;
 		M.Step(StepDt, In);

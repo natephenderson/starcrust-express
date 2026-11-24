@@ -205,9 +205,9 @@ void ACrustBucketPawn::CbSteer(float X, float Y)
 	Input.Steer = FVector2D(X, Y);
 }
 
-void ACrustBucketPawn::CbAccelerate(int32 Held)
+void ACrustBucketPawn::CbBrake(int32 Held)
 {
-	Input.bAccelerate = Held != 0;
+	Input.bBrake = Held != 0;
 }
 
 void ACrustBucketPawn::CbPan(float X, float Y)
@@ -258,7 +258,7 @@ void ACrustBucketPawn::BeginPlay()
 	Flight.TopSpeed = TopSpeed;
 	Flight.BoostSpeed = BoostSpeed;
 	Flight.Accel = Accel;
-	Flight.AutobrakeDecel = AutobrakeDecel;
+	Flight.BrakeDecel = BrakeDecel;
 	Flight.TurnRate = TurnRate;
 	Flight.LevelOutRate = LevelOutRate;
 	Flight.BoostDrainPerSec = BoostDrainPerSec;
@@ -396,8 +396,12 @@ void ACrustBucketPawn::BuildInputAssets()
 	RollAction->AccumulationBehavior = EInputActionAccumulationBehavior::Cumulative; // Q+E cancel (net 0)
 	BoostAction = NewObject<UInputAction>(this, TEXT("IA_Boost"));
 	BoostAction->ValueType = EInputActionValueType::Boolean;
-	AccelerateAction = NewObject<UInputAction>(this, TEXT("IA_Accelerate"));
-	AccelerateAction->ValueType = EInputActionValueType::Boolean;
+	BrakeAction = NewObject<UInputAction>(this, TEXT("IA_Brake"));
+	BrakeAction->ValueType = EInputActionValueType::Boolean;
+	SharpTurnLeftAction = NewObject<UInputAction>(this, TEXT("IA_SharpTurnLeft"));
+	SharpTurnLeftAction->ValueType = EInputActionValueType::Boolean;
+	SharpTurnRightAction = NewObject<UInputAction>(this, TEXT("IA_SharpTurnRight"));
+	SharpTurnRightAction->ValueType = EInputActionValueType::Boolean;
 	UsePowerUpAction = NewObject<UInputAction>(this, TEXT("IA_UsePowerUp"));
 	UsePowerUpAction->ValueType = EInputActionValueType::Boolean;
 	LevelOutAction = NewObject<UInputAction>(this, TEXT("IA_LevelOut"));
@@ -471,6 +475,11 @@ void ACrustBucketPawn::BuildInputAssets()
 	Add(RollAction, EKeys::Gamepad_RightShoulder, false, true);
 	Add(RollAction, EKeys::Q, false, false);
 	Add(RollAction, EKeys::E, false, true);
+	// The same buttons also sharpen the turn on their side (LB / Q left, RB / E right).
+	Add(SharpTurnLeftAction, EKeys::Gamepad_LeftShoulder, false, false);
+	Add(SharpTurnLeftAction, EKeys::Q, false, false);
+	Add(SharpTurnRightAction, EKeys::Gamepad_RightShoulder, false, false);
+	Add(SharpTurnRightAction, EKeys::E, false, false);
 
 	// Thruster: one button, the direction held with it picks the maneuver (read by the flight model on the press).
 	Add(ThrusterAction, EKeys::Gamepad_FaceButton_Bottom, false, false);
@@ -478,14 +487,14 @@ void ACrustBucketPawn::BuildInputAssets()
 	// Boost: B, Left Shift. The right trigger is deliberately unbound (reserved for shooting).
 	Add(BoostAction, EKeys::Gamepad_FaceButton_Right, false, false);
 	Add(BoostAction, EKeys::LeftShift, false, false);
-	// Accelerate: L2 / LT (held past 30 percent pull, TUNE) and Left Ctrl. Digital for now.
+	// Brake: L2 / LT (held past 30 percent pull, TUNE) and Left Ctrl. Digital for now.
 	{
-		FEnhancedActionKeyMapping& Trigger = MappingContext->MapKey(AccelerateAction, EKeys::Gamepad_LeftTriggerAxis);
+		FEnhancedActionKeyMapping& Trigger = MappingContext->MapKey(BrakeAction, EKeys::Gamepad_LeftTriggerAxis);
 		UInputTriggerDown* Down = NewObject<UInputTriggerDown>(this);
 		Down->ActuationThreshold = 0.3f;
 		Trigger.Triggers.Add(Down);
 	}
-	Add(AccelerateAction, EKeys::LeftControl, false, false);
+	Add(BrakeAction, EKeys::LeftControl, false, false);
 
 	// Camera pan: right stick (radial dead zone, TUNE). Holding the right mouse button pans with the mouse; that key is mapped here so it
 	// shows up as the pan binding, but its value is zeroed: UpdateCameraPan reads the button and the mouse delta directly.
@@ -548,8 +557,12 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 
 		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bBoost = true; });
 		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bBoost = false; });
-		EIC->BindActionInstanceLambda(AccelerateAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bAccelerate = true; });
-		EIC->BindActionInstanceLambda(AccelerateAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bAccelerate = false; });
+		EIC->BindActionInstanceLambda(BrakeAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bBrake = true; });
+		EIC->BindActionInstanceLambda(BrakeAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bBrake = false; });
+		EIC->BindActionInstanceLambda(SharpTurnLeftAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bSharpTurnLeft = true; });
+		EIC->BindActionInstanceLambda(SharpTurnLeftAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bSharpTurnLeft = false; });
+		EIC->BindActionInstanceLambda(SharpTurnRightAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bSharpTurnRight = true; });
+		EIC->BindActionInstanceLambda(SharpTurnRightAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bSharpTurnRight = false; });
 
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bThruster = true; });
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bThruster = false; });
