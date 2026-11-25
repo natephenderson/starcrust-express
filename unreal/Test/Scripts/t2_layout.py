@@ -2,16 +2,16 @@
 No Unreal import, so it can be run and checked on its own:  python unreal/Test/Scripts/t2_layout.py
 Scripts/build_t2_tunnel_greybox.py imports it and turns the plan into a map.
 
-Positions are written as the place where the player (flying cruise, 5500 cm/s from the start) meets the object, "X" in metres. A ship that moves at
+Positions are written as the place where the player (flying cruise, 11000 cm/s from the start) meets the object, "X" in metres. A ship that moves at
 speed v along the tunnel is placed (placement distance) at X * (1 - v / cruise), because it keeps driving until the player catches up; an oncoming ship
 at X * (1 + |v| / cruise). Static debris and asteroids are placed at X.
 """
 import math
 import random
 
-CRUISE = 5500.0
+CRUISE = 11000.0
 SPACING = 10000.0
-POINTS = 76                   # 75 spans = 750,000 cm = 136.4 s at cruise (par), timer = par + 15
+POINTS = 76                   # 75 spans = 750,000 cm = 68.2 s at cruise 11000 (par), timer = par + 15
 LENGTH = (POINTS - 1) * SPACING
 LANE_OFF = 2800.0
 SAFE = 5.0 * CRUISE           # nothing in the first 5 s
@@ -24,8 +24,8 @@ PROFILE = [(0, 6400), (40000, 6100), (100000, 7300), (170000, 6100), (250000, 72
            (480000, 6100), (590000, 7300), (660000, 6200), (750000, 7200)]
 
 # Rating (T-061). Scores needed for 2, 3, 4 and 5 stars, and the score weights this tunnel uses (everything else keeps the Design Doc default).
-STAR_THRESHOLDS = [80, 150, 500, 690]
-SCORE_TUNING = {"PointsPerSecond": 6, "PointsPerStyle": 1.5, "PointsPerHeatStar": 60, "PointsPerCivilian": 30, "FastTimeFraction": 0.2}
+STAR_THRESHOLDS = [100, 180, 380, 520]   # T-077 (was 80 / 150 / 500 / 690)
+SCORE_TUNING = {"PointsPerSecond": 6, "PointsPerStyle": 2, "PointsPerHeatStar": 60, "PointsPerCivilian": 30, "FastTimeFraction": 0.3}   # T-077: style 1.5 to 2; Fast = 30 percent of the 83 s timer (25 s)
 
 # Visual half-extent of each type, as built by ATrafficObject::BuildLook (cargo and cruiser are the widest), used for the fit rule.
 EXTENT = {"SMALL_DEBRIS": 220, "CIVILIAN": 380, "MEDIUM_ASTEROID": 620, "CARGO": 900, "LARGE_ASTEROID": 1450, "STAR_CRUISER": 1900, "ENFORCER": 1700}
@@ -79,7 +79,7 @@ def build():
         item = dict(type=kind, x=float(x), lane=lane, speed=float(speed), amp=float(amp))
         (patrols if patrol else plan).append(item)
 
-    ship_speeds = {"CIVILIAN": (2500, 3000, 3500), "CARGO": (2000, 2500)}
+    ship_speeds = {"CIVILIAN": (5000, 6000, 7000), "CARGO": (4000, 5000)}   # T-077: doubled with the cruise speed
 
     def ship(x, lane, kind=None):
         kind = kind or rng.choice(["CIVILIAN", "CIVILIAN", "CARGO"])
@@ -93,41 +93,43 @@ def build():
 
     # ---- avoid-only objects (red and white). BOTTOM never holds one, so a pure weave always exists. Never in the first 10 s (550 m), never the last thing before a bend.
     add("LARGE_ASTEROID", 1150, "RIGHT")
-    add("STAR_CRUISER", 1700, "TOP", 1500)
+    add("STAR_CRUISER", 1700, "TOP", 3000)
     add("LARGE_ASTEROID", 2350, "LEFT")
-    add("ENFORCER", 3080, "RIGHT", 2000, patrol=True)
+    add("ENFORCER", 3080, "RIGHT", 4000, patrol=True)
     add("LARGE_ASTEROID", 3180, "TOP")
-    add("STAR_CRUISER", 3260, "LEFT", 1500)
+    add("STAR_CRUISER", 3260, "LEFT", 3000)
     add("LARGE_ASTEROID", 4920, "RIGHT")
-    add("ENFORCER", 5020, "LEFT", 2000, patrol=True)
-    add("STAR_CRUISER", 5140, "TOP", 1500)
+    add("ENFORCER", 5020, "LEFT", 4000, patrol=True)
+    add("STAR_CRUISER", 5140, "TOP", 3000)
     add("LARGE_ASTEROID", 6420, "LEFT")
-    add("STAR_CRUISER", 6520, "TOP", 1500)
-    add("ENFORCER", 6600, "RIGHT", 2000, patrol=True)
+    add("STAR_CRUISER", 6520, "TOP", 3000)
+    add("ENFORCER", 6600, "RIGHT", 4000, patrol=True)
     add("LARGE_ASTEROID", 6740, "RIGHT")
     add("LARGE_ASTEROID", 6740, "LEFT")
-    add("STAR_CRUISER", 6880, "TOP", 1500)
+    add("STAR_CRUISER", 6880, "TOP", 3000)
 
     # ---- opening (calm, teaches): a few debris on the centre line for the laser, slow civilians out on the sides.
+    # Ships are placed at X * (1 - v / cruise) and nothing spawns before 550 m (5 s at 11000), so the opening ships drive slowly (4000) and start at 950 m.
     debris(700, "CENTRE")
     debris(840, "CENTRE", 500)
     rock(980, "CENTRE")
-    for x, lane in [(800, "LEFT"), (920, "RIGHT"), (1040, "TOP"), (1180, "LEFT"), (1300, "TOP"), (1420, "RIGHT")]:
-        ship(x, lane, "CIVILIAN")
+    for x, lane in [(950, "LEFT"), (1020, "RIGHT"), (1090, "TOP"), (1180, "LEFT"), (1300, "TOP"), (1420, "RIGHT")]:
+        add("CIVILIAN", x, lane, 4000)
     debris(1260, "BOTTOM")
 
-    # ---- dense stretches ("fields"): a row every 45 m. The centre lane is always blocked (blast it or go around), a ship drives in a side lane, one more clutter piece.
+    # ---- dense stretches ("fields"): a row every 60 m (T-077, was 45). The centre lane is always blocked (blast it or go around), a ship drives in a side lane, one more clutter piece.
     side = ["LEFT", "TOP", "RIGHT", "BOTTOM"]
 
     def field(x0, x1, step, gap_tight=False):
         k = 0
         x = x0
         while x <= x1:
-            # Centre lane clutter: two debris then a rock.
-            if k % 3 == 2:
-                rock(x, "CENTRE", 500 if k % 2 else 0)
-            else:
-                debris(x, "CENTRE", 500 if k % 2 else 0)
+            # Centre lane clutter on every other row (T-077: a target every 120 m, so a blast refills about as much boost as it drains): debris, debris, rock.
+            if k % 2 == 0:
+                if k % 6 == 4:
+                    rock(x, "CENTRE", 500 if k % 4 else 0)
+                else:
+                    debris(x, "CENTRE", 500 if k % 4 else 0)
             lane = side[(k * 3 + (1 if gap_tight else 0)) % 4]
             ship(x + 12, lane)
             other = side[(k * 3 + 2) % 4]
@@ -139,11 +141,11 @@ def build():
             x += step
             k += 1
 
-    field(1500, 1900, 45)
-    field(2900, 3300, 45)
-    field(4850, 5250, 45)
-    field(6350, 6650, 42, gap_tight=True)
-    field(6690, 6990, 38, gap_tight=True)
+    field(1500, 1900, 60)
+    field(2900, 3300, 60)
+    field(4850, 5250, 60)
+    field(6350, 6650, 54, gap_tight=True)
+    field(6690, 6990, 50, gap_tight=True)
 
     # ---- sparse traffic between the fields: ships about every 70 m, clutter about every 140 m.
     zones = [(1980, 2200), (2200, 2900), (3340, 4850), (5260, 6350)]
@@ -158,21 +160,25 @@ def build():
             x += rng.choice([45, 55, 65])
     # A few oncoming civilians (harder tunnels use more), well apart from each other.
     for x, lane in [(2050, "TOP"), (3500, "BOTTOM"), (3900, "RIGHT"), (5300, "LEFT")]:
-        add("CIVILIAN", x, lane, -2500)
+        add("CIVILIAN", x, lane, -5000)
 
-    # ---- gate chains: 5 gates 110 m apart, lanes zig-zag, gates 2 and 4 sit off the line. Meeting positions (m).
-    chains = [(500, ["CENTRE", "RIGHT", "RIGHT", "CENTRE", "LEFT"]), (2050, ["TOP", "TOP", "CENTRE", "BOTTOM", "BOTTOM"]),
-              (3400, ["LEFT", "CENTRE", "RIGHT", "RIGHT", "TOP"]), (4150, ["BOTTOM", "CENTRE", "CENTRE", "LEFT", "LEFT"]),
-              (5300, ["RIGHT", "TOP", "CENTRE", "BOTTOM", "LEFT"]), (7050, ["CENTRE", "TOP", "CENTRE", "BOTTOM", "CENTRE"])]
-    gates = []
-    for start, lanes in chains:
-        for k, lane in enumerate(lanes):
-            off = (0.0, 0.0)
-            if k == 1:
-                off = (900.0, -700.0)
-            elif k == 3:
-                off = (-800.0, 800.0)
-            gates.append(dict(d=(start + 110.0 * k) * 100.0, lane=lane, off=off))
+    # ---- gate chains (T-077): the opening is 18 m, so every next gate is offset by a lane or a height (zig-zag) and a chain needs steering.
+    # Four chains are about 2.4 s apart at boost speed (400 m), the last run in is 220 m, and two TIGHT chains (4 gates, 125 m = 0.76 s at boost, each
+    # offset 14 to 17 m from the one before) are the hard ones; those two are also what Test.Traffic.Map.HasGateChainsInSeveralLanes pins (4+ gates 90 to 130 m apart).
+    # (distance m, lane, offset right/up cm)
+    gate_defs = []
+
+    def chain(start, spacing, items):
+        for k, (lane, off) in enumerate(items):
+            gate_defs.append((start + spacing * k, lane, off))
+
+    chain(500, 400, [("CENTRE", (0, 0)), ("RIGHT", (0, 0)), ("TOP", (0, 0)), ("LEFT", (0, 0))])
+    chain(1990, 360, [("TOP", (0, 0)), ("BOTTOM", (0, 0)), ("CENTRE", (900, 0)), ("TOP", (-800, 0))])
+    chain(3400, 125, [("CENTRE", (-700, 500)), ("CENTRE", (700, -500)), ("CENTRE", (-700, 500)), ("CENTRE", (700, -500))])
+    chain(3930, 400, [("BOTTOM", (0, 0)), ("RIGHT", (0, 0)), ("CENTRE", (0, 0)), ("LEFT", (0, 0))])
+    chain(5300, 125, [("TOP", (-700, 0)), ("TOP", (700, -1000)), ("CENTRE", (-700, 400)), ("CENTRE", (700, -400))])
+    chain(6980, 220, [("CENTRE", (0, 0)), ("TOP", (0, 0)), ("CENTRE", (0, 0))])
+    gates = [dict(d=d * 100.0, lane=lane, off=(float(o[0]), float(o[1]))) for d, lane, o in gate_defs]
     return plan, patrols, gates
 
 

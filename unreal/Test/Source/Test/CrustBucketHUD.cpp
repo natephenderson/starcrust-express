@@ -853,9 +853,9 @@ void ACrustBucketHUD::DrawLockOn(const ACrustBucketPawn* Pawn, float S)
 			// Four corner brackets: wide open at the start of the build, closed round the target when locked.
 			const float T = Data.bLockedOn ? 1.f : Data.LockProgress;
 			const float Half = FMath::Lerp(130.f, 40.f, T) * S;
-			const float Arm = 22.f * S, Th = 5.f * S;
+			const float Arm = 30.f * S, Th = 8.f * S;   // T-077: bigger and bolder while it builds
 			const bool bPulse = Data.bLockedOn && FMath::Fmod(Time, 0.3f) < 0.15f;
-			const FLinearColor Col = Data.bLockedOn ? (bPulse ? Cream : Red) : FLinearColor(Yellow.R, Yellow.G, Yellow.B, 0.4f + 0.6f * T);
+			const FLinearColor Col = Data.bLockedOn ? (bPulse ? Cream : Red) : FMath::Lerp(FLinearColor(1.f, 1.f, 0.55f, 1.f), FLinearColor(1.f, 0.75f, 0.1f, 1.f), T);   // T-077: fully opaque, bright from the first frame
 			for (int32 i = 0; i < 4; ++i)
 			{
 				const float SX = (i % 2 == 0) ? -1.f : 1.f;

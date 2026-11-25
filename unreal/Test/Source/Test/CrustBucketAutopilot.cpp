@@ -7,6 +7,8 @@
 #include "HeatComponent.h"
 #include "EngineUtils.h"
 #include "Engine/Engine.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 
 float ACrustBucketPawn::GetAimDistanceCm(bool* bOutOnTarget) const
@@ -47,6 +49,8 @@ void ACrustBucketPawn::CbAuto(int32 Mode, int32 Flags)
 	AutoTime = 0.f;
 	AutoNextLogCm = 0.f;
 	AutoOffset = FVector2D::ZeroVector;
+	AutoMaxWallFrac = 0.f;
+	AutoMaxWallD = 0.f;
 	if (AutoMode == 0)
 	{
 		Input = FShipInput();
@@ -55,6 +59,11 @@ void ACrustBucketPawn::CbAuto(int32 Mode, int32 Flags)
 	{
 		StyleDrive->SelectAbility(EStyleAbility::CrustShield);
 	}
+}
+
+void ACrustBucketPawn::CbShotAt(float Meters)
+{
+	AutoShotAtCm.Add(Meters * 100.f);
 }
 
 void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
@@ -67,12 +76,22 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 	const FVector Pos = GetActorLocation();
 	const float D = Track->GetClosestDistanceAlongTunnel(Pos);
 
+	for (int32 i = AutoShotAtCm.Num() - 1; i >= 0; --i)
+	{
+		if (D >= AutoShotAtCm[i]) { AutoShotAtCm.RemoveAt(i); UKismetSystemLibrary::ExecuteConsoleCommand(World, TEXT("HighResShot 1920x1080"), GetWorld()->GetFirstPlayerController()); }
+	}
 	const FTunnelRunOutcome& Out = Track->GetRunOutcome();
 	if (Out.bFinished)
 	{
-		UE_LOG(LogTemp, Display, TEXT("T061SIM result mode=%d flags=%d delivered=%d fail=%d stars=%d score=%.1f time=%.1f left=%.2f style=%.1f hull=%.1f heatpeak=%.1f civ=%d scoreTime=%.1f scoreStyle=%.1f scoreHull=%.1f scoreHeat=%.1f scoreCiv=%.1f"),
+		if (AutoFlags & 128)
+		{
+			AutoCardTime += DeltaSeconds;
+			if (AutoCardTime > 1.5f && !AutoCardShot) { AutoCardShot = true; UKismetSystemLibrary::ExecuteConsoleCommand(World, TEXT("HighResShot 1920x1080"), GetWorld()->GetFirstPlayerController()); }
+			if (AutoCardTime < 3.f) { return; }
+		}
+		UE_LOG(LogTemp, Display, TEXT("T061SIM result mode=%d flags=%d delivered=%d fail=%d stars=%d score=%.1f time=%.1f left=%.2f style=%.1f hull=%.1f heatpeak=%.1f civ=%d scoreTime=%.1f scoreStyle=%.1f scoreHull=%.1f scoreHeat=%.1f scoreCiv=%.1f maxWall=%.3f at=%.0f"),
 			AutoMode, AutoFlags, Out.bDelivered ? 1 : 0, static_cast<int32>(Out.FailReason), Out.Stars, Out.Score, AutoTime, Out.SecondsRemaining, Out.StyleEarned, Out.HullLeft,
-			Out.HeatPeak, Out.CiviliansHit, Out.ScoreTime, Out.ScoreStyle, Out.ScoreHull, Out.ScoreHeat, Out.ScoreCivilians);
+			Out.HeatPeak, Out.CiviliansHit, Out.ScoreTime, Out.ScoreStyle, Out.ScoreHull, Out.ScoreHeat, Out.ScoreCivilians, AutoMaxWallFrac, AutoMaxWallD);
 		const int32 Flags = AutoFlags;
 		AutoMode = 0;
 		Input = FShipInput();
@@ -99,6 +118,11 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 			Near ? static_cast<int32>(Near->GetTrafficType()) : -1, Near ? static_cast<int32>(Near->GetLane()) : -1, NearD, Flight.GetSpeed());
 	}
 	AutoLastHull = Hull;
+	{
+		const FTunnelFrame WF = Track->GetTunnelFrameAt(D);
+		const float Frac = static_cast<float>(FVector::Dist(Pos, WF.Center)) / FMath::Max(1.f, Track->GetRadiusAt(D));
+		if (Frac > AutoMaxWallFrac) { AutoMaxWallFrac = Frac; AutoMaxWallD = D; }
+	}
 	if (D >= AutoNextLogCm)
 	{
 		UE_LOG(LogTemp, Display, TEXT("T061SIM at d=%.0f t=%.2f speed=%.0f hull=%.0f style=%.0f heat=%.1f"), D, AutoTime, Flight.GetSpeed(), Hull,
@@ -109,7 +133,7 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 	// Pick the line to fly: the centre line, or the cheapest of a grid of lines around traffic (and toward the next boost gate).
 	if (AutoMode >= 2)
 	{
-		const float Speed = FMath::Max(Flight.GetSpeed(), 3000.f);
+		const float Speed = FMath::Max(Flight.GetSpeed(), 6000.f);
 		const float Lane = Track->LaneOffsetCm;
 		float BestCost = 1.0e12f;
 		FVector2D Best = AutoOffset;
@@ -125,7 +149,7 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 			{
 				if (!IsValid(G) || G->IsCollected()) { continue; }
 				const float Gd = G->GetDistanceAlongTunnel();
-				if (Gd < D + 1500.f || Gd > D + 25000.f || Gd >= BestGateD) { continue; }
+				if (Gd < D + 3000.f || Gd > D + 50000.f || Gd >= BestGateD) { continue; }
 				const FTunnelFrame GF = Track->GetTunnelFrameAt(Gd);
 				const FVector Rel = G->GetActorLocation() - GF.Center;
 				BestGateD = Gd;
@@ -136,7 +160,7 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 		}
 		for (const FVector2D& C : Cands)
 		{
-			if (C.Size() > Track->GetRadiusAt(D + 8000.f) - 900.f) { continue; }
+			if (C.Size() > Track->GetRadiusAt(D + 16000.f) - 900.f) { continue; }
 			if (D > Track->GetLengthCm() - 22000.f && !C.IsNearlyZero()) { continue; }   // the last stretch: straight at the drop ring
 			float Cost = static_cast<float>((C - AutoOffset).Size()) * 0.0006f + static_cast<float>(C.Size()) * 0.0012f;
 			for (TActorIterator<ATrafficObject> It(World); It; ++It)
@@ -144,7 +168,7 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 				const ATrafficObject* O = *It;
 				if (!IsValid(O) || O->IsDestroyed()) { continue; }
 				const float Od = O->GetDistanceAlongTunnel();
-				if (Od < D - 400.f || Od > D + 24000.f) { continue; }
+				if (Od < D - 400.f || Od > D + 48000.f) { continue; }
 				// Where the object will be when the ship gets there.
 				const float Ov = O->GetLaneSpeed();
 				const float Closing = Speed - Ov;
@@ -155,7 +179,7 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 				const FVector2D OOff(FVector::DotProduct(Rel, OF.Right), FVector::DotProduct(Rel, OF.Up));
 				const float Gap = static_cast<float>((OOff - C).Size()) - O->GetCollisionRadius() - 200.f - 0.5f * O->GetDriftAmplitudeCm();
 				const bool bShootable = (AutoFlags & 6) && !O->IsIndestructible() && (!(AutoFlags & 4) || O->GetLaserRule() == ETrafficLaserRule::Free);
-				const float Urgency = 1.f + 8000.f / FMath::Max(1000.f, AtD - D);
+				const float Urgency = 1.f + 16000.f / FMath::Max(2000.f, AtD - D);
 				// Soft clearance cost: nothing past 600 cm of clearance, rising steeply as the gap closes (a shootable object is worth less to avoid).
 				const float Close = FMath::Clamp((600.f - Gap) / 600.f, 0.f, 1.f);
 				Cost += Close * Close * (bShootable ? 30.f : 600.f) * Urgency;
@@ -166,7 +190,7 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 		AutoOffset = Best;
 	}
 
-	const float Look = 2500.f + Flight.GetSpeed() * 0.35f;
+	const float Look = 5000.f + Flight.GetSpeed() * 0.35f;
 	const FTunnelFrame TF = Track->GetTunnelFrameAt(D + Look);
 	const FVector Target = TF.Center + TF.Right * AutoOffset.X + TF.Up * AutoOffset.Y;
 	const FVector Local = GetActorQuat().UnrotateVector(Target - Pos);
@@ -176,13 +200,14 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 	In.Steer = FVector2D(FMath::Clamp(Yaw / 0.3f, -1.f, 1.f), FMath::Clamp(Pitch / 0.3f, -1.f, 1.f));
 	if (AutoFlags & 1)
 	{
-		In.bBoost = Flight.GetBoostState() == EBoostState::Ready && !Flight.IsExtraCrispy() && Flight.GetBoostMeter() > 0.3f;
+		const EBoostState BS = Flight.GetBoostState();   // keep holding boost while it drains (T-077: the old Ready-only test let go after one frame)
+		In.bBoost = (BS == EBoostState::Draining && Flight.GetBoostMeter() > 0.02f) || (BS == EBoostState::Ready && !Flight.IsExtraCrispy() && Flight.GetBoostMeter() > 0.3f);
 	}
 	if (AutoFlags & 6)
 	{
 		bool bOn = false;
 		const float Aim = GetAimDistanceCm(&bOn);
-		In.bLaser = bOn && Aim < 9000.f;
+		In.bLaser = bOn && Aim < 24000.f;
 		if (In.bLaser && (AutoFlags & 4))
 		{
 			// Only free targets: find what the bolt would hit.
@@ -202,6 +227,22 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 				}
 			}
 		}
+	}
+	if ((AutoFlags & 32) && HeatComp)
+	{
+		// Reacts to the tractor-beam "Roll or Blink NOW" prompt after a human-ish delay (0.2 s), with a barrel roll (a thruster press with the stick right).
+		if (HeatComp->IsBeamEscapeWindowOpen())
+		{
+			AutoPromptTime += DeltaSeconds;
+			if (AutoPromptTime >= 0.2f && !AutoRolledThisWindow)
+			{
+				AutoRolledThisWindow = true;
+				In.bThruster = true;
+				In.Steer.X = 1.f;
+				UE_LOG(LogTemp, Display, TEXT("T061SIM beam prompt: rolling after %.2f s, window left %.2f s"), AutoPromptTime, HeatComp->GetBeamEscapeRemainingSec());
+			}
+		}
+		else { AutoPromptTime = 0.f; AutoRolledThisWindow = false; }
 	}
 	if ((AutoFlags & 8) && StyleDrive && StyleDrive->IsStyleFull() && !StyleDrive->IsAbilityActive())
 	{

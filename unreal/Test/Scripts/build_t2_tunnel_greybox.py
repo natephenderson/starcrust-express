@@ -1,4 +1,4 @@
-"""Builds /Game/Maps/T2_TunnelGreybox headless (T-048, authored and tuned in T-061): Cheddar Reach Run, one winding warp tunnel of about 2 min 15 s at cruise.
+"""Builds /Game/Maps/T2_TunnelGreybox headless (T-048, authored and tuned in T-061): Cheddar Reach Run, one winding warp tunnel of about 68 s at cruise (11000 cm/s; retuned for round 2 in T-077).
 
 The tunnel is generated from a heading and pitch profile (cm, +X at the start, Z up), sampled every 100 m into the ATunnelTrack control points
 with a radius profile of 60 to 74 m (120 to 148 m across). The track builds its own shell from those points. Path, traffic, patrol Enforcers and
@@ -22,7 +22,7 @@ import t2_layout as L
 MAP = "/Game/Maps/T2_TunnelGreybox"
 ZDIR = "/Game/Art/T2"
 SPACING = L.SPACING        # control point spacing (cm)
-POINTS = L.POINTS          # 75 spans = 750,000 cm = 136 s at 5500 cm/s
+POINTS = L.POINTS          # 75 spans = 750,000 cm = 68 s at 11000 cm/s
 
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -468,8 +468,8 @@ enum_gate_l = enum_l
 gates = []
 for g in gate_raw:
     ox, oy = L.LANES[g["lane"]]
-    # The 40 m hoop (radius 2000) must fit inside the shell too.
-    assert math.hypot(ox + g["off"][0], oy + g["off"][1]) + 2000 + 300 < L.radius_at(g["d"]), g
+    # The 18 m hoop (radius 900, T-077) must fit inside the shell too.
+    assert math.hypot(ox + g["off"][0], oy + g["off"][1]) + 900 + 300 < L.radius_at(g["d"]), g
     gp = unreal.TunnelGatePlacement()
     gp.set_editor_property("distance_cm", g["d"])
     gp.set_editor_property("lane", enum_l[g["lane"]])
@@ -481,7 +481,7 @@ unreal.log(f"T2 gates: {len(gates)}")
 # ------------------------------------------------------------------ rating and look tuning for this map (T-061)
 # Class defaults stay as the tests pin them; this map overrides them per instance. Numbers and how they were found: work/T-061/handoff.md.
 track.set_editor_property("difficulty", unreal.TunnelDifficulty.EASY)
-track.set_editor_property("customer_type", unreal.CustomerType.HANGRY_HORDES)   # Story Bible: Cheddar Reach Run is a Hangry Hordes tunnel
+track.set_editor_property("customer_type", unreal.CustomerType.NONE)   # T-077: neutral for this playtest, so heat and ships hit count (the Story Bible's Hangry Hordes would ignore them)
 track.set_editor_property("low_time_warn_sec", 10.0)
 track.set_editor_property("star_thresholds", [float(v) for v in L.STAR_THRESHOLDS])
 tuning = track.get_editor_property("score_tuning")

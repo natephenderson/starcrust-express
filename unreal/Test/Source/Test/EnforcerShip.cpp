@@ -25,7 +25,7 @@ namespace
 	const FLinearColor LightOff(0.12f, 0.04f, 0.04f);
 
 	/** Enforcer bolt speed (cm/s, along the tunnel, backwards). Slow enough to see coming and leave the line; the ship's own speed closes the gap. */
-	constexpr float BoltSpeed = 4500.f;
+	constexpr float BoltSpeed = 3200.f;   // T-077: slowest the tests allow (3000+). The ship's own 11000 closes the gap, so a bolt from 75 m ahead arrives in about 0.5 s: leave the line or barrel roll.
 
 	template <class T>
 	T* LoadQuietly(const TCHAR* Path)
@@ -215,7 +215,8 @@ void AEnforcerShip::BuildEnforcerLook()
 		AddLookPart(CubePath, FVector(-0.2f * R, 0.f, 0.4f * R), FVector(0.5f * U, 1.2f * U, 0.12f * U), FRotator::ZeroRotator, EnfWhite, false);
 		LightA = AddLookPart(SpherePath, FVector(-0.2f * R, -0.5f * R, 0.55f * R), FVector(0.28f * U), FRotator::ZeroRotator, LightRed, false);
 		LightB = AddLookPart(SpherePath, FVector(-0.2f * R, 0.5f * R, 0.55f * R), FVector(0.28f * U), FRotator::ZeroRotator, LightBlue, false);
-		Dish = AddLookPart(SpherePath, FVector(1.0f * R, 0.f, -0.25f * R), FVector(0.5f * U), FRotator::ZeroRotator, FLinearColor(1.f, 0.9f, 0.3f), false);
+		// T-077: the dish hangs below the hull (it used to sit half inside it and the charge swell overlapped the nose).
+		Dish = AddLookPart(SpherePath, FVector(0.7f * R, 0.f, -0.75f * R), FVector(0.5f * U), FRotator::ZeroRotator, FLinearColor(1.f, 0.9f, 0.3f), false);
 	}
 
 	// The tractor beam: a translucent cylinder from the dish to the ship, set up every frame while charging or on.
@@ -482,7 +483,7 @@ void AEnforcerShip::TickLook(float DeltaSeconds)
 	{
 		const float Frac = bCharging ? GetBeamChargeFraction() : 0.f;
 		const float U = Spec.RadiusCm / 100.f;
-		const float Swell = (bCharging || bBeamOn) ? (1.f + 0.7f * (bBeamOn ? 1.f : Frac) + 0.1f * FMath::Sin(Age * 25.f)) : 1.f;
+		const float Swell = (bCharging || bBeamOn) ? (1.f + 0.45f * (bBeamOn ? 1.f : Frac) + 0.05f * FMath::Sin(Age * 25.f)) : 1.f;
 		Dish->SetRelativeScale3D(FVector(0.5f * U * Swell));
 		SetPartColour(Dish, bBeamOn ? FLinearColor(0.35f, 1.f, 0.55f) : FMath::Lerp(FLinearColor(1.f, 0.9f, 0.3f), FLinearColor(1.f, 0.1f, 0.05f), Frac));
 	}
@@ -494,7 +495,7 @@ void AEnforcerShip::TickLook(float DeltaSeconds)
 		BeamMesh->SetVisibility(bShow);
 		if (bShow)
 		{
-			const FVector From = GetActorLocation() + GetActorForwardVector() * Spec.RadiusCm * 0.9f - GetActorUpVector() * Spec.RadiusCm * 0.25f;
+			const FVector From = Dish ? Dish->GetComponentLocation() : GetActorLocation() + GetActorForwardVector() * Spec.RadiusCm * 0.9f - GetActorUpVector() * Spec.RadiusCm * 0.25f;
 			const FVector To = Pawn->GetActorLocation();
 			const FVector Axis = To - From;
 			const float Len = static_cast<float>(Axis.Size());

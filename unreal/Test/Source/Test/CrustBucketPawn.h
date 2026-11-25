@@ -187,8 +187,10 @@ public:
 	// ---- Headless run simulation (T-061) ----
 	/** Autopilot for balance runs. Mode 0 off, 1 flies the centre line, 2 weaves around traffic, 3 weaves and hunts boost gates. Flags (add up):
 	 *  1 boost whenever it is ready, 2 laser at every destructible target on the nose, 4 laser only at targets that raise no heat, 8 fire the style ability
-	 *  when the meter is full, 16 quit the editor when the run ends. Logs "T061SIM ..." lines (a time stamp every 50 m and a result at the end). */
+	 *  when the meter is full, 32 barrel-roll 0.2 s after the tractor-beam prompt, 16 quit the editor when the run ends. Logs "T061SIM ..." lines (a time stamp every 50 m and a result at the end). */
 	UFUNCTION(Exec) void CbAuto(int32 Mode, int32 Flags);
+	/** Debug (T-077 screenshots): while the autopilot flies, takes a HighResShot when the ship passes this many metres along the tunnel. Flag 128 also shoots the review card 1.5 s after the run ends. */
+	UFUNCTION(Exec) void CbShotAt(float Meters);
 	/** Distance (cm) along the nose to the first live traffic object the laser would hit within range, or AimFarDistanceCm when nothing is in line. */
 	float GetAimDistanceCm(bool* bOutOnTarget = nullptr) const;
 
@@ -318,6 +320,13 @@ private:
 	float AutoNextLogCm = 0.f;
 	float AutoLastHull = 100.f;
 	FVector2D AutoOffset = FVector2D::ZeroVector;
+	float AutoMaxWallFrac = 0.f;   // (distance from the centre line + ship radius) / tunnel radius, worst so far (T-077 wall clearance in bends)
+	float AutoMaxWallD = 0.f;
+	TArray<float> AutoShotAtCm;
+	float AutoCardTime = 0.f;
+	bool AutoCardShot = false;
+	float AutoPromptTime = 0.f;
+	bool AutoRolledThisWindow = false;
 	/** The first frames after spawn (and after a retry) the camera snaps to the ship instead of swinging in from wherever the arm was (T-061). */
 	int32 LagWarmupFrames = 0;
 	void SnapCameraLag();
