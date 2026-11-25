@@ -1,3 +1,5 @@
+// T-078 (code task T-079): the post-fire escape window is gone (round 3). The "no beam" checks below use R3::AnyTractorBeamOn (Round3Helpers.h) instead of the removed IsBeamOnPip / IsBeamEscapeWindowOpen,
+// and a capture happens with the beam (BeamChargeSec after it starts) instead of BeamEscapeWindowSec later. Nothing else in this file changed.
 // T-075 (code task T-076) CHANGED THIS FILE for the round 2 Enforcer rework (see EnforcerTestHelpers.h for the new API and rules). RETIRED here: the indestructible-Enforcer test, the
 // held-beam capture tests (3 s hold, capture progress, drain, re-acquire delay, barrel roll breaking a held beam), the stagger tests and the capture ring HUD test (the new beam tests
 // are in EnforcerBeamTests.cpp, the destructible ones in EnforcerDestroyTests.cpp). CHANGED: defaults, chasers spawn ahead, damage is shots only (no ram), beam checks use the charge,
@@ -93,6 +95,7 @@
 #include "HeatComponent.h"
 #include "EnforcerShip.h"
 #include "WorldTestHelpers.h"
+#include "Round3Helpers.h"
 #include "FlightTestHelpers.h"
 
 #define HEAT_FLAGS (EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -261,9 +264,8 @@ bool FHtDefaults::RunTest(const FString&)
 	TestEqual(TEXT("Stars start at 0"), H->GetHeatStars(), 0);
 	TestEqual(TEXT("Peak starts at 0"), H->GetHeatPeak(), 0.f);
 	TestEqual(TEXT("No Enforcers at heat 0"), H->GetEnforcers().Num(), 0);
-	TestFalse(TEXT("No beam"), H->IsBeamOnPip());
+	TestFalse(TEXT("No beam"), R3::AnyTractorBeamOn(H));
 	TestFalse(TEXT("No charge"), H->IsBeamCharging());
-	TestFalse(TEXT("No escape window"), H->IsBeamEscapeWindowOpen());
 	return true;
 }
 
@@ -737,7 +739,7 @@ bool FHtNoBeamBelowThree::RunTest(const FString&)
 	R.H->AddHeat(2.5f);
 	R.WaitForEnforcers(1);
 	bool bBeam = false;
-	for (int32 i = 0; i < 12 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R.H->IsBeamOnPip() || R.H->IsBeamCharging(); }
+	for (int32 i = 0; i < 12 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R3::AnyTractorBeamOn(R.H) || R.H->IsBeamCharging(); }
 	TestTrue(TEXT("Enforcers were there (set up)"), R.H->GetEnforcers().Num() >= 1);
 	TestFalse(TEXT("No beam charge and no beam at 2.5 stars"), bBeam);
 	TestFalse(TEXT("Not captured"), R.T->IsRunFailed());
@@ -752,7 +754,7 @@ bool FHtBeamRange::RunTest(const FString&)
 	R.H->TractorRangeCm = 10.f;   // nothing is that close
 	R.H->AddHeat(3.f);
 	bool bBeam = false;
-	for (int32 i = 0; i < 10 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R.H->IsBeamOnPip() || R.H->IsBeamCharging(); }
+	for (int32 i = 0; i < 10 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R3::AnyTractorBeamOn(R.H) || R.H->IsBeamCharging(); }
 	TestTrue(TEXT("A Cruiser exists (set up)"), R.CountKind(EEnforcerKind::Cruiser) >= 1);
 	TestFalse(TEXT("No charge and no beam out of range"), bBeam);
 	return true;
@@ -769,7 +771,7 @@ bool FHtBeamHeatDrop::RunTest(const FString&)
 	R.W.Tick(2.f);   // heat is about 2.6: out of the 3 star level, still 2 stars
 	TestTrue(TEXT("Heat fell below 3 but not below 2 (set up)"), R.H->GetHeat() < 2.9f && R.H->GetHeat() > 2.2f);
 	bool bBeam = false;
-	for (int32 i = 0; i < 3 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R.H->IsBeamOnPip() || R.H->IsBeamCharging(); }
+	for (int32 i = 0; i < 3 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R3::AnyTractorBeamOn(R.H) || R.H->IsBeamCharging(); }
 	TestTrue(TEXT("Enforcers are still chasing (set up)"), R.H->GetEnforcers().Num() >= 1);
 	TestFalse(TEXT("No beam on Pip below 3 stars"), bBeam);
 	TestFalse(TEXT("Not captured"), R.T->IsRunFailed());
@@ -838,11 +840,11 @@ bool FHtCaptureEnds::RunTest(const FString&)
 	FHeatRig R(false, true);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	if (!TestTrue(TEXT("A beam charge starts"), R.GoToCharge())) { return false; }
-	R.W.Tick(R.H->BeamChargeSec + R.H->BeamEscapeWindowSec + 1.f);
+	R.W.Tick(R.H->BeamChargeSec + 1.f);   // T-078: no escape window after the fire, the capture comes with the beam
 	if (!TestTrue(TEXT("Captured (set up)"), R.T->IsRunFailed())) { return false; }
 	R.W.Tick(1.f);
 	TestEqual(TEXT("The Enforcers are gone"), R.H->GetEnforcers().Num(), 0);
-	TestFalse(TEXT("No beam"), R.H->IsBeamOnPip());
+	TestFalse(TEXT("No beam"), R3::AnyTractorBeamOn(R.H));
 	return true;
 }
 
@@ -863,7 +865,7 @@ bool FHtRestart::RunTest(const FString&)
 	TestEqual(TEXT("Peak 0"), R.H->GetHeatPeak(), 0.f);
 	TestEqual(TEXT("No Enforcers (immediately)"), R.H->GetEnforcers().Num(), 0);
 	TestFalse(TEXT("No charge"), R.H->IsBeamCharging());
-	TestFalse(TEXT("No beam"), R.H->IsBeamOnPip());
+	TestFalse(TEXT("No beam"), R3::AnyTractorBeamOn(R.H));
 	R.W.Tick(3.f);
 	TestEqual(TEXT("Still no Enforcers after 3 s"), R.H->GetEnforcers().Num(), 0);
 	TestEqual(TEXT("Still heat 0"), R.H->GetHeat(), 0.f);
@@ -880,7 +882,7 @@ bool FHtRestartAfterCapture::RunTest(const FString&)
 	FHeatRig R(false, true);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	if (!TestTrue(TEXT("A beam charge starts"), R.GoToCharge())) { return false; }
-	R.W.Tick(R.H->BeamChargeSec + R.H->BeamEscapeWindowSec + 1.f);
+	R.W.Tick(R.H->BeamChargeSec + 1.f);   // T-078: no escape window after the fire, the capture comes with the beam
 	if (!TestTrue(TEXT("Captured (set up)"), R.T->IsRunFailed())) { return false; }
 	R.T->RestartRun();
 	TestFalse(TEXT("The run is not failed"), R.T->IsRunFailed());

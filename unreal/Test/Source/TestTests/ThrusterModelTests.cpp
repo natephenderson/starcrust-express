@@ -1,3 +1,6 @@
+// T-078 (code task T-079): THRUST RETURNS (M2 round 3). The tests below that pinned "thrust is removed" were RETIRED (ThrusterPressWithNoDirectionUpOrDownDoesNothing, RepeatedThrusterPressesWithNoDirection...,
+// ThrusterPressWithNoDirectionDoesNothingWhileBoostingToo, StickDownDoesNothing, StickDirectionRule...EverythingElseDoesNothing, BarrelRollCostsNoBoost...) or CHANGED (DirectionIsReadWhenTheButtonIsPressed,
+// SidewaysPressDuringCooldown...). The replacements are in ThrustModelTests.cpp. The barrel roll tests are unchanged. See the T-078 handoff.
 // T-035 (code task T-036): thruster maneuvers at model level. Rewritten for T-041 (code task T-042): THRUST UP IS REMOVED (Nate's T-039 playtest).
 //
 // What is pinned now (the barrel roll tests below are unchanged apart from comments):
@@ -119,61 +122,6 @@ using namespace ThrusterModel;
 
 // ---------------------------------------------------------------- thrust up is removed (T-041: Nate, "it doesn't feel it adds anything")
 
-THR_TEST(FThrustUpRemoved, "Test.Thruster.Model.ThrusterPressWithNoDirectionUpOrDownDoesNothing")
-bool FThrustUpRemoved::RunTest(const FString&)
-{
-	const FVector2D Sticks[] = { FVector2D(0.f, 0.f), FVector2D(0.f, 1.f), FVector2D(0.f, -1.f), FVector2D(0.3f, 0.f), FVector2D(-0.5f, 0.f), FVector2D(0.6f, 0.7f), FVector2D(0.6f, -0.7f) };
-	for (const FVector2D& S : Sticks)
-	{
-		FShipFlightModel M = Fresh();
-		FShipFlightModel C = Fresh();
-		float MaxVel = 0.f;
-		for (int32 i = 0; i < 180; ++i)   // button held 3 s, stick at S on the press frame only
-		{
-			const FVector2D Press = (i == 0) ? S : FVector2D::ZeroVector;
-			M.Step(Dt, Thr(true, Press));
-			C.Step(Dt, Thr(false, Press));
-			MaxVel = FMath::Max(MaxVel, static_cast<float>(M.GetManeuverVelocity().Size()));
-		}
-		TestTrue(FString::Printf(TEXT("Stick (%g,%g): no velocity from a thruster press, max %f"), S.X, S.Y, MaxVel), MaxVel == 0.f);
-		TestEqual(FString::Printf(TEXT("Stick (%g,%g): no barrel roll"), S.X, S.Y), M.GetBarrelRollCount(), 0);
-		TestFalse(TEXT("Not rolling"), M.IsBarrelRolling());
-		TestTrue(FString::Printf(TEXT("Stick (%g,%g): identical to the run without the button"), S.X, S.Y),
-			M.GetOrientation().AngularDistance(C.GetOrientation()) < 1.0e-4f && Near(M.GetSpeed(), C.GetSpeed(), 0.01f) && Near(M.GetBoostMeter(), C.GetBoostMeter(), 1.0e-5f));
-	}
-	return true;
-}
-
-THR_TEST(FThrustUpRemovedRepeatedPresses, "Test.Thruster.Model.RepeatedThrusterPressesWithNoDirectionNeverMoveTheShipUpOrAnywhere")
-bool FThrustUpRemovedRepeatedPresses::RunTest(const FString&)
-{
-	FShipFlightModel M = Fresh();
-	FVector Disp = FVector::ZeroVector;
-	for (int32 i = 0; i < 600; ++i)   // 10 s of tapping: press 3 frames, release 3 frames, far past any old cooldown
-	{
-		M.Step(Dt, Thr((i % 6) < 3));
-		Disp += M.GetManeuverVelocity() * Dt;
-	}
-	TestTrue(FString::Printf(TEXT("No displacement from maneuvers (%s)"), *Disp.ToString()), Disp.IsZero());
-	TestEqual(TEXT("No rolls"), M.GetBarrelRollCount(), 0);
-	return true;
-}
-
-THR_TEST(FThrustUpRemovedWhileBoosting, "Test.Thruster.Model.ThrusterPressWithNoDirectionDoesNothingWhileBoostingToo")
-bool FThrustUpRemovedWhileBoosting::RunTest(const FString&)
-{
-	FShipFlightModel M = Fresh();
-	for (int32 i = 0; i < 120; ++i)
-	{
-		FShipInput In = Thr(i == 0 || i == 60);
-		In.bBoost = true;
-		M.Step(Dt, In);
-		if (M.GetManeuverVelocity().SizeSquared() > 0.0) { AddError(FString::Printf(TEXT("Maneuver velocity at frame %d"), i)); break; }
-	}
-	return true;
-}
-
-
 THR_TEST(FNoThrusterNoManeuver, "Test.Thruster.Model.NoThrusterButtonNoManeuverVelocity")
 bool FNoThrusterNoManeuver::RunTest(const FString&)
 {
@@ -225,62 +173,6 @@ namespace ThrusterModel
 	}
 }
 
-THR_TEST(FDirectionRule, "Test.Thruster.Model.StickDirectionRulePastHalfAndMoreSidewaysThanVerticalRollsEverythingElseDoesNothing")
-bool FDirectionRule::RunTest(const FString&)
-{
-	struct FCase { float X, Y; EOutcome Expect; const TCHAR* Why; };
-	const FCase Cases[] = {
-		{ 0.f, 0.f, EOutcome::Nothing, TEXT("no direction") },
-		{ 0.3f, 0.f, EOutcome::Nothing, TEXT("weak right (30 percent) is no direction") },
-		{ -0.3f, 0.f, EOutcome::Nothing, TEXT("weak left (30 percent) is no direction") },
-		{ 0.5f, 0.f, EOutcome::Nothing, TEXT("exactly 50 percent is not past 50 percent") },
-		{ -0.5f, 0.f, EOutcome::Nothing, TEXT("exactly 50 percent left is not past 50 percent") },
-		{ 0.51f, 0.f, EOutcome::RollRight, TEXT("just past 50 percent right") },
-		{ -0.51f, 0.f, EOutcome::RollLeft, TEXT("just past 50 percent left") },
-		{ 1.f, 0.f, EOutcome::RollRight, TEXT("full right") },
-		{ -1.f, 0.f, EOutcome::RollLeft, TEXT("full left") },
-		{ 0.f, 1.f, EOutcome::Nothing, TEXT("stick up counts as thrust up") },
-		{ 0.8f, 0.8f, EOutcome::Nothing, TEXT("diagonal, sideways not larger than vertical") },
-		{ -0.8f, 0.8f, EOutcome::Nothing, TEXT("diagonal up-left, sideways not larger than vertical") },
-		{ 0.6f, 0.7f, EOutcome::Nothing, TEXT("past 50 percent sideways but vertical is larger (up)") },
-		{ 0.8f, 0.7f, EOutcome::RollRight, TEXT("sideways larger than a vertical push of 0.7") },
-		{ -0.8f, 0.7f, EOutcome::RollLeft, TEXT("sideways larger than a vertical push of 0.7 (left)") },
-		{ 0.9f, -0.2f, EOutcome::RollRight, TEXT("right with a little down is still right") },
-		{ -0.9f, -0.2f, EOutcome::RollLeft, TEXT("left with a little down is still left") },
-		{ 0.f, -1.f, EOutcome::Nothing, TEXT("stick down: thrust down is cut, so nothing") },
-		{ 0.3f, -1.f, EOutcome::Nothing, TEXT("mostly down: nothing") },
-		{ -0.3f, -1.f, EOutcome::Nothing, TEXT("mostly down (left tilt): nothing") },
-		{ 0.6f, -0.7f, EOutcome::Nothing, TEXT("down is larger than sideways: nothing, not a roll") },
-		{ -0.6f, -0.7f, EOutcome::Nothing, TEXT("down is larger than sideways (left): nothing, not a roll") },
-	};
-	for (const FCase& C : Cases)
-	{
-		const EOutcome Got = Observe(FVector2D(C.X, C.Y));
-		TestTrue(FString::Printf(TEXT("Stick (%g, %g) %s: expected %s, got %s"), C.X, C.Y, C.Why, OutcomeName(C.Expect), OutcomeName(Got)), Got == C.Expect);
-	}
-	return true;
-}
-
-THR_TEST(FStickDownDoesNothing, "Test.Thruster.Model.ThrustersWithStickDownDoNothingForTheWholeHold")
-bool FStickDownDoesNothing::RunTest(const FString&)
-{
-	FShipFlightModel M = Fresh();
-	FShipFlightModel C = Fresh();
-	float MaxVel = 0.f;
-	for (int32 i = 0; i < 180; ++i)   // 3 s held, stick down on the press frame only
-	{
-		const FVector2D S = (i == 0) ? FVector2D(0.f, -1.f) : FVector2D::ZeroVector;
-		M.Step(Dt, Thr(true, S));
-		C.Step(Dt, Thr(false, S));
-		MaxVel = FMath::Max(MaxVel, static_cast<float>(M.GetManeuverVelocity().Size()));
-	}
-	TestTrue(FString::Printf(TEXT("No maneuver velocity at any frame (max %f)"), MaxVel), MaxVel < 0.01f);
-	TestEqual(TEXT("No barrel roll"), M.GetBarrelRollCount(), 0);
-	TestTrue(FString::Printf(TEXT("Ship state identical to the run without the button (%f deg)"), FMath::RadiansToDegrees(M.GetOrientation().AngularDistance(C.GetOrientation()))),
-		M.GetOrientation().AngularDistance(C.GetOrientation()) < 1.0e-4f && Near(M.GetSpeed(), C.GetSpeed(), 0.01f));
-	return true;
-}
-
 THR_TEST(FDirectionReadAtPress, "Test.Thruster.Model.DirectionIsReadWhenTheButtonIsPressedNotWhileHeld")
 bool FDirectionReadAtPress::RunTest(const FString&)
 {
@@ -289,7 +181,7 @@ bool FDirectionReadAtPress::RunTest(const FString&)
 		FShipFlightModel M = Fresh();
 		for (int32 i = 0; i < 90; ++i) { M.Step(Dt, Thr(true, i < 10 ? FVector2D::ZeroVector : FVector2D(-1.f, 0.f))); }
 		TestEqual(TEXT("Stick pushed left after the press: no roll"), M.GetBarrelRollCount(), 0);
-		TestTrue(FString::Printf(TEXT("The burst is over by now and nothing else started (%f)"), UpVel(M)), FMath::Abs(UpVel(M)) < 0.5f);
+		TestTrue(FString::Printf(TEXT("T-078: the thrust up that the press chose goes on (%f)"), UpVel(M)), Near(UpVel(M), 4000.f, 2.f));
 	}
 	// Pressed with the stick left: roll. Releasing the stick while the button is held does not cancel or repeat it.
 	{
@@ -469,32 +361,6 @@ bool FRollHitbox::RunTest(const FString&)
 	return true;
 }
 
-THR_TEST(FRollNoBoostNoCrispy, "Test.Thruster.Model.BarrelRollCostsNoBoostAndLeavesExtraCrispyAlone")
-bool FRollNoBoostNoCrispy::RunTest(const FString&)
-{
-	FShipFlightModel M = Fresh();
-	FShipFlightModel C = Fresh();
-	Run(M, 0.3f, MakeInput(true));
-	Run(C, 0.3f, MakeInput(true));
-	M.OnPepperoniRingHit();
-	C.OnPepperoniRingHit();
-	float MaxMeter = 0.f, MaxHold = 0.f, MaxSpeed = 0.f;
-	for (int32 i = 0; i < 180; ++i)
-	{
-		const FVector2D S = (i == 0) ? FVector2D(-1.f, 0.f) : FVector2D::ZeroVector;
-		M.Step(Dt, Thr(i == 0, S));
-		C.Step(Dt, Thr(false, S));
-		MaxMeter = FMath::Max(MaxMeter, FMath::Abs(M.GetBoostMeter() - C.GetBoostMeter()));
-		MaxHold = FMath::Max(MaxHold, FMath::Abs(M.GetExtraCrispyTimeRemaining() - C.GetExtraCrispyTimeRemaining()));
-		MaxSpeed = FMath::Max(MaxSpeed, FMath::Abs(M.GetSpeed() - C.GetSpeed()));
-	}
-	TestEqual(TEXT("The roll happened"), M.GetBarrelRollCount(), 1);
-	TestTrue(FString::Printf(TEXT("Boost meter identical (max diff %f)"), MaxMeter), MaxMeter < 1.0e-4f);
-	TestTrue(FString::Printf(TEXT("Extra Crispy hold identical (max diff %f)"), MaxHold), MaxHold < 1.0e-3f);
-	TestTrue(FString::Printf(TEXT("Speed identical (max diff %f)"), MaxSpeed), MaxSpeed < 0.01f);
-	return true;
-}
-
 THR_TEST(FRollOncePerPress, "Test.Thruster.Model.HoldingTheButtonAfterARollDoesNotRepeatIt")
 bool FRollOncePerPress::RunTest(const FString&)
 {
@@ -549,7 +415,7 @@ bool FRollCooldown::RunTest(const FString&)
 	return true;
 }
 
-THR_TEST(FRollCooldownNoThrustUp, "Test.Thruster.Model.SidewaysPressDuringCooldownDoesNothingAndNeitherDoesAPlainPress")
+THR_TEST(FRollCooldownNoThrustUp, "Test.Thruster.Model.SidewaysPressDuringCooldownDoesNothingAndAPlainPressThrustsUp")
 bool FRollCooldownNoThrustUp::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
@@ -564,10 +430,10 @@ bool FRollCooldownNoThrustUp::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("A left press during the cooldown does nothing at all (max velocity %f)"), MaxVel), MaxVel < 0.01f);
 	TestEqual(TEXT("No second roll"), M.GetBarrelRollCount(), 1);
 	M.Step(Dt, Thr(false));
-	// A plain press (no direction) does nothing at all, cooldown or not (thrust up was removed).
+	// T-078: a plain press (no direction) is thrust up, cooldown or not.
 	float Peak = 0.f;
 	for (int32 i = 0; i < 30; ++i) { M.Step(Dt, Thr(true)); Peak = FMath::Max(Peak, static_cast<float>(M.GetManeuverVelocity().Size())); }
-	TestTrue(FString::Printf(TEXT("A plain press during the cooldown does nothing (peak %f)"), Peak), Peak < 0.01f);
+	TestTrue(FString::Printf(TEXT("A plain press during the cooldown thrusts up (peak %f)"), Peak), Peak > 3900.f);
 	TestEqual(TEXT("Still one roll"), M.GetBarrelRollCount(), 1);
 	return true;
 }

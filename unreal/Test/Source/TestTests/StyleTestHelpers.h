@@ -53,12 +53,12 @@
 //   BLINK: moves BlinkDistanceCm (60 m) in the direction of the steer input AT THE MOMENT OF FIRING: no steer = the ship's forward; steer (x, y) = the ship's
 //     Right * x + Up * y (stick right = pure sideways to the right, stick up = straight up; not forward). Passes through objects (no collision, no hull
 //     damage, no heat, even though an object sits in between). Stays inside the tube (ATunnelTrack::ClampInside). Breaks tractor beams
-//     (UHeatComponent::BreakTractorBeams).
+//     (T-078: no longer breaks beams; a style ability opens the 0.5 s evade window, see Round3Helpers.h and EnforcerBeamTests.cpp).
 //   CRUST SHIELD: ApplyHullDamage returns false and the hull is untouched for CrustShieldSec. Speed goes to BoostSpeed without draining the boost meter. Ramming
 //     a civilian ship still raises heat (OffenceHeat). T-076: breaks a tractor beam in its escape window like the others (it did not before). Afterwards speed returns to cruise and hull damage works.
 //   WARP: the ship ends the jump WarpDistanceCm (800 m since T-071, was 400 m) ahead ALONG THE TUNNEL SPLINE (follows the curve), inside the tube, heading roughly along the tunnel
 //     (within 35 degrees). Invulnerable from the moment of firing through the jump. Steering is ignored for WarpSteerLockSec, works again afterwards.
-//     Breaks tractor beams in the escape window (T-076: Blink, Warp and Crust Shield all call UHeatComponent::BreakTractorBeams). (A warp with under 400 m of tunnel left is unspecified and not tested.)
+//     T-078: opens the 0.5 s evade window (it no longer "breaks" a beam; the beam checks the window when it fires, see EnforcerBeamTests.cpp). (A warp with under 400 m of tunnel left is unspecified and not tested.)
 //   RESTART (my choice, ATunnelTrack::RestartRun): the meter goes to 0, the running ability ends at once (no invulnerability, no shield speed, no steering lock,
 //     a half-finished Warp does not continue), the chain memory is cleared. The SELECTED ability stays (a preference, not run state).
 //   SELECTION: D-pad left / right and keys 1 / 2 / 3. Refused for a locked ability (bPrototypeUnlockAllAbilities off): selection unchanged.
@@ -240,12 +240,12 @@ namespace StyleTest
 			return P->GetFlightModel().IsBarrelRolling();
 		}
 
-		/** T-076: heat 3, run until a Cruiser has charged its telegraphed beam and fired it: the 0.5 s escape window is open (IsBeamOnPip). */
-		bool GoToBeam(float Max = 30.f)
+		/** T-078: heat 3, run until a Cruiser has started charging its telegraphed beam (the beam tests are in EnforcerBeamTests.cpp now; this is what the old GoToBeam became). */
+		bool GoToCharge(float Max = 30.f)
 		{
 			H->AddHeat(3.f);
-			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && !H->IsBeamOnPip() && !T->IsRunFailed(); ++i) { W.Tick(Frame); }
-			return H->IsBeamOnPip();
+			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && !H->IsBeamCharging() && !T->IsRunFailed(); ++i) { W.Tick(Frame); }
+			return H->IsBeamCharging();
 		}
 
 		/** The ship's forward angle to the tunnel's forward at the ship's distance, in degrees. */

@@ -108,7 +108,7 @@ bool FStyleMapRetired::RunTest(const FString&)
 	}
 	TestTrue(TEXT("There are mappings to look at"), Count > 10);
 	for (const TPair<FKey, const TCHAR*>& K : TArray<TPair<FKey, const TCHAR*>>{
-		{ EKeys::Gamepad_FaceButton_Left, TEXT("X (old cycle, free in v2)") },
+		// T-078: X is Thrust Down now (see Test.Thrust.Map.*), no longer free.
 		{ EKeys::MouseWheelAxis, TEXT("Mouse wheel (old cycle, free in v2)") },
 		{ EKeys::Gamepad_DPad_Up, TEXT("D-pad up (free)") } })
 	{

@@ -3,7 +3,8 @@
 //   Action                       Gamepad                         Keyboard and mouse
 //   Steer (pitch and yaw)        Left stick                      Mouse, or W/S and A/D
 //   Roll left / right            LB / RB                         Q / E           (T-043: held with same-side steer they also sharpen the turn)
-//   Thruster                     A                               Space           (with left/right = barrel roll; alone it does nothing)
+//   Thruster                     A                               Space           (with left/right = barrel roll; alone, held = thrust UP, T-078)
+//   Thrust down (T-078)          X                               Left Alt        (held; up and down together cancel; see ThrustInputTests.cpp)
 //   Boost                        B                               Left Shift
 //   Brake                        LT (held past 30 percent)       Left Ctrl       (T-043: was Accelerate (T-041); the ship auto-accelerates to top speed now)
 //   Style ability (T-057)        Y / Triangle                    F               (v2: replaces Use power-up; see StyleInputTests.cpp)
@@ -234,23 +235,13 @@ bool FMapPause::RunTest(const FString&)
 
 // ---------------------------------------------------------------- Part 2: things that must be unbound
 
-CONTROLS_TEST(FMapThrustDownUnbound, "Test.Controls.Map.ThrustDownIsNotBound")
+CONTROLS_TEST(FMapThrustDownUnbound, "Test.Controls.Map.DPadUpIsStillUnbound")
 bool FMapThrustDownUnbound::RunTest(const FString&)
 {
+	// T-078: thrust down is bound again (X and Left Alt, see Test.Thrust.Map.*); the old "no action is named ThrustDown" half of this test is retired.
 	// T-057: D-pad down is Honk now (see StyleInputTests.cpp), so only D-pad up is still free.
 	CheckUnbound(*this, {
 		{ EKeys::Gamepad_DPad_Up, TEXT("D-pad up (old thrust up)") } });
-	// No action anywhere is named for thrust down.
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	for (const FEnhancedActionKeyMapping& M : W.GetEnhancedInput()->GetEnhancedActionMappingsView())
-	{
-		if (M.Action)
-		{
-			TestFalse(FString::Printf(TEXT("%s on %s is not a thrust down action"), *M.Action->GetName(), *M.Key.ToString()), M.Action->GetName().Contains(TEXT("ThrustDown")) || M.Action->GetName().Contains(TEXT("Descend")));
-		}
-	}
 	return true;
 }
 

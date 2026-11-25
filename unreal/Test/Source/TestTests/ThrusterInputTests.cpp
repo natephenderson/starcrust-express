@@ -1,3 +1,5 @@
+// T-078 (code task T-079): THRUST RETURNS (M2 round 3). The T-041 "thrust up is removed" tests in this file were REVERSED or RETIRED: A / Space with no sideways stick now thrusts up (held), and a weak sideways push,
+// stick up or stick down on the press is thrust up too. The full thrust tests are in ThrustInputTests.cpp; the barrel roll tests below are unchanged. See the T-078 handoff.
 // T-035 (code task T-036): thruster maneuvers through the pawn's real input path (injected key and axis events on a local player's controller).
 // T-041 (code task T-042): THRUST UP IS REMOVED. The thruster button with no direction, up or down does nothing; barrel roll left/right is unchanged.
 // Numbers (TUNE): barrel roll 30 m in 0.6 s, cooldown 0.6 s after it ends (T-043; was 1.0 s), hitbox 30 percent smaller during the roll.
@@ -38,92 +40,9 @@ namespace ThrusterInput
 	}
 }
 
-CONTROLS_TEST(FThrInGamepadA, "Test.Thruster.Input.GamepadAWithNoDirectionDoesNothing")
-bool FThrInGamepadA::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	FPawnEvents Ev(*P);
-	const FVector Start = P->GetActorLocation();
-	const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
-	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	const float Max = MaxManeuverSpeed(W, P, 1.f);
-	W.Release(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.5f);
-	const FVector D = Delta(P, Start);
-	TestEqual(TEXT("No maneuver velocity at any frame"), Max, 0.f);
-	TestTrue(FString::Printf(TEXT("Did not climb (%f cm)"), D.Z), FMath::Abs(D.Z) < 1.0);
-	TestTrue(FString::Printf(TEXT("No sideways drift (%f)"), D.Y), FMath::Abs(D.Y) < 1.0);
-	TestEqual(TEXT("No barrel roll"), Ev.Rolls, 0);
-	TestTrue(FString::Printf(TEXT("Heading unchanged (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) < 0.5f);
-	TestTrue(FString::Printf(TEXT("Pitch unchanged (%f deg)"), P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg()) < 0.5f);
-	TestTrue(FString::Printf(TEXT("Speed untouched (%f)"), P->GetFlightModel().GetSpeed()), FMath::IsNearlyEqual(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
-	return true;
-}
+// ---------------------------------------------------------------- thrust down is not bound
 
-CONTROLS_TEST(FThrInSpace, "Test.Thruster.Input.SpaceWithNoDirectionDoesNothing")
-bool FThrInSpace::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	FPawnEvents Ev(*P);
-	const FVector Start = P->GetActorLocation();
-	W.Press(EKeys::SpaceBar);
-	const float Max = MaxManeuverSpeed(W, P, 1.f);
-	W.Release(EKeys::SpaceBar);
-	Wait(W, 0.5f);
-	TestEqual(TEXT("No maneuver velocity at any frame"), Max, 0.f);
-	TestTrue(FString::Printf(TEXT("Did not climb (%f cm)"), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 1.0);
-	TestEqual(TEXT("No barrel roll"), Ev.Rolls, 0);
-	TestEqual(TEXT("Space does not fire a style ability"), Ev.StyleFired, 0);
-	return true;
-}
-
-CONTROLS_TEST(FThrInRepeatedPresses, "Test.Thruster.Input.TappingTheButtonRepeatedlyWithNoDirectionNeverMovesTheShipUp")
-bool FThrInRepeatedPresses::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	FPawnEvents Ev(*P);
-	const FVector Start = P->GetActorLocation();
-	float Max = 0.f;
-	for (int32 Tap = 0; Tap < 8; ++Tap)   // 8 taps over 8 s, well past any old cooldown
-	{
-		W.Press(EKeys::Gamepad_FaceButton_Bottom);
-		Max = FMath::Max(Max, MaxManeuverSpeed(W, P, 0.2f));
-		W.Release(EKeys::Gamepad_FaceButton_Bottom);
-		Max = FMath::Max(Max, MaxManeuverSpeed(W, P, 0.8f));
-	}
-	TestEqual(TEXT("No maneuver velocity at any frame"), Max, 0.f);
-	TestTrue(FString::Printf(TEXT("Never climbed (%f cm)"), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 1.0);
-	TestEqual(TEXT("No rolls"), Ev.Rolls, 0);
-	return true;
-}
-
-CONTROLS_TEST(FThrInStickUp, "Test.Thruster.Input.GamepadAWithStickUpDoesNothing")
-bool FThrInStickUp::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	FPawnEvents Ev(*P);
-	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 0.f, 1.f);
-	const float Max = MaxManeuverSpeed(W, P, 1.f);
-	W.Release(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.5f);
-	TestEqual(TEXT("No maneuver velocity (the ship only pitched for the two stick frames)"), Max, 0.f);
-	TestEqual(TEXT("No roll"), Ev.Rolls, 0);
-	return true;
-}
-
-CONTROLS_TEST(FThrInWeakStick, "Test.Thruster.Input.GamepadAWithAWeakSidewaysPushDoesNothingNotARoll")
+CONTROLS_TEST(FThrInWeakStick, "Test.Thruster.Input.GamepadAWithAWeakSidewaysPushIsNotARollItThrustsUp")
 bool FThrInWeakStick::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -131,76 +50,12 @@ bool FThrInWeakStick::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
+	const FVector Start = P->GetActorLocation();
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, -0.3f, 0.f);   // inside the 50 percent threshold
-	const float Max = MaxManeuverSpeed(W, P, 1.f);
+	Wait(W, 1.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.5f);
 	TestEqual(TEXT("A 30 percent push is not a direction: no roll"), Ev.Rolls, 0);
-	TestEqual(TEXT("And no thrust either"), Max, 0.f);
-	return true;
-}
-
-CONTROLS_TEST(FThrInSpaceW, "Test.Thruster.Input.SpaceWithWDoesNothing")
-bool FThrInSpaceW::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	FPawnEvents Ev(*P);
-	W.Press(EKeys::W);
-	W.Press(EKeys::SpaceBar);
-	W.Tick(2 * Frame);
-	W.Release(EKeys::W);
-	const float Max = MaxManeuverSpeed(W, P, 1.f);
-	W.Release(EKeys::SpaceBar);
-	Wait(W, 0.5f);
-	TestEqual(TEXT("Space + W is not a roll"), Ev.Rolls, 0);
-	TestEqual(TEXT("And not a thrust"), Max, 0.f);
-	return true;
-}
-
-// ---------------------------------------------------------------- thrust down is not bound
-
-CONTROLS_TEST(FThrInStickDown, "Test.Thruster.Input.GamepadAWithStickDownDoesNothing")
-bool FThrInStickDown::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	FPawnEvents Ev(*P);
-	const FVector Start = P->GetActorLocation();
-	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 0.f, -1.f);
-	Wait(W, 1.f);
-	W.Release(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.5f);
-	const FVector D = Delta(P, Start);
-	TestEqual(TEXT("No roll"), Ev.Rolls, 0);
-	// The two frames of stick-down pitch the nose a few degrees (a dive of a hundred cm or so). No thrust: neither up nor down (a burst would be a few hundred cm).
-	TestTrue(FString::Printf(TEXT("No thrust up and no thrust down (Z change %f)"), D.Z), FMath::Abs(D.Z) < 450.0 * FlightTest::CruiseScale());
-	TestTrue(FString::Printf(TEXT("No sideways slide (%f)"), D.Y), FMath::Abs(D.Y) < 100.0);
-	return true;
-}
-
-CONTROLS_TEST(FThrInSpaceS, "Test.Thruster.Input.SpaceWithSDoesNothing")
-bool FThrInSpaceS::RunTest(const FString&)
-{
-	FQaPlayerWorld W;
-	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
-	FReleaseAll Guard(W);
-	FPawnEvents Ev(*P);
-	const FVector Start = P->GetActorLocation();
-	W.Press(EKeys::S);
-	W.Press(EKeys::SpaceBar);
-	W.Tick(2 * Frame);
-	W.Release(EKeys::S);
-	Wait(W, 1.f);
-	W.Release(EKeys::SpaceBar);
-	Wait(W, 0.5f);
-	TestEqual(TEXT("No roll"), Ev.Rolls, 0);
-	TestTrue(FString::Printf(TEXT("No thrust up and no thrust down (Z change %f)"), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 450.0 * FlightTest::CruiseScale());
+	TestTrue(FString::Printf(TEXT("It is thrust up (%f cm)"), P->GetActorLocation().Z - Start.Z), P->GetActorLocation().Z - Start.Z > 3000.0);
 	return true;
 }
 

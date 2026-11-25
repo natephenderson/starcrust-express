@@ -475,12 +475,12 @@ bool FXcRingFromCruise::RunTest(const FString&)
 	TestFalse(TEXT("Not Extra Crispy before"), M.IsExtraCrispy());
 	M.OnPepperoniRingHit();
 	TestTrue(TEXT("Extra Crispy right away (no Step needed)"), M.IsExtraCrispy());
-	TestTrue(FString::Printf(TEXT("Speed jumped to boost speed (%f)"), M.GetSpeed()), M.GetSpeed() >= M.ExtraCrispySpeedFraction * M.BoostSpeed);
+	TestTrue(FString::Printf(TEXT("T-078: the speed does not snap to boost speed on the hit (%f); it eases there over GateSpeedRampSec (Test.GateRamp.*)"), M.GetSpeed()), M.GetSpeed() < M.TopSpeed + 0.1f * (M.BoostSpeed - M.TopSpeed));
 	TestTrue(FString::Printf(TEXT("Hold is RingHoldSec, 1.5 s (%f)"), M.GetExtraCrispyTimeRemaining()), FMath::IsNearlyEqual(M.GetExtraCrispyTimeRemaining(), M.RingHoldSec, 0.01f));
 	for (int32 i = 0; i < FMath::RoundToInt((M.RingHoldSec - 0.1f) / Dt); ++i)
 	{
 		M.Step(Dt, MakeInput());
-		if (!M.IsExtraCrispy() || M.GetSpeed() < M.BoostSpeed - 1.f)
+		if (!M.IsExtraCrispy() || (i * Dt > M.GateSpeedRampSec + 0.05f && M.GetSpeed() < M.BoostSpeed - 1.f))
 		{
 			AddError(FString::Printf(TEXT("Frame %d: Extra Crispy %d speed %f"), i, static_cast<int32>(M.IsExtraCrispy()), M.GetSpeed()));
 			break;
@@ -559,7 +559,8 @@ bool FXcRingWhileCooling::RunTest(const FString&)
 	TestTrue(TEXT("Extra Crispy again"), M.IsExtraCrispy());
 	TestFalse(TEXT("Not cooling down"), M.IsCoolingDown());
 	TestNearlyEqual(TEXT("Fresh RingHoldSec"), M.GetExtraCrispyTimeRemaining(), M.RingHoldSec, 0.01f);
-	TestNearlyEqual(TEXT("Back at boost speed"), M.GetSpeed(), M.BoostSpeed, 1.f);
+	Run(M, M.GateSpeedRampSec + 0.05f, MakeInput());   // T-078: it ramps back up to boost speed
+	TestNearlyEqual(TEXT("Back at boost speed after the ramp"), M.GetSpeed(), M.BoostSpeed, 1.f);
 	return true;
 }
 
@@ -572,7 +573,8 @@ bool FXcRingWhileAirbraking::RunTest(const FString&)
 	TestNearlyEqual(TEXT("Drifting"), M.GetSpeed(), M.BrakeDriftSpeed, 0.5f);
 	M.OnPepperoniRingHit();
 	TestTrue(TEXT("Extra Crispy from a drifting ship"), M.IsExtraCrispy());
-	TestNearlyEqual(TEXT("At boost speed"), M.GetSpeed(), M.BoostSpeed, 1.f);
+	Run(M, M.GateSpeedRampSec + 0.05f, MakeInput());   // T-078: it ramps up to boost speed from the drift
+	TestNearlyEqual(TEXT("At boost speed after the ramp"), M.GetSpeed(), M.BoostSpeed, 1.f);
 	return true;
 }
 
