@@ -262,6 +262,16 @@ void ACrustBucketPawn::CbThruster(float StickX, int32 HoldFrames)
 	DebugThrusterFrames = FMath::Max(HoldFrames, 2);
 }
 
+void ACrustBucketPawn::CbSlowMo(int32 Enabled)
+{
+	bSlowMoEnabled = Enabled != 0;
+}
+
+void ACrustBucketPawn::CbReticleInvertY(int32 Invert)
+{
+	bReticleInvertY = Invert != 0;
+}
+
 void ACrustBucketPawn::CbSteer(float X, float Y)
 {
 	Input.Steer = FVector2D(X, Y);
@@ -531,6 +541,10 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	SecondsSinceLockLost = SecondsSinceBoostRefill = SecondsSinceCargoCloud = SecondsSinceSpeedLoss = 1.0e6f;
 	Input.bLevelOut = false;
 	Input.bThruster = false;
+	Input.bThrusterDown = false;
+	SeenRefusedCount = Flight.GetRollRefusedCount();
+	EvadeAge = 1.0e6f;
+	SecondsSinceNoBoost = 1.0e6f;
 	LaserCoil = 0.f;
 	bLaserOverheated = false;
 	LaserCooldown = 0.f;
@@ -580,6 +594,12 @@ void ACrustBucketPawn::ApplyFlightTunables()
 	Flight.RingMeterBonus = RingMeterBonus;
 	Flight.RingHoldExtendSec = RingHoldExtendSec;
 	Flight.RingHoldSec = RingHoldSec;
+	Flight.ThrustSpeed = ThrustSpeed;
+	Flight.ThrustRampInSec = ThrustRampInSec;
+	Flight.ThrustEaseOutSec = ThrustEaseOutSec;
+	Flight.ThrustDrainPerSec = ThrustDrainPerSec;
+	Flight.BarrelRollBoostCost = BarrelRollBoostCost;
+	Flight.GateSpeedRampSec = GateSpeedRampSec;
 }
 
 void ACrustBucketPawn::BeginPlay()
@@ -616,6 +636,8 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	SecondsSinceRingHit += DeltaSeconds;
 	SecondsSinceRoll += DeltaSeconds;
+	EvadeAge += DeltaSeconds;
+	SecondsSinceNoBoost += DeltaSeconds;
 	InvulnLeft = FMath::Max(0.f, InvulnLeft - DeltaSeconds);
 
 	UpdateChord(DeltaSeconds);
@@ -690,9 +712,10 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		Eff.Steer = FVector2D::ZeroVector;
 		Eff.Roll = 0.f;
 		Eff.bThruster = false;
+		Eff.bThrusterDown = false;
 		Eff.bSharpTurnLeft = Eff.bSharpTurnRight = false;
 	}
-	Flight.bForceBoostSpeed = StyleDrive->IsShieldActive();
+	Flight.bForceBoostSpeed = StyleDrive->IsShieldActive() || StyleDrive->IsPerfectDodgeBurstActive();
 
 	if (DebugThrusterFrames > 0 && --DebugThrusterFrames == 0)
 	{
@@ -711,8 +734,13 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		SeenRollCount = Flight.GetBarrelRollCount();
 		SecondsSinceRoll = 0.f;
 		OnBarrelRollStarted.Broadcast(Flight.GetLastBarrelRollDirection());
-		// A barrel roll slips out of any tractor beam (Blink and Warp will too).
-		if (HeatComp) { HeatComp->BreakTractorBeams(); }
+		// A barrel roll opens the evade window (the tractor beam is dodged only if it is open when the beam fires).
+		OpenEvadeWindow();
+	}
+	if (Flight.GetRollRefusedCount() != SeenRefusedCount)
+	{
+		SeenRefusedCount = Flight.GetRollRefusedCount();
+		SecondsSinceNoBoost = 0.f;
 	}
 	// Hitbox: 30 percent smaller during a barrel roll.
 	{
@@ -792,6 +820,8 @@ void ACrustBucketPawn::BuildInputAssets()
 	LevelOutAction->ValueType = EInputActionValueType::Boolean;
 	ThrusterAction = NewObject<UInputAction>(this, TEXT("IA_Thruster"));
 	ThrusterAction->ValueType = EInputActionValueType::Boolean;
+	ThrusterDownAction = NewObject<UInputAction>(this, TEXT("IA_ThrusterDown"));
+	ThrusterDownAction->ValueType = EInputActionValueType::Boolean;
 	auto MakeSelect = [this](TObjectPtr<UInputAction>& Slot, const TCHAR* Name)
 	{
 		Slot = NewObject<UInputAction>(this, Name);
@@ -877,9 +907,12 @@ void ACrustBucketPawn::BuildInputAssets()
 	Add(SharpTurnRightAction, EKeys::Gamepad_RightShoulder, false, false);
 	Add(SharpTurnRightAction, EKeys::E, false, false);
 
-	// Thruster: one button, the direction held with it picks the maneuver (read by the flight model on the press).
+	// Thruster (A / Space): the stick on the press picks the maneuver: sideways = barrel roll, anything else = thrust UP while held (flight model).
 	Add(ThrusterAction, EKeys::Gamepad_FaceButton_Bottom, false, false);
 	Add(ThrusterAction, EKeys::SpaceBar, false, false);
+	// Thrust DOWN (X / Left Alt), held.
+	Add(ThrusterDownAction, EKeys::Gamepad_FaceButton_Left, false, false);
+	Add(ThrusterDownAction, EKeys::LeftAlt, false, false);
 	// Laser (T-054): R2 / RT (held past 30 percent pull, TUNE) and the left mouse button. The right mouse button nudges the reticle.
 	{
 		FEnhancedActionKeyMapping& Trigger = MappingContext->MapKey(LaserAction, EKeys::Gamepad_RightTriggerAxis);
@@ -979,6 +1012,9 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bThruster = true; });
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bThruster = false; });
 
+		EIC->BindActionInstanceLambda(ThrusterDownAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bThrusterDown = true; });
+		EIC->BindActionInstanceLambda(ThrusterDownAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bThrusterDown = false; });
+
 		EIC->BindActionInstanceLambda(StyleAbilityAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->FireSelectedAbility(); });
 		EIC->BindActionInstanceLambda(StyleSelectLeftAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->CycleSelection(-1); });
 		EIC->BindActionInstanceLambda(StyleSelectRightAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->CycleSelection(1); });
@@ -1010,6 +1046,11 @@ void ACrustBucketPawn::OnRoll(const FInputActionValue& Value)
 void ACrustBucketPawn::OnReticleInput(const FInputActionValue& Value)
 {
 	Input.Reticle = Value.Get<FVector2D>();
+	// Diagnostic for pads that report the stick differently: one line per push (stick up should log a positive Y).
+	static bool bLoggedPush = false;
+	const bool bPushed = FMath::Abs(Input.Reticle.Y) > 0.5;
+	if (bPushed && !bLoggedPush) { UE_LOG(LogTemp, Display, TEXT("T079 reticle stick (%.2f, %.2f) invertY=%d"), Input.Reticle.X, Input.Reticle.Y, bReticleInvertY ? 1 : 0); }
+	bLoggedPush = bPushed;
 }
 
 void ACrustBucketPawn::AddMouseNudge(float Mx, float My)
@@ -1107,6 +1148,7 @@ void ACrustBucketPawn::UpdateReticle(float DeltaSeconds)
 	{
 		// A stick push of s targets s * cone in its direction. Let go and the reticle springs back to centre.
 		FVector2D Stick = Input.Reticle.ContainsNaN() ? FVector2D::ZeroVector : Input.Reticle;
+		if (bReticleInvertY) { Stick.Y = -Stick.Y; }
 		const double StickLen = Stick.Size();
 		if (StickLen > 1.0) { Stick /= StickLen; }
 		const FVector2D Target = Stick * ReticleConeDeg;

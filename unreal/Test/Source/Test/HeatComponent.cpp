@@ -225,19 +225,15 @@ AEnforcerShip* UHeatComponent::GetChargingEnforcer() const
 
 void UHeatComponent::ClearBeamState()
 {
-	bWindowOpen = false;
-	WindowLeft = 0.f;
 	for (AEnforcerShip* E : Enforcers)
 	{
 		if (E) { E->CancelBeamCharge(); E->SetTractorBeam(false); }
 	}
 }
 
-void UHeatComponent::EscapeBeam()
+void UHeatComponent::DodgeBeam()
 {
-	// Free: the window closes, every beam goes off and the Cruisers that fired wait before charging again.
-	bWindowOpen = false;
-	WindowLeft = 0.f;
+	// Dodged: every beam goes off and the Cruisers that fired wait before charging again.
 	SinceDodged = 0.f;
 	for (AEnforcerShip* E : Enforcers)
 	{
@@ -246,28 +242,20 @@ void UHeatComponent::EscapeBeam()
 	}
 }
 
-void UHeatComponent::BreakTractorBeams()
-{
-	if (bWindowOpen) { EscapeBeam(); }
-}
-
 void UHeatComponent::FireBeam(AEnforcerShip* Cruiser)
 {
 	Cruiser->CancelBeamCharge();
 	const ACrustBucketPawn* Pawn = GetPawn();
-	// A barrel roll or style ability that is already running when the beam fires slips out of it at once.
-	const bool bBusy = Pawn && (Pawn->GetFlightModel().IsBarrelRolling() || (Pawn->StyleDrive && Pawn->StyleDrive->IsAbilityActive()));
-	Cruiser->SetTractorBeam(true);
-	if (bBusy && !bWindowOpen)
+	if (Pawn && Pawn->IsEvading())
 	{
-		EscapeBeam();
+		// The evade window (a roll or a style ability in the last EvadeWindowSec) was open when the beam fired: it misses.
+		Cruiser->SetTractorBeam(true);
+		DodgeBeam();
 		return;
 	}
-	if (!bWindowOpen)
-	{
-		bWindowOpen = true;
-		WindowLeft = BeamEscapeWindowSec;
-	}
+	// No evade window open: Pip is captured on this frame.
+	ClearBeamState();
+	if (ATunnelTrack* T = GetTrack()) { T->FailRun(ERunFailReason::Captured); }
 }
 
 void UHeatComponent::ResetForRetry()
@@ -277,8 +265,6 @@ void UHeatComponent::ResetForRetry()
 	SinceOffence = 1.0e6f;
 	SinceDodged = 1.0e6f;
 	SinceEnforcerDown = 1.0e6f;
-	bWindowOpen = false;
-	WindowLeft = 0.f;
 	bArriving = false;
 	ArrivalLeft = 0.f;
 	DestroyAllEnforcers();
@@ -362,35 +348,11 @@ void UHeatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
 void UHeatComponent::TickBeams(float DeltaTime)
 {
 	ACrustBucketPawn* Pawn = GetPawn();
-	ATunnelTrack* T = GetTrack();
 	if (!Pawn)
 	{
 		return;
 	}
 	const bool bThree = GetHeatStars() >= 3;
-
-	// The window: it runs out without an escape and the ship is captured.
-	if (bWindowOpen)
-	{
-		bool bAnyBeam = false;
-		for (const AEnforcerShip* E : Enforcers) { bAnyBeam = bAnyBeam || (E && E->IsTractorBeamOn()); }
-		if (!bAnyBeam)
-		{
-			// The Cruiser that fired was destroyed: the beam is gone with it.
-			bWindowOpen = false;
-			WindowLeft = 0.f;
-		}
-		else
-		{
-			WindowLeft -= DeltaTime;
-			if (WindowLeft <= 0.f)
-			{
-				ClearBeamState();
-				if (T) { T->FailRun(ERunFailReason::Captured); }
-				return;
-			}
-		}
-	}
 
 	for (AEnforcerShip* E : Enforcers)
 	{
@@ -408,7 +370,7 @@ void UHeatComponent::TickBeams(float DeltaTime)
 				FireBeam(E);
 			}
 		}
-		else if (bThree && !bWindowOpen && !E->IsTractorBeamOn() && E->IsOnStation() && E->GetBeamRechargeRemainingSec() <= 0.f
+		else if (bThree && !E->IsTractorBeamOn() && E->IsOnStation() && E->GetBeamRechargeRemainingSec() <= 0.f
 			&& FVector::Dist(E->GetActorLocation(), Pawn->GetActorLocation()) <= TractorRangeCm)
 		{
 			E->BeginBeamCharge(BeamChargeSec);

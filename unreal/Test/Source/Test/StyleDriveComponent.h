@@ -23,7 +23,9 @@ enum class EStyleEvent : uint8
 	None,
 	NearMiss,
 	Gate,
-	RollGap
+	RollGap,
+	/** T-079: a roll or held thruster past an object within PerfectDodgeGapCm. Replaces the near miss. */
+	PerfectDodge
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnStyleAbilityFired, EStyleAbility);
@@ -40,6 +42,7 @@ class TEST_API UStyleDriveComponent : public UActorComponent
 public:
 	UStyleDriveComponent();
 
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	// ---- Tunables (Design Doc defaults; read live) ----
@@ -56,6 +59,18 @@ public:
 	UPROPERTY(EditAnywhere, Category = "StyleDrive") float CargoCloudCharge = 5.f;
 	/** 3 m. */
 	UPROPERTY(EditAnywhere, Category = "StyleDrive") float NearMissDistanceCm = 300.f;
+	// ---- Perfect dodge (T-079). A barrel roll or held thruster (or within the grace after either) passes a live object within PerfectDodgeGapCm without touching it. ----
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeGapCm = 150.f;
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeCharge = 40.f;
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeGraceSec = 0.2f;
+	/** Seconds of game time at (at least) boost speed, without draining the meter. */
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeSpeedSec = 1.f;
+	/** Bullet time: global time dilation SlowMoScale for SlowMoSec of REAL time, easing back to 1 over the last SlowMoEaseSec. */
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float SlowMoScale = 0.3f;
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float SlowMoSec = 0.6f;
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float SlowMoEaseSec = 0.15f;
+	/** Real seconds from one perfect dodge to the next one that counts. */
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeCooldownSec = 2.f;
 	/** Prototype: every ability is owned. Off: only Blink (the Garage unlocks the rest later). */
 	UPROPERTY(EditAnywhere, Category = "StyleDrive") bool bPrototypeUnlockAllAbilities = true;
 	UPROPERTY(EditAnywhere, Category = "StyleBlink") float BlinkDistanceCm = 6000.f;
@@ -113,6 +128,14 @@ public:
 	/** Where the last Blink left from (world), for the trail. */
 	FVector GetBlinkFrom() const { return BlinkFrom; }
 
+	// ---- Perfect dodge queries ----
+	int32 GetPerfectDodgeCount() const { return PerfectDodgeCount; }
+	/** REAL seconds since the last perfect dodge this run; 1e6 before the first. */
+	float GetSecondsSincePerfectDodge() const;
+	/** REAL seconds until the next perfect dodge may count; 0 when ready. */
+	float GetPerfectDodgeCooldownLeftSec() const;
+	bool IsPerfectDodgeBurstActive() const { return BurstLeft > 0.f; }
+
 	// ---- HUD pop text ----
 	EStyleEvent GetLastEvent() const { return LastEvent; }
 	float GetLastEventCharge() const { return LastEventCharge; }
@@ -125,6 +148,7 @@ private:
 		float MinGap = 1.0e9f;
 		bool bTouched = false;
 		bool bRolled = false;
+		bool bPerfect = false;
 	};
 
 	ACrustBucketPawn* GetPawn() const;
@@ -135,6 +159,10 @@ private:
 	void EndAbility();
 	void DoBlink();
 	void StartWarp();
+	void StartPerfectDodge();
+	/** Sets the global time dilation from the bullet time clock (real time); ends it with an exact 1.0. */
+	void UpdateSlowMo();
+	void EndSlowMo();
 
 	float Style = 0.f;
 	float StyleEarned = 0.f;
@@ -154,6 +182,16 @@ private:
 	EStyleEvent LastEvent = EStyleEvent::None;
 	float LastEventCharge = 0.f;
 	float SinceEvent = 1.0e6f;
+
+	// Perfect dodge state.
+	int32 PerfectDodgeCount = 0;
+	bool bHadDodge = false;
+	double LastDodgeReal = 0.0;
+	float BurstLeft = 0.f;
+	bool bSlowActive = false;
+	double SlowStartReal = 0.0;
+	/** Game seconds since a roll or a held thruster was last active. */
+	float SinceManeuver = 1.0e6f;
 
 	// Near miss bookkeeping: objects being passed, and objects already judged (so staying near one counts once).
 	TMap<TWeakObjectPtr<ATrafficObject>, FPassState> Passing;

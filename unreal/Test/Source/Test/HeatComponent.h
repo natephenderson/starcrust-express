@@ -15,7 +15,7 @@ struct FLaserKillEvent;
 /**
  * Heat, the wanted level (T-056, reworked in T-076; Design Doc: Heat and enforcers). 0 to MaxHeat stars, fractional inside. Offences raise it, it decays when the
  * player behaves. The component also owns the Enforcers (they come from AHEAD and hold station 60 to 90 m in front of the ship), the telegraphed tractor beam
- * (a Cruiser charges for BeamChargeSec, fires, and the player has BeamEscapeWindowSec to escape before the capture) and the peak.
+ * (a Cruiser charges for BeamChargeSec, then fires: the beam is dodged only if the pawn's evade window is open on that frame, otherwise it is a capture at once) and the peak.
  */
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class TEST_API UHeatComponent : public UActorComponent
@@ -60,8 +60,6 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Tractor") float TractorRangeCm = 12000.f;
 	/** The beam charge: the on-screen countdown. */
 	UPROPERTY(EditAnywhere, Category = "Tractor") float BeamChargeSec = 3.f;
-	/** When the beam fires the player has this long to escape (barrel roll, Blink, Warp, Crust Shield) before the capture. */
-	UPROPERTY(EditAnywhere, Category = "Tractor") float BeamEscapeWindowSec = 0.5f;
 	/** After an escape the Cruiser waits this long before it charges again. */
 	UPROPERTY(EditAnywhere, Category = "Tractor") float BeamRechargeSec = 6.f;
 
@@ -77,10 +75,6 @@ public:
 	const TArray<AEnforcerShip*>& GetEnforcers() const { return Enforcers; }
 	/** Spawns a chaser at that distance on the centre line and registers it. Null without a tunnel. */
 	AEnforcerShip* SpawnEnforcer(EEnforcerKind Kind, float DistanceAlongTunnelCm);
-	/** The beam has fired and the player has not escaped yet (== IsBeamEscapeWindowOpen). */
-	bool IsBeamOnPip() const { return bWindowOpen; }
-	bool IsBeamEscapeWindowOpen() const { return bWindowOpen; }
-	float GetBeamEscapeRemainingSec() const { return bWindowOpen ? FMath::Max(0.f, WindowLeft) : 0.f; }
 	/** Some Cruiser is counting down its charge. */
 	bool IsBeamCharging() const { return GetChargingEnforcer() != nullptr; }
 	/** Seconds until the soonest charging beam fires (0 when none charges). */
@@ -91,8 +85,6 @@ public:
 	AEnforcerShip* GetChargingEnforcer() const;
 	float GetSecondsSinceBeamDodged() const { return SinceDodged; }
 	float GetSecondsSinceEnforcerDown() const { return SinceEnforcerDown; }
-	/** THE ESCAPE HOOK (barrel roll start, Blink, Warp, Crust Shield). Inside the escape window it frees the ship; outside it does nothing. */
-	void BreakTractorBeams();
 	/** Heat, peak and the beam state back to start; every Enforcer destroyed. */
 	void ResetForRetry();
 
@@ -115,14 +107,12 @@ private:
 	int32 FreeSlot() const;
 	void TickBeams(float DeltaTime);
 	void FireBeam(AEnforcerShip* Cruiser);
-	void EscapeBeam();
+	void DodgeBeam();
 	void ClearBeamState();
 
 	float Heat = 0.f;
 	float Peak = 0.f;
 	float SinceOffence = 1.0e6f;
-	bool bWindowOpen = false;
-	float WindowLeft = 0.f;
 	float SinceDodged = 1.0e6f;
 	float SinceEnforcerDown = 1.0e6f;
 	bool bArriving = false;

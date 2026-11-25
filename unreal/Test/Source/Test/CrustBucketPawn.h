@@ -187,7 +187,7 @@ public:
 	// ---- Headless run simulation (T-061) ----
 	/** Autopilot for balance runs. Mode 0 off, 1 flies the centre line, 2 weaves around traffic, 3 weaves and hunts boost gates. Flags (add up):
 	 *  1 boost whenever it is ready, 2 laser at every destructible target on the nose, 4 laser only at targets that raise no heat, 8 fire the style ability
-	 *  when the meter is full, 32 barrel-roll 0.2 s after the tractor-beam prompt, 16 quit the editor when the run ends. Logs "T061SIM ..." lines (a time stamp every 50 m and a result at the end). */
+	 *  when the meter is full, 32 barrel-roll when the tractor-beam countdown has a third of the evade window left (so the roll's window is open when the beam fires), 16 quit the editor when the run ends. Logs "T061SIM ..." lines (a time stamp every 50 m and a result at the end). */
 	UFUNCTION(Exec) void CbAuto(int32 Mode, int32 Flags);
 	/** Debug (T-077 screenshots): while the autopilot flies, takes a HighResShot when the ship passes this many metres along the tunnel. Flag 128 also shoots the review card 1.5 s after the run ends. */
 	UFUNCTION(Exec) void CbShotAt(float Meters);
@@ -213,6 +213,21 @@ public:
 	void NotifyTrafficSpeedLoss(float CruiseFraction);
 	/** The ship flew through a cargo cloud. */
 	void NotifyCargoCloudCollected();
+	// ---- Evade window (T-079): a barrel roll start or any style ability opens it; the tractor beam is dodged only if it is open when the beam fires ----
+	/** The evade window is open. */
+	bool IsEvading() const { return EvadeAge < EvadeWindowSec; }
+	/** Seconds until it closes; 0 when closed. */
+	float GetEvadeSecondsLeft() const { return FMath::Max(0.f, EvadeWindowSec - EvadeAge); }
+	/** Opens (or restarts) the window from now. Called when a roll starts and when a style ability fires. */
+	void OpenEvadeWindow() { EvadeAge = 0.f; }
+	/** Seconds since a barrel roll was last refused for lack of boost; 1e6 before the first this run. */
+	float GetSecondsSinceNoBoost() const { return SecondsSinceNoBoost; }
+	/** A perfect dodge: the speed is raised to at least boost speed (the style drive keeps it there for its burst). */
+	void StartSpeedBurst() { Flight.SetSpeedAtLeast(BoostSpeed); }
+	/** Bullet time on (1) or off (0) for perfect dodges (the accessibility option UI_OPT_SLOWMO). */
+	UFUNCTION(Exec) void CbSlowMo(int32 Enabled);
+	/** Flips the reticle stick's Y (1) or restores the default (0) for a pad that reports it upside down. */
+	UFUNCTION(Exec) void CbReticleInvertY(int32 Invert);
 	/** HUD notice: 2 for about a second after a barrel roll starts, else 0. */
 	int32 GetManeuverNotice() const { return SecondsSinceRoll < 1.f ? 2 : 0; }
 	/** Mouse movement (counts) while the right mouse button is held; called by the steer mouse mapping's gate modifier. */
@@ -240,6 +255,17 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Flight") float VelocityLagSec = 0.3f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostDrainPerSec = 0.125f;
 	UPROPERTY(EditAnywhere, Category = "Flight") float BoostRefillPerSec = 0.05f;
+	/** Held thrusters, barrel roll cost and gate speed ramp (T-079), copied into the flight model. */
+	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustSpeed = 4000.f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustRampInSec = 0.15f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustEaseOutSec = 0.2f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustDrainPerSec = 0.2f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float BarrelRollBoostCost = 0.10f;
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float GateSpeedRampSec = 0.5f;
+	/** Length of the evade window (s), read live. */
+	UPROPERTY(EditAnywhere, Category = "Evade") float EvadeWindowSec = 0.5f;
+	/** Accessibility (UI_OPT_SLOWMO): false = a Perfect Dodge gives its reward without the time dilation. */
+	UPROPERTY(EditAnywhere, Category = "Evade") bool bSlowMoEnabled = true;
 	/** Extra Crispy and Pepperoni Ring tunables (Design Doc), copied into the flight model at BeginPlay. */
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispySpeedFraction = 0.95f;
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispyHoldSec = 2.5f;
@@ -275,6 +301,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Reticle") float ReticleMouseScale = 0.25f;
 	/** Accessibility: false switches the nudge off (UI_OPT_RETICLE_NUDGE); bolts then fire along the nose. */
 	UPROPERTY(EditAnywhere, Category = "Reticle") bool bReticleNudgeEnabled = true;
+	/** If a particular pad reports the right stick Y upside down (stick up arrives as negative), set this (console: CbReticleInvertY 1) to flip the stick's Y. Default off: Unreal reports stick up as +Y. */
+	UPROPERTY(EditAnywhere, Category = "Reticle") bool bReticleInvertY = false;
 	/** Seconds the reticle must hover over a destructible target to lock it. */
 	UPROPERTY(EditAnywhere, Category = "Reticle") float LockOnSeconds = 0.4f;
 	/** Angle (deg) around the aim direction inside which an object counts as under the reticle. */
@@ -325,8 +353,7 @@ private:
 	TArray<float> AutoShotAtCm;
 	float AutoCardTime = 0.f;
 	bool AutoCardShot = false;
-	float AutoPromptTime = 0.f;
-	bool AutoRolledThisWindow = false;
+	bool AutoRolledThisCharge = false;
 	/** The first frames after spawn (and after a retry) the camera snaps to the ship instead of swinging in from wherever the arm was (T-061). */
 	int32 LagWarmupFrames = 0;
 	void SnapCameraLag();
@@ -387,6 +414,9 @@ private:
 	FVector2D MousePanPending = FVector2D::ZeroVector;
 	float BaseCollisionRadius = 160.f;
 	int32 SeenRollCount = 0;
+	int32 SeenRefusedCount = 0;
+	float EvadeAge = 1.0e6f;
+	float SecondsSinceNoBoost = 1.0e6f;
 	float SecondsSinceRoll = 1.0e6f;
 
 	FShipFlightModel Flight;
@@ -447,6 +477,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleAbilityAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LevelOutAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ThrusterAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ThrusterDownAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectLeftAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectRightAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectBlinkAction;
