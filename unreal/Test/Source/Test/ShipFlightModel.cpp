@@ -14,8 +14,6 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 		Orientation.Normalize();
 	}
 
-	StepSpeed(Dt, In);
-
 	// Steering: the yaw and pitch rates ramp toward the stick target at TurnRate / TurnRampSec deg/s^2, then one combined rotation of angle <= TurnRate * Dt.
 	FVector2D Steer = In.Steer;
 	if (Steer.ContainsNaN())
@@ -27,6 +25,9 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 	{
 		Steer /= Len;
 	}
+	DecideThruster(Dt, In, Steer);
+	StepSpeed(Dt, In);
+
 	// LB / RB sharpen the yaw on their own side only (pitch is never sharpened).
 	const bool bSharp = (Steer.X < 0.0 && In.bSharpTurnLeft) || (Steer.X > 0.0 && In.bSharpTurnRight);
 	const double TargetYaw = Steer.X * (bSharp ? static_cast<double>(SharpTurnMultiplier) : 1.0);
@@ -112,11 +113,22 @@ void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
 	if (HoldRemaining > 0.f)
 	{
 		// Extra Crispy hold: boost speed whatever the input (only a collision ends it early); when it runs out the ease-down begins.
-		Speed = BoostSpeed;
+		if (bGateRamping)
+		{
+			GateRampTime += Dt;
+			const float S = GateSpeedRampSec > UE_KINDA_SMALL_NUMBER ? FMath::Clamp(GateRampTime / GateSpeedRampSec, 0.f, 1.f) : 1.f;
+			Speed = FMath::Lerp(GateRampFrom, BoostSpeed, 1.f - (1.f - S) * (1.f - S));
+			if (S >= 1.f) { bGateRamping = false; Speed = BoostSpeed; }
+		}
+		else
+		{
+			Speed = BoostSpeed;
+		}
 		HoldRemaining -= Dt;
 		if (HoldRemaining <= 0.f)
 		{
 			HoldRemaining = 0.f;
+			bGateRamping = false;
 			EaseRemaining = FMath::Max(ExtraCrispyEaseSec, UE_KINDA_SMALL_NUMBER);
 		}
 	}
@@ -139,9 +151,10 @@ void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
 	}
 	Speed = FMath::Max(Speed, 0.f);
 
-	if (bBoosting && !bForceBoostSpeed)
+	if ((bBoosting && !bForceBoostSpeed) || bThrustDraining)
 	{
-		BoostMeter = FMath::Max(0.f, BoostMeter - BoostDrainPerSec * Dt);
+		const float Drain = ((bBoosting && !bForceBoostSpeed) ? BoostDrainPerSec : 0.f) + (bThrustDraining ? ThrustDrainPerSec : 0.f);
+		BoostMeter = FMath::Max(0.f, BoostMeter - Drain * Dt);
 		if (BoostMeter <= 0.f)
 		{
 			bBoostLocked = true;
@@ -158,28 +171,66 @@ void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
 	}
 }
 
-void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn)
+void FShipFlightModel::DecideThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn)
 {
 	const FVector2D Steer = SteerIn.ContainsNaN() ? FVector2D::ZeroVector : SteerIn;
 	const bool bPressed = In.bThruster && !bPrevThruster;
 	bPrevThruster = In.bThruster;
+	bThrusterDownHeld = In.bThrusterDown;
 	CooldownLeft = FMath::Max(0.f, CooldownLeft - Dt);
+	if (!In.bThruster)
+	{
+		bThrustUpLatched = false;
+	}
 
 	if (bPressed && !bRolling)
 	{
-		// The stick on the press frame picks the maneuver: left/right = barrel roll; anything else (none, up, down) does nothing.
+		// The stick on the press frame picks the maneuver: left/right = barrel roll; everything else = thrust up while the button is held.
 		const float AbsX = FMath::Abs(static_cast<float>(Steer.X));
 		const float AbsY = FMath::Abs(static_cast<float>(Steer.Y));
 		const bool bSideways = AbsX > ThrusterDirectionThreshold && AbsX > AbsY;
-		if (bSideways && CooldownLeft <= 0.f)
+		if (!bSideways)
 		{
-			bRolling = true;
-			RollDirection = Steer.X < 0.0 ? -1 : 1;
-			++RollCount;
-			RollTime = 0.f;
-			RollSpinDeg = 0.f;
-			RollRight = Orientation.GetRightVector();
+			bThrustUpLatched = true;
 		}
+		else if (CooldownLeft <= 0.f)
+		{
+			if (BoostMeter + UE_KINDA_SMALL_NUMBER >= BarrelRollBoostCost)
+			{
+				bRolling = true;
+				RollDirection = Steer.X < 0.0 ? -1 : 1;
+				++RollCount;
+				RollTime = 0.f;
+				RollSpinDeg = 0.f;
+				RollRight = Orientation.GetRightVector();
+				BoostMeter = FMath::Max(0.f, BoostMeter - BarrelRollBoostCost);
+				if (BoostMeter <= 0.f)
+				{
+					bBoostLocked = true;
+				}
+			}
+			else
+			{
+				++RollRefusedCount;
+			}
+		}
+	}
+
+	const bool bAllowed = !bBoostLocked && BoostMeter > 0.f;
+	const float Dir = (bThrustUpLatched ? 1.f : 0.f) - (In.bThrusterDown ? 1.f : 0.f);
+	ThrustTarget = bAllowed ? Dir * ThrustSpeed : 0.f;
+	bThrustDraining = bAllowed && Dir != 0.f;
+}
+
+void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn)
+{
+	// Thrust speed ramps toward the target: in over ThrustRampInSec, out over ThrustEaseOutSec, through zero when the direction flips.
+	{
+		const float Desired = (ThrustNow * ThrustTarget < 0.f) ? 0.f : ThrustTarget;
+		const bool bGrowing = FMath::Abs(Desired) > FMath::Abs(ThrustNow);
+		const float Secs = bGrowing ? ThrustRampInSec : ThrustEaseOutSec;
+		const float Rate = Secs > UE_KINDA_SMALL_NUMBER ? ThrustSpeed / Secs : 1.0e9f;
+		ThrustNow = FMath::FInterpConstantTo(ThrustNow, Desired, Dt, Rate);
 	}
 
 	FVector Velocity = FVector::ZeroVector;
@@ -207,6 +258,7 @@ void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVecto
 			RollSpinDeg = -static_cast<float>(RollDirection) * 360.f * (1.f - Rest * Rest * Rest);
 		}
 	}
+	Velocity += Orientation.GetUpVector() * static_cast<double>(ThrustNow);
 	ManeuverVelocity = Velocity;
 
 	if (RollSpinDeg != 0.f)
@@ -302,7 +354,16 @@ void FShipFlightModel::OnPepperoniRingHit()
 	{
 		EaseRemaining = 0.f;
 		HoldRemaining = RingHoldSec;
-		Speed = BoostSpeed;
+		if (GateSpeedRampSec > UE_KINDA_SMALL_NUMBER && Speed < BoostSpeed)
+		{
+			bGateRamping = true;
+			GateRampTime = 0.f;
+			GateRampFrom = Speed;
+		}
+		else
+		{
+			Speed = BoostSpeed;
+		}
 	}
 }
 

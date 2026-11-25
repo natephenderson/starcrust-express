@@ -240,9 +240,11 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 			Data.StyleSecondsSinceEvent = Style->GetSecondsSinceEvent();
 			if (Style->GetSecondsSinceEvent() < StylePopSec && Style->GetLastEvent() != EStyleEvent::None)
 			{
+				const bool bPerfect = Style->GetLastEvent() == EStyleEvent::PerfectDodge;
 				const TCHAR* Id = Style->GetLastEvent() == EStyleEvent::Gate ? TEXT("UI_HUD_GATE_STYLE")
 					: (Style->GetLastEvent() == EStyleEvent::RollGap ? TEXT("UI_HUD_BARREL_ROLL_STYLE") : TEXT("UI_HUD_NEAR_MISS"));
-				Data.StylePopText = FString::Printf(TEXT("%s +%d"), *GetUIText(Id), FMath::RoundToInt(Style->GetLastEventCharge()));
+				Data.StylePopText = bPerfect ? FString::Printf(TEXT("+%d"), FMath::RoundToInt(Style->GetLastEventCharge()))
+					: FString::Printf(TEXT("%s +%d"), *GetUIText(Id), FMath::RoundToInt(Style->GetLastEventCharge()));
 				if (Style->GetLastChainLength() >= 2)
 				{
 					Data.StyleChainText = FString::Printf(TEXT("%s x%d"), *GetUIText(TEXT("UI_HUD_CHAIN")), Style->GetLastChainLength());
@@ -279,7 +281,6 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 			Data.BeamChargeRemainingSec = HeatComp->GetBeamChargeRemainingSec();
 			Data.BeamChargeFraction = HeatComp->GetBeamChargeFraction();
 			Data.BeamChargeShip = HeatComp->GetChargingEnforcer();
-			Data.bBeamEscapeWindow = HeatComp->IsBeamEscapeWindowOpen();
 			Data.SecondsSinceBeamDodged = HeatComp->GetSecondsSinceBeamDodged();
 			Data.SecondsSinceEnforcerDown = HeatComp->GetSecondsSinceEnforcerDown();
 		}
@@ -290,7 +291,14 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		}
 		Data.BeamChargeLabel = GetUIText(TEXT("UI_HUD_BEAM_CHARGING"));
 		if (Data.bBeamCharging) { Data.BeamWarningText = GetUIText(TEXT("UI_HUD_BEAM_INCOMING")); }
-		if (Data.bBeamEscapeWindow) { Data.BeamEscapeText = GetUIText(TEXT("UI_HUD_BEAM_ESCAPE")); }
+		if (Data.bBeamCharging && Data.BeamChargeRemainingSec > 0.f && Data.BeamChargeRemainingSec <= Pawn->EvadeWindowSec) { Data.BeamTimeRollText = GetUIText(TEXT("UI_HUD_BEAM_TIME_ROLL")); }
+		Data.SecondsSinceNoBoost = Pawn->GetSecondsSinceNoBoost();
+		if (Data.SecondsSinceNoBoost < PopShowSec) { Data.NoBoostText = GetUIText(TEXT("UI_HUD_NO_BOOST")); }
+		if (Pawn->StyleDrive)
+		{
+			Data.SecondsSincePerfectDodge = Pawn->StyleDrive->GetSecondsSincePerfectDodge();
+			if (Data.SecondsSincePerfectDodge < PopShowSec) { Data.PerfectDodgeText = GetUIText(TEXT("UI_HUD_PERFECT_DODGE")); }
+		}
 		if (Data.SecondsSinceBeamDodged < PopShowSec) { Data.BeamDodgedText = GetUIText(TEXT("UI_HUD_BEAM_DODGED")); }
 		if (Data.SecondsSinceEnforcerDown < PopShowSec) { Data.EnforcerDownText = GetUIText(TEXT("UI_HUD_ENFORCER_DOWN")); }
 		Data.HullValue = Pawn->GetHull();
@@ -780,12 +788,12 @@ void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 		DrawLabel(Warn, SW * 0.5f, SH * 0.20f, bPulse ? Yellow : Orange, S * 1.3f, true);
 	}
 
-	// The escape window: a clear prompt, flashing.
-	if (Data.bBeamEscapeWindow && !Data.BeamEscapeText.IsEmpty())
+	// The last moment of the countdown: time your roll (or ability) now.
+	if (!Data.BeamTimeRollText.IsEmpty())
 	{
 		const bool bFlash = FMath::Fmod(Time, 0.2f) < 0.1f;
 		DrawRect(FLinearColor(0.9f, 0.05f, 0.02f, bFlash ? 0.22f : 0.12f), 0.f, 0.f, SW, SH);
-		DrawLabel(Data.BeamEscapeText, SW * 0.5f, SH * 0.30f, bFlash ? Yellow : FLinearColor::White, S * 2.0f, true);
+		DrawLabel(Data.BeamTimeRollText, SW * 0.5f, SH * 0.30f, bFlash ? Yellow : FLinearColor::White, S * 2.0f, true);
 	}
 
 	// The pops: the beam was dodged, an Enforcer is down.
@@ -793,6 +801,16 @@ void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 	{
 		const float Pop = 1.f + 0.4f * FMath::Max(0.f, 1.f - Data.SecondsSinceBeamDodged / 0.4f);
 		DrawLabel(Data.BeamDodgedText, SW * 0.5f, SH * 0.30f, FLinearColor(0.35f, 1.f, 0.55f), S * 1.8f * Pop, true);
+	}
+	if (!Data.PerfectDodgeText.IsEmpty())
+	{
+		const float Pop = 1.f + 0.5f * FMath::Max(0.f, 1.f - Data.SecondsSincePerfectDodge / 0.4f);
+		DrawLabel(Data.PerfectDodgeText, SW * 0.5f, SH * 0.24f, FLinearColor(0.4f, 0.85f, 1.f), S * 2.0f * Pop, true);
+	}
+	if (!Data.NoBoostText.IsEmpty())
+	{
+		const bool bFlash = FMath::Fmod(Data.SecondsSinceNoBoost, 0.2f) < 0.1f;
+		DrawLabel(Data.NoBoostText, SW * 0.5f, SH * 0.52f, bFlash ? Yellow : Orange, S * 1.3f, true);
 	}
 	if (!Data.EnforcerDownText.IsEmpty())
 	{

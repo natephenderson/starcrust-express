@@ -131,10 +131,14 @@ struct TEST_API FCrustBucketHudData
 	FString BeamChargeLabel;
 	/** UI_HUD_BEAM_INCOMING while a beam charges, else empty. */
 	FString BeamWarningText;
-	/** The beam has fired: the 0.5 s escape window is open. */
-	bool bBeamEscapeWindow = false;
-	/** UI_HUD_BEAM_ESCAPE while the window is open, else empty. */
-	FString BeamEscapeText;
+	/** UI_HUD_BEAM_TIME_ROLL while a beam charges and 0 < remaining <= the pawn's EvadeWindowSec (the moment to roll), else empty. */
+	FString BeamTimeRollText;
+	/** UI_HUD_NO_BOOST for about a second after a barrel roll was refused for lack of boost, else empty. */
+	FString NoBoostText;
+	/** UI_HUD_PERFECT_DODGE for about a second after a Perfect Dodge, else empty. */
+	FString PerfectDodgeText;
+	float SecondsSinceNoBoost = 1.0e6f;
+	float SecondsSincePerfectDodge = 1.0e6f;
 	/** UI_HUD_BEAM_DODGED for about a second after an escape, else empty. */
 	FString BeamDodgedText;
 	/** UI_HUD_ENFORCER_DOWN for about a second after an Enforcer was shot down, else empty. */

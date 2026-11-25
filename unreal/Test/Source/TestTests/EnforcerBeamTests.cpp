@@ -1,8 +1,10 @@
-// T-075 (code task T-076): the telegraphed tractor beam. A Cruiser on station charges for 3 s (countdown data for the ring and the warning), fires, and the player has a 0.5 s
-// escape window (barrel roll, Blink, Warp, Crust Shield); no escape is an immediate Captured fail. API and rules: see the header in EnforcerTestHelpers.h.
-// The old held-beam capture tests (3 s of beam, capture progress, drain, re-acquire delay, "Crust Shield does not break the beam") are retired and replaced by these.
+// T-075 (code task T-076), reworked by T-078 (code task T-079, M2 round 3, spec work/T-069/m2_round3_spec.md section 4): the telegraphed tractor beam. A Cruiser on station charges
+// for 3 s (countdown data for the ring and the "time your roll" cue) and fires. At that moment an open EVADE window (a barrel roll started, or a style ability fired, within the last
+// 0.5 s) dodges it; otherwise Pip is Captured at once. The 0.5 s post-fire escape window, its prompt and the "already active at fire time counts" rule are gone: their tests are retired
+// (see the T-078 handoff). API and rules: Round3Helpers.h (evade) and EnforcerTestHelpers.h (the rig).
 
 #include "EnforcerTestHelpers.h"
+#include "Round3Helpers.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -10,50 +12,44 @@ using namespace EnfTest;
 
 namespace EnfTest
 {
-	enum class EEsc : uint8 { Roll, Blink, Warp, Shield, Hook };
-
-	inline bool DoEscape(FEnfRig& R, EEsc A)
+	/** The charge ran out: dodged (the run goes on, the recharge started) or captured (the run failed on that frame). */
+	struct FFireOutcome
 	{
-		switch (A)
-		{
-		case EEsc::Roll: return R.BarrelRoll();
-		case EEsc::Blink: return R.Style(EStyleAbility::Blink);
-		case EEsc::Warp: return R.Style(EStyleAbility::Warp);
-		case EEsc::Shield: return R.Style(EStyleAbility::CrustShield);
-		default: R.H->BreakTractorBeams(); return true;
-		}
+		bool bFired = false;
+		bool bCaptured = false;
+		bool bDodged = false;
+	};
+
+	inline FFireOutcome ResolveFire(FEnfRig& R)
+	{
+		FFireOutcome O;
+		O.bFired = R.WaitForFire();
+		R.Run(Frame * 2.f);
+		O.bCaptured = R.T->IsRunFailed() && R.T->GetRunOutcome().FailReason == ERunFailReason::Captured;
+		O.bDodged = !R.T->IsRunFailed() && R.H->GetSecondsSinceBeamDodged() < 1.f;
+		return O;
 	}
 
-	/** The beam fires; the escape is tried at once; checks the escape, the dodged state and the recharge. */
-	inline bool CheckEscape(FAutomationTestBase& Test, EEsc A)
+	/** The beam was dodged: checks the dodged state, the 6 s recharge and the fresh charge after it. */
+	inline bool CheckDodged(FAutomationTestBase& Test, FEnfRig& R, AEnforcerShip* E)
 	{
-		FEnfRig R(true, false);
-		if (!Test.TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		if (!Test.TestTrue(TEXT("A Cruiser starts charging at 3 stars"), R.GoToCharge())) { return false; }
-		AEnforcerShip* E = R.H->GetChargingEnforcer();
-		if (!Test.TestNotNull(TEXT("The charging Cruiser"), E)) { return false; }
-		if (!Test.TestTrue(TEXT("The beam fires and the window opens"), R.WaitForWindow())) { return false; }
-		Test.TestTrue(TEXT("The beam is on Pip (set up)"), R.H->IsBeamOnPip());
-		Test.TestEqual(TEXT("Not dodged before the escape"), R.H->GetSecondsSinceBeamDodged() > 1.0e5f, true);
-		if (!Test.TestTrue(TEXT("The escape was performed (set up)"), DoEscape(R, A))) { return false; }
-		R.Run(0.15f);
-		Test.TestFalse(TEXT("The window is closed"), R.H->IsBeamEscapeWindowOpen());
-		Test.TestFalse(TEXT("The beam is off Pip"), R.H->IsBeamOnPip());
+		Test.TestFalse(TEXT("Not captured"), R.T->IsRunFailed());
 		Test.TestFalse(TEXT("The Cruiser's beam is off"), E->IsTractorBeamOn());
-		Test.TestTrue(FString::Printf(TEXT("The dodged state started (%.2f s)"), R.H->GetSecondsSinceBeamDodged()), R.H->GetSecondsSinceBeamDodged() < 1.f);
+		Test.TestFalse(TEXT("No tractor beam on anything"), R3::AnyTractorBeamOn(R.H));
+		Test.TestTrue(FString::Printf(TEXT("The dodged state started (%.2f s)"), R.H->GetSecondsSinceBeamDodged()), R.H->GetSecondsSinceBeamDodged() < 0.5f);
+		Test.TestTrue(FString::Printf(TEXT("The Cruiser is recharging (%.2f s left of %.1f)"), E->GetBeamRechargeRemainingSec(), R.H->BeamRechargeSec),
+			E->GetBeamRechargeRemainingSec() > R.H->BeamRechargeSec - 0.5f && E->GetBeamRechargeRemainingSec() <= R.H->BeamRechargeSec);
 		R.Run(1.f);
-		Test.TestFalse(TEXT("Not captured, even a second after the window would have closed"), R.T->IsRunFailed());
-		Test.TestTrue(FString::Printf(TEXT("The Cruiser is recharging (%.2f s left)"), E->GetBeamRechargeRemainingSec()),
-			E->GetBeamRechargeRemainingSec() > 0.f && E->GetBeamRechargeRemainingSec() <= R.H->BeamRechargeSec);
+		Test.TestFalse(TEXT("Not captured a second later"), R.T->IsRunFailed());
 		float Resumed = -1.f, RemainingAtResume = 0.f;
 		for (int32 i = 0; i < 20 * 60; ++i)
 		{
 			R.Run(Frame);
-			if (R.H->IsBeamOnPip() || R.T->IsRunFailed()) { break; }
+			if (R.T->IsRunFailed()) { break; }
 			if (R.H->IsBeamCharging()) { Resumed = R.H->GetSecondsSinceBeamDodged(); RemainingAtResume = R.H->GetBeamChargeRemainingSec(); break; }
 		}
 		if (!Test.TestTrue(TEXT("It charges again after the recharge"), Resumed >= 0.f)) { return false; }
-		Test.TestTrue(FString::Printf(TEXT("Not before the 6 s recharge was over (%.2f s after the escape)"), Resumed), Resumed >= R.H->BeamRechargeSec - 0.3f);
+		Test.TestTrue(FString::Printf(TEXT("Not before the 6 s recharge was over (%.2f s after the dodge)"), Resumed), Resumed >= R.H->BeamRechargeSec - 0.3f);
 		Test.TestTrue(FString::Printf(TEXT("The new charge starts full (%.2f)"), RemainingAtResume), RemainingAtResume >= R.H->BeamChargeSec - 0.3f);
 		return true;
 	}
@@ -77,8 +73,7 @@ bool FBeamStart::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("The countdown starts at 3 s (%.2f)"), R.H->GetBeamChargeRemainingSec()),
 		R.H->GetBeamChargeRemainingSec() <= R.H->BeamChargeSec + 0.01f && R.H->GetBeamChargeRemainingSec() >= R.H->BeamChargeSec - 0.15f);
 	TestTrue(TEXT("The ring is just starting"), R.H->GetBeamChargeFraction() >= 0.f && R.H->GetBeamChargeFraction() < 0.1f);
-	TestFalse(TEXT("The beam has not fired"), R.H->IsBeamOnPip());
-	TestFalse(TEXT("No window yet"), R.H->IsBeamEscapeWindowOpen());
+	TestFalse(TEXT("The beam has not fired"), R3::AnyTractorBeamOn(R.H));
 	TestFalse(TEXT("Not captured"), R.T->IsRunFailed());
 	for (const AEnforcerShip* Other : R.H->GetEnforcers())
 	{
@@ -95,7 +90,7 @@ bool FBeamNeedsThree::RunTest(const FString&)
 	R.H->AddHeat(2.5f);
 	if (!TestTrue(TEXT("Enforcers on station (set up)"), R.WaitOnStation(1, 15.f))) { return false; }
 	bool bAny = false;
-	for (int32 i = 0; i < 15 * 60; ++i) { R.Run(Frame); bAny = bAny || R.H->IsBeamCharging() || R.H->IsBeamOnPip(); }
+	for (int32 i = 0; i < 15 * 60; ++i) { R.Run(Frame); bAny = bAny || R.H->IsBeamCharging() || R3::AnyTractorBeamOn(R.H); }
 	TestFalse(TEXT("No charge and no beam in 15 s at 2.5 stars"), bAny);
 	TestFalse(TEXT("Not captured"), R.T->IsRunFailed());
 	return true;
@@ -154,62 +149,39 @@ bool FBeamCountdown::RunTest(const FString&)
 	TestEqual(TEXT("The countdown reads 0 when not charging"), R.H->GetBeamChargeRemainingSec(), 0.f);
 	TestEqual(TEXT("The ring is empty when not charging"), R.H->GetBeamChargeFraction(), 0.f);
 	TestTrue(TEXT("No ship to draw it over"), R.H->GetChargingEnforcer() == nullptr);
-	TestTrue(TEXT("The beam fired: the window is open"), R.H->IsBeamEscapeWindowOpen());
+	TestTrue(TEXT("The beam fired, and with nothing evaded Pip was captured at once (no half second to escape)"), R.T->IsRunFailed());
 	return true;
 }
 
-ENF_TEST(FBeamCharge, "Test.Beam.Charge.TheChargeAndWindowLengthsAreTunables")
+ENF_TEST(FBeamCharge, "Test.Beam.Charge.TheChargeLengthIsATunable")
 bool FBeamCharge::RunTest(const FString&)
 {
 	FEnfRig R(true, false);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.H->BeamChargeSec = 1.f;
-	R.H->BeamEscapeWindowSec = 1.f;
 	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
 	const float Start = R.H->GetBeamChargeRemainingSec();
 	TestTrue(FString::Printf(TEXT("The countdown starts at 1 s (%.2f)"), Start), Start <= 1.01f && Start >= 0.85f);
 	float T = 0.f;
 	while (!R.T->IsRunFailed() && T < 6.f) { R.Run(Frame); T += Frame; }
 	TestTrue(TEXT("Captured"), R.T->IsRunFailed() && R.T->GetRunOutcome().FailReason == ERunFailReason::Captured);
-	TestTrue(FString::Printf(TEXT("After a 1 s charge and a 1 s window (%.2f s)"), T), FMath::Abs(T - (Start + 1.f)) < 0.2f);
+	TestTrue(FString::Printf(TEXT("When the 1 s charge ran out, with no window after it (%.2f s)"), T), FMath::Abs(T - Start) < 0.2f);
 	return true;
 }
 
-// ---------------------------------------------------------------- fire, window, capture
+// ---------------------------------------------------------------- fire: evade open = dodged, closed = captured at once
 
-ENF_TEST(FBeamFires, "Test.Beam.Window.TheBeamFiresAtZeroAndOpensAHalfSecondWindow")
-bool FBeamFires::RunTest(const FString&)
-{
-	FEnfRig R(true, false);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-	AEnforcerShip* E = R.H->GetChargingEnforcer();
-	if (!TestNotNull(TEXT("The charging ship"), E)) { return false; }
-	if (!TestTrue(TEXT("The beam fires"), R.WaitForWindow())) { return false; }
-	TestTrue(TEXT("The beam is on Pip"), R.H->IsBeamOnPip());
-	TestTrue(TEXT("The Cruiser's beam is on"), E->IsTractorBeamOn());
-	TestFalse(TEXT("No longer charging"), R.H->IsBeamCharging());
-	TestTrue(FString::Printf(TEXT("The window has about 0.5 s left (%.2f)"), R.H->GetBeamEscapeRemainingSec()),
-		R.H->GetBeamEscapeRemainingSec() <= R.H->BeamEscapeWindowSec + 0.001f && R.H->GetBeamEscapeRemainingSec() >= R.H->BeamEscapeWindowSec - 0.1f);
-	TestFalse(TEXT("Not captured the moment it fires"), R.T->IsRunFailed());
-	R.Run(0.3f);
-	TestTrue(TEXT("Still open 0.3 s later"), R.H->IsBeamEscapeWindowOpen());
-	TestFalse(TEXT("Still not captured at 0.3 s"), R.T->IsRunFailed());
-	TestTrue(FString::Printf(TEXT("The window is running down (%.2f)"), R.H->GetBeamEscapeRemainingSec()), R.H->GetBeamEscapeRemainingSec() < 0.3f && R.H->GetBeamEscapeRemainingSec() > 0.05f);
-	return true;
-}
-
-ENF_TEST(FBeamCapture, "Test.Beam.Capture.NoEscapeInTheWindowIsAnImmediateCapturedFail")
+ENF_TEST(FBeamCapture, "Test.Beam.Capture.NoEvadeWindowAtFireIsAnImmediateCapturedFail")
 bool FBeamCapture::RunTest(const FString&)
 {
 	FEnfRig R(true, false);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-	if (!TestTrue(TEXT("The beam fires"), R.WaitForWindow())) { return false; }
-	float Open = 0.f;
-	while (!R.T->IsRunFailed() && Open < 2.f) { R.Run(Frame); Open += Frame; }
+	TestFalse(TEXT("Pip is not evading (set up)"), R.P->IsEvading());
+	float Over = 0.f;
+	while (R.H->IsBeamCharging() && !R.T->IsRunFailed() && Over < 6.f) { R.Run(Frame); Over += Frame; }
+	R.Run(Frame * 2.f);
 	if (!TestTrue(TEXT("The run failed"), R.T->IsRunFailed())) { return false; }
-	TestTrue(FString::Printf(TEXT("The capture came when the window ran out (%.2f s after the beam fired)"), Open), Open >= R.H->BeamEscapeWindowSec - 0.1f && Open <= R.H->BeamEscapeWindowSec + 0.1f);
 	TestTrue(TEXT("The track says Captured"), R.T->GetRunOutcome().FailReason == ERunFailReason::Captured);
 	TestTrue(TEXT("The pawn says Captured"), R.P->GetFailReason() == ERunFailReason::Captured);
 	TestEqual(TEXT("The fail event fired once"), R.FailCount, 1);
@@ -217,85 +189,185 @@ bool FBeamCapture::RunTest(const FString&)
 	R.Run(3.f);
 	TestEqual(TEXT("Still once"), R.FailCount, 1);
 	TestEqual(TEXT("The Enforcers are gone after the capture"), R.H->GetEnforcers().Num(), 0);
-	TestFalse(TEXT("No beam"), R.H->IsBeamOnPip());
+	TestFalse(TEXT("No beam"), R3::AnyTractorBeamOn(R.H));
 	TestFalse(TEXT("No charge"), R.H->IsBeamCharging());
 	return true;
 }
 
-// ---------------------------------------------------------------- escaping
-
-ENF_TEST(FBeamEscRoll, "Test.Beam.Escape.ABarrelRollInTheWindowBreaksTheBeam")
-bool FBeamEscRoll::RunTest(const FString&) { return CheckEscape(*this, EEsc::Roll); }
-
-ENF_TEST(FBeamEscBlink, "Test.Beam.Escape.BlinkInTheWindowBreaksTheBeam")
-bool FBeamEscBlink::RunTest(const FString&) { return CheckEscape(*this, EEsc::Blink); }
-
-ENF_TEST(FBeamEscWarp, "Test.Beam.Escape.WarpInTheWindowBreaksTheBeam")
-bool FBeamEscWarp::RunTest(const FString&) { return CheckEscape(*this, EEsc::Warp); }
-
-ENF_TEST(FBeamEscShield, "Test.Beam.Escape.CrustShieldInTheWindowBreaksTheBeam")
-bool FBeamEscShield::RunTest(const FString&) { return CheckEscape(*this, EEsc::Shield); }
-
-ENF_TEST(FBeamEscHook, "Test.Beam.Escape.BreakTractorBeamsInTheWindowIsTheEscapeHook")
-bool FBeamEscHook::RunTest(const FString&) { return CheckEscape(*this, EEsc::Hook); }
-
-ENF_TEST(FBeamEscEarly, "Test.Beam.Escape.AnActionBeforeTheBeamFiresIsNoInsuranceAndDoesNotCancelTheCharge")
-bool FBeamEscEarly::RunTest(const FString&)
+ENF_TEST(FBeamCaptureImmediate, "Test.Beam.Capture.TheCaptureComesOnTheFrameTheBeamFiresNotHalfASecondLater")
+bool FBeamCaptureImmediate::RunTest(const FString&)
 {
-	for (EEsc A : { EEsc::Roll, EEsc::Blink, EEsc::Hook })
-	{
-		FEnfRig R(true, false);
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-		if (!TestTrue(TEXT("Two seconds left (set up)"), R.WaitForRemaining(2.f))) { return false; }
-		if (!TestTrue(TEXT("The early action was performed (set up)"), DoEscape(R, A))) { return false; }
-		R.Run(0.5f);
-		TestTrue(FString::Printf(TEXT("Action %d: the charge goes on (%.2f left)"), static_cast<int32>(A), R.H->GetBeamChargeRemainingSec()), R.H->IsBeamCharging() && R.H->GetBeamChargeRemainingSec() < 1.7f);
-		TestEqual(TEXT("It did not count as a dodge"), R.H->GetSecondsSinceBeamDodged() > 1.0e5f, true);
-		TestTrue(TEXT("The beam still fires"), R.WaitForWindow(3.f));
-		TestTrue(TEXT("And with nothing running, it captures"), R.CapturedWithin(1.5f));
-	}
+	FEnfRig R(true, false);
+	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	if (!TestTrue(TEXT("The last 0.1 s of the countdown (set up)"), R.WaitForRemaining(0.1f))) { return false; }
+	R.Run(0.1f + Frame * 3.f);
+	TestTrue(TEXT("Captured within 3 frames of the countdown ending"), R.T->IsRunFailed() && R.T->GetRunOutcome().FailReason == ERunFailReason::Captured);
 	return true;
 }
 
-ENF_TEST(FBeamEscActive, "Test.Beam.Escape.ARollOrAShieldStillRunningWhenTheBeamFiresEscapesAtOnce")
-bool FBeamEscActive::RunTest(const FString&)
+ENF_TEST(FBeamDodgeRoll, "Test.Beam.Evade.ARollStartedJustBeforeTheBeamFiresDodgesIt")
+bool FBeamDodgeRoll::RunTest(const FString&)
 {
-	for (EEsc A : { EEsc::Roll, EEsc::Shield })
-	{
-		FEnfRig R(true, false);
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-		const float LeftAtStart = A == EEsc::Roll ? 0.3f : 2.f;   // a 0.6 s roll must still be running at 0; the 4 s shield too
-		if (!TestTrue(TEXT("Waited (set up)"), R.WaitForRemaining(LeftAtStart))) { return false; }
-		if (!TestTrue(TEXT("The action was performed (set up)"), DoEscape(R, A))) { return false; }
-		for (int32 i = 0; i < 4 * 60 && R.H->IsBeamCharging(); ++i) { R.Run(Frame); }
-		TestFalse(TEXT("The charge ended (set up)"), R.H->IsBeamCharging());
-		R.Run(0.2f);
-		TestTrue(FString::Printf(TEXT("Action %d: it counts as a dodge (%.2f s ago)"), static_cast<int32>(A), R.H->GetSecondsSinceBeamDodged()), R.H->GetSecondsSinceBeamDodged() < 0.6f);
-		TestFalse(TEXT("The window is not left open"), R.H->IsBeamEscapeWindowOpen());
-		R.Run(1.5f);
-		TestFalse(TEXT("Not captured"), R.T->IsRunFailed());
-	}
+	FEnfRig R(true, false);
+	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	AEnforcerShip* E = R.H->GetChargingEnforcer();
+	if (!TestNotNull(TEXT("The charging Cruiser"), E)) { return false; }
+	if (!TestTrue(TEXT("The roll starts with 0.3 s of the countdown left (set up)"), R.RollWhenRemaining(0.3f))) { return false; }
+	TestTrue(TEXT("Evading (set up)"), R.P->IsEvading());
+	const FFireOutcome O = ResolveFire(R);
+	TestTrue(TEXT("The beam fired"), O.bFired);
+	TestFalse(TEXT("Not captured"), O.bCaptured);
+	TestTrue(TEXT("Dodged"), O.bDodged);
+	CheckDodged(*this, R, E);
 	return true;
 }
 
-ENF_TEST(FBeamRecharge, "Test.Beam.Escape.TheRechargeTimeIsATunable")
+ENF_TEST(FBeamDodgeBlink, "Test.Beam.Evade.ABlinkJustBeforeTheBeamFiresDodgesIt")
+bool FBeamDodgeBlink::RunTest(const FString&)
+{
+	FEnfRig R(true, false);
+	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	if (!TestTrue(TEXT("A Blink with 0.3 s left (set up)"), R.StyleWhenRemaining(0.3f, EStyleAbility::Blink))) { return false; }
+	const FFireOutcome O = ResolveFire(R);
+	TestTrue(TEXT("The beam fired"), O.bFired);
+	TestFalse(TEXT("Not captured"), O.bCaptured);
+	TestTrue(TEXT("Dodged"), O.bDodged);
+	return true;
+}
+
+ENF_TEST(FBeamDodgeShield, "Test.Beam.Evade.ACrustShieldJustBeforeTheBeamFiresDodgesIt")
+bool FBeamDodgeShield::RunTest(const FString&)
+{
+	FEnfRig R(true, false);
+	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	if (!TestTrue(TEXT("A Crust Shield with 0.3 s left (set up)"), R.StyleWhenRemaining(0.3f, EStyleAbility::CrustShield))) { return false; }
+	const FFireOutcome O = ResolveFire(R);
+	TestTrue(TEXT("The beam fired"), O.bFired);
+	TestFalse(TEXT("Not captured"), O.bCaptured);
+	TestTrue(TEXT("Dodged"), O.bDodged);
+	return true;
+}
+
+ENF_TEST(FBeamTooEarlyRoll, "Test.Beam.Evade.ARollThatStartedMoreThanHalfASecondBeforeTheFireIsTooEarlyEvenIfItIsStillSpinning")
+bool FBeamTooEarlyRoll::RunTest(const FString&)
+{
+	// The removed rule was "a roll still running at fire time counts". A 0.6 s roll started 0.55 s before the fire is still spinning at the fire, but its evade window (0.5 s) is over.
+	FEnfRig R(true, false);
+	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	if (!TestTrue(TEXT("The roll starts with about 0.55 s left (set up)"), R.RollWhenRemaining(0.57f))) { return false; }
+	const float Left = R.H->GetBeamChargeRemainingSec();
+	if (!TestTrue(FString::Printf(TEXT("The roll started between 0.5 and 0.6 s before the fire (%.3f s left, set up)"), Left), Left > 0.51f && Left < 0.58f)) { return false; }
+	bool bRollingAtFire = false;
+	while (R.H->IsBeamCharging() && !R.T->IsRunFailed())
+	{
+		R.Run(Frame);
+		bRollingAtFire = R.P->GetFlightModel().IsBarrelRolling();
+	}
+	TestTrue(TEXT("The roll was still spinning when the beam fired (set up)"), bRollingAtFire);
+	R.Run(Frame * 2.f);
+	TestTrue(TEXT("and Pip was captured anyway"), R.T->IsRunFailed() && R.T->GetRunOutcome().FailReason == ERunFailReason::Captured);
+	return true;
+}
+
+ENF_TEST(FBeamTooEarlyShield, "Test.Beam.Evade.ACrustShieldStillRunningButOlderThanHalfASecondDoesNotCount")
+bool FBeamTooEarlyShield::RunTest(const FString&)
+{
+	FEnfRig R(true, false);
+	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	if (!TestTrue(TEXT("A Crust Shield with 2 s left (set up)"), R.StyleWhenRemaining(2.f, EStyleAbility::CrustShield))) { return false; }
+	R.Run(1.f);
+	TestTrue(TEXT("The shield is still up and the beam still charging (set up)"), R.S->IsAbilityActive() && R.H->IsBeamCharging());
+	TestFalse(TEXT("but its evade window is closed (set up)"), R.P->IsEvading());
+	TestTrue(TEXT("Captured when the beam fires"), R.CapturedWithin(1.5f));
+	return true;
+}
+
+ENF_TEST(FBeamTooEarlyOldRoll, "Test.Beam.Evade.ARollEarlyInTheCountdownIsNoInsuranceAndDoesNotCancelTheCharge")
+bool FBeamTooEarlyOldRoll::RunTest(const FString&)
+{
+	FEnfRig R(true, false);
+	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	if (!TestTrue(TEXT("A roll with 2 s left (set up)"), R.RollWhenRemaining(2.f))) { return false; }
+	R.Run(0.5f);
+	TestTrue(FString::Printf(TEXT("The charge goes on (%.2f left)"), R.H->GetBeamChargeRemainingSec()), R.H->IsBeamCharging() && R.H->GetBeamChargeRemainingSec() < 1.7f);
+	TestEqual(TEXT("It did not count as a dodge"), R.H->GetSecondsSinceBeamDodged() > 1.0e5f, true);
+	TestTrue(TEXT("Captured when it fires"), R.CapturedWithin(2.f));
+	return true;
+}
+
+ENF_TEST(FBeamAfterFireIsTooLate, "Test.Beam.Evade.ARollStartedAfterTheBeamFiredIsTooLate")
+bool FBeamAfterFireIsTooLate::RunTest(const FString&)
+{
+	FEnfRig R(true, false);
+	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	if (!TestTrue(TEXT("The last frames of the countdown (set up)"), R.WaitForRemaining(0.05f))) { return false; }
+	R.Run(0.1f);   // the beam fired: captured on that frame, before any reaction
+	TestTrue(TEXT("Captured (set up)"), R.T->IsRunFailed());
+	R.BarrelRoll();
+	R.Run(0.3f);
+	TestTrue(TEXT("Nothing the player does afterwards changes it"), R.T->GetRunOutcome().FailReason == ERunFailReason::Captured && R.FailCount == 1);
+	return true;
+}
+
+ENF_TEST(FBeamDodgeRecharge, "Test.Beam.Evade.ADodgeRechargesSixSecondsThenChargesAgainFromFull")
+bool FBeamDodgeRecharge::RunTest(const FString&)
+{
+	FEnfRig R(true, false);
+	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	AEnforcerShip* E = R.H->GetChargingEnforcer();
+	if (!TestNotNull(TEXT("The charging Cruiser"), E)) { return false; }
+	TestEqual(TEXT("Not dodged before"), R.H->GetSecondsSinceBeamDodged() > 1.0e5f, true);
+	if (!TestTrue(TEXT("Roll with 0.25 s left (set up)"), R.RollWhenRemaining(0.25f))) { return false; }
+	const FFireOutcome O = ResolveFire(R);
+	if (!TestTrue(TEXT("Dodged (set up)"), O.bFired && O.bDodged)) { return false; }
+	CheckDodged(*this, R, E);
+	return true;
+}
+
+ENF_TEST(FBeamRecharge, "Test.Beam.Evade.TheRechargeTimeIsATunable")
 bool FBeamRecharge::RunTest(const FString&)
 {
 	FEnfRig R(true, false);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.H->BeamRechargeSec = 2.f;
 	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-	if (!TestTrue(TEXT("The beam fires"), R.WaitForWindow())) { return false; }
-	TestTrue(TEXT("Rolled out (set up)"), R.BarrelRoll());
+	if (!TestTrue(TEXT("Roll with 0.25 s left (set up)"), R.RollWhenRemaining(0.25f))) { return false; }
+	if (!TestTrue(TEXT("The beam fired and was dodged (set up)"), ResolveFire(R).bDodged)) { return false; }
 	float Resumed = -1.f;
 	for (int32 i = 0; i < 8 * 60 && Resumed < 0.f; ++i)
 	{
 		R.Run(Frame);
 		if (R.H->IsBeamCharging()) { Resumed = R.H->GetSecondsSinceBeamDodged(); }
 	}
-	TestTrue(FString::Printf(TEXT("It charged again about 2 s after the escape (%.2f)"), Resumed), Resumed >= 1.7f && Resumed <= 2.6f);
+	TestTrue(FString::Printf(TEXT("It charged again about 2 s after the dodge (%.2f)"), Resumed), Resumed >= 1.7f && Resumed <= 2.6f);
+	return true;
+}
+
+ENF_TEST(FBeamEvadeTunable, "Test.Beam.Evade.TheEvadeWindowLengthDecidesWhatDodges")
+bool FBeamEvadeTunable::RunTest(const FString&)
+{
+	// A roll started 0.8 s before the fire is too early with the 0.5 s window and in time with a 1 s window.
+	for (const float Window : { 0.5f, 1.0f })
+	{
+		FEnfRig R(true, false);
+		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+		R.P->EvadeWindowSec = Window;
+		if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+		if (!TestTrue(TEXT("Roll with 0.8 s left (set up)"), R.RollWhenRemaining(0.8f))) { return false; }
+		const FFireOutcome O = ResolveFire(R);
+		TestTrue(TEXT("The beam fired"), O.bFired);
+		if (Window < 0.75f) { TestTrue(FString::Printf(TEXT("Window %.1f s: captured"), Window), O.bCaptured); }
+		else { TestTrue(FString::Printf(TEXT("Window %.1f s: dodged"), Window), O.bDodged && !O.bCaptured); }
+	}
 	return true;
 }
 
@@ -318,7 +390,7 @@ bool FBeamCancelKill::RunTest(const FString&)
 	TestEqual(TEXT("The countdown reads 0"), R.H->GetBeamChargeRemainingSec(), 0.f);
 	TestTrue(TEXT("No ring ship"), R.H->GetChargingEnforcer() == nullptr);
 	bool bBeam = false;
-	for (int32 i = 0; i < 9 * 60; ++i) { R.Run(Frame); bBeam = bBeam || R.H->IsBeamOnPip() || R.H->IsBeamCharging() || R.T->IsRunFailed(); }
+	for (int32 i = 0; i < 9 * 60; ++i) { R.Run(Frame); bBeam = bBeam || R3::AnyTractorBeamOn(R.H) || R.H->IsBeamCharging() || R.T->IsRunFailed(); }
 	TestFalse(TEXT("No beam, no charge and no capture in the 9 s that follow (more than the 6 s charge it had left)"), bBeam);
 	return true;
 }
@@ -334,7 +406,7 @@ bool FBeamCancelHeat::RunTest(const FString&)
 	R.Run(0.1f);
 	TestFalse(TEXT("The charge is cancelled"), R.H->IsBeamCharging());
 	bool bBeam = false;
-	for (int32 i = 0; i < 8 * 60; ++i) { R.Run(Frame); bBeam = bBeam || R.H->IsBeamOnPip() || R.H->IsBeamCharging() || R.T->IsRunFailed(); }
+	for (int32 i = 0; i < 8 * 60; ++i) { R.Run(Frame); bBeam = bBeam || R3::AnyTractorBeamOn(R.H) || R.H->IsBeamCharging() || R.T->IsRunFailed(); }
 	TestFalse(TEXT("No charge, beam or capture at 2.5 stars"), bBeam);
 	return true;
 }
@@ -354,7 +426,7 @@ bool FBeamCancelWarp::RunTest(const FString&)
 	for (int32 i = 0; i < 25 * 60 && Resumed < 0.f; ++i)
 	{
 		R.Run(Frame);
-		bBadBeam = bBadBeam || R.H->IsBeamOnPip() || R.T->IsRunFailed();
+		bBadBeam = bBadBeam || R3::AnyTractorBeamOn(R.H) || R.T->IsRunFailed();
 		if (R.H->IsBeamCharging())
 		{
 			Resumed = R.H->GetBeamChargeRemainingSec();
@@ -377,7 +449,7 @@ bool FBeamCancelDelivery::RunTest(const FString&)
 	R.Run(5.f);
 	TestFalse(TEXT("Not captured after a delivery"), R.T->IsRunFailed());
 	TestFalse(TEXT("No charge"), R.H->IsBeamCharging());
-	TestFalse(TEXT("No beam"), R.H->IsBeamOnPip());
+	TestFalse(TEXT("No beam"), R3::AnyTractorBeamOn(R.H));
 	TestEqual(TEXT("No Enforcers"), R.H->GetEnforcers().Num(), 0);
 	return true;
 }
@@ -392,8 +464,7 @@ bool FBeamRestartCharge::RunTest(const FString&)
 	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
 	R.T->RestartRun();
 	TestFalse(TEXT("No charge"), R.H->IsBeamCharging());
-	TestFalse(TEXT("No window"), R.H->IsBeamEscapeWindowOpen());
-	TestFalse(TEXT("No beam"), R.H->IsBeamOnPip());
+	TestFalse(TEXT("No beam"), R3::AnyTractorBeamOn(R.H));
 	TestEqual(TEXT("Countdown 0"), R.H->GetBeamChargeRemainingSec(), 0.f);
 	TestEqual(TEXT("Heat 0"), R.H->GetHeat(), 0.f);
 	TestEqual(TEXT("No Enforcers (immediately)"), R.H->GetEnforcers().Num(), 0);
@@ -408,28 +479,25 @@ bool FBeamRestartCharge::RunTest(const FString&)
 	return true;
 }
 
-ENF_TEST(FBeamRestartWindow, "Test.Beam.Restart.RestartRunInTheWindowNeverCapturesAndForgetsTheDodge")
+ENF_TEST(FBeamRestartWindow, "Test.Beam.Restart.RestartRunAfterADodgeForgetsTheDodgeAndTheEvadeWindow")
 bool FBeamRestartWindow::RunTest(const FString&)
 {
 	FEnfRig R(true, false);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-	if (!TestTrue(TEXT("The beam fires"), R.WaitForWindow())) { return false; }
-	R.T->RestartRun();
-	R.Run(3.f);
-	TestFalse(TEXT("The window never captures the new run"), R.T->IsRunFailed());
-	TestEqual(TEXT("No fail event"), R.FailCount, 0);
-	TestFalse(TEXT("No window"), R.H->IsBeamEscapeWindowOpen());
-
-	// A dodge is forgotten too.
-	if (!TestTrue(TEXT("A charge starts again"), R.GoToCharge())) { return false; }
-	if (!TestTrue(TEXT("The beam fires again"), R.WaitForWindow())) { return false; }
-	TestTrue(TEXT("Rolled out"), R.BarrelRoll());
-	R.Run(0.2f);
-	TestTrue(TEXT("Dodged (set up)"), R.H->GetSecondsSinceBeamDodged() < 1.f);
+	if (!TestTrue(TEXT("Roll with 0.25 s left (set up)"), R.RollWhenRemaining(0.25f))) { return false; }
+	if (!TestTrue(TEXT("The beam fired and was dodged (set up)"), ResolveFire(R).bDodged)) { return false; }
+	TestTrue(TEXT("Evading just before the restart (set up)"), R.P->IsEvading() || R.H->GetSecondsSinceBeamDodged() < 1.f);
 	R.T->RestartRun();
 	TestTrue(TEXT("The dodge timer is back to 'never'"), R.H->GetSecondsSinceBeamDodged() > 1.0e5f);
 	TestTrue(TEXT("So is the enforcer-down timer"), R.H->GetSecondsSinceEnforcerDown() > 1.0e5f);
+	TestFalse(TEXT("The evade window is closed"), R.P->IsEvading());
+	R.Run(3.f);
+	TestFalse(TEXT("Nothing captures the new run"), R.T->IsRunFailed());
+	TestEqual(TEXT("No fail event"), R.FailCount, 0);
+	// The beam works again in the new run, and an evade window left over from before cannot dodge it.
+	if (!TestTrue(TEXT("A charge starts again"), R.GoToCharge())) { return false; }
+	TestTrue(TEXT("Captured by it: the old evade window is gone"), R.CapturedWithin(5.f));
 	return true;
 }
 
@@ -448,8 +516,7 @@ bool FBeamHudIdle::RunTest(const FString&)
 	TestEqual(TEXT("Ring 0"), D.BeamChargeFraction, 0.f);
 	TestTrue(TEXT("No ring ship"), D.BeamChargeShip == nullptr);
 	TestTrue(TEXT("No warning"), D.BeamWarningText.IsEmpty());
-	TestFalse(TEXT("No window"), D.bBeamEscapeWindow);
-	TestTrue(TEXT("No escape prompt"), D.BeamEscapeText.IsEmpty());
+	TestTrue(TEXT("No time-your-roll cue"), D.BeamTimeRollText.IsEmpty());
 	TestTrue(TEXT("No dodged pop"), D.BeamDodgedText.IsEmpty());
 	TestTrue(TEXT("No enforcer-down pop"), D.EnforcerDownText.IsEmpty());
 	TestEqual(TEXT("The label is UI_HUD_BEAM_CHARGING"), D.BeamChargeLabel, Ui(TEXT("UI_HUD_BEAM_CHARGING")));
@@ -476,28 +543,45 @@ bool FBeamHudCharge::RunTest(const FString&)
 	TestEqual(TEXT("Warning is UI_HUD_BEAM_INCOMING"), D.BeamWarningText, Ui(TEXT("UI_HUD_BEAM_INCOMING")));
 	TestTrue(TEXT("The warning row exists"), RowExists(D.BeamWarningText, TEXT("UI_HUD_BEAM_INCOMING")));
 	TestEqual(TEXT("The label is UI_HUD_BEAM_CHARGING"), D.BeamChargeLabel, Ui(TEXT("UI_HUD_BEAM_CHARGING")));
-	TestFalse(TEXT("No window yet"), D.bBeamEscapeWindow);
-	TestTrue(TEXT("No escape prompt yet"), D.BeamEscapeText.IsEmpty());
+	TestTrue(TEXT("With 2 s left there is no time-your-roll cue yet"), D.BeamTimeRollText.IsEmpty());
 	return true;
 }
 
-ENF_TEST(FBeamHudWindow, "Test.Hud.Beam.TheWindowShowsTheEscapePromptInsteadOfTheCountdown")
+ENF_TEST(FBeamHudWindow, "Test.Hud.Beam.TheLastHalfSecondOfTheCountdownShowsTheTimeYourRollCue")
 bool FBeamHudWindow::RunTest(const FString&)
 {
 	FEnfRig R(true, false);
 	ACrustBucketHUD* Hud = R.Valid() ? R.W.Spawn<ACrustBucketHUD>() : nullptr;
 	if (!TestTrue(TEXT("Rig"), R.Valid() && Hud)) { return false; }
 	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-	if (!TestTrue(TEXT("The beam fires"), R.WaitForWindow())) { return false; }
-	R.Run(0.1f);
+	if (!TestTrue(TEXT("1.2 s left (set up)"), R.WaitForRemaining(1.2f))) { return false; }
+	Hud->UpdateHudData(R.P, nullptr);
+	TestTrue(TEXT("Not yet with a second and a bit left"), Hud->GetHudData().BeamTimeRollText.IsEmpty());
+	TestEqual(TEXT("The incoming warning is up"), Hud->GetHudData().BeamWarningText, Ui(TEXT("UI_HUD_BEAM_INCOMING")));
+	if (!TestTrue(TEXT("0.3 s left (set up)"), R.WaitForRemaining(0.3f))) { return false; }
 	Hud->UpdateHudData(R.P, nullptr);
 	const FCrustBucketHudData& D = Hud->GetHudData();
-	TestTrue(TEXT("The window flag"), D.bBeamEscapeWindow);
-	TestEqual(TEXT("Prompt is UI_HUD_BEAM_ESCAPE"), D.BeamEscapeText, Ui(TEXT("UI_HUD_BEAM_ESCAPE")));
-	TestTrue(TEXT("The prompt row exists"), RowExists(D.BeamEscapeText, TEXT("UI_HUD_BEAM_ESCAPE")));
-	TestFalse(TEXT("Not charging any more"), D.bBeamCharging);
-	TestTrue(TEXT("No incoming warning in the window"), D.BeamWarningText.IsEmpty());
-	TestTrue(TEXT("No dodged pop yet"), D.BeamDodgedText.IsEmpty());
+	TestTrue(TEXT("Still charging"), D.bBeamCharging);
+	TestEqual(TEXT("The cue is UI_HUD_BEAM_TIME_ROLL"), D.BeamTimeRollText, Ui(TEXT("UI_HUD_BEAM_TIME_ROLL")));
+	TestTrue(TEXT("The row exists (not the raw id)"), RowExists(D.BeamTimeRollText, TEXT("UI_HUD_BEAM_TIME_ROLL")));
+	// After the fire the cue is gone: either the run failed (captured) or the dodge popped.
+	R.Run(0.6f);
+	Hud->UpdateHudData(R.P, nullptr);
+	TestTrue(TEXT("Gone once the beam has fired"), Hud->GetHudData().BeamTimeRollText.IsEmpty());
+	return true;
+}
+
+ENF_TEST(FBeamHudCueTunable, "Test.Hud.Beam.TheCueFollowsTheEvadeWindowLength")
+bool FBeamHudCueTunable::RunTest(const FString&)
+{
+	FEnfRig R(true, false);
+	ACrustBucketHUD* Hud = R.Valid() ? R.W.Spawn<ACrustBucketHUD>() : nullptr;
+	if (!TestTrue(TEXT("Rig"), R.Valid() && Hud)) { return false; }
+	R.P->EvadeWindowSec = 1.5f;
+	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
+	if (!TestTrue(TEXT("1.2 s left (set up)"), R.WaitForRemaining(1.2f))) { return false; }
+	Hud->UpdateHudData(R.P, nullptr);
+	TestEqual(TEXT("With a 1.5 s window the cue is up at 1.2 s left"), Hud->GetHudData().BeamTimeRollText, Ui(TEXT("UI_HUD_BEAM_TIME_ROLL")));
 	return true;
 }
 
@@ -508,14 +592,13 @@ bool FBeamHudDodged::RunTest(const FString&)
 	ACrustBucketHUD* Hud = R.Valid() ? R.W.Spawn<ACrustBucketHUD>() : nullptr;
 	if (!TestTrue(TEXT("Rig"), R.Valid() && Hud)) { return false; }
 	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-	if (!TestTrue(TEXT("The beam fires"), R.WaitForWindow())) { return false; }
-	TestTrue(TEXT("Rolled out (set up)"), R.BarrelRoll());
-	R.Run(0.3f);
+	if (!TestTrue(TEXT("Roll with 0.25 s left (set up)"), R.RollWhenRemaining(0.25f))) { return false; }
+	if (!TestTrue(TEXT("The beam fired and was dodged (set up)"), ResolveFire(R).bDodged)) { return false; }
+	R.Run(0.2f);
 	Hud->UpdateHudData(R.P, nullptr);
 	TestEqual(TEXT("The pop is UI_HUD_BEAM_DODGED"), Hud->GetHudData().BeamDodgedText, Ui(TEXT("UI_HUD_BEAM_DODGED")));
 	TestTrue(TEXT("The pop row exists"), RowExists(Hud->GetHudData().BeamDodgedText, TEXT("UI_HUD_BEAM_DODGED")));
-	TestFalse(TEXT("The window is closed"), Hud->GetHudData().bBeamEscapeWindow);
-	TestTrue(TEXT("The escape prompt is gone"), Hud->GetHudData().BeamEscapeText.IsEmpty());
+	TestTrue(TEXT("No time-your-roll cue any more"), Hud->GetHudData().BeamTimeRollText.IsEmpty());
 	TestTrue(TEXT("No incoming warning during the recharge"), Hud->GetHudData().BeamWarningText.IsEmpty());
 	R.Run(3.f);
 	Hud->UpdateHudData(R.P, nullptr);
@@ -545,25 +628,31 @@ bool FBeamHudDown::RunTest(const FString&)
 	return true;
 }
 
-ENF_TEST(FBeamHudRetired, "Test.Hud.Beam.TheCaptureRingFieldsAndStringsAreRetired")
+ENF_TEST(FBeamHudRetired, "Test.Hud.Beam.TheCaptureRingAndTheEscapeWindowFieldsAndStringsAreRetired")
 bool FBeamHudRetired::RunTest(const FString&)
 {
 	TestFalse(TEXT("No CaptureRingFraction"), THasCaptureRingFraction<FCrustBucketHudData>::value);
 	TestFalse(TEXT("No bCaptureActive"), THasCaptureActive<FCrustBucketHudData>::value);
 	TestFalse(TEXT("No CaptureLabel"), THasCaptureLabel<FCrustBucketHudData>::value);
 	TestFalse(TEXT("No CaptureWarningText"), THasCaptureWarning<FCrustBucketHudData>::value);
+	TestFalse(TEXT("No bBeamEscapeWindow (T-078)"), R3::THasHudEscapeFlag<FCrustBucketHudData>::value);
+	TestFalse(TEXT("No BeamEscapeText (T-078)"), R3::THasHudEscapeText<FCrustBucketHudData>::value);
+	TestFalse(TEXT("No UHeatComponent::BeamEscapeWindowSec (T-078)"), R3::THasEscapeSec<UHeatComponent>::value);
+	TestFalse(TEXT("No UHeatComponent::IsBeamEscapeWindowOpen (T-078)"), R3::THasEscapeOpen<UHeatComponent>::value);
+	TestFalse(TEXT("No UHeatComponent::GetBeamEscapeRemainingSec (T-078)"), R3::THasEscapeRemaining<UHeatComponent>::value);
+	TestFalse(TEXT("No UHeatComponent::IsBeamOnPip (T-078)"), R3::THasBeamOnPip<UHeatComponent>::value);
 	const FString CsvPath = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../../design/ui_text.csv")));
 	FString Csv;
 	if (!TestTrue(TEXT("design/ui_text.csv loads"), FFileHelper::LoadFileToString(Csv, *CsvPath))) { return false; }
 	FString Hud;
 	const FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("Source/Test/CrustBucketHUD.cpp")));
 	if (!TestTrue(TEXT("HUD source loads"), FFileHelper::LoadFileToString(Hud, *Path))) { return false; }
-	for (const TCHAR* Id : { TEXT("UI_HUD_BEAM_CHARGING"), TEXT("UI_HUD_BEAM_INCOMING"), TEXT("UI_HUD_BEAM_ESCAPE"), TEXT("UI_HUD_BEAM_DODGED"), TEXT("UI_HUD_ENFORCER_DOWN") })
+	for (const TCHAR* Id : { TEXT("UI_HUD_BEAM_CHARGING"), TEXT("UI_HUD_BEAM_INCOMING"), TEXT("UI_HUD_BEAM_TIME_ROLL"), TEXT("UI_HUD_BEAM_DODGED"), TEXT("UI_HUD_ENFORCER_DOWN") })
 	{
 		TestTrue(FString::Printf(TEXT("%s is in ui_text.csv"), Id), Csv.Contains(FString(Id) + TEXT(","), ESearchCase::CaseSensitive));
 		TestTrue(FString::Printf(TEXT("HUD source uses %s"), Id), Hud.Contains(Id, ESearchCase::CaseSensitive));
 	}
-	for (const TCHAR* Id : { TEXT("UI_HUD_CAPTURE_RING"), TEXT("UI_HUD_CAPTURE_WARNING") })
+	for (const TCHAR* Id : { TEXT("UI_HUD_CAPTURE_RING"), TEXT("UI_HUD_CAPTURE_WARNING"), TEXT("UI_HUD_BEAM_ESCAPE") })
 	{
 		TestFalse(FString::Printf(TEXT("HUD source no longer mentions %s"), Id), Hud.Contains(Id, ESearchCase::CaseSensitive));
 	}

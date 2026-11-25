@@ -16,7 +16,7 @@ bool FEnfDefaults::RunTest(const FString&)
 	TestTrue(TEXT("A station tolerance of a few metres"), C->StationToleranceCm >= 300.f && C->StationToleranceCm <= 2000.f);
 	TestEqual(TEXT("Re-take station about 4 s after a Warp"), C->RetakeStationSec, 4.f);
 	TestEqual(TEXT("The beam charges 3 s"), C->BeamChargeSec, 3.f);
-	TestEqual(TEXT("The escape window is 0.5 s"), C->BeamEscapeWindowSec, 0.5f);
+	// T-078: the 0.5 s escape window is gone; the evade window (0.5 s) is a pawn tunable, pinned in Test.Thrust.Model.DefaultsMatchTheSpec.
 	TestEqual(TEXT("The Cruiser recharges 6 s"), C->BeamRechargeSec, 6.f);
 	TestEqual(TEXT("A kill adds half a star on top of the bolts"), C->EnforcerKillHeat, 0.5f);
 	TestEqual(TEXT("Each bolt that hits an Enforcer adds a tenth of a star"), C->EnforcerHitHeat, 0.1f);

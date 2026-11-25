@@ -63,6 +63,7 @@ bool FRingFlyThrough::RunTest(const FString&)
 	TestFalse(TEXT("Still not Extra Crispy just before the ring"), P->IsExtraCrispy());
 	W.Tick(0.3f);
 	TestTrue(TEXT("Extra Crispy after the ring"), P->IsExtraCrispy());
+	W.Tick(0.4f);   // T-078: the speed eases up to boost speed over 0.5 s after the ring (the hold of 1.5 s is still running)
 	TestTrue(FString::Printf(TEXT("Speed is boost speed (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() >= P->BoostSpeed - 1.f);
 	TestTrue(FString::Printf(TEXT("The meter did not drop (%f -> %f); the +0.10 itself is checked in Test.ExtraCrispy.Pawn.RingHitAddsTenPercentOfTheMeter"), Meter0, P->GetBoostFraction()), P->GetBoostFraction() >= Meter0 - 0.001f);
 	TestTrue(TEXT("The ring is collected"), Ring->IsCollected());

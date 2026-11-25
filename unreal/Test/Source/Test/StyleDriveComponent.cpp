@@ -5,6 +5,7 @@
 #include "TrafficObject.h"
 #include "EnforcerShip.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
 
 UStyleDriveComponent::UStyleDriveComponent()
 {
@@ -144,9 +145,10 @@ void UStyleDriveComponent::StartAbility(EStyleAbility Ability)
 		StartWarp();
 		break;
 	}
-	if (Pawn && Pawn->HeatComp)
+	// Every style ability opens the evade window (the tractor beam checks it when it fires).
+	if (Pawn)
 	{
-		Pawn->HeatComp->BreakTractorBeams();
+		Pawn->OpenEvadeWindow();
 	}
 }
 
@@ -262,6 +264,86 @@ void UStyleDriveComponent::ResetForRetry()
 	SinceEvent = 1.0e6f;
 	Passing.Reset();
 	Judged.Reset();
+	PerfectDodgeCount = 0;
+	bHadDodge = false;
+	BurstLeft = 0.f;
+	SinceManeuver = 1.0e6f;
+	EndSlowMo();
+}
+
+// ------------------------------------------------------------------------------------------------ perfect dodge
+
+float UStyleDriveComponent::GetSecondsSincePerfectDodge() const
+{
+	const UWorld* World = GetWorld();
+	if (!bHadDodge || !World) { return 1.0e6f; }
+	return static_cast<float>(World->GetRealTimeSeconds() - LastDodgeReal);
+}
+
+float UStyleDriveComponent::GetPerfectDodgeCooldownLeftSec() const
+{
+	const UWorld* World = GetWorld();
+	if (!bHadDodge || !World) { return 0.f; }
+	return FMath::Max(0.f, PerfectDodgeCooldownSec - static_cast<float>(World->GetRealTimeSeconds() - LastDodgeReal));
+}
+
+void UStyleDriveComponent::StartPerfectDodge()
+{
+	ACrustBucketPawn* Pawn = GetPawn();
+	UWorld* World = GetWorld();
+	Charge(EStyleEvent::PerfectDodge, PerfectDodgeCharge);
+	++PerfectDodgeCount;
+	bHadDodge = true;
+	LastDodgeReal = World ? World->GetRealTimeSeconds() : 0.0;
+	BurstLeft = PerfectDodgeSpeedSec;
+	if (Pawn)
+	{
+		Pawn->StartSpeedBurst();
+	}
+	if (World && Pawn && Pawn->bSlowMoEnabled)
+	{
+		bSlowActive = true;
+		SlowStartReal = LastDodgeReal;
+		UpdateSlowMo();
+	}
+}
+
+void UStyleDriveComponent::UpdateSlowMo()
+{
+	UWorld* World = GetWorld();
+	if (!bSlowActive || !World) { return; }
+	const float Elapsed = static_cast<float>(World->GetRealTimeSeconds() - SlowStartReal);
+	if (Elapsed >= SlowMoSec)
+	{
+		EndSlowMo();
+		return;
+	}
+	const float EaseStart = SlowMoSec - FMath::Max(SlowMoEaseSec, 0.f);
+	float Scale = SlowMoScale;
+	if (SlowMoEaseSec > UE_KINDA_SMALL_NUMBER && Elapsed > EaseStart)
+	{
+		Scale = FMath::Lerp(SlowMoScale, 1.f, FMath::Clamp((Elapsed - EaseStart) / SlowMoEaseSec, 0.f, 1.f));
+	}
+	UGameplayStatics::SetGlobalTimeDilation(World, Scale);
+}
+
+void UStyleDriveComponent::EndSlowMo()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (bSlowActive || !FMath::IsNearlyEqual(UGameplayStatics::GetGlobalTimeDilation(World), 1.f, 0.00001f))
+		{
+			UGameplayStatics::SetGlobalTimeDilation(World, 1.f);
+		}
+	}
+	bSlowActive = false;
+}
+
+void UStyleDriveComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// Level change, destroy or quit: never leave the world slowed.
+	EndSlowMo();
+	Super::EndPlay(EndPlayReason);
 }
 
 // ------------------------------------------------------------------------------------------------ tick and near misses
@@ -272,6 +354,22 @@ void UStyleDriveComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	SinceFire += DeltaTime;
 	SinceEvent += DeltaTime;
 	SteerLockLeft = FMath::Max(0.f, SteerLockLeft - DeltaTime);
+	BurstLeft = FMath::Max(0.f, BurstLeft - DeltaTime);
+	SinceManeuver += DeltaTime;
+	if (bSlowActive)
+	{
+		// The run ended (fail or delivery) or the ship is wrecked: bullet time ends with it.
+		const ATunnelTrack* T = GetTrack();
+		const ACrustBucketPawn* P = GetPawn();
+		if ((T && T->GetRunOutcome().bFinished) || (P && P->IsBlownUp()))
+		{
+			EndSlowMo();
+		}
+		else
+		{
+			UpdateSlowMo();
+		}
+	}
 	if (bActive && ActiveAbility != EStyleAbility::Warp)
 	{
 		ActiveLeft -= DeltaTime;
@@ -304,6 +402,9 @@ void UStyleDriveComponent::TickNearMisses()
 	const FVector Fwd = Pawn->GetFlightModel().GetForward();
 	const float ShipRadius = Pawn->GetShipRadius();
 	const bool bRolling = Pawn->GetFlightModel().IsBarrelRolling();
+	// A roll or a held thruster is "active"; the grace keeps it for PerfectDodgeGraceSec after it ends.
+	if (bRolling || Pawn->GetFlightModel().IsThrusterHeld()) { SinceManeuver = 0.f; }
+	const bool bManeuver = SinceManeuver <= PerfectDodgeGraceSec;
 	for (TActorIterator<ATrafficObject> It(World); It; ++It)
 	{
 		ATrafficObject* O = *It;
@@ -334,6 +435,7 @@ void UStyleDriveComponent::TickNearMisses()
 		State->MinGap = FMath::Min(State->MinGap, Gap);
 		if (Gap <= 0.f) { State->bTouched = true; }
 		if (Gap <= NearMissDistanceCm && bRolling) { State->bRolled = true; }
+		if (Gap <= PerfectDodgeGapCm && bManeuver) { State->bPerfect = true; }
 		if (Along < 0.f || Gap > NearMissDistanceCm)
 		{
 			const FPassState Done = *State;
@@ -341,6 +443,11 @@ void UStyleDriveComponent::TickNearMisses()
 			Judged.Add(Key);
 			if (!Done.bTouched && Done.MinGap <= NearMissDistanceCm)
 			{
+				if (Done.bPerfect && GetPerfectDodgeCooldownLeftSec() <= 0.f)
+				{
+					StartPerfectDodge();
+					continue;
+				}
 				Charge(Done.bRolled ? EStyleEvent::RollGap : EStyleEvent::NearMiss, Done.bRolled ? RollGapCharge : NearMissCharge);
 			}
 		}

@@ -35,6 +35,8 @@ struct FShipInput
 	bool bLevelOut = false;
 	/** The thruster button is held this frame. A press (false to true between two Steps) picks the maneuver from Steer on that frame. */
 	bool bThruster = false;
+	/** The thrust-down button is held (X / Left Alt). Thrust up is bThruster pressed with no sideways stick. */
+	bool bThrusterDown = false;
 	/** The laser fire button is held (RT past 30 percent, left mouse). Read by the pawn, not the flight model. */
 	bool bLaser = false;
 	/** The reticle stick (X right, Y up, magnitude clamped to 1). Read by the pawn, not the flight model. */
@@ -97,6 +99,16 @@ struct TEST_API FShipFlightModel
 	/** The press reads the stick as left or right past this fraction (and larger than the vertical push). */
 	float ThrusterDirectionThreshold = 0.5f;
 
+	// Held thrusters (T-079). A (no sideways stick) = up, X = down: along the ship's own up axis, ramped, draining the boost meter.
+	float ThrustSpeed = 4000.f;
+	float ThrustRampInSec = 0.15f;
+	float ThrustEaseOutSec = 0.2f;
+	float ThrustDrainPerSec = 0.2f;
+	/** A barrel roll takes this fraction of the whole meter when it starts; refused below it. */
+	float BarrelRollBoostCost = 0.10f;
+	/** A boost gate or ring eases the speed to BoostSpeed over this long (ease-out); <= 0 is the old snap. */
+	float GateSpeedRampSec = 0.5f;
+
 	/** Crust Shield: fly at BoostSpeed whatever the input, without using or draining the boost meter and without entering Extra Crispy. */
 	bool bForceBoostSpeed = false;
 
@@ -143,6 +155,14 @@ struct TEST_API FShipFlightModel
 	bool IsBarrelRolling() const { return bRolling; }
 	/** -1 left, +1 right while rolling, otherwise 0. */
 	int32 GetBarrelRollDirection() const { return bRolling ? RollDirection : 0; }
+	/** Signed cm/s along the ship's up axis (up positive) from held thrusters; 0 when not thrusting and eased out. */
+	float GetThrustSpeed() const { return ThrustNow; }
+	/** A thrust button is held: A / Space chosen as thrust on its press, or X / Left Alt (even while the meter is empty). */
+	bool IsThrusterHeld() const { return bThrustUpLatched || bThrusterDownHeld; }
+	/** Raises the speed to at least S (a perfect dodge burst). Never lowers it. */
+	void SetSpeedAtLeast(float S) { Speed = FMath::Max(Speed, S); }
+	/** Roll presses refused because the meter was under BarrelRollBoostCost. */
+	int32 GetRollRefusedCount() const { return RollRefusedCount; }
 	/** Direction of the most recent roll (0 before the first), still set after it ends. */
 	int32 GetLastBarrelRollDirection() const { return RollDirection; }
 	int32 GetBarrelRollCount() const { return RollCount; }
@@ -159,11 +179,12 @@ private:
 	void LevelOut(float Dt, bool bLevelRoll);
 	void StepVelocityDirection(float Dt);
 	void StepRollToLevel(float MaxDeg);
+	void DecideThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn);
 	void StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn);
 	/** One frame of speed: Extra Crispy hold and ease, boost, cruise and brake. */
 	void StepSpeed(float Dt, const FShipInput& In);
 
-	void EndExtraCrispy() { HoldRemaining = 0.f; EaseRemaining = 0.f; }
+	void EndExtraCrispy() { HoldRemaining = 0.f; EaseRemaining = 0.f; bGateRamping = false; }
 
 	float Speed = 11000.f;
 	/** Current yaw and pitch rates as fractions of TurnRate (yaw includes the sharp multiplier), ramped toward the stick. */
@@ -190,4 +211,19 @@ private:
 	float RollSpinDeg = 0.f;
 	FVector RollRight = FVector::RightVector;
 	FVector ManeuverVelocity = FVector::ZeroVector;
+
+	// Held thrust state.
+	/** The press that started the current hold chose thrust up (cleared when the button is released). */
+	bool bThrustUpLatched = false;
+	/** Thrust is wanted and allowed this frame: drains the meter. */
+	bool bThrustDraining = false;
+	bool bThrusterDownHeld = false;
+	float ThrustNow = 0.f;
+	float ThrustTarget = 0.f;
+	int32 RollRefusedCount = 0;
+
+	// Gate speed ramp.
+	bool bGateRamping = false;
+	float GateRampTime = 0.f;
+	float GateRampFrom = 0.f;
 };

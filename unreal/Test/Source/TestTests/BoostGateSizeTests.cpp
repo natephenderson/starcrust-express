@@ -145,8 +145,9 @@ bool FBoostGateHold::RunTest(const FString&)
 	TestTrue(TEXT("Extra Crispy"), P->IsExtraCrispy());
 	const float Left = P->GetFlightModel().GetExtraCrispyTimeRemaining();
 	TestTrue(FString::Printf(TEXT("Hold left is about 1.5 s, not 2.5 (%f)"), Left), Left > 1.3f && Left <= 1.5f + 0.001f);
-	TestTrue(FString::Printf(TEXT("At boost speed (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() >= P->BoostSpeed - 1.f);
-	W.Tick(1.2f);
+	W.Tick(0.55f);   // T-078: the speed eases up to boost speed over 0.5 s after the gate
+	TestTrue(FString::Printf(TEXT("At boost speed after the ramp (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() >= P->BoostSpeed - 1.f);
+	W.Tick(0.65f);
 	TestTrue(TEXT("Still holding 1.2 s later"), P->IsExtraCrispy());
 	W.Tick(0.4f);
 	TestFalse(TEXT("Over 1.6 s after the gate: the hold ended"), P->IsExtraCrispy());

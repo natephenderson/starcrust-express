@@ -5,16 +5,8 @@
 
 using namespace StyleTest;
 
-namespace StyleTest
-{
-	/** T-076: heat 3 and run until a Cruiser has charged and fired its telegraphed beam: the 0.5 s escape window is open and the beam is on Pip. */
-	inline bool SetUpBeam(FAutomationTestBase& T, FStyleRig& R)
-	{
-		if (!T.TestTrue(TEXT("A Cruiser charges and fires its beam at heat 3"), R.GoToBeam())) { return false; }
-		T.TestTrue(TEXT("The escape window is open"), R.H->IsBeamEscapeWindowOpen());
-		return T.TestFalse(TEXT("Not captured yet"), R.T->IsRunFailed());
-	}
-}
+// T-078: the SetUpBeam helper and the three "BreaksTractorBeams" tests (Blink, Crust Shield, Warp) are retired with the escape window. A style ability now opens a 0.5 s evade window:
+// see Test.Evade.Pawn.EveryStyleAbilityOpensAHalfSecondWindowFromTheFire and Test.Beam.Evade.* (EnforcerBeamTests.cpp).
 
 // ================================================================ Blink
 
@@ -112,20 +104,6 @@ bool FBlinkInvulnerable::RunTest(const FString&)
 	return true;
 }
 
-STYLE_TEST(FBlinkBeam, "Test.Style.Blink.BreaksTractorBeams")
-bool FBlinkBeam::RunTest(const FString&)
-{
-	FStyleRig R;
-	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	if (!SetUpBeam(*this, R)) { return false; }
-	TestTrue(TEXT("Blink fires"), R.Fire(EStyleAbility::Blink));
-	R.W.Tick(0.1f);
-	TestFalse(TEXT("The beam is broken"), R.H->IsBeamOnPip());
-	R.W.Tick(1.f);
-	TestFalse(TEXT("And the window running out later does not capture"), R.T->IsRunFailed());
-	return true;
-}
-
 // ================================================================ Crust Shield
 
 STYLE_TEST(FShieldNoDamage, "Test.Style.CrustShield.NoHullDamageForFourSeconds")
@@ -182,20 +160,6 @@ bool FShieldHeat::RunTest(const FString&)
 	R.W.Tick(0.5f);
 	TestEqual(TEXT("No hull damage from the ram"), R.P->GetHull(), R.P->GetMaxHull());
 	TestTrue(FString::Printf(TEXT("But the ram is an offence: half a star (got %f)"), R.H->GetHeat()), FMath::IsNearlyEqual(R.H->GetHeat(), R.H->OffenceHeat, 0.01f));
-	return true;
-}
-
-STYLE_TEST(FShieldBeam, "Test.Style.CrustShield.BreaksTheTractorBeamInTheEscapeWindow")
-bool FShieldBeam::RunTest(const FString&)
-{
-	FStyleRig R;
-	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	if (!SetUpBeam(*this, R)) { return false; }
-	TestTrue(TEXT("Crust Shield fires"), R.Fire(EStyleAbility::CrustShield));
-	R.W.Tick(0.1f);
-	TestFalse(TEXT("The beam is broken (T-076: the shield counts now)"), R.H->IsBeamOnPip());
-	R.W.Tick(1.f);
-	TestFalse(TEXT("And the window running out later does not capture"), R.T->IsRunFailed());
 	return true;
 }
 
@@ -288,16 +252,3 @@ bool FWarpSteerLock::RunTest(const FString&)
 	return true;
 }
 
-STYLE_TEST(FWarpBeam, "Test.Style.Warp.BreaksTractorBeams")
-bool FWarpBeam::RunTest(const FString&)
-{
-	FStyleRig R;
-	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	if (!SetUpBeam(*this, R)) { return false; }
-	TestTrue(TEXT("Warp fires"), R.Fire(EStyleAbility::Warp));
-	R.W.Tick(0.1f);
-	TestFalse(TEXT("The beam is broken"), R.H->IsBeamOnPip());
-	R.W.Tick(1.f);
-	TestFalse(TEXT("And the window running out later does not capture"), R.T->IsRunFailed());
-	return true;
-}

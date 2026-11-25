@@ -132,7 +132,7 @@ namespace CtlTest
 				EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_LeftThumbstick, EKeys::Gamepad_RightThumbstick,
 				EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right,
 				EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_RightTrigger,
-				EKeys::SpaceBar, EKeys::LeftShift, EKeys::LeftControl, EKeys::Escape, EKeys::Tab,
+				EKeys::SpaceBar, EKeys::LeftShift, EKeys::LeftControl, EKeys::LeftAlt, EKeys::Escape, EKeys::Tab,
 				EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Q, EKeys::E, EKeys::R, EKeys::F, EKeys::C, EKeys::V, EKeys::H, EKeys::B, EKeys::X,
 				EKeys::RightMouseButton, EKeys::MiddleMouseButton, EKeys::LeftMouseButton };
 			for (const FKey& K : Buttons) { W.Release(K); }

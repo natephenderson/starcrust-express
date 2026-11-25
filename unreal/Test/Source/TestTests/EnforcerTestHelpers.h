@@ -1,3 +1,7 @@
+// T-078 (code task T-079) NOTE: the post-fire ESCAPE WINDOW described below was REMOVED in M2 round 3 (spec work/T-069/m2_round3_spec.md section 4). The beam now decides at the moment it
+// fires: an open EVADE window (a barrel roll started, or a style ability fired, within the last 0.5 s) dodges it, otherwise Pip is Captured on that frame. Removed API:
+// BeamEscapeWindowSec, IsBeamEscapeWindowOpen, GetBeamEscapeRemainingSec, IsBeamOnPip, FCrustBucketHudData::bBeamEscapeWindow and BeamEscapeText, UI_HUD_BEAM_ESCAPE. The current
+// contract is in Round3Helpers.h; the paragraphs below are the T-075 text with those parts historical. Tests use AnyTractorBeamOn() and WaitForFire() instead.
 // T-075 (code task T-076): shared rig and API contract for the M2 round 2 Enforcer rework: Enforcers hold station AHEAD of Pip, can be destroyed, no longer ram, and fire a
 // telegraphed tractor beam with an escape window. Written before the code exists, so these files do not compile until the Programmer adds the API below. Names are QA's: match
 // them, or tell QA in a task note (never weaken a check). Spec: work/T-069/m2_round2_spec.md section 6. Design Doc: Heat and enforcers, Traffic and obstacles, Hull and fail
@@ -248,11 +252,11 @@ namespace EnfTest
 			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && !H->IsBeamCharging(); ++i) { W.Tick(Frame); }
 			return H->IsBeamCharging();
 		}
-		/** Ticks until the beam fires (the window opens). False if it does not within Max, or the run failed first. */
-		bool WaitForWindow(float Max = 8.f)
+		/** T-078: ticks until the beam has fired (the charge is over) or the run failed. False if neither happens within Max. After it, the outcome is already decided: dodged or Captured. */
+		bool WaitForFire(float Max = 8.f)
 		{
-			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && !H->IsBeamEscapeWindowOpen() && !T->IsRunFailed(); ++i) { W.Tick(Frame); }
-			return H->IsBeamEscapeWindowOpen();
+			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && H->IsBeamCharging() && !T->IsRunFailed(); ++i) { W.Tick(Frame); }
+			return !H->IsBeamCharging() || T->IsRunFailed();
 		}
 		/** Ticks until the charge has Remaining seconds or less left (false if the charge ends first). */
 		bool WaitForRemaining(float Remaining, float Max = 8.f)
@@ -280,6 +284,27 @@ namespace EnfTest
 			In.Steer = FVector2D::ZeroVector;
 			P->SetDebugInput(In);
 			return P->GetFlightModel().IsBarrelRolling();
+		}
+
+		/** T-078: waits until the charge has Remaining seconds or less left, then starts a barrel roll to the right on the next tick (the stick and the button on one frame). True if it is rolling. */
+		bool RollWhenRemaining(float Remaining)
+		{
+			if (!WaitForRemaining(Remaining)) { return false; }
+			FShipInput In = FlightTest::MakeInput();
+			In.Steer = FVector2D(1.0, 0.0);
+			In.bThruster = true;
+			P->SetDebugInput(In);
+			W.Tick(Frame);
+			In.bThruster = false;
+			In.Steer = FVector2D::ZeroVector;
+			P->SetDebugInput(In);
+			return P->GetFlightModel().IsBarrelRolling();
+		}
+
+		/** T-078: waits until the charge has Remaining seconds or less left, then fires the style ability (see Style()). True if it fired. */
+		bool StyleWhenRemaining(float Remaining, EStyleAbility A)
+		{
+			return WaitForRemaining(Remaining) && Style(A);
 		}
 
 		/** Selects A, fills the meter and fires. Blink goes sideways (steer right) so it never lands on the Cruiser ahead. */

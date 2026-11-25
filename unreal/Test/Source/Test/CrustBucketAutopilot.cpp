@@ -230,19 +230,19 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 	}
 	if ((AutoFlags & 32) && HeatComp)
 	{
-		// Reacts to the tractor-beam "Roll or Blink NOW" prompt after a human-ish delay (0.2 s), with a barrel roll (a thruster press with the stick right).
-		if (HeatComp->IsBeamEscapeWindowOpen())
+		// Times a barrel roll for the tractor beam: the evade window opens with the roll and lasts EvadeWindowSec, so the roll goes in a third of the window before the beam fires.
+		if (HeatComp->IsBeamCharging())
 		{
-			AutoPromptTime += DeltaSeconds;
-			if (AutoPromptTime >= 0.2f && !AutoRolledThisWindow)
+			const float Left = HeatComp->GetBeamChargeRemainingSec();
+			if (!AutoRolledThisCharge && Left > 0.f && Left <= EvadeWindowSec * 0.6f)
 			{
-				AutoRolledThisWindow = true;
+				AutoRolledThisCharge = true;
 				In.bThruster = true;
 				In.Steer.X = 1.f;
-				UE_LOG(LogTemp, Display, TEXT("T061SIM beam prompt: rolling after %.2f s, window left %.2f s"), AutoPromptTime, HeatComp->GetBeamEscapeRemainingSec());
+				UE_LOG(LogTemp, Display, TEXT("T061SIM beam countdown: rolling with %.2f s left (evade window %.2f s)"), Left, EvadeWindowSec);
 			}
 		}
-		else { AutoPromptTime = 0.f; AutoRolledThisWindow = false; }
+		else { AutoRolledThisCharge = false; }
 	}
 	if ((AutoFlags & 8) && StyleDrive && StyleDrive->IsStyleFull() && !StyleDrive->IsAbilityActive())
 	{
