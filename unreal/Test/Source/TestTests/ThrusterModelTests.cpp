@@ -11,7 +11,9 @@
 // ACrustBucketPawn's ThrustJet component and the thrust part of GetManeuverNotice(). Nothing is added here.
 // Existing API used (unchanged): FShipInput::bThruster, GetManeuverVelocity(), IsBarrelRolling(), GetBarrelRollDirection(), GetBarrelRollCount(), GetHitboxScale().
 //
-// Barrel roll spin (0.6 s, ease-out cubic), slide (3000 cm), 0.6 s cooldown after the roll ends (was 1 s, T-043), 0.7 hitbox: all as before.
+// T-081 (code task T-082, M2 round 4): the slide is 2500 cm along the side vector turned 20 degrees toward the nose, with a carry (see RollSlideTests.cpp); the old "slides 30 m sideways" test is
+// RETIRED (replaced by Test.RollSlide.Model.*), FDirectionReadAtPress and FRollCooldownNoThrustUp CHANGED for the A + stick thrust remap, FRollIgnoredDuringRoll CHANGED for the new distance.
+// Barrel roll spin (0.6 s, ease-out cubic), slide (2500 cm, was 3000), 0.6 s cooldown after the roll ends (was 1 s, T-043), 0.7 hitbox: all as before.
 // Direction is read from FShipInput::Steer on the press frame (the left stick after the pawn's dead zone, or A/D on keyboard).
 
 #include "Misc/AutomationTest.h"
@@ -176,12 +178,12 @@ namespace ThrusterModel
 THR_TEST(FDirectionReadAtPress, "Test.Thruster.Model.DirectionIsReadWhenTheButtonIsPressedNotWhileHeld")
 bool FDirectionReadAtPress::RunTest(const FString&)
 {
-	// Pressed with no direction: it is thrust up. Pushing the stick sideways later in the hold does not start a roll.
+	// T-081: pressed with a neutral stick it is nothing at all; pushing the stick sideways later in the hold does not start a roll, and pushing it up later does not start a thrust.
 	{
 		FShipFlightModel M = Fresh();
 		for (int32 i = 0; i < 90; ++i) { M.Step(Dt, Thr(true, i < 10 ? FVector2D::ZeroVector : FVector2D(-1.f, 0.f))); }
 		TestEqual(TEXT("Stick pushed left after the press: no roll"), M.GetBarrelRollCount(), 0);
-		TestTrue(FString::Printf(TEXT("T-078: the thrust up that the press chose goes on (%f)"), UpVel(M)), Near(UpVel(M), 4000.f, 2.f));
+		TestTrue(FString::Printf(TEXT("T-081: a neutral press is nothing, no thrust either (%f)"), UpVel(M)), Near(UpVel(M), 0.f, 0.5f));
 	}
 	// Pressed with the stick left: roll. Releasing the stick while the button is held does not cancel or repeat it.
 	{
@@ -195,22 +197,7 @@ bool FDirectionReadAtPress::RunTest(const FString&)
 
 // ---------------------------------------------------------------- barrel roll
 
-THR_TEST(FRollDistanceDirection, "Test.Thruster.Model.BarrelRollSlides30MetresSidewaysInTheRollDirection")
-bool FRollDistanceDirection::RunTest(const FString&)
-{
-	for (const int32 Dir : { -1, 1 })
-	{
-		FShipFlightModel M = Fresh();
-		const FRollTrace T = TraceRoll(M, Dir, 60);   // 1.0 s: the roll is long over, the slide must be finished
-		const float Along = static_cast<float>(FVector::DotProduct(T.Disp, T.Right0 * static_cast<double>(Dir)));
-		const FVector Off = T.Disp - T.Right0 * static_cast<double>(Dir) * Along;
-		TestTrue(FString::Printf(TEXT("Dir %d: slid %f cm along the roll direction (expected 3000 +- 6 percent)"), Dir, Along), Near(Along, 3000.f, 180.f));
-		TestTrue(FString::Printf(TEXT("Dir %d: nothing off the sideways axis (%f cm)"), Dir, Off.Size()), Off.Size() < 150.0);
-		TestFalse(TEXT("The slide never points against the roll"), T.bOpposedSlide);
-		TestTrue(TEXT("Maneuver velocity is zero afterwards"), M.GetManeuverVelocity().Size() < 0.5);
-	}
-	return true;
-}
+// T-081: FRollDistanceDirection ("BarrelRollSlides30MetresSidewaysInTheRollDirection") is RETIRED: the slide is 2500 cm turned 20 degrees toward the nose with a carry, see Test.RollSlide.Model.*.
 
 THR_TEST(FRollSpin, "Test.Thruster.Model.BarrelRollSpins360DegreesInTheRollDirection")
 bool FRollSpin::RunTest(const FString&)
@@ -385,7 +372,7 @@ bool FRollIgnoredDuringRoll::RunTest(const FString&)
 		Disp += M.GetManeuverVelocity() * Dt;
 	}
 	TestEqual(TEXT("Only the first press rolled"), M.GetBarrelRollCount(), 1);
-	TestTrue(FString::Printf(TEXT("Direction stayed left (slide Y %f)"), Disp.Y), Disp.Y < -2500.0);
+	TestTrue(FString::Printf(TEXT("Direction stayed left (slide Y %f, T-081: 2500 cm turned 20 degrees is about 2350 to the side)"), Disp.Y), Disp.Y < -2100.0);
 	return true;
 }
 
@@ -415,7 +402,7 @@ bool FRollCooldown::RunTest(const FString&)
 	return true;
 }
 
-THR_TEST(FRollCooldownNoThrustUp, "Test.Thruster.Model.SidewaysPressDuringCooldownDoesNothingAndAPlainPressThrustsUp")
+THR_TEST(FRollCooldownNoThrustUp, "Test.Thruster.Model.SidewaysPressDuringCooldownDoesNothingAndAStickUpPressThrustsUp")
 bool FRollCooldownNoThrustUp::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
@@ -430,10 +417,10 @@ bool FRollCooldownNoThrustUp::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("A left press during the cooldown does nothing at all (max velocity %f)"), MaxVel), MaxVel < 0.01f);
 	TestEqual(TEXT("No second roll"), M.GetBarrelRollCount(), 1);
 	M.Step(Dt, Thr(false));
-	// T-078: a plain press (no direction) is thrust up, cooldown or not.
+	// T-081: a press with the stick up (no sideways) is thrust up, cooldown or not; a neutral press is nothing.
 	float Peak = 0.f;
-	for (int32 i = 0; i < 30; ++i) { M.Step(Dt, Thr(true)); Peak = FMath::Max(Peak, static_cast<float>(M.GetManeuverVelocity().Size())); }
-	TestTrue(FString::Printf(TEXT("A plain press during the cooldown thrusts up (peak %f)"), Peak), Peak > 3900.f);
+	for (int32 i = 0; i < 30; ++i) { M.Step(Dt, Thr(true, FVector2D(0.f, 1.f))); Peak = FMath::Max(Peak, static_cast<float>(M.GetManeuverVelocity().Size())); }
+	TestTrue(FString::Printf(TEXT("A stick-up press during the cooldown thrusts up (peak %f)"), Peak), Peak > 3900.f);
 	TestEqual(TEXT("Still one roll"), M.GetBarrelRollCount(), 1);
 	return true;
 }

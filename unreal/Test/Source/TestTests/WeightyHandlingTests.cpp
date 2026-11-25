@@ -90,7 +90,7 @@ bool FWeightyDefaults::RunTest(const FString&)
 	TestEqual(TEXT("VelocityLagSec (0.3 s time constant)"), M.VelocityLagSec, 0.3f);
 	TestEqual(TEXT("Sharp turn multiplier is unchanged"), M.SharpTurnMultiplier, 1.75f);
 	TestEqual(TEXT("Roll rate is unchanged"), M.RollRate, 120.f);
-	TestEqual(TEXT("Barrel roll distance is unchanged"), M.BarrelRollDistance, 3000.f);
+	TestEqual(TEXT("Barrel roll distance (T-081: 2500, was 3000)"), M.BarrelRollDistance, 2500.f);
 	TestEqual(TEXT("Barrel roll time is unchanged"), M.BarrelRollSec, 0.6f);
 	TestEqual(TEXT("Barrel roll cooldown is unchanged"), M.BarrelRollCooldownSec, 0.6f);
 

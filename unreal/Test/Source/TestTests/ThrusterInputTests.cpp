@@ -1,3 +1,5 @@
+// T-081 (code task T-082, M2 round 4): the slide is 2500 cm turned 20 degrees toward the nose plus a carry (distance checks updated to about 2350 cm to the side plus the drift); the weak sideways push
+// no longer thrusts up (CHANGED: FThrInWeakStick). The thrust tests are in ThrustInputTests.cpp.
 // T-078 (code task T-079): THRUST RETURNS (M2 round 3). The T-041 "thrust up is removed" tests in this file were REVERSED or RETIRED: A / Space with no sideways stick now thrusts up (held), and a weak sideways push,
 // stick up or stick down on the press is thrust up too. The full thrust tests are in ThrustInputTests.cpp; the barrel roll tests below are unchanged. See the T-078 handoff.
 // T-035 (code task T-036): thruster maneuvers through the pawn's real input path (injected key and axis events on a local player's controller).
@@ -42,20 +44,23 @@ namespace ThrusterInput
 
 // ---------------------------------------------------------------- thrust down is not bound
 
-CONTROLS_TEST(FThrInWeakStick, "Test.Thruster.Input.GamepadAWithAWeakSidewaysPushIsNotARollItThrustsUp")
+CONTROLS_TEST(FThrInWeakStick, "Test.Thruster.Input.GamepadAWithAWeakSidewaysPushIsNeitherARollNorAThrust")
 bool FThrInWeakStick::RunTest(const FString&)
 {
+	// T-081: was "it thrusts up". Now only a vertical stick thrusts; a 30 percent sideways push is not past the roll threshold and not vertical: nothing.
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
 	const FVector Start = P->GetActorLocation();
+	const float Meter0 = P->GetBoostFraction();
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, -0.3f, 0.f);   // inside the 50 percent threshold
 	Wait(W, 1.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	TestEqual(TEXT("A 30 percent push is not a direction: no roll"), Ev.Rolls, 0);
-	TestTrue(FString::Printf(TEXT("It is thrust up (%f cm)"), P->GetActorLocation().Z - Start.Z), P->GetActorLocation().Z - Start.Z > 3000.0);
+	TestTrue(FString::Printf(TEXT("and no thrust (%f cm of height)"), P->GetActorLocation().Z - Start.Z), FMath::Abs(P->GetActorLocation().Z - Start.Z) < 5.0);
+	TestTrue(FString::Printf(TEXT("and no drain (%f -> %f)"), Meter0, P->GetBoostFraction()), P->GetBoostFraction() >= Meter0 - 0.001f);
 	return true;
 }
 
@@ -103,7 +108,7 @@ namespace ThrusterInput
 		const float Along = LateralAlong(D, Right0, Dir);
 		T.TestEqual(TEXT("One roll started"), Ev.Rolls, 1);
 		T.TestEqual(TEXT("In the stick's direction"), Ev.LastRollDirection, Dir);
-		T.TestTrue(FString::Printf(TEXT("Slid about 3000 cm in the roll direction (got %f)"), Along), Along > 2500.f && Along < 3500.f);
+		T.TestTrue(FString::Printf(TEXT("T-081: slid about 2350 cm to the roll side plus the carry's drift (got %f)"), Along), Along > 2250.f && Along < 3300.f);
 		T.TestTrue(FString::Printf(TEXT("No climb or dive from the roll (%f)"), D.Z), FMath::Abs(D.Z) < 150.0);
 		T.TestTrue(FString::Printf(TEXT("Heading not turned by the roll (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) < 6.f);
 		T.TestTrue(FString::Printf(TEXT("Ship is level again (roll %f, pitch %f)"), P->GetFlightModel().GetRollDeg(), P->GetFlightModel().GetPitchDeg()),
@@ -148,7 +153,7 @@ bool FThrInRollKeyboard::RunTest(const FString&)
 		const float Along = LateralAlong(Delta(P, Start), Right0, Dir);
 		TestEqual(FString::Printf(TEXT("Space + %s: one roll"), *Side.ToString()), Ev.Rolls, 1);
 		TestEqual(FString::Printf(TEXT("Space + %s: direction"), *Side.ToString()), Ev.LastRollDirection, Dir);
-		TestTrue(FString::Printf(TEXT("Space + %s: slid about 3000 cm (got %f)"), *Side.ToString(), Along), Along > 2500.f && Along < 3500.f);
+		TestTrue(FString::Printf(TEXT("Space + %s: T-081: slid about 2350 cm plus the carry's drift (got %f)"), *Side.ToString(), Along), Along > 2250.f && Along < 3300.f);
 		TestTrue(FString::Printf(TEXT("Space + %s: no climb (%f)"), *Side.ToString(), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 150.0);
 	}
 	return true;
@@ -281,6 +286,6 @@ bool FThrInRollDuringBoost::RunTest(const FString&)
 	W.Release(EKeys::Gamepad_FaceButton_Right);
 	Wait(W, 0.6f);
 	TestEqual(TEXT("The roll happened"), Ev.Rolls, 1);
-	TestTrue(FString::Printf(TEXT("Slid about 3000 cm sideways (%f)"), LateralAlong(Delta(P, Start), Right0, 1)), LateralAlong(Delta(P, Start), Right0, 1) > 2500.f);
+	TestTrue(FString::Printf(TEXT("T-081: slid about 2350 cm sideways, plus the drift (%f)"), LateralAlong(Delta(P, Start), Right0, 1)), LateralAlong(Delta(P, Start), Right0, 1) > 2200.f);
 	return true;
 }

@@ -1,12 +1,14 @@
 // T-078 (code task T-079): THRUSTERS RETURN (spec work/T-069/m2_round3_spec.md section 1) and the barrel roll cost (section 2), at flight model level.
-// API and the rules QA defined where the spec is silent: Round3Helpers.h. Thrust up is A / Space with no sideways stick (held), thrust down is X / Left Alt (held),
-// 4000 cm/s along the ship's up axis, ramp in about 0.15 s, ease out about 0.2 s, drain 0.2 per second, nothing while the meter is empty or recharging.
-// Replaces the T-041 "thrust is removed" tests (see the T-078 handoff for the list).
+// T-081 (code task T-082, M2 round 4, spec section 4): THE THRUST IS REMAPPED. On the A press the stick's dominant axis decides: sideways = barrel roll, vertical = a held thrust up (stick up) or
+// down (stick down), a neutral stick = nothing. While thrusting, stick Y is the thrust direction (flip it and the thrust flips, neutral ends it) and does not pitch the ship; yaw still works. X / Left
+// Alt are gone, so the "down button" tests, the "up + down cancel" tests and "a plain press thrusts up" are RETIRED (see the T-081 handoff). API and the rules: Round4Helpers.h.
+// Speed 4000 cm/s along the ship's up axis, ramp in about 0.15 s, ease out about 0.2 s, drain 0.2 per second, nothing while the meter is empty or recharging: unchanged.
 
-#include "Round3Helpers.h"
+#include "Round4Helpers.h"
 
 using namespace FlightTest;
 using namespace R3;
+using namespace R4;
 
 #define THRUST_TEST(Class, Name) R3_TEST(Class, Name)
 
@@ -22,15 +24,13 @@ bool FThrustDefaults::RunTest(const FString&)
 	TestEqual(TEXT("Drain 0.2 per second"), M.ThrustDrainPerSec, 0.2f);
 	TestTrue(TEXT("Thrust drains faster than boost (0.125)"), M.ThrustDrainPerSec > M.BoostDrainPerSec);
 	TestEqual(TEXT("A barrel roll costs 10 percent of the meter"), M.BarrelRollBoostCost, 0.10f);
-	TestEqual(TEXT("Gate speed ramp 0.5 s"), M.GateSpeedRampSec, 0.5f);
 	const ACrustBucketPawn* P = GetDefault<ACrustBucketPawn>();
 	TestEqual(TEXT("Pawn ThrustSpeed"), P->ThrustSpeed, 4000.f);
 	TestEqual(TEXT("Pawn ThrustRampInSec"), P->ThrustRampInSec, 0.15f);
 	TestEqual(TEXT("Pawn ThrustEaseOutSec"), P->ThrustEaseOutSec, 0.2f);
 	TestEqual(TEXT("Pawn ThrustDrainPerSec"), P->ThrustDrainPerSec, 0.2f);
 	TestEqual(TEXT("Pawn BarrelRollBoostCost"), P->BarrelRollBoostCost, 0.10f);
-	TestEqual(TEXT("Pawn GateSpeedRampSec"), P->GateSpeedRampSec, 0.5f);
-	TestEqual(TEXT("Pawn EvadeWindowSec"), P->EvadeWindowSec, 0.5f);
+	TestEqual(TEXT("Pawn EvadeWindowSec (T-081: 0.3, was 0.5)"), P->EvadeWindowSec, 0.3f);
 	TestTrue(TEXT("Bullet time is on by default"), P->bSlowMoEnabled);
 	return true;
 }
@@ -41,7 +41,7 @@ THRUST_TEST(FThrustUpSpeed, "Test.Thrust.Model.HoldingUpReachesFourThousandAlong
 bool FThrustUpSpeed::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	StepFor(M, 0.6f, Thr(true));
+	StepFor(M, 0.6f, ThrUp());
 	TestTrue(FString::Printf(TEXT("Thrust speed 4000 (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 4000.f, 1.f));
 	TestTrue(FString::Printf(TEXT("Maneuver velocity is straight up at 4000 (%s)"), *M.GetManeuverVelocity().ToString()),
 		M.GetManeuverVelocity().Equals(FVector(0.0, 0.0, 4000.0), 2.0));
@@ -53,7 +53,7 @@ THRUST_TEST(FThrustDownSpeed, "Test.Thrust.Model.HoldingDownReachesMinusFourThou
 bool FThrustDownSpeed::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	StepFor(M, 0.6f, Thr(false, true));
+	StepFor(M, 0.6f, ThrDown());
 	TestTrue(FString::Printf(TEXT("Thrust speed -4000 (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), -4000.f, 1.f));
 	TestTrue(FString::Printf(TEXT("Maneuver velocity is straight down (%s)"), *M.GetManeuverVelocity().ToString()),
 		M.GetManeuverVelocity().Equals(FVector(0.0, 0.0, -4000.0), 2.0));
@@ -68,7 +68,7 @@ bool FThrustRampIn::RunTest(const FString&)
 	bool bMonotonic = true;
 	for (int32 i = 0; i < 60; ++i)
 	{
-		M.Step(Dt, Thr(true));
+		M.Step(Dt, ThrUp());
 		const float V = M.GetThrustSpeed();
 		bMonotonic = bMonotonic && V >= Prev - 0.01f;
 		Over = FMath::Max(Over, V - 4000.f);
@@ -91,7 +91,7 @@ bool FThrustEaseOut::RunTest(const FString&)
 	for (const bool bDown : { false, true })
 	{
 		FShipFlightModel M = Fresh();
-		StepFor(M, 0.6f, Thr(!bDown, bDown));
+		StepFor(M, 0.6f, ThrDir(bDown));
 		const float Sign = bDown ? -1.f : 1.f;
 		float Prev = FMath::Abs(M.GetThrustSpeed()), AtFifty = -1.f, AtThree = -1.f;
 		bool bFalling = true, bSameSide = true;
@@ -120,7 +120,7 @@ bool FThrustOwnUpAxis::RunTest(const FString&)
 	FShipFlightModel M = Fresh();
 	Run(M, 0.4f, MakeInput(false, FVector2D::ZeroVector, 1.f));   // roll input: the ship banks about 48 degrees
 	if (!TestTrue(FString::Printf(TEXT("Set up: banked (%f deg)"), M.GetRollDeg()), FMath::Abs(M.GetRollDeg()) > 30.f)) { return false; }
-	StepFor(M, 0.6f, Thr(true));
+	StepFor(M, 0.6f, ThrUp());
 	const FVector Up = M.GetOrientation().GetUpVector();
 	TestTrue(FString::Printf(TEXT("The thrust points along the ship's up (%f deg off)"), AngleDeg(M.GetManeuverVelocity(), Up)), AngleDeg(M.GetManeuverVelocity(), Up) < 1.f);
 	TestTrue(FString::Printf(TEXT("And that is not world up (%f)"), M.GetManeuverVelocity().GetSafeNormal().Z), M.GetManeuverVelocity().GetSafeNormal().Z < 0.95);
@@ -135,7 +135,7 @@ bool FThrustAddsToForward::RunTest(const FString&)
 	FShipFlightModel C = Fresh();
 	for (int32 i = 0; i < 90; ++i)
 	{
-		M.Step(Dt, Thr(true));
+		M.Step(Dt, ThrUp());
 		C.Step(Dt, Thr(false));
 	}
 	TestTrue(FString::Printf(TEXT("Cruise speed is untouched (%f vs %f)"), M.GetSpeed(), C.GetSpeed()), Near(M.GetSpeed(), C.GetSpeed(), 0.01f));
@@ -152,9 +152,9 @@ bool FThrustTunables::RunTest(const FString&)
 	FShipFlightModel M = Fresh();
 	M.ThrustSpeed = 2500.f;
 	M.ThrustRampInSec = 0.5f;
-	StepFor(M, 0.25f, Thr(true));
+	StepFor(M, 0.25f, ThrUp());
 	TestTrue(FString::Printf(TEXT("A 0.5 s ramp is only partway after 0.25 s (%f)"), M.GetThrustSpeed()), M.GetThrustSpeed() > 100.f && M.GetThrustSpeed() < 2000.f);
-	StepFor(M, 0.6f, Thr(true));
+	StepFor(M, 0.6f, ThrUp());
 	TestTrue(FString::Printf(TEXT("Then it sits at the new speed (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 2500.f, 1.f));
 	return true;
 }
@@ -167,9 +167,9 @@ bool FThrustDrain::RunTest(const FString&)
 	for (const bool bDown : { false, true })
 	{
 		FShipFlightModel M = Fresh();
-		StepFor(M, 1.f, Thr(!bDown, bDown));
+		StepFor(M, 1.f, ThrDir(bDown));
 		TestTrue(FString::Printf(TEXT("%s held 1 s: the meter went 1.0 -> 0.8 (%f)"), bDown ? TEXT("Down") : TEXT("Up"), M.GetBoostMeter()), Near(M.GetBoostMeter(), 0.8f, 0.012f));
-		StepFor(M, 1.f, Thr(!bDown, bDown));
+		StepFor(M, 1.f, ThrDir(bDown));
 		TestTrue(FString::Printf(TEXT("2 s: 0.6 (%f)"), M.GetBoostMeter()), Near(M.GetBoostMeter(), 0.6f, 0.02f));
 		TestTrue(TEXT("Still ready"), M.GetBoostState() == EBoostState::Ready || M.GetBoostState() == EBoostState::Draining);
 	}
@@ -181,7 +181,7 @@ bool FThrustFasterThanBoost::RunTest(const FString&)
 {
 	FShipFlightModel T = Fresh();
 	FShipFlightModel B = Fresh();
-	StepFor(T, 1.f, Thr(true));
+	StepFor(T, 1.f, ThrUp());
 	StepFor(B, 1.f, MakeInput(true));
 	TestTrue(FString::Printf(TEXT("Thrust spent %f, boost %f"), 1.f - T.GetBoostMeter(), 1.f - B.GetBoostMeter()), (1.f - T.GetBoostMeter()) > (1.f - B.GetBoostMeter()) + 0.05f);
 	return true;
@@ -191,10 +191,10 @@ THRUST_TEST(FThrustNoRefillWhileHeldRefillsAfter, "Test.Thrust.Model.TheMeterDoe
 bool FThrustNoRefillWhileHeldRefillsAfter::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	StepFor(M, 1.f, Thr(true));
+	StepFor(M, 1.f, ThrUp());
 	float Prev = M.GetBoostMeter();
 	bool bFalling = true;
-	for (int32 i = 0; i < 60; ++i) { M.Step(Dt, Thr(true)); bFalling = bFalling && M.GetBoostMeter() <= Prev + 1.0e-6f; Prev = M.GetBoostMeter(); }
+	for (int32 i = 0; i < 60; ++i) { M.Step(Dt, ThrUp()); bFalling = bFalling && M.GetBoostMeter() <= Prev + 1.0e-6f; Prev = M.GetBoostMeter(); }
 	TestTrue(TEXT("It only falls while the button is held"), bFalling);
 	const float AtRelease = M.GetBoostMeter();
 	StepFor(M, 2.f, Thr(false));
@@ -215,7 +215,7 @@ bool FThrustNoThrustWhenEmpty::RunTest(const FString&)
 		const float Before = M.GetBoostMeter();
 		for (int32 i = 0; i < 90; ++i)   // 1.5 s held, the meter refills from about 0.01 to 0.08: still under 0.25
 		{
-			M.Step(Dt, Thr(!bDown, bDown));
+			M.Step(Dt, ThrDir(bDown));
 			MaxV = FMath::Max(MaxV, FMath::Abs(M.GetThrustSpeed()));
 		}
 		TestTrue(FString::Printf(TEXT("%s: no thrust while locked out (max %f)"), bDown ? TEXT("Down") : TEXT("Up"), MaxV), MaxV < 0.5f);
@@ -234,7 +234,7 @@ bool FThrustWorksAgainAfterTheLockout::RunTest(const FString&)
 	float Start = -1.f;
 	for (int32 i = 0; i < 60 * 8; ++i)
 	{
-		M.Step(Dt, Thr(true));
+		M.Step(Dt, ThrUp());
 		if (Start < 0.f && M.GetThrustSpeed() > 100.f) { Start = M.GetBoostMeter(); }
 	}
 	if (!TestTrue(TEXT("It did start thrusting"), Start >= 0.f)) { return false; }
@@ -247,10 +247,10 @@ bool FThrustEmptiesTheMeterAndLocksIt::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
 	int32 Frames = 0;
-	while (M.GetBoostMeter() > 0.f && Frames < 60 * 8) { M.Step(Dt, Thr(true)); ++Frames; }
+	while (M.GetBoostMeter() > 0.f && Frames < 60 * 8) { M.Step(Dt, ThrUp()); ++Frames; }
 	TestTrue(FString::Printf(TEXT("The meter was emptied by thrust after about 5 s (%d frames)"), Frames), Frames > 270 && Frames < 330);
 	TestTrue(TEXT("Locked out like a boost run-dry (Empty)"), M.GetBoostState() == EBoostState::Empty || M.GetBoostState() == EBoostState::Recharging);
-	for (int32 i = 0; i < 30; ++i) { M.Step(Dt, Thr(true)); }   // still held
+	for (int32 i = 0; i < 30; ++i) { M.Step(Dt, ThrUp()); }   // still held
 	TestTrue(FString::Printf(TEXT("The thrust stopped even though the button is still held (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 0.f, 1.f));
 	// Boost is locked too: it works again only after the meter is back at the threshold.
 	StepFor(M, 1.f, MakeInput(true));
@@ -258,108 +258,206 @@ bool FThrustEmptiesTheMeterAndLocksIt::RunTest(const FString&)
 	return true;
 }
 
-THRUST_TEST(FThrustBothCancel, "Test.Thrust.Model.UpAndDownTogetherCancelNoMotionAndNoDrain")
-bool FThrustBothCancel::RunTest(const FString&)
+THRUST_TEST(FThrustFlip, "Test.Thrust.Model.FlippingTheStickFlipsTheThrustThroughZeroWithoutAJump")
+bool FThrustFlip::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	DrainTo(M, 0.5f);
-	StepFor(M, 0.5f, MakeInput());
-	const float Meter0 = M.GetBoostMeter();
-	float MaxV = 0.f;
-	for (int32 i = 0; i < 120; ++i)
+	StepFor(M, 0.6f, ThrUp());
+	if (!TestTrue(TEXT("Set up: climbing"), Near(M.GetThrustSpeed(), 4000.f, 1.f))) { return false; }
+	float Prev = M.GetThrustSpeed(), MinAbs = 1.0e9f, MaxStep = 0.f;
+	bool bFalling = true;
+	for (int32 i = 0; i < 36; ++i)   // 0.6 s with the stick flipped down
 	{
-		M.Step(Dt, Thr(true, true));
-		MaxV = FMath::Max(MaxV, FMath::Abs(M.GetThrustSpeed()));
+		M.Step(Dt, ThrDown());
+		const float V = M.GetThrustSpeed();
+		bFalling = bFalling && V <= Prev + 0.01f;
+		MaxStep = FMath::Max(MaxStep, FMath::Abs(V - Prev));
+		MinAbs = FMath::Min(MinAbs, FMath::Abs(V));
+		Prev = V;
 	}
-	TestTrue(FString::Printf(TEXT("No motion at any frame (max %f)"), MaxV), MaxV < 0.5f);
-	TestTrue(TEXT("No maneuver velocity"), M.GetManeuverVelocity().Size() < 0.5);
-	TestTrue(FString::Printf(TEXT("No drain (%f -> %f)"), Meter0, M.GetBoostMeter()), M.GetBoostMeter() >= Meter0 - 0.001f);
+	TestTrue(TEXT("The speed only ever falls during the flip (no jump back)"), bFalling);
+	TestTrue(FString::Printf(TEXT("It goes through about zero on the way (%f)"), MinAbs), MinAbs < 450.f);
+	TestTrue(FString::Printf(TEXT("and never jumps (largest step %f, a frame of the ramp is about 450)"), MaxStep), MaxStep < 460.f);
+	TestTrue(FString::Printf(TEXT("0.6 s after the flip it is diving at full speed (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), -4000.f, 1.f));
+	TestTrue(FString::Printf(TEXT("The thrust is down along the ship's up axis (%f)"), UpAxisVel(M)), Near(UpAxisVel(M), -4000.f, 2.f));
+	StepFor(M, 0.6f, ThrUp());
+	TestTrue(FString::Printf(TEXT("And back up again (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 4000.f, 1.f));
+	TestEqual(TEXT("No roll came out of any of it"), M.GetBarrelRollCount(), 0);
+	TestTrue(FString::Printf(TEXT("The drain went on all the time, 0.2 per second (%f)"), M.GetBoostMeter()), Near(M.GetBoostMeter(), 1.f - 0.2f * 1.8f, 0.03f));
 	return true;
 }
 
-THRUST_TEST(FThrustCancelMidThrust, "Test.Thrust.Model.AddingTheOtherDirectionMidThrustEasesToZeroAndReleasingOneResumesTheOther")
-bool FThrustCancelMidThrust::RunTest(const FString&)
+THRUST_TEST(FThrustNeutralEnds, "Test.Thrust.Model.ReturningTheStickToNeutralEndsTheThrustEvenWhileAIsHeld")
+bool FThrustNeutralEnds::RunTest(const FString&)
 {
-	FShipFlightModel M = Fresh();
-	StepFor(M, 0.5f, Thr(true));
-	if (!TestTrue(TEXT("Set up: climbing"), M.GetThrustSpeed() > 3900.f)) { return false; }
-	float Prev = M.GetThrustSpeed();
-	bool bNoJump = true;
-	for (int32 i = 0; i < 30; ++i)
+	for (const bool bDown : { false, true })
 	{
-		M.Step(Dt, Thr(true, true));
-		bNoJump = bNoJump && M.GetThrustSpeed() <= Prev + 0.01f && M.GetThrustSpeed() >= -0.01f;
-		Prev = M.GetThrustSpeed();
+		FShipFlightModel M = Fresh();
+		StepFor(M, 0.6f, ThrDir(bDown));
+		if (!TestTrue(TEXT("Set up: thrusting"), FMath::Abs(M.GetThrustSpeed()) > 3990.f)) { return false; }
+		const float Sign = bDown ? -1.f : 1.f;
+		float Prev = FMath::Abs(M.GetThrustSpeed());
+		bool bFalling = true, bSameSide = true;
+		for (int32 i = 0; i < 24; ++i)   // 0.4 s: A still held, the stick let go
+		{
+			M.Step(Dt, Thr(true));
+			bFalling = bFalling && FMath::Abs(M.GetThrustSpeed()) <= Prev + 0.01f;
+			bSameSide = bSameSide && M.GetThrustSpeed() * Sign >= -0.01f;
+			Prev = FMath::Abs(M.GetThrustSpeed());
+		}
+		TestTrue(TEXT("It eases out, no bounce"), bFalling && bSameSide);
+		TestTrue(FString::Printf(TEXT("%s: stopped 0.4 s later (%f)"), bDown ? TEXT("Down") : TEXT("Up"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 0.f, 0.5f));
+		const float Meter = M.GetBoostMeter();
+		StepFor(M, 0.5f, Thr(true));
+		TestTrue(FString::Printf(TEXT("and with A held and the stick neutral nothing drains (%f -> %f)"), Meter, M.GetBoostMeter()), M.GetBoostMeter() >= Meter - 0.001f);
+		TestEqual(TEXT("No roll"), M.GetBarrelRollCount(), 0);
 	}
-	TestTrue(TEXT("The speed eases down, no jump and no dip below zero"), bNoJump);
-	TestTrue(FString::Printf(TEXT("Stopped after 0.5 s of both (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 0.f, 1.f));
-	StepFor(M, 0.5f, Thr(false, true));   // up released, down still held (the up button's press is gone)
-	TestTrue(FString::Printf(TEXT("Down alone then thrusts down (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), -4000.f, 1.f));
 	return true;
 }
 
-// ---------------------------------------------------------------- how the button chooses
+THRUST_TEST(FThrustDoesNotPitch, "Test.Thrust.Model.WhileThrustingStickYDrivesTheThrustAndDoesNotPitchTheShipButYawStillWorks")
+bool FThrustDoesNotPitch::RunTest(const FString&)
+{
+	for (const bool bDown : { false, true })
+	{
+		FShipFlightModel M = Fresh();
+		StepFor(M, 1.f, ThrDir(bDown));
+		TestTrue(FString::Printf(TEXT("%s: no pitch at all after 1 s of full stick (%f deg; the same stick without the button pitches about 45)"), bDown ? TEXT("Down") : TEXT("Up"), M.GetPitchDeg()), FMath::Abs(M.GetPitchDeg()) < 0.3f);
+		TestTrue(TEXT("and the thrust is at full speed"), Near(FMath::Abs(M.GetThrustSpeed()), 4000.f, 1.f));
+	}
+	// Control: the same stick with no button does pitch (so the check above can fail).
+	FShipFlightModel C = Fresh();
+	StepFor(C, 1.f, Thr(false, FVector2D(0.0, 1.0)));
+	TestTrue(FString::Printf(TEXT("Control: the stick alone pitches the nose (%f deg)"), C.GetPitchDeg()), C.GetPitchDeg() > 20.f);
+	// Yaw: stick (0.4, 0.9) after an up press yaws as much as (0.4, 0) alone.
+	FShipFlightModel Y = Fresh();
+	FShipFlightModel Z = Fresh();
+	Y.Step(Dt, ThrUp());
+	for (int32 i = 0; i < 60; ++i) { Y.Step(Dt, Thr(true, FVector2D(0.4, 0.9))); Z.Step(Dt, Thr(false, FVector2D(0.4, 0.0))); }
+	const float YawY = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Y.GetForward().Y), static_cast<float>(Y.GetForward().X)));
+	const float YawZ = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Z.GetForward().Y), static_cast<float>(Z.GetForward().X)));
+	TestTrue(FString::Printf(TEXT("Yaw still works while thrusting (%f deg against %f for the plain stick)"), YawY, YawZ), YawZ > 5.f && Near(YawY, YawZ, 0.15f * YawZ + 0.5f));
+	TestTrue(FString::Printf(TEXT("and it is still thrusting up (%f)"), Y.GetThrustSpeed()), Near(Y.GetThrustSpeed(), 4000.f, 1.f));
+	TestTrue(FString::Printf(TEXT("No pitch from that stick either (%f deg)"), Y.GetPitchDeg()), FMath::Abs(Y.GetPitchDeg()) < 0.3f);
+	return true;
+}
 
-THRUST_TEST(FThrustDirectionRule, "Test.Thrust.Model.OnlyASidewaysStickOnThePressRollsEverythingElseThrustsUp")
+// ---------------------------------------------------------------- how the press chooses
+
+namespace ThrustRemap
+{
+	enum class EPick : uint8 { Roll, Up, Down, Nothing };
+
+	/** Presses A with the stick at (X, Y), holds both for 40 frames (the stick is NOT let go: a thrust needs it), reports what happened. */
+	inline EPick Observe(float X, float Y, FShipFlightModel& Out)
+	{
+		FShipFlightModel M = Fresh();
+		float MaxUp = 0.f, MaxDown = 0.f;
+		for (int32 i = 0; i < 40; ++i)
+		{
+			M.Step(Dt, Thr(true, FVector2D(X, Y)));
+			MaxUp = FMath::Max(MaxUp, M.GetThrustSpeed());
+			MaxDown = FMath::Min(MaxDown, M.GetThrustSpeed());
+		}
+		Out = M;
+		if (M.GetBarrelRollCount() == 1) { return MaxUp < 0.5f && MaxDown > -0.5f ? EPick::Roll : EPick::Nothing; }
+		if (MaxUp > 3900.f && MaxDown > -0.5f) { return EPick::Up; }
+		if (MaxDown < -3900.f && MaxUp < 0.5f) { return EPick::Down; }
+		return EPick::Nothing;
+	}
+	inline const TCHAR* Name(EPick P)
+	{
+		switch (P) { case EPick::Roll: return TEXT("a roll"); case EPick::Up: return TEXT("thrust up"); case EPick::Down: return TEXT("thrust down"); default: return TEXT("nothing"); }
+	}
+}
+using namespace ThrustRemap;
+
+THRUST_TEST(FThrustDirectionRule, "Test.Thrust.Model.OnThePressTheSticksDominantAxisPicksRollThrustUpThrustDownOrNothing")
 bool FThrustDirectionRule::RunTest(const FString&)
 {
-	struct FCase { float X, Y; bool bRoll; const TCHAR* Why; };
+	struct FCase { float X, Y; EPick Want; const TCHAR* Why; };
 	const FCase Cases[] = {
-		{ 0.f, 0.f, false, TEXT("no direction") },
-		{ 0.3f, 0.f, false, TEXT("weak right") },
-		{ 0.5f, 0.f, false, TEXT("exactly 50 percent is not past it") },
-		{ 0.51f, 0.f, true, TEXT("just past 50 percent right") },
-		{ -0.51f, 0.f, true, TEXT("just past 50 percent left") },
-		{ 1.f, 0.f, true, TEXT("full right") },
-		{ 0.f, 1.f, false, TEXT("stick up") },
-		{ 0.f, -1.f, false, TEXT("stick down") },
-		{ 0.8f, 0.8f, false, TEXT("diagonal, sideways not larger") },
-		{ 0.6f, 0.7f, false, TEXT("vertical larger than sideways") },
-		{ 0.8f, 0.7f, true, TEXT("sideways larger") },
-		{ -0.6f, -0.7f, false, TEXT("down larger than sideways") },
-		{ 0.9f, -0.2f, true, TEXT("right with a little down") },
+		{ 0.f, 0.f, EPick::Nothing, TEXT("neutral") },
+		{ 0.3f, 0.f, EPick::Nothing, TEXT("a weak sideways push") },
+		{ 0.5f, 0.f, EPick::Nothing, TEXT("exactly 50 percent is not past the threshold") },
+		{ 0.51f, 0.f, EPick::Roll, TEXT("just past 50 percent right") },
+		{ -0.51f, 0.f, EPick::Roll, TEXT("just past 50 percent left") },
+		{ 1.f, 0.f, EPick::Roll, TEXT("full right") },
+		{ -1.f, 0.f, EPick::Roll, TEXT("full left") },
+		{ 0.f, 1.f, EPick::Up, TEXT("stick up") },
+		{ 0.f, -1.f, EPick::Down, TEXT("stick down") },
+		{ 0.3f, 0.9f, EPick::Up, TEXT("mostly up") },
+		{ -0.3f, -0.9f, EPick::Down, TEXT("mostly down") },
+		{ 0.9f, 0.3f, EPick::Roll, TEXT("mostly right") },
+		{ -0.9f, -0.3f, EPick::Roll, TEXT("mostly left") },
+		{ 0.8f, 0.7f, EPick::Roll, TEXT("a diagonal, sideways larger") },
+		{ 0.6f, 0.7f, EPick::Up, TEXT("a diagonal, up larger") },
+		{ -0.6f, -0.7f, EPick::Down, TEXT("a diagonal, down larger") },
+		{ 0.9f, -0.2f, EPick::Roll, TEXT("right with a little down") },
 	};
 	for (const FCase& C : Cases)
 	{
-		FShipFlightModel M = Fresh();
-		float MaxThrust = 0.f;
-		for (int32 i = 0; i < 40; ++i)   // 0.67 s held, the stick only on the press frame
+		FShipFlightModel M;
+		const EPick Got = Observe(C.X, C.Y, M);
+		TestTrue(FString::Printf(TEXT("Stick (%g,%g) %s: expected %s, got %s"), C.X, C.Y, C.Why, Name(C.Want), Name(Got)), Got == C.Want);
+		if (C.Want == EPick::Nothing)
 		{
-			M.Step(Dt, Thr(true, false, i == 0 ? FVector2D(C.X, C.Y) : FVector2D::ZeroVector));
-			MaxThrust = FMath::Max(MaxThrust, M.GetThrustSpeed());
-		}
-		if (C.bRoll)
-		{
-			TestEqual(FString::Printf(TEXT("Stick (%g,%g) %s: a roll"), C.X, C.Y, C.Why), M.GetBarrelRollCount(), 1);
-			TestTrue(FString::Printf(TEXT("Stick (%g,%g) %s: and no thrust (max %f)"), C.X, C.Y, C.Why, MaxThrust), MaxThrust < 0.5f);
-		}
-		else
-		{
-			TestEqual(FString::Printf(TEXT("Stick (%g,%g) %s: no roll"), C.X, C.Y, C.Why), M.GetBarrelRollCount(), 0);
-			TestTrue(FString::Printf(TEXT("Stick (%g,%g) %s: thrust up (max %f)"), C.X, C.Y, C.Why, MaxThrust), MaxThrust > 3900.f);
+			TestEqual(FString::Printf(TEXT("Stick (%g,%g): nothing was counted as refused"), C.X, C.Y), M.GetRollRefusedCount(), 0);
+			TestTrue(FString::Printf(TEXT("Stick (%g,%g): nothing was drained (%f)"), C.X, C.Y, M.GetBoostMeter()), M.GetBoostMeter() >= 0.999f);
 		}
 	}
 	return true;
 }
 
-THRUST_TEST(FThrustStickReadOnlyAtPress, "Test.Thrust.Model.PushingTheStickSidewaysLaterDuringAThrustDoesNotRoll")
-bool FThrustStickReadOnlyAtPress::RunTest(const FString&)
+THRUST_TEST(FThrustNeutralPressNoCooldown, "Test.Thrust.Model.ANeutralPressDoesNothingAtAllNotEvenACooldownSoARollRightAfterWorks")
+bool FThrustNeutralPressNoCooldown::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	for (int32 i = 0; i < 90; ++i) { M.Step(Dt, Thr(true, false, i < 10 ? FVector2D::ZeroVector : FVector2D(-1.f, 0.f))); }
+	StepFor(M, 1.f, Thr(true));   // A held for a second with a neutral stick
 	TestEqual(TEXT("No roll"), M.GetBarrelRollCount(), 0);
-	TestTrue(FString::Printf(TEXT("The thrust goes on (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 4000.f, 1.f));
+	TestTrue(TEXT("No thrust, no maneuver velocity"), FMath::Abs(M.GetThrustSpeed()) < 0.5f && M.GetManeuverVelocity().Size() < 0.5);
+	TestFalse(TEXT("Not rolling"), M.IsBarrelRolling());
+	M.Step(Dt, Thr(false));
+	M.Step(Dt, Thr(true, FVector2D(1.0, 0.0)));
+	TestEqual(TEXT("A real roll press right after rolls at once"), M.GetBarrelRollCount(), 1);
 	return true;
 }
 
-THRUST_TEST(FThrustRollPressNeverThrusts, "Test.Thrust.Model.AButtonPressedForARollKeepsHeldButNeverThrusts")
+THRUST_TEST(FThrustChosenOnlyAtThePress, "Test.Thrust.Model.TheStickIsOnlyReadAsAChoiceOnThePressFrame")
+bool FThrustChosenOnlyAtThePress::RunTest(const FString&)
+{
+	{
+		// Pressed neutral, the stick pushed up later: nothing.
+		FShipFlightModel M = Fresh();
+		for (int32 i = 0; i < 90; ++i) { M.Step(Dt, Thr(true, i < 10 ? FVector2D::ZeroVector : FVector2D(0.0, 1.0))); }
+		TestTrue(FString::Printf(TEXT("Pressed neutral, stick up later: no thrust (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 0.f, 0.5f));
+		TestEqual(TEXT("and no roll"), M.GetBarrelRollCount(), 0);
+	}
+	{
+		// Pressed neutral, the stick pushed sideways later: no roll.
+		FShipFlightModel M = Fresh();
+		for (int32 i = 0; i < 90; ++i) { M.Step(Dt, Thr(true, i < 10 ? FVector2D::ZeroVector : FVector2D(-1.0, 0.0))); }
+		TestEqual(TEXT("Pressed neutral, stick left later: no roll"), M.GetBarrelRollCount(), 0);
+		TestTrue(TEXT("and no thrust"), Near(M.GetThrustSpeed(), 0.f, 0.5f));
+	}
+	{
+		// Pressed up, then the stick pushed sideways while still mostly up: no roll, the thrust goes on.
+		FShipFlightModel M = Fresh();
+		for (int32 i = 0; i < 90; ++i) { M.Step(Dt, Thr(true, i < 10 ? FVector2D(0.0, 1.0) : FVector2D(-0.4, 0.9))); }
+		TestEqual(TEXT("Pressed up, stick pushed left later: no roll"), M.GetBarrelRollCount(), 0);
+		TestTrue(FString::Printf(TEXT("The thrust goes on (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 4000.f, 1.f));
+	}
+	return true;
+}
+
+THRUST_TEST(FThrustRollPressNeverThrusts, "Test.Thrust.Model.AButtonPressedForARollKeepsHeldButNeverThrustsWhateverTheStickDoesAfterwards")
 bool FThrustRollPressNeverThrusts::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
 	float Max = 0.f;
-	for (int32 i = 0; i < 240; ++i)   // 4 s held after a roll press: the roll, its cooldown, then 2.8 s more of the held button
+	for (int32 i = 0; i < 240; ++i)   // 4 s held after a roll press: the roll, its cooldown, then 2.8 s more of the held button with the stick pushed up
 	{
-		M.Step(Dt, Thr(true, false, i == 0 ? FVector2D(1.f, 0.f) : FVector2D::ZeroVector));
+		M.Step(Dt, i == 0 ? Thr(true, FVector2D(1.0, 0.0)) : ThrUp());
 		Max = FMath::Max(Max, FMath::Abs(M.GetThrustSpeed()));
 	}
 	TestEqual(TEXT("One roll"), M.GetBarrelRollCount(), 1);
@@ -371,12 +469,12 @@ THRUST_TEST(FThrustPressInCooldownRefusedRollDoesNotThrust, "Test.Thrust.Model.A
 bool FThrustPressInCooldownRefusedRollDoesNotThrust::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(1.0, 0.0)));
 	StepFor(M, 0.7f, Thr(false));   // 0.1 s into the cooldown
 	float Max = 0.f;
 	for (int32 i = 0; i < 20; ++i)
 	{
-		M.Step(Dt, Thr(true, false, i == 0 ? FVector2D(-1.f, 0.f) : FVector2D::ZeroVector));
+		M.Step(Dt, i == 0 ? Thr(true, FVector2D(-1.0, 0.0)) : ThrUp());
 		Max = FMath::Max(Max, FMath::Abs(M.GetThrustSpeed()));
 	}
 	TestEqual(TEXT("No second roll"), M.GetBarrelRollCount(), 1);
@@ -384,13 +482,13 @@ bool FThrustPressInCooldownRefusedRollDoesNotThrust::RunTest(const FString&)
 	return true;
 }
 
-THRUST_TEST(FThrustPlainPressInCooldownThrusts, "Test.Thrust.Model.APlainPressDuringTheRollCooldownThrustsNormally")
+THRUST_TEST(FThrustPlainPressInCooldownThrusts, "Test.Thrust.Model.AStickUpPressDuringTheRollCooldownThrustsNormally")
 bool FThrustPlainPressInCooldownThrusts::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(1.0, 0.0)));
 	StepFor(M, 0.7f, Thr(false));   // roll over, 0.1 s into the cooldown
-	StepFor(M, 0.3f, Thr(true));
+	StepFor(M, 0.3f, ThrUp());
 	TestTrue(FString::Printf(TEXT("Thrusting at full speed (%f)"), M.GetThrustSpeed()), Near(M.GetThrustSpeed(), 4000.f, 1.f));
 	TestEqual(TEXT("Still one roll"), M.GetBarrelRollCount(), 1);
 	return true;
@@ -400,11 +498,11 @@ THRUST_TEST(FThrustPressDuringRollIgnored, "Test.Thrust.Model.APressDuringTheSpi
 bool FThrustPressDuringRollIgnored::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(1.0, 0.0)));
 	float Max = 0.f;
-	for (int32 i = 0; i < 30; ++i)   // release, then press with no direction in the middle of the spin
+	for (int32 i = 0; i < 30; ++i)   // release, then press with the stick up in the middle of the spin, again and again
 	{
-		M.Step(Dt, Thr((i % 10) >= 5));
+		M.Step(Dt, (i % 10) >= 5 ? ThrUp() : Thr(false, FVector2D(0.0, 1.0)));
 		Max = FMath::Max(Max, FMath::Abs(M.GetThrustSpeed()));
 	}
 	TestTrue(TEXT("The roll is still going (set up)"), M.IsBarrelRolling() || M.GetBarrelRollCount() == 1);
@@ -423,7 +521,6 @@ bool FThrustRobust::RunTest(const FString&)
 	{
 		FShipInput In;
 		In.bThruster = Rng.FRand() < 0.5f;
-		In.bThrusterDown = Rng.FRand() < 0.4f;
 		In.Steer = FVector2D(Rng.FRandRange(-1.f, 1.f), Rng.FRandRange(-1.f, 1.f));
 		In.bBoost = Rng.FRand() < 0.3f;
 		In.bBrake = Rng.FRand() < 0.3f;
@@ -443,7 +540,7 @@ THRUST_TEST(FThrustZeroDt, "Test.Thrust.Model.AZeroLengthStepChangesNothing")
 bool FThrustZeroDt::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
-	M.Step(0.f, Thr(true, true));
+	M.Step(0.f, ThrUp());
 	TestEqual(TEXT("No thrust"), M.GetThrustSpeed(), 0.f);
 	TestEqual(TEXT("No drain"), M.GetBoostMeter(), 1.f);
 	return true;
@@ -458,7 +555,7 @@ bool FRollCostAtTheStart::RunTest(const FString&)
 	{
 		FShipFlightModel M = Fresh();
 		const float Before = M.GetBoostMeter();
-		M.Step(Dt, Thr(true, false, FVector2D(static_cast<float>(Dir), 0.f)));
+		M.Step(Dt, Thr(true, FVector2D(static_cast<float>(Dir), 0.f)));
 		TestEqual(TEXT("A roll started"), M.GetBarrelRollCount(), 1);
 		TestTrue(FString::Printf(TEXT("Dir %d: 10 percent spent at the start (%f -> %f)"), Dir, Before, M.GetBoostMeter()), Near(Before - M.GetBoostMeter(), 0.10f, 0.004f));
 		float Prev = M.GetBoostMeter();
@@ -477,7 +574,7 @@ bool FRollCostEachRoll::RunTest(const FString&)
 	{
 		StepFor(M, 1.5f, Thr(false));   // roll 0.6 + cooldown 0.6, margin
 		const float Before = M.GetBoostMeter();
-		M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+		M.Step(Dt, Thr(true, FVector2D(1.f, 0.f)));
 		TestEqual(FString::Printf(TEXT("Roll %d started"), n), M.GetBarrelRollCount(), n);
 		TestTrue(FString::Printf(TEXT("Roll %d cost 10 percent (%f -> %f)"), n, Before, M.GetBoostMeter()), Near(Before - M.GetBoostMeter(), 0.10f, 0.004f));
 	}
@@ -496,7 +593,7 @@ bool FRollCostRefusedBelow::RunTest(const FString&)
 	float MaxVel = 0.f;
 	for (int32 i = 0; i < 40; ++i)
 	{
-		M.Step(Dt, Thr(true, false, i == 0 ? FVector2D(1.f, 0.f) : FVector2D::ZeroVector));
+		M.Step(Dt, Thr(true, i == 0 ? FVector2D(1.f, 0.f) : FVector2D::ZeroVector));
 		MaxVel = FMath::Max(MaxVel, static_cast<float>(M.GetManeuverVelocity().Size()));
 	}
 	TestEqual(TEXT("No roll"), M.GetBarrelRollCount(), 0);
@@ -513,11 +610,11 @@ bool FRollCostRefusalNoCooldown::RunTest(const FString&)
 	FShipFlightModel M = Fresh();
 	DrainTo(M, 0.06f);
 	StepFor(M, 0.3f, MakeInput());
-	M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(1.f, 0.f)));
 	if (!TestEqual(TEXT("Set up: refused"), M.GetBarrelRollCount(), 0)) { return false; }
 	M.Step(Dt, Thr(false));
 	M.AddBoostMeter(0.2f);   // a ring, say
-	M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(1.f, 0.f)));
 	TestEqual(TEXT("With enough meter the next press rolls at once"), M.GetBarrelRollCount(), 1);
 	return true;
 }
@@ -527,13 +624,13 @@ bool FRollCostExactlyEnoughAndLockout::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
 	M.BarrelRollBoostCost = 1.f;   // a full meter pays for it exactly
-	M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(1.f, 0.f)));
 	TestEqual(TEXT("The roll started (meter 1.0 >= cost 1.0)"), M.GetBarrelRollCount(), 1);
 	TestTrue(FString::Printf(TEXT("The meter is empty (%f)"), M.GetBoostMeter()), M.GetBoostMeter() < 0.01f);
 	TestTrue(TEXT("Locked out (Empty or Recharging)"), M.GetBoostState() == EBoostState::Empty || M.GetBoostState() == EBoostState::Recharging);
 	StepFor(M, 0.5f, MakeInput(true));
 	TestTrue(FString::Printf(TEXT("Boost is refused in the lockout (speed %f)"), M.GetSpeed()), M.GetSpeed() <= M.TopSpeed + 1.f);
-	StepFor(M, 0.3f, Thr(true));   // the button pressed for a roll, held: no thrust either
+	StepFor(M, 0.3f, ThrUp());   // the button pressed for a roll, held: no thrust either
 	TestTrue(TEXT("And thrust is refused"), FMath::Abs(M.GetThrustSpeed()) < 0.5f);
 	return true;
 }
@@ -543,9 +640,9 @@ bool FRollCostJustUnder::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
 	M.BarrelRollBoostCost = 1.f;
-	StepFor(M, 0.1f, Thr(true));   // thrust drains 0.02 first: the meter is 0.98
+	StepFor(M, 0.1f, ThrUp());   // thrust drains 0.02 first: the meter is 0.98
 	M.Step(Dt, Thr(false));
-	M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(1.f, 0.f)));
 	TestEqual(TEXT("A meter of 0.98 cannot pay a cost of 1.0"), M.GetBarrelRollCount(), 0);
 	TestEqual(TEXT("It was counted as refused"), M.GetRollRefusedCount(), 1);
 	return true;
@@ -559,7 +656,7 @@ bool FRollCostRechargingDoesNotBlock::RunTest(const FString&)
 	StepFor(M, 3.f, MakeInput());   // 0.15: above the cost, under the 25 percent threshold
 	if (!TestTrue(FString::Printf(TEXT("Set up: Recharging with %f"), M.GetBoostMeter()), M.GetBoostState() == EBoostState::Recharging && M.GetBoostMeter() > 0.11f && M.GetBoostMeter() < 0.2f)) { return false; }
 	const float Before = M.GetBoostMeter();
-	M.Step(Dt, Thr(true, false, FVector2D(-1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(-1.f, 0.f)));
 	TestEqual(TEXT("The roll started in the lockout"), M.GetBarrelRollCount(), 1);
 	TestTrue(FString::Printf(TEXT("And cost 10 percent (%f -> %f)"), Before, M.GetBoostMeter()), Near(Before - M.GetBoostMeter(), 0.10f, 0.004f));
 	TestTrue(TEXT("Still locked out (boost is not back)"), M.GetBoostState() == EBoostState::Recharging || M.GetBoostState() == EBoostState::Empty);
@@ -572,7 +669,7 @@ bool FRollCostRechargingTooLow::RunTest(const FString&)
 	FShipFlightModel M = Fresh();
 	if (!TestTrue(TEXT("Set up: boosted dry"), RunDry(M))) { return false; }
 	StepFor(M, 1.f, MakeInput());   // about 0.05
-	M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(1.f, 0.f)));
 	TestEqual(TEXT("Refused"), M.GetBarrelRollCount(), 0);
 	TestEqual(TEXT("Counted"), M.GetRollRefusedCount(), 1);
 	return true;
@@ -583,7 +680,7 @@ bool FRollCostTunable::RunTest(const FString&)
 {
 	FShipFlightModel M = Fresh();
 	M.BarrelRollBoostCost = 0.30f;
-	M.Step(Dt, Thr(true, false, FVector2D(1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(1.f, 0.f)));
 	TestTrue(FString::Printf(TEXT("30 percent spent (%f)"), M.GetBoostMeter()), Near(M.GetBoostMeter(), 0.70f, 0.004f));
 	return true;
 }
@@ -600,7 +697,7 @@ bool FRollCostLeavesCrispyAndSpeedAlone::RunTest(const FString&)
 	StepFor(M, 0.6f, MakeInput());   // the gate's speed ramp is over in both
 	StepFor(C, 0.6f, MakeInput());
 	float MaxHold = 0.f, MaxSpeed = 0.f;
-	M.Step(Dt, Thr(true, false, FVector2D(-1.f, 0.f)));
+	M.Step(Dt, Thr(true, FVector2D(-1.f, 0.f)));
 	C.Step(Dt, Thr(false));
 	const float Diff = C.GetBoostMeter() - M.GetBoostMeter();
 	for (int32 i = 0; i < 60; ++i)

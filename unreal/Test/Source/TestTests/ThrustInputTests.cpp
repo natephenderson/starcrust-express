@@ -1,9 +1,13 @@
 // T-078 (code task T-079): THRUSTERS RETURN through the pawn's real input path (spec work/T-069/m2_round3_spec.md section 1) and the barrel roll cost seen from the pawn (section 2).
-// Thrust up = A (Cross) with no sideways stick, or Space with no A/D; thrust down = X (Square) or Left Alt; both together cancel. A with left/right is still the barrel roll.
-// API and rules: Round3Helpers.h. The old "thrust up is removed" tests in ThrusterInputTests.cpp were reversed (see the T-078 handoff).
+// T-081 (code task T-082, M2 round 4, spec section 4, Nate: "map thrust up to A + direction up and thrust down to A + direction down"): THE THRUST IS REMAPPED. On the A press the stick's dominant axis
+// decides: sideways = barrel roll (unchanged), up = a held thrust up, down = a held thrust down, a neutral stick = nothing. While thrusting, stick Y is the thrust direction (it does not pitch the ship), yaw
+// still works, releasing A or returning the stick to neutral ends it. Keyboard: Space + W = up, Space + S = down, Space + A / D = roll (unchanged), Left Alt is unbound. X is free again.
+// RETIRED (T-081): Test.Thrust.Map.ThrustDownIsXAndLeftAlt, Test.Thrust.Input.GamepadXThrustsDownWhileHeldAndCostsBoost, Test.Thrust.Input.LeftAltThrustsDownWhileHeld,
+// Test.Thrust.Input.UpAndDownHeldTogetherCancelNoMovementAndNoDrain, Test.Thrust.Input.LettingGoOfOneOfTheTwoLeavesTheOtherInControl. CHANGED: the A / Space "no stick thrusts up" tests, the empty / recharge /
+// dry / wall tests (they hold the stick up or down now). API and rules: Round4Helpers.h.
 
 #include "ControlsTestHelpers.h"
-#include "Round3Helpers.h"
+#include "Round4Helpers.h"
 #include "TunnelTrack.h"
 
 using namespace CtlTest;
@@ -14,20 +18,45 @@ namespace ThrustInput
 	inline float Z(const ACrustBucketPawn* P) { return static_cast<float>(P->GetActorLocation().Z); }
 	inline float X(const ACrustBucketPawn* P) { return static_cast<float>(P->GetActorLocation().X); }
 
-	/** Holds the key(s) for Seconds from a settled pawn and reports how far it climbed (Z) and flew (X). */
+	/** How far a hold climbed (Z) and flew (X), and the meter before and after. */
 	struct FHold { float Dz = 0.f; float Dx = 0.f; float Meter0 = 0.f; float Meter1 = 0.f; };
 
-	inline FHold HoldKeys(FQaPlayerWorld& W, ACrustBucketPawn* P, const TArray<FKey>& Keys, float Seconds)
+	inline FHold Result(const ACrustBucketPawn* P, const FVector& Start, float Meter0)
 	{
 		FHold H;
-		H.Meter0 = P->GetBoostFraction();
-		const FVector Start = P->GetActorLocation();
-		for (const FKey& K : Keys) { W.Press(K); }
-		Wait(W, Seconds);
+		H.Meter0 = Meter0;
 		H.Meter1 = P->GetBoostFraction();
-		for (const FKey& K : Keys) { W.Release(K); }
 		H.Dz = static_cast<float>(P->GetActorLocation().Z - Start.Z);
 		H.Dx = static_cast<float>(P->GetActorLocation().X - Start.X);
+		return H;
+	}
+
+	/** Holds the key(s) for Seconds from a settled pawn (the sticks centred) and reports how far it climbed (Z) and flew (X). */
+	inline FHold HoldKeys(FQaPlayerWorld& W, ACrustBucketPawn* P, const TArray<FKey>& Keys, float Seconds)
+	{
+		const FVector Start = P->GetActorLocation();
+		const float M0 = P->GetBoostFraction();
+		for (const FKey& K : Keys) { W.Press(K); }
+		Wait(W, Seconds);
+		const FHold H = Result(P, Start, M0);
+		for (const FKey& K : Keys) { W.Release(K); }
+		return H;
+	}
+
+	/** Holds A with the left stick at (StickX, StickY) (pushed on the press frame and kept) for Seconds. */
+	inline FHold HoldA(FQaPlayerWorld& W, ACrustBucketPawn* P, float StickY, float Seconds, float StickX = 0.f, const FKey& Button = EKeys::Gamepad_FaceButton_Bottom)
+	{
+		const FVector Start = P->GetActorLocation();
+		const float M0 = P->GetBoostFraction();
+		FSticks S;
+		S.LX = StickX;
+		S.LY = StickY;
+		Feed(W, S);
+		W.Press(Button);
+		Run(W, S, Seconds);
+		const FHold H = Result(P, Start, M0);
+		W.Release(Button);
+		Feed(W, FSticks());
 		return H;
 	}
 }
@@ -35,7 +64,7 @@ using namespace ThrustInput;
 
 // ---------------------------------------------------------------- the bindings
 
-CONTROLS_TEST(FThrustMapUp, "Test.Thrust.Map.ThrustUpIsAAndSpaceAndNotTheDownAction")
+CONTROLS_TEST(FThrustMapUp, "Test.Thrust.Map.AAndSpaceAreTheThrusterAndNothingElse")
 bool FThrustMapUp::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -45,14 +74,14 @@ bool FThrustMapUp::RunTest(const FString&)
 	{
 		const TArray<FString> Names = ActionNamesForKey(W.GetEnhancedInput(), K);
 		TestTrue(FString::Printf(TEXT("%s is the thruster (got: %s)"), *K.ToString(), *Join(Names)), AnyNameContains(Names, TEXT("Thruster")));
-		TestFalse(FString::Printf(TEXT("%s is not the down action (got: %s)"), *K.ToString(), *Join(Names)), AnyNameContains(Names, TEXT("Down")));
+		TestFalse(FString::Printf(TEXT("%s is not a down action (got: %s)"), *K.ToString(), *Join(Names)), AnyNameContains(Names, TEXT("Down")));
 		TestEqual(FString::Printf(TEXT("%s maps to nothing else (got: %s)"), *K.ToString(), *Join(Names)), Names.Num(), 1);
 	}
 	return true;
 }
 
-CONTROLS_TEST(FThrustMapDown, "Test.Thrust.Map.ThrustDownIsXAndLeftAlt")
-bool FThrustMapDown::RunTest(const FString&)
+CONTROLS_TEST(FThrustMapXAndAltFree, "Test.Thrust.Map.XIsFreeAndLeftAltIsUnboundAndNoThrusterDownActionIsMapped")
+bool FThrustMapXAndAltFree::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
@@ -60,15 +89,15 @@ bool FThrustMapDown::RunTest(const FString&)
 	for (const FKey& K : { FKey(EKeys::Gamepad_FaceButton_Left), FKey(EKeys::LeftAlt) })
 	{
 		const TArray<FString> Names = ActionNamesForKey(W.GetEnhancedInput(), K);
-		TestTrue(FString::Printf(TEXT("%s maps to a ThrusterDown action (got: %s)"), *K.ToString(), *Join(Names)), AnyNameContains(Names, TEXT("ThrusterDown")));
-		TestEqual(FString::Printf(TEXT("%s maps to nothing else (got: %s)"), *K.ToString(), *Join(Names)), Names.Num(), 1);
+		TestFalse(FString::Printf(TEXT("%s is not a thruster action (got: %s)"), *K.ToString(), *Join(Names)), AnyNameContains(Names, TEXT("Thruster")));
+		TestEqual(FString::Printf(TEXT("%s maps to nothing (got: %s)"), *K.ToString(), *Join(Names)), Names.Num(), 0);
 	}
-	// X is not honk, not the style ability, not the old cycle.
-	const TArray<FString> X = ActionNamesForKey(W.GetEnhancedInput(), EKeys::Gamepad_FaceButton_Left);
-	for (const TCHAR* Bad : { TEXT("Honk"), TEXT("Style"), TEXT("Cycle"), TEXT("PowerUp") })
+	bool bDown = false;
+	for (const FEnhancedActionKeyMapping& M : W.GetEnhancedInput()->GetEnhancedActionMappingsView())
 	{
-		TestFalse(FString::Printf(TEXT("X is not %s"), Bad), AnyNameContains(X, Bad));
+		if (M.Action && M.Action->GetName().Contains(TEXT("ThrusterDown"))) { bDown = true; }
 	}
+	TestFalse(TEXT("No action named ThrusterDown is mapped to any key"), bDown);
 	return true;
 }
 
@@ -76,14 +105,8 @@ bool FThrustMapDown::RunTest(const FString&)
 
 namespace ThrustInput
 {
-	inline void CheckClimb(FAutomationTestBase& T, const FKey& Key, float Sign, const TCHAR* Label)
+	inline void CheckClimb(const FHold& H, FAutomationTestBase& T, const FPawnEvents& Ev, const ACrustBucketPawn* P, float Sign, const TCHAR* Label)
 	{
-		FQaPlayerWorld W;
-		ACrustBucketPawn* P = nullptr;
-		if (!Setup(T, W, P)) { return; }
-		FReleaseAll Guard(W);
-		FPawnEvents Ev(*P);
-		const FHold H = HoldKeys(W, P, { Key }, 1.f);
 		// 4000 cm/s for 1 s less the ramp-in (about 0.075 s of it lost): about 3700 cm.
 		T.TestTrue(FString::Printf(TEXT("%s held 1 s: moved %f cm along the up axis (about 3700)"), Label, H.Dz * Sign), H.Dz * Sign > 3300.f && H.Dz * Sign < 4000.f);
 		T.TestTrue(FString::Printf(TEXT("%s: forward flight went on at cruise speed (%f cm in 1 s)"), Label, H.Dx), H.Dx > 10300.f && H.Dx < 11300.f);
@@ -91,20 +114,93 @@ namespace ThrustInput
 		T.TestTrue(FString::Printf(TEXT("%s: no style ability"), Label), Ev.StyleFired == 0 && Ev.Honk == 0);
 		T.TestTrue(FString::Printf(TEXT("%s: the meter paid 0.2 (%f -> %f)"), Label, H.Meter0, H.Meter1), Near(H.Meter0 - H.Meter1, 0.2f, 0.02f));
 		T.TestTrue(FString::Printf(TEXT("%s: the speed is untouched (%f)"), Label, P->GetFlightModel().GetSpeed()), Near(P->GetFlightModel().GetSpeed(), P->TopSpeed, 1.f));
+		T.TestTrue(FString::Printf(TEXT("%s: and the stick did not pitch the ship (%f deg)"), Label, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg()) < 0.5f);
 	}
 }
 
-CONTROLS_TEST(FThrustInA, "Test.Thrust.Input.GamepadAWithNoStickThrustsUpWhileHeldAndCostsBoost")
-bool FThrustInA::RunTest(const FString&) { CheckClimb(*this, EKeys::Gamepad_FaceButton_Bottom, 1.f, TEXT("A")); return true; }
+CONTROLS_TEST(FThrustInAUp, "Test.Thrust.Input.GamepadAWithTheStickUpThrustsUpWhileHeldAndCostsBoost")
+bool FThrustInAUp::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	FPawnEvents Ev(*P);
+	CheckClimb(HoldA(W, P, 1.f, 1.f), *this, Ev, P, 1.f, TEXT("A + stick up"));
+	return true;
+}
 
-CONTROLS_TEST(FThrustInSpace, "Test.Thrust.Input.SpaceWithNoADThrustsUpWhileHeld")
-bool FThrustInSpace::RunTest(const FString&) { CheckClimb(*this, EKeys::SpaceBar, 1.f, TEXT("Space")); return true; }
+CONTROLS_TEST(FThrustInADown, "Test.Thrust.Input.GamepadAWithTheStickDownThrustsDownWhileHeldAndCostsBoost")
+bool FThrustInADown::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	FPawnEvents Ev(*P);
+	CheckClimb(HoldA(W, P, -1.f, 1.f), *this, Ev, P, -1.f, TEXT("A + stick down"));
+	return true;
+}
 
-CONTROLS_TEST(FThrustInX, "Test.Thrust.Input.GamepadXThrustsDownWhileHeldAndCostsBoost")
-bool FThrustInX::RunTest(const FString&) { CheckClimb(*this, EKeys::Gamepad_FaceButton_Left, -1.f, TEXT("X")); return true; }
+CONTROLS_TEST(FThrustInSpaceW, "Test.Thrust.Input.SpaceWithWThrustsUpAndSpaceWithSThrustsDown")
+bool FThrustInSpaceW::RunTest(const FString&)
+{
+	for (const bool bDown : { false, true })
+	{
+		FQaPlayerWorld W;
+		ACrustBucketPawn* P = nullptr;
+		if (!Setup(*this, W, P)) { return false; }
+		FReleaseAll Guard(W);
+		FPawnEvents Ev(*P);
+		const FHold H = HoldKeys(W, P, { FKey(bDown ? EKeys::S : EKeys::W), FKey(EKeys::SpaceBar) }, 1.f);
+		CheckClimb(H, *this, Ev, P, bDown ? -1.f : 1.f, bDown ? TEXT("Space + S") : TEXT("Space + W"));
+	}
+	return true;
+}
 
-CONTROLS_TEST(FThrustInAlt, "Test.Thrust.Input.LeftAltThrustsDownWhileHeld")
-bool FThrustInAlt::RunTest(const FString&) { CheckClimb(*this, EKeys::LeftAlt, -1.f, TEXT("Left Alt")); return true; }
+CONTROLS_TEST(FThrustInNeutral, "Test.Thrust.Input.AOrSpaceWithANeutralStickDoesNothingAtAll")
+bool FThrustInNeutral::RunTest(const FString&)
+{
+	for (const FKey& K : { FKey(EKeys::Gamepad_FaceButton_Bottom), FKey(EKeys::SpaceBar) })
+	{
+		FQaPlayerWorld W;
+		ACrustBucketPawn* P = nullptr;
+		if (!Setup(*this, W, P)) { return false; }
+		FReleaseAll Guard(W);
+		FPawnEvents Ev(*P);
+		const FHold H = HoldKeys(W, P, { K }, 1.5f);
+		TestTrue(FString::Printf(TEXT("%s with no stick direction: no climb and no dive (%f cm)"), *K.ToString(), H.Dz), FMath::Abs(H.Dz) < 5.f);
+		TestTrue(FString::Printf(TEXT("%s: no drain (%f -> %f)"), *K.ToString(), H.Meter0, H.Meter1), H.Meter1 >= H.Meter0 - 0.001f);
+		TestEqual(FString::Printf(TEXT("%s: no roll"), *K.ToString()), Ev.Rolls, 0);
+	}
+	return true;
+}
+
+CONTROLS_TEST(FThrustInXAndAltDoNothing, "Test.Thrust.Input.XAndLeftAltDoNothingNow")
+bool FThrustInXAndAltDoNothing::RunTest(const FString&)
+{
+	for (const FKey& K : { FKey(EKeys::Gamepad_FaceButton_Left), FKey(EKeys::LeftAlt) })
+	{
+		FQaPlayerWorld W;
+		ACrustBucketPawn* P = nullptr;
+		if (!Setup(*this, W, P)) { return false; }
+		FReleaseAll Guard(W);
+		FPawnEvents Ev(*P);
+		const FHold H = HoldKeys(W, P, { K }, 1.f);
+		TestTrue(FString::Printf(TEXT("%s held: no dive (%f cm)"), *K.ToString(), H.Dz), FMath::Abs(H.Dz) < 5.f);
+		TestTrue(FString::Printf(TEXT("%s: no drain (%f -> %f)"), *K.ToString(), H.Meter0, H.Meter1), H.Meter1 >= H.Meter0 - 0.001f);
+		TestTrue(FString::Printf(TEXT("%s: no roll, no ability, no honk"), *K.ToString()), Ev.Rolls == 0 && Ev.StyleFired == 0 && Ev.Honk == 0);
+	}
+	// X is not a thrust-down even with A held and the stick down: A + stick down is the thrust, X adds nothing and takes nothing away.
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	W.Press(EKeys::Gamepad_FaceButton_Left);
+	const FHold H = HoldA(W, P, 1.f, 1.f);
+	TestTrue(FString::Printf(TEXT("A + stick up with X also held still thrusts up as normal (%f cm)"), H.Dz), H.Dz > 3300.f && H.Dz < 4000.f);
+	return true;
+}
 
 CONTROLS_TEST(FThrustInKeepsGoing, "Test.Thrust.Input.HoldingKeepsThrustingForAsLongAsTheMeterLasts")
 bool FThrustInKeepsGoing::RunTest(const FString&)
@@ -113,27 +209,34 @@ bool FThrustInKeepsGoing::RunTest(const FString&)
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
+	FSticks Up;
+	Up.LY = 1.f;
+	Feed(W, Up);
 	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 1.f);
+	Run(W, Up, 1.f);
 	const float Z1 = Z(P);
-	Wait(W, 1.f);
+	Run(W, Up, 1.f);
 	const float Z2 = Z(P);
-	Wait(W, 1.f);
+	Run(W, Up, 1.f);
 	const float Z3 = Z(P);
 	TestTrue(FString::Printf(TEXT("It keeps climbing 4000 cm every second (%f, %f)"), Z2 - Z1, Z3 - Z2), Near(Z2 - Z1, 4000.f, 120.f) && Near(Z3 - Z2, 4000.f, 120.f));
 	return true;
 }
 
-CONTROLS_TEST(FThrustInRelease, "Test.Thrust.Input.ReleasingEasesTheClimbOutOverAboutTwoTenthsThenTheShipHoldsItsHeight")
+CONTROLS_TEST(FThrustInRelease, "Test.Thrust.Input.ReleasingAEasesTheClimbOutOverAboutTwoTenthsThenTheShipHoldsItsHeight")
 bool FThrustInRelease::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
+	FSticks Up;
+	Up.LY = 1.f;
+	Feed(W, Up);
 	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 1.f);
+	Run(W, Up, 1.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
+	Feed(W, FSticks());
 	const float ZRelease = Z(P);
 	Wait(W, 0.1f);
 	const float Z01 = Z(P);
@@ -149,38 +252,66 @@ bool FThrustInRelease::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FThrustInCancel, "Test.Thrust.Input.UpAndDownHeldTogetherCancelNoMovementAndNoDrain")
-bool FThrustInCancel::RunTest(const FString&)
-{
-	const TArray<TArray<FKey>> Pairs = { { EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Left }, { EKeys::SpaceBar, EKeys::LeftAlt }, { EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Left } };
-	for (const TArray<FKey>& Pair : Pairs)
-	{
-		FQaPlayerWorld W;
-		ACrustBucketPawn* P = nullptr;
-		if (!Setup(*this, W, P)) { return false; }
-		FReleaseAll Guard(W);
-		const FHold H = HoldKeys(W, P, Pair, 1.5f);
-		const FString Name = Pair[0].ToString() + TEXT(" + ") + Pair[1].ToString();
-		TestTrue(FString::Printf(TEXT("%s: no climb and no dive (%f cm)"), *Name, H.Dz), FMath::Abs(H.Dz) < 30.f);
-		TestTrue(FString::Printf(TEXT("%s: no drain (%f -> %f)"), *Name, H.Meter0, H.Meter1), H.Meter1 >= H.Meter0 - 0.001f);
-	}
-	return true;
-}
-
-CONTROLS_TEST(FThrustInCancelThenOne, "Test.Thrust.Input.LettingGoOfOneOfTheTwoLeavesTheOtherInControl")
-bool FThrustInCancelThenOne::RunTest(const FString&)
+CONTROLS_TEST(FThrustInStickNeutralEnds, "Test.Thrust.Input.ReturningTheStickToNeutralEndsTheThrustWhileAIsStillHeld")
+bool FThrustInStickNeutralEnds::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
+	FSticks Up;
+	Up.LY = 1.f;
+	Feed(W, Up);
 	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	W.Press(EKeys::Gamepad_FaceButton_Left);
+	Run(W, Up, 1.f);
+	const float Meter = P->GetBoostFraction();
+	const float ZLetGo = Z(P);
+	Wait(W, 0.5f);   // A still held, the stick centred
+	const float Z05 = Z(P);
 	Wait(W, 0.5f);
-	const float Z0 = Z(P);
-	W.Release(EKeys::Gamepad_FaceButton_Bottom);   // X still held
-	Wait(W, 1.f);
-	TestTrue(FString::Printf(TEXT("X alone dives after A is let go (%f cm)"), Z(P) - Z0), Z(P) - Z0 < -3300.f);
+	const float Z10 = Z(P);
+	TestTrue(FString::Printf(TEXT("It eased out over the 0.5 s (%f cm)"), Z05 - ZLetGo), Z05 - ZLetGo > 150.f && Z05 - ZLetGo < 650.f);
+	TestTrue(FString::Printf(TEXT("and then holds its height with A still down (%f cm in 0.5 s)"), Z10 - Z05), FMath::Abs(Z10 - Z05) < 2.f);
+	TestTrue(FString::Printf(TEXT("No drain after the stick was let go (%f -> %f)"), Meter, P->GetBoostFraction()), P->GetBoostFraction() >= Meter - 0.03f);
+	return true;
+}
+
+CONTROLS_TEST(FThrustInFlip, "Test.Thrust.Input.FlippingTheStickWhileAIsHeldFlipsTheThrust")
+bool FThrustInFlip::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	FPawnEvents Ev(*P);
+	FSticks Up, Down;
+	Up.LY = 1.f;
+	Down.LY = -1.f;
+	Feed(W, Up);
+	W.Press(EKeys::Gamepad_FaceButton_Bottom);
+	Run(W, Up, 0.6f);
+	const float ZPeak = Z(P);
+	if (!TestTrue(FString::Printf(TEXT("Set up: it climbed (%f cm)"), ZPeak), ZPeak > 1800.f)) { return false; }
+	Run(W, Down, 1.5f);
+	TestTrue(FString::Printf(TEXT("1.5 s after the flip it is %f cm below where it flipped (it dives at 4000 cm/s)"), ZPeak - Z(P)), ZPeak - Z(P) > 3500.f);
+	TestEqual(TEXT("No roll came out of the flip"), Ev.Rolls, 0);
+	return true;
+}
+
+CONTROLS_TEST(FThrustInYawStillWorks, "Test.Thrust.Input.WhileThrustingTheStickYawsTheShipAsUsual")
+bool FThrustInYawStillWorks::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	FPawnEvents Ev(*P);
+	const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
+	const FHold H = HoldA(W, P, 0.9f, 1.f, 0.4f);   // right and mostly up: not past the roll threshold, vertical wins: thrust up
+	TestTrue(FString::Printf(TEXT("It thrusts up (%f cm)"), H.Dz), H.Dz > 3000.f);
+	TestTrue(FString::Printf(TEXT("and it turned right while it did (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) > 8.f);
+	TestEqual(TEXT("No roll"), Ev.Rolls, 0);
+	TestTrue(FString::Printf(TEXT("and the stick's Y did not pitch the ship (%f deg)"), P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg()) < 0.5f);
 	return true;
 }
 
@@ -204,7 +335,31 @@ bool FThrustInRollStillRolls::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FThrustInKeyboardRoll, "Test.Thrust.Input.SpaceWithAOrDStaysTheKeyboardRollAndSpaceAloneThrusts")
+CONTROLS_TEST(FThrustInRollThenStickUp, "Test.Thrust.Input.AfterARollPressTheStickUpWhileAIsHeldDoesNotThrust")
+bool FThrustInRollThenStickUp::RunTest(const FString&)
+{
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	FReleaseAll Guard(W);
+	FPawnEvents Ev(*P);
+	const FVector Start = P->GetActorLocation();
+	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 1.f, 0.f);   // the roll press
+	FSticks Up;
+	Up.LY = 1.f;
+	float MaxThrust = 0.f;
+	for (int32 i = 0; i < 120; ++i)   // A is held and the stick is pushed up afterwards (it pitches the ship as usual, but there is no thrust)
+	{
+		Feed(W, Up);
+		W.Tick(Frame);
+		MaxThrust = FMath::Max(MaxThrust, FMath::Abs(P->GetFlightModel().GetThrustSpeed()));
+	}
+	TestEqual(TEXT("One roll"), Ev.Rolls, 1);
+	TestTrue(FString::Printf(TEXT("and the held A did not turn into a thrust (max thrust speed %f)"), MaxThrust), MaxThrust < 0.5f);
+	return true;
+}
+
+CONTROLS_TEST(FThrustInKeyboardRoll, "Test.Thrust.Input.SpaceWithAOrDStaysTheKeyboardRollAndSpaceAloneDoesNotThrust")
 bool FThrustInKeyboardRoll::RunTest(const FString&)
 {
 	for (const int32 Dir : { -1, 1 })
@@ -228,7 +383,7 @@ bool FThrustInKeyboardRoll::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FThrustInStickUpIsThrust, "Test.Thrust.Input.AWithTheStickUpOrDownIsStillThrustUpNotARoll")
+CONTROLS_TEST(FThrustInStickUpIsThrust, "Test.Thrust.Input.AWithTheStickUpIsThrustUpAndWithTheStickDownIsThrustDownNotARoll")
 bool FThrustInStickUpIsThrust::RunTest(const FString&)
 {
 	for (const float Y : { 1.f, -1.f })
@@ -238,13 +393,9 @@ bool FThrustInStickUpIsThrust::RunTest(const FString&)
 		if (!Setup(*this, W, P)) { return false; }
 		FReleaseAll Guard(W);
 		FPawnEvents Ev(*P);
-		const FVector Start = P->GetActorLocation();
-		PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 0.f, Y);
-		Wait(W, 1.f);
-		W.Release(EKeys::Gamepad_FaceButton_Bottom);
+		const FHold H = HoldA(W, P, Y, 1.f);
 		TestEqual(FString::Printf(TEXT("Stick Y %g: no roll"), Y), Ev.Rolls, 0);
-		// The two stick frames pitch the nose a few degrees (a hundred cm or so) on top of the thrust.
-		TestTrue(FString::Printf(TEXT("Stick Y %g: it thrusts up (%f cm)"), Y, Z(P) - static_cast<float>(Start.Z)), Z(P) - static_cast<float>(Start.Z) > 3000.f);
+		TestTrue(FString::Printf(TEXT("Stick Y %g: it moves %f cm the way the stick points"), Y, H.Dz), H.Dz * Y > 3300.f);
 	}
 	return true;
 }
@@ -273,15 +424,13 @@ bool FThrustInEmpty::RunTest(const FString&)
 	if (!TestTrue(TEXT("Set up: boosted the meter to 0"), BoostDownTo(W, P, 0.f))) { return false; }
 	Wait(W, 0.3f);
 	if (!TestTrue(TEXT("Set up: locked out"), P->GetBoostState() == EBoostState::Recharging || P->GetBoostState() == EBoostState::Empty)) { return false; }
-	for (const FKey& K : { FKey(EKeys::Gamepad_FaceButton_Bottom), FKey(EKeys::Gamepad_FaceButton_Left) })
+	for (const float Y : { 1.f, -1.f })
 	{
 		const float Z0 = Z(P);
 		const float M0 = P->GetBoostFraction();
-		W.Press(K);
-		Wait(W, 1.f);
-		W.Release(K);
-		TestTrue(FString::Printf(TEXT("%s with the meter locked out: no vertical movement (%f cm)"), *K.ToString(), Z(P) - Z0), FMath::Abs(Z(P) - Z0) < 1.f);
-		TestTrue(FString::Printf(TEXT("%s: no drain (%f -> %f)"), *K.ToString(), M0, P->GetBoostFraction()), P->GetBoostFraction() >= M0);
+		HoldA(W, P, Y, 1.f);
+		TestTrue(FString::Printf(TEXT("A + stick %g with the meter locked out: no vertical movement (%f cm)"), Y, Z(P) - Z0), FMath::Abs(Z(P) - Z0) < 1.f);
+		TestTrue(FString::Printf(TEXT("A + stick %g: no drain (%f -> %f)"), Y, M0, P->GetBoostFraction()), P->GetBoostFraction() >= M0);
 	}
 	return true;
 }
@@ -296,11 +445,8 @@ bool FThrustInBackAfterRecharge::RunTest(const FString&)
 	if (!TestTrue(TEXT("Set up: boosted the meter to 0"), BoostDownTo(W, P, 0.f))) { return false; }
 	Wait(W, 6.f);   // 0.05 per second: about 0.3
 	if (!TestTrue(FString::Printf(TEXT("Set up: refilled past 25 percent (%f)"), P->GetBoostFraction()), P->GetBoostFraction() > 0.27f && P->GetBoostState() == EBoostState::Ready)) { return false; }
-	const float Z0 = Z(P);
-	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 0.5f);
-	W.Release(EKeys::Gamepad_FaceButton_Bottom);
-	TestTrue(FString::Printf(TEXT("It thrusts again (%f cm in 0.5 s)"), Z(P) - Z0), Z(P) - Z0 > 1500.f);
+	const FHold H = HoldA(W, P, 1.f, 0.5f);
+	TestTrue(FString::Printf(TEXT("It thrusts again (%f cm in 0.5 s)"), H.Dz), H.Dz > 1500.f);
 	return true;
 }
 
@@ -311,14 +457,18 @@ bool FThrustInRunsDry::RunTest(const FString&)
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
+	FSticks Up;
+	Up.LY = 1.f;
+	Feed(W, Up);
 	W.Press(EKeys::Gamepad_FaceButton_Bottom);
-	Wait(W, 5.6f);   // the meter lasts 5 s of thrust
+	Run(W, Up, 5.6f);   // the meter lasts 5 s of thrust
 	const float Z1 = Z(P);
-	Wait(W, 1.f);
+	Run(W, Up, 1.f);
 	TestTrue(FString::Printf(TEXT("The climb stopped by itself with the button still held (%f cm in the last second)"), Z(P) - Z1), FMath::Abs(Z(P) - Z1) < 2.f);
 	TestTrue(FString::Printf(TEXT("The meter is empty and locked (%f)"), P->GetBoostFraction()), P->GetBoostFraction() < 0.12f && P->GetBoostState() != EBoostState::Ready);
 	TestTrue(FString::Printf(TEXT("It climbed about 20000 cm in all (%f)"), Z1), Z1 > 17000.f && Z1 < 21000.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
+	Feed(W, FSticks());
 	// Boost is locked out too.
 	W.Press(EKeys::Gamepad_FaceButton_Right);
 	Wait(W, 1.f);
@@ -330,7 +480,7 @@ bool FThrustInRunsDry::RunTest(const FString&)
 
 namespace ThrustInput
 {
-	inline void CheckWall(FAutomationTestBase& T, const FKey& Key, float Sign, const TCHAR* Label)
+	inline void CheckWall(FAutomationTestBase& T, float StickY, const TCHAR* Label)
 	{
 		FQaPlayerWorld W;
 		if (!W.IsReady() || !W.PC) { T.AddError(TEXT("World")); return; }
@@ -346,26 +496,31 @@ namespace ThrustInput
 		Track->StartRun(100);
 		float MaxAbsZ = 0.f;
 		bool bInside = true;
-		W.Press(Key);
+		FSticks S;
+		S.LY = StickY;
+		Feed(W, S);
+		W.Press(EKeys::Gamepad_FaceButton_Bottom);
 		for (int32 i = 0; i < 4 * 60; ++i)   // 4 s: 16000 cm of thrust into a tunnel 6000 cm in radius
 		{
+			Feed(W, S);
 			W.Tick(Frame);
 			MaxAbsZ = FMath::Max(MaxAbsZ, FMath::Abs(Z(P)));
 			bInside = bInside && Track->IsInside(P->GetActorLocation());
 		}
-		W.Release(Key);
+		W.Release(EKeys::Gamepad_FaceButton_Bottom);
+		Feed(W, FSticks());
 		T.TestTrue(FString::Printf(TEXT("%s: the ship never left the tube"), Label), bInside);
 		T.TestTrue(FString::Printf(TEXT("%s: the wall stopped it (max height %f of a 6000 cm radius)"), Label, MaxAbsZ), MaxAbsZ < 6000.f);
 		T.TestTrue(FString::Printf(TEXT("%s: and it did get up to the wall (%f)"), Label, MaxAbsZ), MaxAbsZ > 4000.f);
-		T.TestTrue(FString::Printf(TEXT("%s: still on the right side (%f)"), Label, Z(P)), Z(P) * Sign > 0.f);
+		T.TestTrue(FString::Printf(TEXT("%s: still on the right side (%f)"), Label, Z(P)), Z(P) * StickY > 0.f);
 	}
 }
 
 CONTROLS_TEST(FThrustInWallUp, "Test.Thrust.Wall.ThrustUpIntoTheTunnelCeilingIsStoppedByTheWall")
-bool FThrustInWallUp::RunTest(const FString&) { CheckWall(*this, EKeys::Gamepad_FaceButton_Bottom, 1.f, TEXT("Up")); return true; }
+bool FThrustInWallUp::RunTest(const FString&) { CheckWall(*this, 1.f, TEXT("Up")); return true; }
 
 CONTROLS_TEST(FThrustInWallDown, "Test.Thrust.Wall.ThrustDownIntoTheTunnelFloorIsStoppedByTheWall")
-bool FThrustInWallDown::RunTest(const FString&) { CheckWall(*this, EKeys::Gamepad_FaceButton_Left, -1.f, TEXT("Down")); return true; }
+bool FThrustInWallDown::RunTest(const FString&) { CheckWall(*this, -1.f, TEXT("Down")); return true; }
 
 // ================================================================ barrel roll cost through the pawn (section 2)
 

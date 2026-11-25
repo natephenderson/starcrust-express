@@ -735,13 +735,18 @@ bool FFlightFovTop::RunTest(const FString&)
 	return true;
 }
 
+// T-081 (code task T-082, M2 round 4, spec section 5): the FOV follows the ship's ACTUAL speed and is smoothed (critically damped, FOVSmoothSec 0.35), with no Extra Crispy snap. The end values are the
+// same (75 at and below TopSpeed, 100 at BoostSpeed) once the smoothing has settled. The new behaviour is in CameraSmoothingTests.cpp; the tests below were CHANGED to wait for the smoothing.
+
 FLIGHT_TEST(FFlightFovBoost, "Test.Flight.CameraFOV.MaxBoostIs100")
 bool FFlightFovBoost::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	M.ExtraCrispyHoldSec = 10.f;
 	Settle(M);
 	BoostToMax(M);
-	TestNearlyEqual(TEXT("FOV at BoostSpeed"), M.GetCameraFOV(), 100.f, 0.05f);
+	Run(M, 4.f, MakeInput(true));   // T-081: the FOV catches up with the speed over a few FOVSmoothSec
+	TestNearlyEqual(TEXT("FOV at BoostSpeed (settled)"), M.GetCameraFOV(), 100.f, 0.1f);
 	return true;
 }
 
@@ -763,14 +768,12 @@ bool FFlightFovRises::RunTest(const FString&)
 		}
 		Prev = Fov;
 	}
+	// T-081: half way, at a steady speed (the FOV is smoothed). The ship flies on at 11000 while the cruise speed is lowered to 5500 and the slow-down switched off: 11000 is half way between 5500 and 16500.
 	FShipFlightModel Mid;
-	Mid.ExtraCrispySpeedFraction = 2.f;
 	Settle(Mid);
-	const FShipInput B = MakeInput(true);
-	for (int32 i = 0; i < 120 && Mid.GetSpeed() < (Mid.TopSpeed + Mid.BoostSpeed) * 0.5f; ++i)
-	{
-		Mid.Step(Dt, B);
-	}
+	Mid.BrakeDecel = 1.f;
+	Mid.TopSpeed = 5500.f;
+	Run(Mid, 4.f, MakeInput());
 	TestNearlyEqual(TEXT("FOV half way between top speed and boost speed is half way between 75 and 100"), Mid.GetCameraFOV(), 87.5f, 1.5f);
 	return true;
 }
@@ -794,10 +797,12 @@ FLIGHT_TEST(FFlightFovClampHigh, "Test.Flight.CameraFOV.ClampedAboveBoostSpeed")
 bool FFlightFovClampHigh::RunTest(const FString&)
 {
 	FShipFlightModel M;
+	M.ExtraCrispyHoldSec = 10.f;
 	Settle(M);
 	BoostToMax(M);
 	M.BoostSpeed = M.TopSpeed * 1.2f;   // below the speed the ship is flying at
-	TestNearlyEqual(TEXT("FOV capped at 100 above BoostSpeed"), M.GetCameraFOV(), 100.f, 0.05f);
+	Run(M, 4.f, MakeInput(true));
+	TestNearlyEqual(TEXT("FOV capped at 100 above BoostSpeed"), M.GetCameraFOV(), 100.f, 0.1f);
 	return true;
 }
 

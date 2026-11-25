@@ -1,3 +1,5 @@
+// T-081 (code task T-082, M2 round 4, spec section 3, Nate: "Reduce the tractor beam from 0.5s to 0.3s"): EvadeWindowSec is 0.3 (was 0.5), everything else is unchanged. The timings below were CHANGED from 0.5 to 0.3;
+// the thrust inputs use the A + stick remap (ThrUp / ThrDown).
 // T-078 (code task T-079): EVADE I-FRAMES, the pawn side (spec work/T-069/m2_round3_spec.md section 4). Starting a barrel roll or firing any style ability opens a 0.5 s evade window
 // measured from activation. Hazards may opt into it; for now only the tractor beam does (the beam tests are in EnforcerBeamTests.cpp). Collisions, Enforcer bolts and walls ignore it.
 // API and rules: Round3Helpers.h.
@@ -26,10 +28,10 @@ namespace EvadeT
 }
 using namespace EvadeT;
 
-R3_TEST(FEvadeDefaults, "Test.Evade.Pawn.TheWindowIsAHalfSecondAndClosedAtTheStart")
+R3_TEST(FEvadeDefaults, "Test.Evade.Pawn.TheWindowIsThreeTenthsOfASecondAndClosedAtTheStart")
 bool FEvadeDefaults::RunTest(const FString&)
 {
-	TestEqual(TEXT("EvadeWindowSec 0.5"), GetDefault<ACrustBucketPawn>()->EvadeWindowSec, 0.5f);
+	TestEqual(TEXT("EvadeWindowSec 0.3"), GetDefault<ACrustBucketPawn>()->EvadeWindowSec, 0.3f);
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	TestFalse(TEXT("Not evading at the start"), R.P->IsEvading());
@@ -37,25 +39,25 @@ bool FEvadeDefaults::RunTest(const FString&)
 	return true;
 }
 
-R3_TEST(FEvadeRoll, "Test.Evade.Pawn.ABarrelRollStartOpensAHalfSecondWindowMeasuredFromActivationNotFromTheRollEnd")
+R3_TEST(FEvadeRoll, "Test.Evade.Pawn.ABarrelRollStartOpensAThreeTenthsWindowMeasuredFromActivationNotFromTheRollEnd")
 bool FEvadeRoll::RunTest(const FString&)
 {
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	TestTrue(TEXT("The roll started (set up)"), RollNow(R));
 	TestTrue(TEXT("The window is open at once"), R.P->IsEvading());
-	TestTrue(FString::Printf(TEXT("About 0.5 s left (%f)"), R.P->GetEvadeSecondsLeft()), R.P->GetEvadeSecondsLeft() > 0.45f && R.P->GetEvadeSecondsLeft() <= 0.5f + 0.001f);
-	R.W.Tick(0.4f);
-	TestTrue(TEXT("Open at 0.4 s"), R.P->IsEvading());
+	TestTrue(FString::Printf(TEXT("About 0.3 s left (%f)"), R.P->GetEvadeSecondsLeft()), R.P->GetEvadeSecondsLeft() > 0.25f && R.P->GetEvadeSecondsLeft() <= 0.3f + 0.001f);
+	R.W.Tick(0.2f);
+	TestTrue(TEXT("Open at 0.2 s"), R.P->IsEvading());
 	TestTrue(FString::Printf(TEXT("and running down (%f)"), R.P->GetEvadeSecondsLeft()), R.P->GetEvadeSecondsLeft() > 0.03f && R.P->GetEvadeSecondsLeft() < 0.12f);
-	R.W.Tick(0.14f);   // 0.55 s after the start: the 0.6 s roll is still spinning, the window is not
-	TestTrue(TEXT("The roll is still running at 0.55 s (set up)"), R.P->GetFlightModel().IsBarrelRolling());
-	TestFalse(TEXT("but the evade window closed at 0.5 s"), R.P->IsEvading());
+	R.W.Tick(0.14f);   // 0.35 s after the start: the 0.6 s roll is still spinning, the window is not
+	TestTrue(TEXT("The roll is still running at 0.35 s (set up)"), R.P->GetFlightModel().IsBarrelRolling());
+	TestFalse(TEXT("but the evade window closed at 0.3 s"), R.P->IsEvading());
 	TestEqual(TEXT("Nothing left"), R.P->GetEvadeSecondsLeft(), 0.f);
 	return true;
 }
 
-R3_TEST(FEvadeStyle, "Test.Evade.Pawn.EveryStyleAbilityOpensAHalfSecondWindowFromTheFire")
+R3_TEST(FEvadeStyle, "Test.Evade.Pawn.EveryStyleAbilityOpensAThreeTenthsWindowFromTheFire")
 bool FEvadeStyle::RunTest(const FString&)
 {
 	for (const EStyleAbility A : { EStyleAbility::Blink, EStyleAbility::CrustShield, EStyleAbility::Warp })
@@ -66,11 +68,11 @@ bool FEvadeStyle::RunTest(const FString&)
 		if (!TestTrue(TEXT("The ability fired (set up)"), R.Fire(A))) { return false; }
 		R.W.Tick(Frame);
 		TestTrue(FString::Printf(TEXT("Ability %d: open at once"), static_cast<int32>(A)), R.P->IsEvading());
-		R.W.Tick(0.4f);
-		TestTrue(FString::Printf(TEXT("Ability %d: open at 0.4 s"), static_cast<int32>(A)), R.P->IsEvading());
+		R.W.Tick(0.2f);
+		TestTrue(FString::Printf(TEXT("Ability %d: open at 0.2 s"), static_cast<int32>(A)), R.P->IsEvading());
 		R.W.Tick(0.15f);
-		TestTrue(FString::Printf(TEXT("Ability %d: still running at 0.57 s (set up)"), static_cast<int32>(A)), R.S->IsAbilityActive());
-		TestFalse(FString::Printf(TEXT("Ability %d: but the window is closed (0.5 s from the fire)"), static_cast<int32>(A)), R.P->IsEvading());
+		TestTrue(FString::Printf(TEXT("Ability %d: still running at 0.37 s (set up)"), static_cast<int32>(A)), R.S->IsAbilityActive());
+		TestFalse(FString::Printf(TEXT("Ability %d: but the window is closed (0.3 s from the fire)"), static_cast<int32>(A)), R.P->IsEvading());
 	}
 	return true;
 }
@@ -86,8 +88,8 @@ bool FEvadeNotFromOthers::RunTest(const FString&)
 		R.P->SetDebugInput(In);
 		for (int32 i = 0; i < FMath::RoundToInt(Seconds / Frame); ++i) { R.W.Tick(Frame); bEver = bEver || R.P->IsEvading(); }
 	};
-	Hold(Thr(true), 1.f);
-	Hold(Thr(false, true), 1.f);
+	Hold(ThrUp(), 1.f);
+	Hold(ThrDown(), 1.f);
 	Hold(FlightTest::MakeInput(true), 0.5f);
 	Hold(FlightTest::MakeBrake(), 0.5f);
 	Hold(FlightTest::MakeInput(), 0.2f);
@@ -118,12 +120,12 @@ bool FEvadeRestarts::RunTest(const FString&)
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	TestTrue(TEXT("Roll (set up)"), RollNow(R));
-	R.W.Tick(0.3f);
-	TestTrue(TEXT("A Blink 0.3 s in"), R.Fire(EStyleAbility::Blink));
-	R.W.Tick(0.4f);   // 0.7 s after the roll, 0.4 s after the Blink
-	TestTrue(TEXT("The Blink's window is open at 0.7 s after the roll"), R.P->IsEvading());
-	R.W.Tick(0.2f);   // 0.6 s after the Blink
-	TestFalse(TEXT("and closed 0.6 s after the Blink"), R.P->IsEvading());
+	R.W.Tick(0.2f);
+	TestTrue(TEXT("A Blink 0.2 s in"), R.Fire(EStyleAbility::Blink));
+	R.W.Tick(0.2f);   // 0.4 s after the roll, 0.2 s after the Blink
+	TestTrue(TEXT("The Blink's window is open at 0.4 s after the roll (the roll's own window closed at 0.3 s)"), R.P->IsEvading());
+	R.W.Tick(0.15f);   // 0.35 s after the Blink
+	TestFalse(TEXT("and closed 0.35 s after the Blink"), R.P->IsEvading());
 	// A roll again after the cooldown.
 	R.W.Tick(1.f);
 	TestTrue(TEXT("A second roll (set up)"), RollNow(R));
