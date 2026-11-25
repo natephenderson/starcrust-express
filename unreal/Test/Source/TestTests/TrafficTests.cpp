@@ -74,7 +74,7 @@ namespace TrafficTest
 {
 	// T-071: the T2 greybox map was authored for the old 5500 cm/s cruise. Tests of the AUTHORED DATA (Test.Traffic.Map.*) measure it against that speed, so T-072 does not
 	// have to touch the map; T-077 re-authors it for 11000 cm/s and then sets this to FShipFlightModel().TopSpeed. Tests of the CODE read the tunables instead.
-	constexpr float AuthoredCruise = 5500.f;
+	constexpr float AuthoredCruise = 5500.f;   // pins the safe start and the first-10-s avoid-only rule only; lane SPEEDS are checked against the live cruise speed
 	constexpr float TubeR = 6000.f;
 	const ETunnelLane AllLanes[5] = { ETunnelLane::Centre, ETunnelLane::Left, ETunnelLane::Right, ETunnelLane::Top, ETunnelLane::Bottom };
 	const ETrafficType AllTypes[7] = { ETrafficType::SmallDebris, ETrafficType::Civilian, ETrafficType::MediumAsteroid, ETrafficType::Cargo,
@@ -796,6 +796,7 @@ bool FMapRules::RunTest(const FString&)
 	UWorld* World = nullptr;
 	ATunnelTrack* T = LoadT2Track(*this, World);
 	if (!T) { return false; }
+	const float LiveCruise = GetDefault<ACrustBucketPawn>()->TopSpeed;   // lane speeds doubled with the cruise speed (11000)
 	const float Safe = T->SafeStartSeconds * AuthoredCruise, Len = T->GetLengthCm();   // the safe start the data was authored against (5 s of the old cruise)
 	bool bLaneUsedByAvoid[5] = { false, false, false, false, false };
 	int32 Bad = 0;
@@ -814,8 +815,8 @@ bool FMapRules::RunTest(const FString&)
 		}
 		// Speeds: ships slower than cruise (oncoming allowed), star cruisers slow; not stopped.
 		const bool bShip = P.Type == ETrafficType::Civilian || P.Type == ETrafficType::Cargo || P.Type == ETrafficType::StarCruiser;
-		if (bShip && (P.SpeedCmPerSec == 0.f || FMath::Abs(P.SpeedCmPerSec) >= AuthoredCruise)) { AddError(FString::Printf(TEXT("Ship at %f cm has speed %f: must move, slower than cruise"), P.DistanceCm, P.SpeedCmPerSec)); ++Bad; }
-		if (P.Type == ETrafficType::StarCruiser && FMath::Abs(P.SpeedCmPerSec) > 0.5f * AuthoredCruise) { AddError(TEXT("Star cruiser should be slow (at most half of cruise)")); ++Bad; }
+		if (bShip && (P.SpeedCmPerSec == 0.f || FMath::Abs(P.SpeedCmPerSec) >= LiveCruise)) { AddError(FString::Printf(TEXT("Ship at %f cm has speed %f: must move, slower than cruise"), P.DistanceCm, P.SpeedCmPerSec)); ++Bad; }
+		if (P.Type == ETrafficType::StarCruiser && FMath::Abs(P.SpeedCmPerSec) > 0.5f * LiveCruise) { AddError(TEXT("Star cruiser should be slow (at most half of cruise)")); ++Bad; }
 		if (S.bAvoidOnly)
 		{
 			bLaneUsedByAvoid[(int32)P.Lane] = true;
