@@ -8,6 +8,8 @@
 // INPUT (CrustBucketPawn.cpp, the mapping context): action IA_Laser (name contains "Laser"; Boolean, held).
 //   Gamepad_RightTriggerAxis counts as held past 30 percent pull (TUNE, like IA_Brake on the left trigger) and EKeys::LeftMouseButton. Both map to
 //   Laser only. RightMouseButton stays the camera pan hold and maps to nothing else. (The old "RT unbound" tests were updated in this task.)
+//   T-073: the camera pan is gone; RightMouseButton is the reticle nudge hold now (see ReticleLockTests.cpp). The aim along the nose below is the aim with the reticle CENTRED; the
+//   Enforcer row in the indestructible list is untouched until T-076 makes Enforcers destructible (that task retires or changes it).
 //
 // ADDITIONS to ACrustBucketPawn (CrustBucketPawn.h):
 //   struct FLaserBoltEvent { ATrafficObject* Target = nullptr;   // the first live object hit, null when the bolt hit nothing in range
@@ -198,14 +200,15 @@ bool FLaserMap::RunTest(const FString&)
 	return true;
 }
 
-LASER_TEST(FLaserRmbFree, "Test.Laser.Input.RightMouseButtonStaysFreeForTheCameraPan")
+// T-073: was RightMouseButtonStaysFreeForTheCameraPan; the right mouse button is the reticle nudge hold now (the camera pan is gone).
+LASER_TEST(FLaserRmbFree, "Test.Laser.Input.RightMouseButtonIsTheReticleNudgeNotTheLaser")
 bool FLaserRmbFree::RunTest(const FString&)
 {
 	FInputRig R;
 	if (!R.Init(*this)) { return false; }
 	CtlTest::FReleaseAll Guard(R.W);
 	const TArray<FString> Names = CtlTest::ActionNamesForKey(R.W.GetEnhancedInput(), EKeys::RightMouseButton);
-	TestTrue(FString::Printf(TEXT("RMB still pans (got: %s)"), *CtlTest::Join(Names)), CtlTest::AnyNameContains(Names, TEXT("Pan")));
+	TestTrue(FString::Printf(TEXT("RMB nudges the reticle (got: %s)"), *CtlTest::Join(Names)), CtlTest::AnyNameContains(Names, TEXT("Reticle")));
 	TestFalse(TEXT("RMB is not the laser"), CtlTest::AnyNameContains(Names, TEXT("Laser")));
 	R.W.Press(EKeys::RightMouseButton);
 	CtlTest::Wait(R.W, 1.f);
