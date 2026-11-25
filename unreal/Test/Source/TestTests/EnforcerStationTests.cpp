@@ -18,8 +18,9 @@ bool FEnfDefaults::RunTest(const FString&)
 	TestEqual(TEXT("The beam charges 3 s"), C->BeamChargeSec, 3.f);
 	TestEqual(TEXT("The escape window is 0.5 s"), C->BeamEscapeWindowSec, 0.5f);
 	TestEqual(TEXT("The Cruiser recharges 6 s"), C->BeamRechargeSec, 6.f);
-	TestEqual(TEXT("A kill adds a star on top of the bolt"), C->EnforcerKillHeat, 1.f);
-	TestEqual(TEXT("A bolt is half a star"), C->OffenceHeat, 0.5f);
+	TestEqual(TEXT("A kill adds half a star on top of the bolts"), C->EnforcerKillHeat, 0.5f);
+	TestEqual(TEXT("Each bolt that hits an Enforcer adds a tenth of a star"), C->EnforcerHitHeat, 0.1f);
+	TestEqual(TEXT("Civilian and cargo offences stay half a star"), C->OffenceHeat, 0.5f);
 	TestEqual(TEXT("Shot 5 hull"), C->ShootDamage, 5.f);
 	TestTrue(FString::Printf(TEXT("The beam can reach a Cruiser on station (%.0f vs %.0f)"), C->TractorRangeCm, C->StationAheadMaxCm), C->TractorRangeCm >= C->StationAheadMaxCm);
 	TestTrue(TEXT("A small chaser count (1 to 4)"), C->ChaserCount >= 1 && C->ChaserCount <= 4);

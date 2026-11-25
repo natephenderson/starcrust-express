@@ -430,7 +430,7 @@ bool FHtWall::RunTest(const FString&)
 	return true;
 }
 
-HEAT_TEST(FHtBoltOnEnforcer, "Test.Heat.Offence.EachBoltThatHitsAnEnforcerAddsHalfAStar")
+HEAT_TEST(FHtBoltOnEnforcer, "Test.Heat.Offence.EachBoltThatHitsAnEnforcerAddsATenthOfAStar")
 bool FHtBoltOnEnforcer::RunTest(const FString&)
 {
 	FHeatRig R(false, true);
@@ -441,7 +441,7 @@ bool FHtBoltOnEnforcer::RunTest(const FString&)
 	int32 OnEnforcer = 0;
 	for (const FLaserBoltEvent& E : R.Bolts) { if (E.Target == Enf) { ++OnEnforcer; } }
 	TestEqual(TEXT("All three hit it (set up)"), OnEnforcer, 3);
-	TestNearlyEqual(TEXT("Heat +0.5 per bolt"), R.H->GetHeat(), 3.f * R.H->OffenceHeat, 0.001f);
+	TestNearlyEqual(TEXT("Heat +0.1 per bolt (EnforcerHitHeat, T-076)"), R.H->GetHeat(), 3.f * R.H->EnforcerHitHeat, 0.001f);
 	TestFalse(TEXT("Three of its twelve hits: still alive (T-076: Enforcers can be destroyed, see EnforcerDestroyTests.cpp)"), Enf->IsDestroyed());
 	return true;
 }

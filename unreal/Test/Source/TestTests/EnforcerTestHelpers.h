@@ -10,7 +10,7 @@
 //     float StationToleranceCm = 1000;                                   // "on station" = within this of its target distance
 //     float RetakeStationSec = 4;                                        // after a Warp broke station-keeping, the Enforcers are back on station about this long after the jump ends
 //     float BeamChargeSec = 3;  float BeamEscapeWindowSec = 0.5;  float BeamRechargeSec = 6;
-//     float EnforcerKillHeat = 1;                                        // destroying an Enforcer: +1 star ON TOP of the +OffenceHeat the killing bolt already added
+//     float EnforcerHitHeat = 0.1;  float EnforcerKillHeat = 0.5;           // each bolt that hits an Enforcer +0.1 (NOT OffenceHeat); destroying one +0.5 ON TOP of the killing bolt's 0.1 (no double count)
 //   KEPT: MaxHeat, OffenceHeat, DecayDelaySec, DecaySecPerStar, ChaserCount, ArrivalDelaySec, ShootDamage (5), ShotIntervalSec (2.5), TractorRangeCm (the beam must be able to reach
 //     a Cruiser on station: the tests need TractorRangeCm >= StationAheadMaxCm, so raise it to 9000+ or keep Cruiser stations inside 80 m; the old default of 8000 is not pinned),
 //     GetHeat, GetHeatStars, GetHeatPeak, AddHeat, SetHeat, GetEnforcers, SpawnEnforcer, ResetForRetry, GetSecondsSinceOffence.
@@ -61,7 +61,7 @@
 //     not hit) and takes time to arrive (not under 0.1 s here).
 //   WARP: a Warp breaks station-keeping at once (IsOnStation false). The Enforcers fall behind (Pip lands about 800 m ahead of them), then catch up PAST Pip's side (staying clear of
 //     the ship: no collision, no speed loss) and are back on station between 1 s and RetakeStationSec + 1.5 s after the jump ended. RetakeStationSec is followed (8 gives 4 .. 9.5 s).
-//   DESTRUCTIBLE: Patrol 6 hits, Cruiser 12. Every bolt that hits +OffenceHeat; the killing bolt adds EnforcerKillHeat more (a Patrol kill = 6 x 0.5 + 1 = +4, a Cruiser kill = +7).
+//   DESTRUCTIBLE: Patrol 6 hits, Cruiser 12. Every bolt that hits +EnforcerHitHeat (0.1; civilian and cargo offences stay OffenceHeat 0.5); the killing bolt adds EnforcerKillHeat (0.5) more, once, with no double count by OnLaserKill (a Patrol kill = 6 x 0.1 + 0.5 = +1.1, a Cruiser kill = +1.7).
 //     Kills raise the enforcer-down pop. Reinforcements: while heat >= 1 star the ChaserCount is refilled (as before), so a kill is replaced after the arrival delay.
 //     NO STAGGER (my call: retired; a staggered ship breaks station-keeping and the lock-on homing, and the Design Doc retires it). A bolt does not move the ship.
 //     Enforcers are lockable (they are destructible); the lock homes the bolts as for any target.

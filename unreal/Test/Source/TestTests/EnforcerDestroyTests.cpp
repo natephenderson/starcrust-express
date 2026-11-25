@@ -23,7 +23,7 @@ namespace EnfTest
 		Test.TestFalse(FString::Printf(TEXT("%s survives %d bolts"), Name, Hits - 1), O->IsDestroyed());
 		Test.TestEqual(FString::Printf(TEXT("%s: hits taken"), Name), O->GetLaserHitsTaken(), Hits - 1);
 		Test.TestEqual(TEXT("No kill yet"), R.Kills.Num(), 0);
-		Test.TestNearlyEqual(TEXT("Every bolt that hit it added half a star"), R.H->GetHeat(), Heat0 + (Hits - 1) * R.H->OffenceHeat, 0.001f);
+		Test.TestNearlyEqual(TEXT("Every bolt that hit it added EnforcerHitHeat"), R.H->GetHeat(), Heat0 + (Hits - 1) * R.H->EnforcerHitHeat, 0.001f);
 		R.Run(0.3f);   // the fire rate limit passes so the last bolt is a fresh press
 		Test.TestTrue(TEXT("Fired the last bolt"), R.FireBolts(1));
 		R.Run(0.1f);
@@ -77,7 +77,7 @@ bool FEnfKillPatrol::RunTest(const FString&)
 	AEnforcerShip* E = R.Station(EEnforcerKind::Patrol);
 	if (!TestNotNull(TEXT("A patrol saucer dead ahead"), E)) { return false; }
 	const float Gain = ShootDown(*this, R, E, 6, TEXT("Patrol saucer"));
-	TestNearlyEqual(TEXT("Heat: 6 bolts x 0.5 + the kill's 1 star = 4"), Gain, 6.f * R.H->OffenceHeat + R.H->EnforcerKillHeat, 0.001f);
+	TestNearlyEqual(TEXT("Heat: 6 bolts x 0.1 + the kill's 0.5 = 1.1"), Gain, 6.f * R.H->EnforcerHitHeat + R.H->EnforcerKillHeat, 0.001f);
 	TestFalse(TEXT("It left the Enforcer list at once"), R.H->GetEnforcers().Contains(E));
 	TestTrue(TEXT("The enforcer-down pop started"), R.H->GetSecondsSinceEnforcerDown() < 1.f);
 	return true;
@@ -91,7 +91,7 @@ bool FEnfKillCruiser::RunTest(const FString&)
 	AEnforcerShip* E = R.Station(EEnforcerKind::Cruiser);
 	if (!TestNotNull(TEXT("A cruiser dead ahead"), E)) { return false; }
 	const float Gain = ShootDown(*this, R, E, 12, TEXT("Cruiser"));
-	TestNearlyEqual(TEXT("Heat: 12 bolts x 0.5 + the kill's 1 star = 7"), Gain, 12.f * R.H->OffenceHeat + R.H->EnforcerKillHeat, 0.001f);
+	TestNearlyEqual(TEXT("Heat: 12 bolts x 0.1 + the kill's 0.5 = 1.7"), Gain, 12.f * R.H->EnforcerHitHeat + R.H->EnforcerKillHeat, 0.001f);
 	TestFalse(TEXT("It left the Enforcer list at once"), R.H->GetEnforcers().Contains(E));
 	return true;
 }
@@ -106,7 +106,7 @@ bool FEnfKillAuthored::RunTest(const FString&)
 	TestEqual(TEXT("Toughness data 12"), O->GetToughness(), 12);
 	TestFalse(TEXT("Not indestructible"), O->IsIndestructible());
 	const float Gain = ShootDown(*this, R, O, 12, TEXT("Authored Enforcer"));
-	TestNearlyEqual(TEXT("Heat: 12 bolts x 0.5 + 1 star"), Gain, 12.f * R.H->OffenceHeat + R.H->EnforcerKillHeat, 0.001f);
+	TestNearlyEqual(TEXT("Heat: 12 bolts x 0.1 + 0.5 = 1.7"), Gain, 12.f * R.H->EnforcerHitHeat + R.H->EnforcerKillHeat, 0.001f);
 	TestEqual(TEXT("It was never a chaser"), R.H->GetEnforcers().Num(), 0);
 	return true;
 }
@@ -120,7 +120,7 @@ bool FEnfKillTunable::RunTest(const FString&)
 	AEnforcerShip* E = R.Station(EEnforcerKind::Patrol);
 	if (!TestNotNull(TEXT("A patrol saucer"), E)) { return false; }
 	const float Gain = ShootDown(*this, R, E, 6, TEXT("Patrol saucer"));
-	TestNearlyEqual(TEXT("Heat: 6 x 0.5 + 0.25"), Gain, 3.25f, 0.001f);
+	TestNearlyEqual(TEXT("Heat: 6 x 0.1 + 0.25"), Gain, 0.85f, 0.001f);
 	return true;
 }
 
