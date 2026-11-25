@@ -97,6 +97,13 @@ void ATrafficObject::Tick(float DeltaSeconds)
 		return;
 	}
 
+	TickPlayerCollision();
+}
+
+void ATrafficObject::TickPlayerCollision()
+{
+	UWorld* World = GetWorld();
+	if (!World) { return; }
 	// Sphere distance, no physics. One event per overlap episode per ship.
 	for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
 	{
@@ -239,11 +246,15 @@ void ATrafficObject::StartPop()
 	case ETrafficType::Civilian: Palette[0] = FLinearColor(0.1f, 0.85f, 0.7f); Palette[1] = FLinearColor(1.f, 0.55f, 0.1f); Palette[2] = FLinearColor(0.7f, 0.95f, 1.f); Palette[3] = FLinearColor(1.f, 0.9f, 0.2f); break;
 	case ETrafficType::Cargo: Palette[0] = FLinearColor(1.f, 0.6f, 0.1f); Palette[1] = FLinearColor(0.5f, 0.8f, 0.3f); Palette[2] = FLinearColor(0.6f, 0.35f, 0.8f); Palette[3] = FLinearColor(0.85f, 0.6f, 0.2f); break;
 	case ETrafficType::MediumAsteroid: Palette[0] = FLinearColor(0.45f, 0.36f, 0.32f); Palette[1] = FLinearColor(0.35f, 0.28f, 0.26f); Palette[2] = FLinearColor(0.6f, 0.5f, 0.45f); Palette[3] = FLinearColor(0.3f, 0.25f, 0.25f); break;
+	case ETrafficType::Enforcer: Palette[0] = FLinearColor(0.9f, 0.04f, 0.06f); Palette[1] = FLinearColor(0.95f, 0.95f, 0.95f); Palette[2] = FLinearColor(1.f, 0.6f, 0.1f); Palette[3] = FLinearColor(0.1f, 0.3f, 1.f); break;
 	default: Palette[0] = FLinearColor(0.75f, 0.5f, 0.2f); Palette[1] = FLinearColor(0.35f, 0.25f, 0.12f); Palette[2] = FLinearColor(0.9f, 0.7f, 0.4f); Palette[3] = FLinearColor(0.5f, 0.4f, 0.3f); break;
 	}
 	const bool bShip = Spec.bCivilian;
 	FRandomStream Rng(static_cast<int32>(GetUniqueID()));
-	const int32 Count = bShip ? 6 : 5;
+	// An Enforcer goes up in a much bigger burst: more and larger chunks, flying faster, in its red, white and light-bar colours.
+	const bool bEnforcer = Type == ETrafficType::Enforcer;
+	const int32 Count = bEnforcer ? 16 : (bShip ? 6 : 5);
+	const float BurstScale = bEnforcer ? 1.8f : 1.f;
 	// Index 0 is a bright flash; 1..Count chunks; for ships one more: the escape pod.
 	for (int32 i = 0; i <= Count + (bShip ? 1 : 0); ++i)
 	{
@@ -254,7 +265,7 @@ void ATrafficObject::StartPop()
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetCastShadow(false);
 		C->SetupAttachment(Root);
-		const float Size = bFlash ? 0.8f * U : (bPod ? 0.45f * U : Rng.FRandRange(0.25f, 0.55f) * U);
+		const float Size = (bFlash ? 0.8f * U : (bPod ? 0.45f * U : Rng.FRandRange(0.25f, 0.55f) * U)) * BurstScale;
 		C->SetRelativeScale3D(FVector(Size));
 		if (Base)
 		{
@@ -266,7 +277,7 @@ void ATrafficObject::StartPop()
 		}
 		C->RegisterComponent();
 		PopParts.Add(C);
-		FVector Vel = bFlash ? FVector::ZeroVector : Rng.VRand() * Rng.FRandRange(500.f, 1400.f);
+		FVector Vel = bFlash ? FVector::ZeroVector : Rng.VRand() * Rng.FRandRange(500.f, 1400.f) * BurstScale;
 		if (bPod) { Vel = FVector(0.f, 0.f, 1.f) * 1700.f + FVector(0.f, Rng.FRandRange(-1.f, 1.f), 0.f) * 700.f; }
 		PopVelocity.Add(Vel);
 	}
@@ -283,7 +294,7 @@ void ATrafficObject::TickPop(float DeltaSeconds)
 		if (i == 0)
 		{
 			const float T = FMath::Clamp(PopAge / 0.3f, 0.f, 1.f);
-			C->SetRelativeScale3D(FVector((0.8f + 1.8f * T) * Spec.RadiusCm / 100.f));
+			C->SetRelativeScale3D(FVector((0.8f + 1.8f * T) * Spec.RadiusCm / 100.f * (Type == ETrafficType::Enforcer ? 2.2f : 1.f)));
 			C->SetVisibility(T < 1.f);
 			continue;
 		}

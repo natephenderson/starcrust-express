@@ -214,7 +214,7 @@ namespace TrafficTest
 		{ ETrafficType::Cargo,         4, 20.f, ETrafficLaserRule::RaisesHeat, false, true,  TEXT("Cargo ship") },
 		{ ETrafficType::LargeAsteroid, 0, 40.f, ETrafficLaserRule::Avoid,      true,  false, TEXT("Large asteroid") },
 		{ ETrafficType::StarCruiser,   0, 40.f, ETrafficLaserRule::Avoid,      true,  false, TEXT("Star cruiser") },
-		{ ETrafficType::Enforcer,      0, 40.f, ETrafficLaserRule::RaisesHeat, true,  false, TEXT("Enforcer cruiser") },
+		{ ETrafficType::Enforcer,     12, 40.f, ETrafficLaserRule::RaisesHeat, false, false, TEXT("Enforcer cruiser") },   // T-076: destructible and shootable now (was 0 hits, avoid-only)
 	};
 }
 
@@ -228,7 +228,7 @@ bool FSpecTable::RunTest(const FString&)
 		TestEqual(*FString::Printf(TEXT("%s indestructible"), R.Name), S.IsIndestructible(), R.Toughness == 0);
 		TestEqual(*FString::Printf(TEXT("%s collision hull damage"), R.Name), S.HullDamage, R.Damage);
 		TestTrue(*FString::Printf(TEXT("%s laser rule"), R.Name), S.LaserRule == R.Rule);
-		TestEqual(*FString::Printf(TEXT("%s avoid-only (large asteroid, star cruiser, Enforcer)"), R.Name), S.bAvoidOnly, R.bAvoid);
+		TestEqual(*FString::Printf(TEXT("%s avoid-only (large asteroid, star cruiser; the Enforcer is shootable since T-076)"), R.Name), S.bAvoidOnly, R.bAvoid);
 		TestEqual(*FString::Printf(TEXT("%s counts as civilian (civilian and cargo)"), R.Name), S.bCivilian, R.bCivilian);
 		TestTrue(*FString::Printf(TEXT("%s has a collision radius up to 25 m (%f)"), R.Name, S.RadiusCm), S.RadiusCm > 50.f && S.RadiusCm <= 2500.f);
 	}

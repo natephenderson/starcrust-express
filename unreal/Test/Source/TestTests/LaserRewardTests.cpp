@@ -23,7 +23,7 @@ namespace RewardTest
 		{ ETrafficType::Cargo,          0.5f,  0.12f, 4, TEXT("Cargo ship") },
 		{ ETrafficType::LargeAsteroid,  0.5f,  0.f,   0, TEXT("Large asteroid") },
 		{ ETrafficType::StarCruiser,    0.5f,  0.f,   0, TEXT("Star cruiser") },
-		{ ETrafficType::Enforcer,       0.5f,  0.f,   0, TEXT("Enforcer") },   // refill and toughness of the Enforcer are not pinned (T-076)
+		{ ETrafficType::Enforcer,       0.5f,  0.f,   0, TEXT("Enforcer") },   // T-076: Enforcers are destructible (6 / 12 hits, EnforcerDestroyTests.cpp); the Enforcer kill refill is not pinned, so the refill and toughness loops skip this row
 	};
 
 	/** Counts collision events on an object. */

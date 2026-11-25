@@ -7,6 +7,7 @@
 #include "TunnelTrack.h"
 #include "RunScoring.h"
 #include "HeatComponent.h"
+#include "EnforcerShip.h"
 #include "TrafficObject.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -23,6 +24,8 @@ namespace
 	const float TextBoost = 1.6f;
 	/** Seconds the ring notice stays up. */
 	const float RingNoticeSec = 1.5f;
+	/** How long the beam-dodged and Enforcer-down pops show (seconds). */
+	const float PopShowSec = 1.4f;
 	/** Seconds the style pop text stays up. */
 	const float StylePopSec = 1.5f;
 
@@ -272,16 +275,24 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 			Data.HeatValue = HeatComp->GetHeat();
 			Data.HeatStars = HeatComp->GetHeatStars();
 			Data.SecondsSinceHeatRise = HeatComp->GetSecondsSinceOffence();
-			Data.CaptureRingFraction = HeatComp->GetCaptureProgress();
-			Data.bCaptureActive = HeatComp->IsBeamOnPip();
+			Data.bBeamCharging = HeatComp->IsBeamCharging();
+			Data.BeamChargeRemainingSec = HeatComp->GetBeamChargeRemainingSec();
+			Data.BeamChargeFraction = HeatComp->GetBeamChargeFraction();
+			Data.BeamChargeShip = HeatComp->GetChargingEnforcer();
+			Data.bBeamEscapeWindow = HeatComp->IsBeamEscapeWindowOpen();
+			Data.SecondsSinceBeamDodged = HeatComp->GetSecondsSinceBeamDodged();
+			Data.SecondsSinceEnforcerDown = HeatComp->GetSecondsSinceEnforcerDown();
 		}
 		Data.HeatLabel = GetUIText(TEXT("UI_HUD_HEAT"));
 		if (Data.HeatStars >= 1)
 		{
 			Data.HeatStageText = GetUIText(FString::Printf(TEXT("UI_HUD_HEAT_%d"), FMath::Min(Data.HeatStars, 3)));
 		}
-		Data.CaptureLabel = GetUIText(TEXT("UI_HUD_CAPTURE_RING"));
-		if (Data.bCaptureActive) { Data.CaptureWarningText = GetUIText(TEXT("UI_HUD_CAPTURE_WARNING")); }
+		Data.BeamChargeLabel = GetUIText(TEXT("UI_HUD_BEAM_CHARGING"));
+		if (Data.bBeamCharging) { Data.BeamWarningText = GetUIText(TEXT("UI_HUD_BEAM_INCOMING")); }
+		if (Data.bBeamEscapeWindow) { Data.BeamEscapeText = GetUIText(TEXT("UI_HUD_BEAM_ESCAPE")); }
+		if (Data.SecondsSinceBeamDodged < PopShowSec) { Data.BeamDodgedText = GetUIText(TEXT("UI_HUD_BEAM_DODGED")); }
+		if (Data.SecondsSinceEnforcerDown < PopShowSec) { Data.EnforcerDownText = GetUIText(TEXT("UI_HUD_ENFORCER_DOWN")); }
 		Data.HullValue = Pawn->GetHull();
 		Data.HullMax = Pawn->GetMaxHull();
 		Data.HullFraction = Data.HullMax > 0.f ? FMath::Clamp(Data.HullValue / Data.HullMax, 0.f, 1.f) : 0.f;
@@ -572,7 +583,7 @@ void ACrustBucketHUD::DrawHUD()
 	{
 		DrawLaserCoilBar(S);
 		DrawHeatPanel(S);
-		DrawCaptureRing(Pawn, S);
+		DrawBeamWarning(Pawn, S);
 		DrawCrosshair(Pawn, S);
 		DrawLockOn(Pawn, S);
 		DrawRewardPops(S);
@@ -731,38 +742,62 @@ void ACrustBucketHUD::DrawHeatPanel(float S)
 	}
 }
 
-void ACrustBucketHUD::DrawCaptureRing(const ACrustBucketPawn* Pawn, float S)
+void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 {
-	if (!Canvas || (!Data.bCaptureActive && Data.CaptureRingFraction <= 0.f)) { return; }
-	// A ring of segments around the ship that fills while a beam is on Pip and empties after it breaks.
+	if (!Canvas) { return; }
 	const float SW = Canvas->ClipX, SH = Canvas->ClipY;
-	FVector2D C(SW * 0.5f, SH * 0.55f);
-	if (Pawn)
-	{
-		const FVector P = Project(Pawn->GetActorLocation());
-		if (P.Z > 0.0) { C = FVector2D(P.X, P.Y); }
-	}
-	const float Radius = 120.f * S;
-	constexpr int32 Segments = 48;
 	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-	const bool bPulse = Data.bCaptureActive && FMath::Fmod(Time, 0.3f) < 0.15f;
-	const FLinearColor Lit = bPulse ? FLinearColor(1.f, 0.15f, 0.1f) : Orange;
-	const int32 On = FMath::RoundToInt(Segments * FMath::Clamp(Data.CaptureRingFraction, 0.f, 1.f));
-	for (int32 i = 0; i < Segments; ++i)
+
+	// The countdown ring over the charging Cruiser: it closes as the beam gets ready, with the seconds in the middle.
+	if (Data.bBeamCharging)
 	{
-		const float A = (i + 0.5f) / Segments * 2.f * PI - PI * 0.5f;
-		const FVector2D Pos(C.X + FMath::Cos(A) * Radius, C.Y + FMath::Sin(A) * Radius);
-		const float L = 2.f * PI * Radius / Segments * 0.8f, W = 16.f * S;
-		FCanvasTileItem Tile(FVector2D(Pos.X - L * 0.5f, Pos.Y - W * 0.5f), FVector2D(L, W), i < On ? Lit : FLinearColor(0.1f, 0.05f, 0.2f, 0.75f));
-		Tile.BlendMode = SE_BLEND_Translucent;
-		Tile.Rotation = FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f);
-		Tile.PivotPoint = FVector2D(0.5f, 0.5f);
-		Canvas->DrawItem(Tile);
+		FVector2D C(SW * 0.5f, SH * 0.35f);
+		if (Data.BeamChargeShip)
+		{
+			const FVector P = Project(Data.BeamChargeShip->GetActorLocation());
+			if (P.Z > 0.0) { C = FVector2D(P.X, P.Y); }
+		}
+		const float Radius = 90.f * S;
+		constexpr int32 Segments = 48;
+		const bool bPulse = FMath::Fmod(Time, 0.3f) < 0.15f;
+		const FLinearColor Lit = Data.BeamChargeFraction > 0.66f ? (bPulse ? FLinearColor(1.f, 0.15f, 0.1f) : Orange) : Orange;
+		const int32 On = FMath::RoundToInt(Segments * FMath::Clamp(Data.BeamChargeFraction, 0.f, 1.f));
+		for (int32 i = 0; i < Segments; ++i)
+		{
+			const float A = (i + 0.5f) / Segments * 2.f * PI - PI * 0.5f;
+			const FVector2D Pos(C.X + FMath::Cos(A) * Radius, C.Y + FMath::Sin(A) * Radius);
+			const float L = 2.f * PI * Radius / Segments * 0.8f, W = 14.f * S;
+			FCanvasTileItem Tile(FVector2D(Pos.X - L * 0.5f, Pos.Y - W * 0.5f), FVector2D(L, W), i < On ? Lit : FLinearColor(0.1f, 0.05f, 0.2f, 0.75f));
+			Tile.BlendMode = SE_BLEND_Translucent;
+			Tile.Rotation = FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f);
+			Tile.PivotPoint = FVector2D(0.5f, 0.5f);
+			Canvas->DrawItem(Tile);
+		}
+		DrawLabel(FString::Printf(TEXT("%.1f"), Data.BeamChargeRemainingSec), C.X, C.Y - 22.f * S, bPulse ? Yellow : Cream, S * 1.3f, true);
+		DrawLabel(Data.BeamChargeLabel, C.X, C.Y - Radius - 40.f * S, Cream, S * 0.7f, true);
+		// The warning with the seconds counting down.
+		const FString Warn = FString::Printf(TEXT("%s  %.1f"), *Data.BeamWarningText, Data.BeamChargeRemainingSec);
+		DrawLabel(Warn, SW * 0.5f, SH * 0.20f, bPulse ? Yellow : Orange, S * 1.3f, true);
 	}
-	DrawLabel(Data.CaptureLabel, C.X, C.Y - Radius - 46.f * S, Cream, S * 0.7f, true);
-	if (!Data.CaptureWarningText.IsEmpty())
+
+	// The escape window: a clear prompt, flashing.
+	if (Data.bBeamEscapeWindow && !Data.BeamEscapeText.IsEmpty())
 	{
-		DrawLabel(Data.CaptureWarningText, SW * 0.5f, SH * 0.30f, bPulse ? Yellow : Orange, S * 1.3f, true);
+		const bool bFlash = FMath::Fmod(Time, 0.2f) < 0.1f;
+		DrawRect(FLinearColor(0.9f, 0.05f, 0.02f, bFlash ? 0.22f : 0.12f), 0.f, 0.f, SW, SH);
+		DrawLabel(Data.BeamEscapeText, SW * 0.5f, SH * 0.30f, bFlash ? Yellow : FLinearColor::White, S * 2.0f, true);
+	}
+
+	// The pops: the beam was dodged, an Enforcer is down.
+	if (!Data.BeamDodgedText.IsEmpty())
+	{
+		const float Pop = 1.f + 0.4f * FMath::Max(0.f, 1.f - Data.SecondsSinceBeamDodged / 0.4f);
+		DrawLabel(Data.BeamDodgedText, SW * 0.5f, SH * 0.30f, FLinearColor(0.35f, 1.f, 0.55f), S * 1.8f * Pop, true);
+	}
+	if (!Data.EnforcerDownText.IsEmpty())
+	{
+		const float Pop = 1.f + 0.5f * FMath::Max(0.f, 1.f - Data.SecondsSinceEnforcerDown / 0.4f);
+		DrawLabel(Data.EnforcerDownText, SW * 0.5f, SH * 0.40f, Orange, S * 1.6f * Pop, true);
 	}
 }
 

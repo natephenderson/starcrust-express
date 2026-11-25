@@ -144,7 +144,7 @@ void UStyleDriveComponent::StartAbility(EStyleAbility Ability)
 		StartWarp();
 		break;
 	}
-	if (Pawn && Pawn->HeatComp && Ability != EStyleAbility::CrustShield)
+	if (Pawn && Pawn->HeatComp)
 	{
 		Pawn->HeatComp->BreakTractorBeams();
 	}

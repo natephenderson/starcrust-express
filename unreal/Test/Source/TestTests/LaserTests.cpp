@@ -9,7 +9,7 @@
 //   Gamepad_RightTriggerAxis counts as held past 30 percent pull (TUNE, like IA_Brake on the left trigger) and EKeys::LeftMouseButton. Both map to
 //   Laser only. RightMouseButton stays the camera pan hold and maps to nothing else. (The old "RT unbound" tests were updated in this task.)
 //   T-073: the camera pan is gone; RightMouseButton is the reticle nudge hold now (see ReticleLockTests.cpp). The aim along the nose below is the aim with the reticle CENTRED; the
-//   Enforcer row in the indestructible list is untouched until T-076 makes Enforcers destructible (that task retires or changes it).
+//   Enforcer row was removed from the indestructible list by T-076 (Enforcers are destructible now, see EnforcerDestroyTests.cpp).
 //
 // ADDITIONS to ACrustBucketPawn (CrustBucketPawn.h):
 //   struct FLaserBoltEvent { ATrafficObject* Target = nullptr;   // the first live object hit, null when the bolt hit nothing in range
@@ -158,10 +158,9 @@ namespace LaserTest
 		{ ETrafficType::MediumAsteroid, 4, TEXT("Medium asteroid") },
 		{ ETrafficType::Cargo,          4, TEXT("Cargo ship") },
 	};
-	const FToughRow Indestructible[3] = {
+	const FToughRow Indestructible[2] = {
 		{ ETrafficType::LargeAsteroid, 0, TEXT("Large asteroid") },
 		{ ETrafficType::StarCruiser,   0, TEXT("Star cruiser") },
-		{ ETrafficType::Enforcer,      0, TEXT("Enforcer cruiser") },
 	};
 
 	inline FString Ui(const TCHAR* Id) { return ACrustBucketHUD::GetUIText(Id); }
@@ -409,7 +408,7 @@ bool FLaserToughness::RunTest(const FString&)
 	return true;
 }
 
-LASER_TEST(FLaserIndestructible, "Test.Laser.Toughness.LargeAsteroidStarCruiserAndEnforcerBlockBoltsAndNeverDie")
+LASER_TEST(FLaserIndestructible, "Test.Laser.Toughness.LargeAsteroidAndStarCruiserBlockBoltsAndNeverDie")
 bool FLaserIndestructible::RunTest(const FString&)
 {
 	for (const FToughRow& Row : Indestructible)

@@ -15,7 +15,7 @@ FTrafficSpec FTrafficSpec::For(ETrafficType Type)
 	case ETrafficType::Cargo:          Set(4, 20.f, ETrafficLaserRule::RaisesHeat, false, true,  700.f); break;
 	case ETrafficType::LargeAsteroid:  Set(0, 40.f, ETrafficLaserRule::Avoid,      true,  false, 1500.f); break;
 	case ETrafficType::StarCruiser:    Set(0, 40.f, ETrafficLaserRule::Avoid,      true,  false, 1900.f); break;
-	case ETrafficType::Enforcer:       Set(0, 40.f, ETrafficLaserRule::RaisesHeat, true,  false, 1700.f); break;
+	case ETrafficType::Enforcer:       Set(12, 40.f, ETrafficLaserRule::RaisesHeat, false, false, 1700.f); break;   // T-076: the Cruiser row; shootable and lockable now
 	}
 	switch (Type)
 	{
@@ -23,6 +23,7 @@ FTrafficSpec FTrafficSpec::For(ETrafficType Type)
 	case ETrafficType::MediumAsteroid: S.KillBoostRefill = 0.06f; break;
 	case ETrafficType::Civilian:       S.KillBoostRefill = 0.08f; break;
 	case ETrafficType::Cargo:          S.KillBoostRefill = 0.12f; break;
+	case ETrafficType::Enforcer:       S.KillBoostRefill = 0.15f; break;
 	default: break;
 	}
 	return S;
