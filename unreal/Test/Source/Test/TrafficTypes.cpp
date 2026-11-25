@@ -17,5 +17,13 @@ FTrafficSpec FTrafficSpec::For(ETrafficType Type)
 	case ETrafficType::StarCruiser:    Set(0, 40.f, ETrafficLaserRule::Avoid,      true,  false, 1900.f); break;
 	case ETrafficType::Enforcer:       Set(0, 40.f, ETrafficLaserRule::RaisesHeat, true,  false, 1700.f); break;
 	}
+	switch (Type)
+	{
+	case ETrafficType::SmallDebris:    S.CollisionSpeedFraction = 0.75f; S.KillBoostRefill = 0.04f; break;
+	case ETrafficType::MediumAsteroid: S.KillBoostRefill = 0.06f; break;
+	case ETrafficType::Civilian:       S.KillBoostRefill = 0.08f; break;
+	case ETrafficType::Cargo:          S.KillBoostRefill = 0.12f; break;
+	default: break;
+	}
 	return S;
 }

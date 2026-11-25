@@ -140,13 +140,12 @@ namespace CtlTest
 		}
 	};
 
-	/** Counts what the pawn reports through its delegates (ASSUME names in the T-035 handoff). */
+	/** Counts what the pawn reports through its delegates (ASSUME names in the T-035 handoff). T-073: the camera recentre event is gone with the camera pan. */
 	struct FPawnEvents
 	{
 		/** Style abilities fired (T-057: replaces the retired UsePowerUp and Cycle counters). */
 		int32 StyleFired = 0;
 		int32 Honk = 0;
-		int32 Recentre = 0;
 		int32 LevelOut = 0;
 		int32 Rolls = 0;
 		int32 LastRollDirection = 0;
@@ -155,7 +154,6 @@ namespace CtlTest
 		{
 			if (P.StyleDrive) { P.StyleDrive->OnAbilityFired.AddLambda([this](EStyleAbility) { ++StyleFired; }); }
 			P.OnHonkRequested.AddLambda([this]() { ++Honk; });
-			P.OnCameraRecentred.AddLambda([this]() { ++Recentre; });
 			P.OnLevelOutRequested.AddLambda([this]() { ++LevelOut; });
 			P.OnBarrelRollStarted.AddLambda([this](int32 Dir) { ++Rolls; LastRollDirection = Dir; });
 		}

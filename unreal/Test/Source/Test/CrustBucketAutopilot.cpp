@@ -15,7 +15,7 @@ float ACrustBucketPawn::GetAimDistanceCm(bool* bOutOnTarget) const
 	UWorld* World = GetWorld();
 	if (!World) { return AimFarDistanceCm; }
 	const FVector Origin = GetActorLocation();
-	const FVector Dir = Flight.GetForward();
+	const FVector Dir = GetAimDirection();
 	float HitDist = LaserRangeCm;
 	bool bFound = false;
 	for (TActorIterator<ATrafficObject> It(World); It; ++It)

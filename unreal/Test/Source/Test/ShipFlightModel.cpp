@@ -312,6 +312,23 @@ void FShipFlightModel::OnHazardHit()
 	Speed = FMath::Max(Speed * 0.5f, FMath::Min(Speed, MinSpeedAfterHazard));
 }
 
+void FShipFlightModel::OnCollisionSpeedLoss(float CruiseFraction)
+{
+	EndExtraCrispy();
+	const float Target = FMath::Max(TopSpeed * FMath::Max(CruiseFraction, 0.f), MinSpeedAfterHazard);
+	Speed = FMath::Min(Speed, Target);
+}
+
+void FShipFlightModel::AddBoostMeter(float Amount)
+{
+	if (!(Amount > 0.f)) { return; }
+	BoostMeter = FMath::Min(1.f, BoostMeter + Amount);
+	if (bBoostLocked && BoostMeter >= BoostReuseThreshold)
+	{
+		bBoostLocked = false;
+	}
+}
+
 float FShipFlightModel::GetCameraFOV() const
 {
 	if (HoldRemaining > 0.f)

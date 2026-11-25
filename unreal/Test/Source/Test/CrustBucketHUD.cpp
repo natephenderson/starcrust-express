@@ -7,6 +7,7 @@
 #include "TunnelTrack.h"
 #include "RunScoring.h"
 #include "HeatComponent.h"
+#include "TrafficObject.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -181,6 +182,23 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliveryDropZone* InZone, const AOrderDirector* Dir)
 {
 	Data = FCrustBucketHudData();
+	if (Pawn)
+	{
+		// A pop shows for this long (the tests: set at 0.3 s, clear at 3 s).
+		constexpr float PopSec = 1.f;
+		Data.ReticleOffsetDeg = Pawn->GetReticleOffsetDeg();
+		Data.LockProgress = Pawn->GetLockProgress();
+		Data.bLockedOn = Pawn->IsLockedOn();
+		Data.LockTarget = Pawn->GetLockTarget();
+		if (Data.bLockedOn) { Data.LockText = GetUIText(TEXT("UI_HUD_LOCKED")); }
+		else if (Data.LockProgress > 0.f && Data.LockProgress < 1.f) { Data.LockText = GetUIText(TEXT("UI_HUD_LOCK_ON")); }
+		Data.SecondsSinceLockLost = Pawn->GetSecondsSinceLockLost();
+		Data.SecondsSinceSpeedLoss = Pawn->GetSecondsSinceSpeedLoss();
+		if (Data.SecondsSinceLockLost < PopSec) { Data.LockLostText = GetUIText(TEXT("UI_HUD_LOCK_LOST")); }
+		if (Pawn->GetSecondsSinceBoostRefill() < PopSec) { Data.BoostRefillText = GetUIText(TEXT("UI_HUD_BOOST_REFILL")); }
+		if (Pawn->GetSecondsSinceCargoCloud() < PopSec) { Data.CargoCloudText = GetUIText(TEXT("UI_HUD_CARGO_CLOUD")); }
+		if (Data.SecondsSinceSpeedLoss < PopSec) { Data.SpeedLostText = GetUIText(TEXT("UI_HUD_SPEED_LOST")); }
+	}
 	const UDeliveryOrder* Order = InZone ? InZone->GetActiveOrder() : nullptr;
 	if (Order && !Order->IsComplete())
 	{
@@ -556,6 +574,8 @@ void ACrustBucketHUD::DrawHUD()
 		DrawHeatPanel(S);
 		DrawCaptureRing(Pawn, S);
 		DrawCrosshair(Pawn, S);
+		DrawLockOn(Pawn, S);
+		DrawRewardPops(S);
 	}
 	if (Data.bFailed && !bPayoutShown && !Data.bReviewShown)
 	{
@@ -753,7 +773,8 @@ void ACrustBucketHUD::DrawCrosshair(const ACrustBucketPawn* Pawn, float S)
 	// projects lower than a far point; drawing the crosshair on the target keeps it on what the player is shooting).
 	bool bOnTarget = false;
 	const float AimDist = Pawn->GetAimDistanceCm(&bOnTarget);
-	const FVector Aim = Pawn->GetActorLocation() + Pawn->GetFlightModel().GetForward() * static_cast<double>(AimDist);
+	// The reticle draws at its nudged position: the aim direction is the nose turned by the offset.
+	const FVector Aim = Pawn->GetActorLocation() + Pawn->GetAimDirection() * static_cast<double>(AimDist);
 	const FVector P = Project(Aim);
 	if (P.Z <= 0.0) { return; }
 	const float X = static_cast<float>(P.X), Y = static_cast<float>(P.Y);
@@ -777,6 +798,75 @@ void ACrustBucketHUD::DrawCrosshair(const ACrustBucketPawn* Pawn, float S)
 	if (Data.bLastKillRaisedHeat && KillT < 0.4f)
 	{
 		DrawRect(FLinearColor(0.9f, 0.05f, 0.02f, 0.28f * (1.f - KillT / 0.4f)), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	}
+}
+
+void ACrustBucketHUD::DrawLockOn(const ACrustBucketPawn* Pawn, float S)
+{
+	if (!Pawn || Pawn->IsBlownUp()) { return; }
+	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	// Where the bracket sits: on the locked target, or on the reticle while a lock builds.
+	FVector Where = Pawn->GetActorLocation() + Pawn->GetAimDirection() * static_cast<double>(Pawn->GetAimDistanceCm());
+	if (Data.bLockedOn && Data.LockTarget) { Where = Data.LockTarget->GetActorLocation(); }
+	else if (!(Data.LockProgress > 0.f)) { Where = FVector::ZeroVector; }
+	if (!Where.IsZero())
+	{
+		const FVector P = Project(Where);
+		if (P.Z > 0.0)
+		{
+			const float X = static_cast<float>(P.X), Y = static_cast<float>(P.Y);
+			// Four corner brackets: wide open at the start of the build, closed round the target when locked.
+			const float T = Data.bLockedOn ? 1.f : Data.LockProgress;
+			const float Half = FMath::Lerp(130.f, 40.f, T) * S;
+			const float Arm = 22.f * S, Th = 5.f * S;
+			const bool bPulse = Data.bLockedOn && FMath::Fmod(Time, 0.3f) < 0.15f;
+			const FLinearColor Col = Data.bLockedOn ? (bPulse ? Cream : Red) : FLinearColor(Yellow.R, Yellow.G, Yellow.B, 0.4f + 0.6f * T);
+			for (int32 i = 0; i < 4; ++i)
+			{
+				const float SX = (i % 2 == 0) ? -1.f : 1.f;
+				const float SY = (i < 2) ? -1.f : 1.f;
+				const float CX = X + SX * Half, CY = Y + SY * Half;
+				const float HX = CX - SX * Arm * 0.5f, VY = CY - SY * Arm * 0.5f;
+				DrawRect(Ink, HX - Arm * 0.5f - 1.f, CY - Th * 0.5f - 1.f, Arm + 2.f, Th + 2.f);
+				DrawRect(Col, HX - Arm * 0.5f, CY - Th * 0.5f, Arm, Th);
+				DrawRect(Ink, CX - Th * 0.5f - 1.f, VY - Arm * 0.5f - 1.f, Th + 2.f, Arm + 2.f);
+				DrawRect(Col, CX - Th * 0.5f, VY - Arm * 0.5f, Th, Arm);
+			}
+			if (!Data.LockText.IsEmpty())
+			{
+				DrawLabel(Data.LockText, X, Y + Half + 14.f * S, Col, S * 0.7f, true);
+			}
+		}
+	}
+	if (!Data.LockLostText.IsEmpty())
+	{
+		DrawLabel(Data.LockLostText, Canvas->ClipX * 0.5f, Canvas->ClipY * 0.36f, Orange, S * 0.8f, true);
+	}
+}
+
+void ACrustBucketHUD::DrawRewardPops(float S)
+{
+	const float SW = Canvas->ClipX;
+	const float SH = Canvas->ClipY;
+	// Short pops in a stack near the top of the screen: boost refill (blue), cargo cloud (yellow). Speed lost is red and flashes the screen edges.
+	float Y = SH * 0.22f;
+	if (!Data.BoostRefillText.IsEmpty()) { DrawLabel(Data.BoostRefillText, SW * 0.5f, Y, Blue, S * 0.9f, true); Y += 34.f * S; }
+	if (!Data.CargoCloudText.IsEmpty()) { DrawLabel(Data.CargoCloudText, SW * 0.5f, Y, Yellow, S * 0.9f, true); Y += 34.f * S; }
+	if (!Data.SpeedLostText.IsEmpty())
+	{
+		DrawLabel(Data.SpeedLostText, SW * 0.5f, Y, Red, S * 0.9f, true);
+	}
+	// A short jolt: a red frame round the screen that fades (a HUD flash, so it needs no camera shake and respects reduced motion).
+	const float T = Data.SecondsSinceSpeedLoss;
+	if (T < 0.4f)
+	{
+		const float A = 0.35f * (1.f - T / 0.4f);
+		const float B = 40.f * S;
+		const FLinearColor Col(0.9f, 0.05f, 0.02f, A);
+		DrawRect(Col, 0.f, 0.f, SW, B);
+		DrawRect(Col, 0.f, SH - B, SW, B);
+		DrawRect(Col, 0.f, B, B, SH - 2.f * B);
+		DrawRect(Col, SW - B, B, B, SH - 2.f * B);
 	}
 }
 

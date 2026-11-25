@@ -13,14 +13,14 @@ st = {"t": 0.0, "i": 0, "h": None}
 T0 = 2.0
 if MODE in ("a", "b"):
     # The camera is panned to the side so the nose line is visible. Civilian ship 40 m ahead, same speed as the ship. Bolt 1 on the press, the kill bolt 0.2 s later.
-    STEPS = [(T0, "CbToTunnel 1700"), (T0 + 0.3, "CbSpawnTraffic 1 0 40 5500"), (T0 + 0.4, "CbPan 0.3 0.08")]
+    STEPS = [(T0, "CbToTunnel 1700"), (T0 + 0.3, "CbSpawnTraffic 1 0 40 5500"), (T0 + 0.4, "CbReticle 0.3 0.08")]
     if MODE == "a":
         STEPS += [(T0 + 1.5, "CbFire 1"), (T0 + 1.52, "SHOT"), (T0 + 1.8, "CbFire 0")]
     else:
         STEPS += [(T0 + 1.5, "CbFire 1"), (T0 + 1.7, "CbFire 0"), (T0 + 1.85, "SHOT"), (T0 + 2.0, "SHOT")]
     STEPS += [(T0 + 3.0, "QUIT")]
 elif MODE == "c":
-    STEPS = [(T0, "CbToTunnel 1700"), (T0 + 0.3, "CbSpawnTraffic 4 0 60 5500"), (T0 + 0.4, "CbPan 0.3 0.08"), (T0 + 1.5, "CbFire 1"), (T0 + 1.9, "SHOT"),
+    STEPS = [(T0, "CbToTunnel 1700"), (T0 + 0.3, "CbSpawnTraffic 4 0 60 5500"), (T0 + 0.4, "CbReticle 0.3 0.08"), (T0 + 1.5, "CbFire 1"), (T0 + 1.9, "SHOT"),
              (T0 + 2.1, "CbFire 0"), (T0 + 3.0, "QUIT")]
 else:
     STEPS = [(T0, "CbToTunnel 1700"), (T0 + 0.3, "CbFire 1"), (T0 + 4.6, "SHOT"), (T0 + 5.0, "CbFire 0"), (T0 + 5.5, "QUIT")]

@@ -8,8 +8,7 @@
 //   Brake                        LT (held past 30 percent)       Left Ctrl       (T-043: was Accelerate (T-041); the ship auto-accelerates to top speed now)
 //   Style ability (T-057)        Y / Triangle                    F               (v2: replaces Use power-up; see StyleInputTests.cpp)
 //   Select style ability         D-pad left / right              1, 2, 3         (v2: replaces Cycle power-up; X and the mouse wheel are free)
-//   Camera pan                   Right stick                     Hold right mouse button and move the mouse
-//   Recentre camera              L3                              Middle mouse button
+//   Reticle nudge (T-073)        Right stick                     Hold right mouse button and move the mouse   (was Camera pan; Recentre camera is removed)
 //   Look back (hold)             R3                              V
 //   Level out                    L3 + R3 together                C
 //   Honk                         D-pad down (v2, was D-pad right) H
@@ -23,7 +22,7 @@
 // and its FShipInput::bBrake. IA_Accelerate is REMOVED (no mapping, no FShipInput::bAccelerate). IA_Airbrake stays removed.
 // LB / RB / Q / E keep the Roll action and may ALSO map a sharp-turn action (the tests match on a part of the name, so those four rows are not exclusive).
 // ASSUME action names (the tests match on a part of the name, so IA_Foo or IA_FooAction both work): Steer, Roll, Thruster, Boost, Brake,
-// CameraPan, Recentre, LookBack, LevelOut, Honk, Pause.
+// Reticle (T-073, was CameraPan and Recentre), LookBack, LevelOut, Honk, Pause.
 // ASSUME pawn delegates (all TMulticastDelegate<void()>): OnHonkRequested. T-057: OnUsePowerUpRequested and OnCyclePowerUpRequested are retired.
 // NOT AUTOMATED: a real controller (DualSense / Xbox device detection, glyphs), the mouse wheel notch (needs a device event), the Pause menu.
 
@@ -170,22 +169,32 @@ bool FMapAirbrakeRemoved::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FMapCameraPan, "Test.Controls.Map.CameraPanIsRightStickAndRightMouseButton")
-bool FMapCameraPan::RunTest(const FString&)
+// T-073: the camera pan row became the reticle nudge row (same keys); the Recentre row is gone (L3 is only half of the level out chord, the middle mouse button is free).
+// Retired: Test.Controls.Map.CameraPanIsRightStickAndRightMouseButton (-> Test.Controls.Map.ReticleNudgeIsRightStickAndRightMouseButton),
+//          Test.Controls.Map.RecentreIsL3AndMiddleMouse (-> Test.Controls.Map.NothingIsRecentreAnyMore).
+CONTROLS_TEST(FMapReticle, "Test.Controls.Map.ReticleNudgeIsRightStickAndRightMouseButton")
+bool FMapReticle::RunTest(const FString&)
 {
 	CheckRows(*this, {
-		{ TEXT("Camera pan"), EKeys::Gamepad_Right2D, TEXT("Pan"), true },
-		{ TEXT("Camera pan (hold)"), EKeys::RightMouseButton, TEXT("Pan"), true } });
+		{ TEXT("Reticle nudge"), EKeys::Gamepad_Right2D, TEXT("Reticle"), true },
+		{ TEXT("Reticle nudge (hold)"), EKeys::RightMouseButton, TEXT("Reticle"), true } });
 	return true;
 }
 
-CONTROLS_TEST(FMapRecentre, "Test.Controls.Map.RecentreIsL3AndMiddleMouse")
-bool FMapRecentre::RunTest(const FString&)
+CONTROLS_TEST(FMapNoRecentre, "Test.Controls.Map.NothingIsRecentreAnyMore")
+bool FMapNoRecentre::RunTest(const FString&)
 {
-	// L3 is also half of the level-out chord, so it is not required to be exclusive.
-	CheckRows(*this, {
-		{ TEXT("Recentre"), EKeys::Gamepad_LeftThumbstick, TEXT("Recentre"), false },
-		{ TEXT("Recentre"), EKeys::MiddleMouseButton, TEXT("Recentre"), true } });
+	CheckUnbound(*this, { { EKeys::MiddleMouseButton, TEXT("Middle mouse button (old recentre)") } });
+	FQaPlayerWorld W;
+	ACrustBucketPawn* P = nullptr;
+	if (!Setup(*this, W, P)) { return false; }
+	// L3 stays half of the level out chord and the look back / level out actions keep their keys; none of them is a recentre or a pan.
+	for (const FKey& K : { EKeys::Gamepad_LeftThumbstick, EKeys::Gamepad_Right2D, EKeys::RightMouseButton, EKeys::MiddleMouseButton })
+	{
+		const TArray<FString> Names = ActionNamesForKey(W.GetEnhancedInput(), K);
+		TestFalse(FString::Printf(TEXT("%s is not recentre (got: %s)"), *K.ToString(), *Join(Names)), AnyNameContains(Names, TEXT("Recentre")));
+		TestFalse(FString::Printf(TEXT("%s is not a camera pan (got: %s)"), *K.ToString(), *Join(Names)), AnyNameContains(Names, TEXT("CameraPan")));
+	}
 	return true;
 }
 
@@ -202,7 +211,7 @@ CONTROLS_TEST(FMapLevelOut, "Test.Controls.Map.LevelOutIsCAndTheL3R3Chord")
 bool FMapLevelOut::RunTest(const FString&)
 {
 	CheckRows(*this, { { TEXT("Level out"), EKeys::C, TEXT("LevelOut"), true } });
-	// L3 and R3 alone are NOT level out: each is Recentre / Look back on its own (the chord is tested in Test.Input.Chord.*).
+	// L3 and R3 alone are NOT level out: R3 is Look back on its own and L3 does nothing (T-073; the chord is tested in Test.Input.Chord.*).
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
 	if (!Setup(*this, W, P)) { return false; }
@@ -548,7 +557,8 @@ bool FSharpTurnNoSpeedChange::RunTest(const FString&)
 
 // ---- held buttons fire once per press
 
-CONTROLS_TEST(FOnceLevelOutAndRecentre, "Test.Controls.Once.HoldingCAndMiddleMouseFireOnce")
+// T-073: renamed from HoldingCAndMiddleMouseFireOnce (the recentre half is gone) and HoldingL3FiresOneRecentre (L3 alone now does nothing).
+CONTROLS_TEST(FOnceLevelOutAndRecentre, "Test.Controls.Once.HoldingCFiresOneLevelOutAndTheMiddleMouseFiresNothing")
 bool FOnceLevelOutAndRecentre::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -559,16 +569,16 @@ bool FOnceLevelOutAndRecentre::RunTest(const FString&)
 	W.Press(EKeys::C);
 	Wait(W, 1.5f);
 	W.Release(EKeys::C);
+	TestEqual(TEXT("C held 1.5 s: one level out"), Ev.LevelOut, 1);
 	W.Press(EKeys::MiddleMouseButton);
 	Wait(W, 1.5f);
 	W.Release(EKeys::MiddleMouseButton);
 	Wait(W, 0.1f);
-	TestEqual(TEXT("C held 1.5 s: one level out"), Ev.LevelOut, 1);
-	TestEqual(TEXT("Middle mouse held 1.5 s: one recentre"), Ev.Recentre, 1);
+	TestEqual(TEXT("Middle mouse held 1.5 s: still just the one level out"), Ev.LevelOut, 1);
 	return true;
 }
 
-CONTROLS_TEST(FOnceRecentreL3, "Test.Controls.Once.HoldingL3FiresOneRecentre")
+CONTROLS_TEST(FOnceRecentreL3, "Test.Controls.Once.HoldingL3AloneDoesNothing")
 bool FOnceRecentreL3::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -578,9 +588,9 @@ bool FOnceRecentreL3::RunTest(const FString&)
 	FPawnEvents Ev(*P);
 	W.Press(EKeys::Gamepad_LeftThumbstick);
 	Wait(W, 2.f);
+	TestFalse(TEXT("L3 held 2 s: not look back"), P->IsLookingBack());
 	W.Release(EKeys::Gamepad_LeftThumbstick);
 	Wait(W, 0.1f);
-	TestEqual(TEXT("L3 held 2 s: one recentre"), Ev.Recentre, 1);
 	TestEqual(TEXT("L3 held 2 s: no level out"), Ev.LevelOut, 0);
 	return true;
 }

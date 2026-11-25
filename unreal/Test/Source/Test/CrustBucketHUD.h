@@ -89,6 +89,25 @@ struct TEST_API FCrustBucketHudData
 	float SecondsSinceLaserKill = 1.0e6f;
 	bool bLastKillRaisedHeat = false;
 
+	// ---- Reticle, lock-on and the laser rewards (T-074) ----
+	/** The pawn's reticle offset from the nose in degrees (X right, Y up). */
+	FVector2D ReticleOffsetDeg = FVector2D::ZeroVector;
+	/** 0..1 while a lock builds, 1 while locked. */
+	float LockProgress = 0.f;
+	bool bLockedOn = false;
+	class ATrafficObject* LockTarget = nullptr;
+	/** UI_HUD_LOCK_ON while building, UI_HUD_LOCKED while locked, else empty. */
+	FString LockText;
+	/** UI_HUD_LOCK_LOST for about a second after a lock breaks, else empty. */
+	FString LockLostText;
+	/** Short pops for about a second: a kill refilled the boost, a cargo cloud was collected, a collision cost speed. */
+	FString BoostRefillText;
+	FString CargoCloudText;
+	FString SpeedLostText;
+	/** Seconds since each pop started (the draw code fades with them). */
+	float SecondsSinceSpeedLoss = 1.0e6f;
+	float SecondsSinceLockLost = 1.0e6f;
+
 	// ---- Heat and the tractor beam (T-056) ----
 	/** The fractional heat, 0..3: the widget may draw partial stars. */
 	float HeatValue = 0.f;
@@ -211,6 +230,8 @@ private:
 	void DrawCaptureRing(const ACrustBucketPawn* Pawn, float S);
 	void DrawStar(float CX, float CY, float Radius, const FLinearColor& Fill);
 	void DrawCrosshair(const ACrustBucketPawn* Pawn, float S);
+	void DrawLockOn(const ACrustBucketPawn* Pawn, float S);
+	void DrawRewardPops(float S);
 	static FLinearColor TierColor(EDeliveryTier Tier);
 	static FString TierText(EDeliveryTier Tier);
 

@@ -52,6 +52,8 @@ public:
 	/** The n-th event of a chain charges its base + ChainBonus * (n - 1). */
 	UPROPERTY(EditAnywhere, Category = "StyleDrive") float ChainBonus = 5.f;
 	UPROPERTY(EditAnywhere, Category = "StyleDrive") float ChainWindowSec = 2.f;
+	/** Style a cargo cloud gives when flown through (T-074). Not a chain event. */
+	UPROPERTY(EditAnywhere, Category = "StyleDrive") float CargoCloudCharge = 5.f;
 	/** 3 m. */
 	UPROPERTY(EditAnywhere, Category = "StyleDrive") float NearMissDistanceCm = 300.f;
 	/** Prototype: every ability is owned. Off: only Blink (the Garage unlocks the rest later). */

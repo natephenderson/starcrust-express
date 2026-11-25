@@ -1,16 +1,19 @@
-// T-035 (code task T-036): the L3 / R3 chord (Design Doc "Controls", binding decisions).
-//   L3 alone  = Recentre camera.     R3 alone = Look back (hold).     L3 + R3 pressed together = Level out.
-//   To keep a Recentre tap or a Look back hold from firing first, each starts only after a 0.15 s delay (TUNE) in which the other click has
-//   not been pressed. Pressing both inside that window fires Level out instead, and neither Recentre nor Look back fires.
-//   C is Level out on the keyboard, with no delay.
+// T-035 (code task T-036), reworked by T-073: the L3 / R3 chord (Design Doc "Controls", binding decisions).
+//   R3 alone = Look back (hold).     L3 + R3 pressed together = Level out.     L3 alone = NOTHING (T-073: Recentre camera was removed with the camera pan).
+//   To keep a Look back hold from firing first, it starts only after a 0.15 s delay (TUNE) in which L3 has not been pressed. Pressing both inside that
+//   window fires Level out instead, and Look back does not fire. C is Level out on the keyboard, with no delay. Level out itself is unchanged.
 //
 // The rule the tests define where the Design Doc is silent (T-035 handoff, "open questions"):
 //   - The window is measured from the first press: a second click 0.10 s later is a chord, one 0.25 s later is not.
 //   - A chord fires Level out exactly once. Letting go of one click and holding the other afterwards starts nothing.
-//   - A short L3 tap (released before the delay ends) still recentres, once the delay has passed.
+//   - L3 alone, held or tapped, does nothing at all (no level out, no look back, no turn), before or after a chord.
+//
+// T-073 changes: the Recentre event is gone (OnCameraRecentred, FPawnEvents::Recentre), so the "no recentre" checks were dropped and the three tests whose subject was
+// the L3 recentre were rewritten: L3AloneRecentresOnceAfterThePointOneFiveSecondDelay -> L3AloneDoesNothingHeldForAWhile, AShortL3TapStillRecentresOnce ->
+// AShortL3TapDoesNothing, and the L3 step of AfterAChordTheClicksWorkAloneAgain now expects nothing.
 //
 // ASSUME the pawn API listed in CameraControlTests.cpp, plus ACrustBucketPawn::OnLevelOutRequested (fired once each time a level out starts,
-// whether from C or from the chord) and OnCameraRecentred.
+// whether from C or from the chord).
 
 #include "ControlsTestHelpers.h"
 
@@ -60,7 +63,6 @@ bool FChordSameFrame::RunTest(const FString&)
 	W.Release(EKeys::Gamepad_RightThumbstick);
 	Wait(W, 0.5f);
 	TestEqual(TEXT("Level out fired exactly once"), Ev.LevelOut, 1);
-	TestEqual(TEXT("Recentre did not fire"), Ev.Recentre, 0);
 	TestFalse(TEXT("Look back never started"), bLookedBack);
 	TestTrue(FString::Printf(TEXT("Pitch level (%f)"), P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg()) < 0.5f);
 	TestTrue(FString::Printf(TEXT("Roll level (%f)"), P->GetFlightModel().GetRollDeg()), FMath::Abs(P->GetFlightModel().GetRollDeg()) < 0.5f);
@@ -95,14 +97,13 @@ bool FChordInsideWindow::RunTest(const FString&)
 		Wait(W, 0.5f);
 		const TCHAR* Order = bL3First ? TEXT("L3 then R3") : TEXT("R3 then L3");
 		TestEqual(FString::Printf(TEXT("%s 0.10 s apart: level out once"), Order), Ev.LevelOut, 1);
-		TestEqual(FString::Printf(TEXT("%s 0.10 s apart: no recentre"), Order), Ev.Recentre, 0);
 		TestFalse(FString::Printf(TEXT("%s 0.10 s apart: no look back"), Order), bLookedBack);
 		TestTrue(FString::Printf(TEXT("%s: level (pitch %f)"), Order, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg()) < 0.5f);
 	}
 	return true;
 }
 
-CONTROLS_TEST(FChordOutsideWindowL3First, "Test.Input.Chord.R3AfterTheDelayFollowsAnL3RecentreAndDoesNotLevelOut")
+CONTROLS_TEST(FChordOutsideWindowL3First, "Test.Input.Chord.R3AfterTheDelayFollowsAnL3AndDoesNotLevelOut")
 bool FChordOutsideWindowL3First::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -114,7 +115,7 @@ bool FChordOutsideWindowL3First::RunTest(const FString&)
 	const float Pitch0 = P->GetFlightModel().GetPitchDeg();
 	W.Press(EKeys::Gamepad_LeftThumbstick);
 	Frames(W, OutsideWindowFrames);
-	TestEqual(TEXT("L3 alone had already recentred by 0.25 s"), Ev.Recentre, 1);
+	TestEqual(TEXT("L3 alone had done nothing by 0.25 s"), Ev.LevelOut, 0);
 	W.Press(EKeys::Gamepad_RightThumbstick);
 	Wait(W, 1.f);
 	W.Release(EKeys::Gamepad_LeftThumbstick);
@@ -149,7 +150,7 @@ bool FChordOutsideWindowR3First::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FChordL3Alone, "Test.Input.Chord.L3AloneRecentresOnceAfterThePointOneFiveSecondDelay")
+CONTROLS_TEST(FChordL3Alone, "Test.Input.Chord.L3AloneDoesNothingHeldForAWhile")
 bool FChordL3Alone::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -157,24 +158,26 @@ bool FChordL3Alone::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
+	PitchAndRoll(W);
+	const float Pitch0 = P->GetFlightModel().GetPitchDeg();
+	const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
 	W.Press(EKeys::Gamepad_LeftThumbstick);
-	Frames(W, 6);   // 0.10 s
-	TestEqual(TEXT("0.10 s after the press nothing has fired yet (waiting for a possible R3)"), Ev.Recentre, 0);
 	bool bLookedBack = false;
-	for (int32 i = 0; i < 90; ++i)   // up to 1.6 s
+	for (int32 i = 0; i < 100; ++i)   // 1.7 s, well past the 0.15 s delay
 	{
 		Wait(W, Frame);
 		bLookedBack |= P->IsLookingBack();
 	}
 	W.Release(EKeys::Gamepad_LeftThumbstick);
 	Wait(W, 0.3f);
-	TestEqual(TEXT("Recentred exactly once while L3 was held"), Ev.Recentre, 1);
 	TestEqual(TEXT("L3 alone is not level out"), Ev.LevelOut, 0);
 	TestFalse(TEXT("L3 alone is not look back"), bLookedBack);
+	TestTrue(FString::Printf(TEXT("Attitude held (%f -> %f)"), Pitch0, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg() - Pitch0) < 0.5f);
+	TestTrue(FString::Printf(TEXT("Heading held (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) < 0.5f);
 	return true;
 }
 
-CONTROLS_TEST(FChordL3Tap, "Test.Input.Chord.AShortL3TapStillRecentresOnce")
+CONTROLS_TEST(FChordL3Tap, "Test.Input.Chord.AShortL3TapDoesNothing")
 bool FChordL3Tap::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -182,12 +185,15 @@ bool FChordL3Tap::RunTest(const FString&)
 	if (!Setup(*this, W, P)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
+	PitchAndRoll(W);
+	const float Pitch0 = P->GetFlightModel().GetPitchDeg();
 	W.Press(EKeys::Gamepad_LeftThumbstick);
 	Frames(W, 3);   // 0.05 s tap
 	W.Release(EKeys::Gamepad_LeftThumbstick);
 	Wait(W, 0.5f);
-	TestEqual(TEXT("A tap recentres once"), Ev.Recentre, 1);
 	TestEqual(TEXT("A tap is not level out"), Ev.LevelOut, 0);
+	TestFalse(TEXT("A tap is not look back"), P->IsLookingBack());
+	TestTrue(FString::Printf(TEXT("Attitude held (%f -> %f)"), Pitch0, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg() - Pitch0) < 0.5f);
 	return true;
 }
 
@@ -213,7 +219,6 @@ bool FChordR3Alone::RunTest(const FString&)
 	TestFalse(TEXT("Released: not looking back"), P->IsLookingBack());
 	Wait(W, 1.f);
 	TestEqual(TEXT("R3 alone is not level out"), Ev.LevelOut, 0);
-	TestEqual(TEXT("R3 alone is not recentre"), Ev.Recentre, 0);
 	TestTrue(FString::Printf(TEXT("Attitude held (%f -> %f)"), Pitch0, P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg() - Pitch0) < 0.5f);
 	return true;
 }
@@ -234,7 +239,6 @@ bool FChordKeyboardC::RunTest(const FString&)
 	W.Release(EKeys::C);
 	Wait(W, 0.3f);
 	TestEqual(TEXT("Holding C does not repeat the level out"), Ev.LevelOut, 1);
-	TestEqual(TEXT("C is not recentre"), Ev.Recentre, 0);
 	TestFalse(TEXT("C is not look back"), P->IsLookingBack());
 	TestTrue(FString::Printf(TEXT("Pitch level (%f)"), P->GetFlightModel().GetPitchDeg()), FMath::Abs(P->GetFlightModel().GetPitchDeg()) < 0.5f);
 	return true;
@@ -255,12 +259,13 @@ bool FChordResets::RunTest(const FString&)
 	W.Release(EKeys::Gamepad_RightThumbstick);
 	Wait(W, 0.5f);
 	TestEqual(TEXT("Chord: one level out"), Ev.LevelOut, 1);
-	// L3 alone afterwards recentres.
+	// L3 alone afterwards does nothing.
 	W.Press(EKeys::Gamepad_LeftThumbstick);
 	Wait(W, 0.4f);
 	W.Release(EKeys::Gamepad_LeftThumbstick);
 	Wait(W, 0.3f);
-	TestEqual(TEXT("L3 alone after a chord recentres"), Ev.Recentre, 1);
+	TestEqual(TEXT("L3 alone after a chord does nothing"), Ev.LevelOut, 1);
+	TestFalse(TEXT("L3 alone after a chord is not look back"), P->IsLookingBack());
 	// R3 alone afterwards looks back.
 	W.Press(EKeys::Gamepad_RightThumbstick);
 	Wait(W, 0.5f);
@@ -295,7 +300,6 @@ bool FChordLetGoOne::RunTest(const FString&)
 		Wait(W, 0.3f);
 		const TCHAR* Which = bReleaseR3First ? TEXT("R3 released first") : TEXT("L3 released first");
 		TestEqual(FString::Printf(TEXT("%s: one level out"), Which), Ev.LevelOut, 1);
-		TestEqual(FString::Printf(TEXT("%s: the click still held does not recentre"), Which), Ev.Recentre, 0);
 		TestFalse(FString::Printf(TEXT("%s: the click still held does not look back"), Which), bLookedBack);
 	}
 	return true;
