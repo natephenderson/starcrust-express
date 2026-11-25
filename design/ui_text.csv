@@ -24,7 +24,7 @@ UI_HUD_HEAT_3,Big Problem
 UI_HUD_CAPTURE_BROKEN,Beam Broken
 UI_HUD_BEAM_CHARGING,Beam Charging
 UI_HUD_BEAM_INCOMING,Tractor Beam Incoming!
-UI_HUD_BEAM_ESCAPE,Roll or Blink NOW!
+UI_HUD_BEAM_TIME_ROLL,Roll... NOW!
 UI_HUD_BEAM_DODGED,Beam Dodged!
 UI_HUD_ENFORCER_NEAR,Enforcer
 UI_HUD_ENFORCER_DOWN,Enforcer Down! Heat Up!
@@ -36,6 +36,7 @@ UI_HUD_BOOST_REFILL,Boost Refill!
 UI_HUD_CARGO_CLOUD,Cargo Cloud! Style Up
 UI_HUD_SPEED_LOST,Slowed Down!
 UI_OPT_RETICLE_NUDGE,Reticle Nudge
+UI_OPT_SLOWMO,Bullet Time
 UI_HUD_STYLE,Style Drive
 UI_HUD_STYLE_READY,Ready
 UI_HUD_STYLE_CHARGING,Charging
@@ -44,6 +45,8 @@ UI_HUD_NEAR_MISS,Near Miss!
 UI_HUD_GATE_STYLE,Boost Gate!
 UI_HUD_BARREL_ROLL_STYLE,Roll Through!
 UI_HUD_CHAIN,Chain!
+UI_HUD_PERFECT_DODGE,Perfect Dodge!
+UI_HUD_NO_BOOST,Not Enough Boost!
 UI_ABILITY_BLINK_NAME,Blink
 UI_ABILITY_BLINK_DESC,"Pop through anything. Aim, then go."
 UI_ABILITY_CRUST_SHIELD_NAME,Crust Shield
@@ -62,6 +65,8 @@ UI_HUD_RING,Pepperoni Ring
 UI_HUD_GATE,Boost Gate
 UI_HUD_THRUST_UP,Thrust Up
 UI_HUD_THRUST_DOWN,Thrust Down
+UI_CTRL_THRUST_UP,Thrust Up (hold)
+UI_CTRL_THRUST_DOWN,Thrust Down (hold)
 UI_HUD_BARREL_ROLL,Barrel Roll!
 UI_HUD_ALT_ABOVE,above
 UI_HUD_ALT_BELOW,below
@@ -234,3 +239,4 @@ UI_CUST_SPIRE_DESC,Counts pepperonis from a tall spire. Secretly hopes you are l
 UI_HUD_CAPTURE_RING,Tractor Beam
 UI_HUD_CAPTURE_WARNING,Tractor Beam! Roll out!
 UI_OPT_CAMERA_PAN,Camera Pan
+UI_HUD_BEAM_ESCAPE,Roll or Blink NOW!

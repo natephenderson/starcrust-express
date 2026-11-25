@@ -106,19 +106,23 @@ This section includes the T-043 changes (auto-cruise, Brake, barrel roll cooldow
 | Roll left / roll right | Left bumper (LB) / right bumper (RB) | Q (left) / E (right) |
 | Sharp turn (hold while steering to that side) | LB for left, RB for right | Q for left, E for right |
 | Thruster: barrel roll left / right | A + left stick left / right | Space + A / D |
+| Thruster up (hold, costs boost) | A with no left / right steer | Space with no A / D |
+| Thruster down (hold, costs boost) | X (west face button) / Square | Left Alt |
+| Perfect Dodge (automatic, no button) | Barrel roll or thruster past a hazard by 150 cm or less | Same |
 | Boost (uses boost meter) | B (east face button) | Left Shift |
 | Brake (hold to slow to a drift) | Left trigger (L2 / LT) | Left Ctrl |
 | Laser (hold to fire) | Right trigger (R2 / RT) | Left mouse button |
 | Style ability (fire the selected one) | Y (north face button) / Triangle | F |
 | Select style ability | D-pad left / right | 1, 2, 3 |
 | Honk (the pizza horn) | D-pad down | H |
-| Reticle nudge (T-069: adjust the aim within about 12 degrees, springs back on release) | Right stick | Hold right mouse button and move the mouse |
+| Reticle nudge (T-069: adjust the aim within about 12 degrees, springs back on release; stick or mouse up moves the reticle up, T-069 build 2 fix) | Right stick | Hold right mouse button and move the mouse |
 | Look back (hold) | Right stick click (R3) | V |
 | Level out (pitch and roll back to flat) | L3 + R3 pressed together | C |
 | Pause | Start | Esc |
-| Free for later | X, D-pad up | Mouse wheel |
+| Free for later | D-pad up | Mouse wheel |
 Binding decisions:
-- Nate (T-034): "Let's bind all thruster movements to one button + a directional input." One thruster button (A on gamepad, Space on keyboard) does every thruster maneuver, and the direction held with it picks which one. The thruster button with the stick (or A / D) pushed left or right is a barrel roll. With no direction, up or down it does nothing (thrust up was removed in the T-039 playtest and thrust down is cut). Direction is read at the moment the button is pressed; the stick counts as left or right when its horizontal push is past 50 percent and larger than its vertical push (TUNE). A barrel roll fires once per press.
+- Nate (T-034): "Let's bind all thruster movements to one button + a directional input." One thruster button (A on gamepad, Space on keyboard) does every thruster maneuver, and the direction held with it picks which one. The thruster button with the stick (or A / D) pushed left or right is a barrel roll. With no direction it is Thrust Up (T-069 build 2 brought thrust back, see Thrusters below; it was removed in the T-039 playtest). Thrust Down is its own button, X. Direction is read at the moment the button is pressed; the stick counts as left or right when its horizontal push is past 50 percent and larger than its vertical push (TUNE). A barrel roll fires once per press. Holding A with no direction is Thrust Up for as long as it is held; a fresh press with a left or right direction is the roll.
+- Thrusters return (Nate, T-069 build 2 playtest: "Bring back thruster up and thruster down as a movement ability. Player should be able to hold them down to continue thrusting, but they should consume boost. Thruster up should be mapped to button A with no directional input, and thruster down should be mapped to X. Pressing both at the same time should cancel each other out."). See Thrusters below. Keyboard: Space with no A / D for up, Left Alt for down (a free key, Writer pick).
 - Boost is B / Left Shift (T-034). Brake is L2 / LT / Left Ctrl.
 - The trigger counts as held past 30 percent pull (TUNE). Brake and laser are digital: there is no analog throttle or analog fire rate.
 - Laser is R2 / left mouse (v2). RT was reserved for shooting (Nate, T-034), so this is the reserved slot in use.
@@ -126,7 +130,7 @@ Binding decisions:
 - Removed in v2: Use power-up, Cycle power-up (X / Square, mouse wheel).
 - The right stick nudges the reticle (T-069, replacing camera pan, see Laser). Look back is R3 (hold). Recentre camera (L3 tap, middle mouse) is removed along with camera pan, because there is nothing to recentre (T-069 decision). Level out is L3 and R3 pressed together. To keep a Look back hold from firing first, it starts only after a 0.15 second delay (TUNE) in which L3 has not been pressed. Pressing both inside that window fires Level out instead.
 - The right mouse button nudges the reticle (T-069, it was camera pan; the mouse otherwise steers). While it is held, mouse movement nudges the reticle and does not steer; on release the reticle springs back to centre and steering returns to normal. The left mouse button is the laser.
-- Removed earlier: double-tap barrel roll, D-pad up/down thrust, the R / F thrust keys, B look back, X honk and the Tab cycle key. R is only the restart key on the review and fail screens, which are not in flight.
+- Removed earlier: double-tap barrel roll, D-pad up/down thrust, the R / F thrust keys (the thrusters themselves came back in T-069 build 2 on A and X), B look back, X honk and the Tab cycle key. R is only the restart key on the review and fail screens, which are not in flight.
 Flight model (M1 playtests, 2026-11-22, T-027, T-037, T-039; T-043 changes marked):
 - The ship flies the way it points. Pitch up or down and the ship keeps climbing or diving along that line. Inside a tunnel this lets the ship use the whole cross-section.
 - Pitch holds: the ship does NOT auto-level its pitch. When the player lets go of up/down, it keeps its current pitch and direction until the player steers again. There is no pitch limit (T-037): holding up or down flies a full loop. The chase camera follows the ship's own up vector (see Camera). Inside a tube, a loop usually meets the wall (see Flight in the tunnel, below).
@@ -146,7 +150,14 @@ Flight model (M1 playtests, 2026-11-22, T-027, T-037, T-039; T-043 changes marke
 - Level out (Nate, T-023): pressing L3 and R3 together (C) smoothly returns pitch and roll to flat at 120 degrees per second (TUNE), keeping the current heading. Any pitch input cancels it. It is never automatic.
 - Boost speeds and meter are in Boost, Extra Crispy and Boost gates.
 Thruster maneuvers (one button plus a direction):
-- Barrel roll (thruster button with left or right): a 360 degree spin about the ship's long axis in 0.6 seconds (TUNE) that eases out (ease-out cubic, TUNE, T-037: "barrel rolls look too jerky"). It also slides the ship sideways 30 m (TUNE) in the roll direction, relative to the ship, without changing heading, pitch or forward speed. Use it to dodge traffic, slip through a gap or line up a gate. Cooldown is 0.6 seconds after it ends (TUNE, T-043; it was 1.0 s). It costs no boost and does not start, end or extend Extra Crispy. During the roll the hitbox is 30 percent smaller (TUNE), so tight gaps become passable. A barrel roll through a gap near a hazard charges the style drive (see Style drive and abilities).
+- Barrel roll (thruster button with left or right): a 360 degree spin about the ship's long axis in 0.6 seconds (TUNE) that eases out (ease-out cubic, TUNE, T-037: "barrel rolls look too jerky"). It also slides the ship sideways 30 m (TUNE) in the roll direction, relative to the ship, without changing heading, pitch or forward speed. Use it to dodge traffic, slip through a gap or line up a gate. Cooldown is 0.6 seconds after it ends (TUNE, T-043; it was 1.0 s). It costs 10 percent of the boost meter when it starts (TUNE; Nate, T-069 build 2 playtest: "Make barrel rolls consume boost."). It needs at least that much in the meter. Below it no roll happens and the HUD flashes the meter with a "Not Enough Boost!" cue. The Recharging lockout does not block a roll while the meter still holds 10 percent, and a roll that drops the meter to 0 triggers the lockout. It does not start, end or extend Extra Crispy. During the roll the hitbox is 30 percent smaller (TUNE), so tight gaps become passable. A barrel roll through a gap near a hazard charges the style drive (see Style drive and abilities). A barrel roll also opens a 0.5 second evade window (see Evade window below).
+Thrusters (T-069 build 2, Nate, T-069 build 2 playtest; all numbers TUNE):
+- Thrust Up is A with no left / right steer. Thrust Down is X. Both are held moves, not taps: while held, the ship accelerates along its own up (or down) axis to a vertical speed of 4000 cm/s, ramping in over about 0.15 seconds. On release it eases back to 0 over about 0.2 seconds.
+- Thrust is added to forward flight and does not replace it. The tunnel wall still stops it.
+- Boost cost: thrusting drains the boost meter at 0.2 per second, faster than boosting (0.125 per second). The thrusters do not work while the meter is empty or in the Recharging lockout. Thrust that empties the meter triggers the normal lockout.
+- Up and down held together cancel out: no movement and no drain.
+- Thrusters count for the Perfect Dodge (see Style drive and abilities).
+- Evade window (T-069 build 2): starting a barrel roll or firing any style ability (Blink, Crust Shield, Warp) opens a 0.5 second evade window, measured from activation. It is a general "evade" state that hazards can opt into. Right now only the tractor beam uses it; collisions, Enforcer bolts and walls ignore it.
 - Visual lean (T-037, Nate: "the ship should lean into turns. When turning left, the left side of the ship should lower"): the ship model banks into turns in proportion to yaw rate, up to 35 degrees (TUNE) at full yaw, smoothed over about 0.15 seconds (TUNE). It is cosmetic only: it moves the mesh, not the flight model, steering or hitbox, and it is added on top of manual roll and barrel roll.
 - All maneuvers work normally during boost and Extra Crispy.
 Flight in the tunnel (open question 1, option A is the working default, TUNE):
@@ -156,7 +167,7 @@ Flight in the tunnel (open question 1, option A is the working default, TUNE):
 - The M2 tunnel builder task includes the decision. If A feels aimless, the first experiment is B (wall-riding).
 Notes:
 - Menus: standard navigation on the d-pad/stick and mouse.
-- Accessibility: hold or toggle boost and laser, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script). Reticle nudge can be switched off (bolts then fire along the nose). All bindings stay remappable.
+- Accessibility: hold or toggle boost and laser, adjustable camera shake and FOV effects, subtitles on (lines under 90 characters, see Script). Reticle nudge can be switched off (bolts then fire along the nose). Bullet time can be switched off (T-069 build 2, "Bullet Time" option; the Perfect Dodge then gives its rewards without the slow motion). All bindings stay remappable.
 
 # Camera
 
@@ -217,7 +228,7 @@ Traffic is authored per tunnel, flows along the lanes and reacts to nothing but 
 - After a hit the ship has 1 second of invulnerability (TUNE) so one scrape cannot hit twice.
 - There are three ways to fail:
   - **Blown up:** hull reaches 0. The Crust Bucket pops in a cloud of toppings and Pip ejects in an escape pod (see Story Bible, comedic destruction).
-  - **Captured:** a tractor beam fires and the player does not escape it in the 0.5 second window (T-069, it was a beam held for 3 seconds; see Heat and enforcers).
+  - **Captured:** a tractor beam fires and no evade window is open when the beam fires (T-069 build 2; it was a beam held for 3 seconds, then a 0.5 second escape window after firing; see Heat and enforcers).
   - **Out of time:** the timer reaches 0 before the ship passes the drop ring (T-046 decision 2).
 - A fail shows a funny 1-star review and a Retry button. The review counts as 1 star in the driver rating. A fail pays nothing.
 - Retry returns to the junction start in under 3 seconds (TUNE). The player can also quit to the Route map.
@@ -252,10 +263,10 @@ Heat is the wanted level, 0 to 3 stars, shown on the HUD. It rises with offences
   - Enforcers vanish when the level ends.
 - Enforcers can be destroyed (T-069, they could not be before). A patrol saucer takes 6 hits and a cruiser takes 12. Each bolt still adds heat, and a kill adds +1 star. The old half-second laser stagger is retired.
 - No ramming (Nate, T-069 playtest: "No counterplay to ramming, lets remove that behavior for now"). Enforcers no longer ram. The old 15 hull ram is retired.
-- Telegraphed tractor beam (Nate, T-069 playtest: "Instead of having to stay in the tractor beam for 3 seconds... an onscreen indicator counting down to when the tractor beam shoots out. The player will have a short window where they can escape it using a barrel roll, style ability, etc."):
+- Telegraphed tractor beam, evade version (Nate, T-069 playtest: "Instead of having to stay in the tractor beam for 3 seconds... an onscreen indicator counting down to when the tractor beam shoots out. The player will have a short window where they can escape it using a barrel roll, style ability, etc."). Changed in build 2 (Nate, T-069 build 2 playtest: "Instead of giving the player a window after the beam connects, lets give rolling and style abilities a small invulnerability window (I-frames) that has to be active when the beam connects. The window should be about .5 seconds. The invulnerability should only apply to the tractor beam right now."):
   - At heat 3, a cruiser holding station ahead starts a 3 second charge. It is shown as an on-screen countdown ring over the cruiser plus a HUD warning (see HUD).
-  - When the charge ends the beam fires (it reaches 80 m, TUNE) and the player has a 0.5 second escape window. A barrel roll or any style ability (Blink, Warp or Crust Shield) in that window breaks the beam, and the cruiser recharges for 6 seconds.
-  - If the player does not escape, it is an immediate capture and the run fails as Captured. There is no 3 second hold any more.
+  - When the charge ends the beam fires (it reaches 80 m, TUNE). If an evade window is open at that moment (a barrel roll or a style ability started in the last 0.5 seconds, see Evade window under Thrusters), the beam is dodged and the cruiser recharges for 6 seconds. The player has to time the roll or ability to land inside the last half second of the countdown.
+  - If no evade window is open, Pip is captured at once and the run fails as Captured. The 0.5 second post-fire escape window is removed, and so is the old rule that an ability already active at fire time counts. There is no 3 second hold any more.
   - Destroying the cruiser during the charge cancels it.
   - The old 3 second capture-progress ring is retired and replaced by the countdown ring.
 - Authored patrol Enforcers sit in some tunnels and do not chase until heat 1 (Writer interpretation of "Enforcers" as traffic). They are destructible like any Enforcer, and shooting one raises heat.
@@ -264,16 +275,22 @@ Heat is the wanted level, 0 to 3 stars, shown on the HUD. It rises with offences
 ### Style drive and abilities
 
 The style drive is a meter charged only by finesse.
-- Charges from (TUNE): a near miss (passing within about 3 m of a ship or hazard at speed), a boost gate, a barrel roll through a gap near a hazard, and chains of these within 2 seconds (each link in the chain adds to the value). Writer proposal for values: near miss 10, gate 15, barrel-roll gap 20, chain bonus +5 per extra link (TUNE). Full is 100.
+- Charges from (TUNE): a near miss (passing within about 3 m of a ship or hazard at speed), a boost gate, a barrel roll through a gap near a hazard, and a Perfect Dodge (below), and chains of these within 2 seconds (each link in the chain adds to the value). Writer proposal for values: near miss 10, gate 15, barrel-roll gap 20, chain bonus +5 per extra link (TUNE). Full is 100.
+- Perfect Dodge (new, T-069 build 2; Nate, T-069 build 2 playtest: "Add a super near miss / perfect dodge feature. This happens when the player uses a barrel roll or thrust up/down to narrowly avoid a collision. This should trigger bullet time (time slows down) for a short duration, and the player should get big style points and a short burst of speed."). All numbers TUNE:
+  - Trigger: while a barrel roll is active or a thruster is held (or within 0.2 seconds after either ends), the ship passes a live traffic object, hazard or Enforcer with a surface gap of 150 cm or less, without touching it. The ordinary near miss stays at 300 cm. A Perfect Dodge replaces the near miss or roll-gap charge for that object.
+  - Reward: +40 style, counted as a chain event at its own base value; a speed burst (speed set to at least boost speed for 1.0 second, without draining the meter); and a HUD pop, "Perfect Dodge!".
+  - Bullet time: global time dilation of 0.3 for 0.6 seconds of real time, easing back to 1.0 over the last 0.15 seconds. Timers that run in game time (the delivery timer and Extra Crispy) slow down too.
+  - Cooldown: 2.0 seconds of real time between Perfect Dodges, so bullet time cannot chain endlessly.
+  - Accessibility: a "Bullet Time" option (bSlowMoEnabled). When off, the Perfect Dodge gives the reward without the slow motion.
 - Kills charge nothing. This is on purpose: blasting and weaving earn different things. The one flagged exception (T-069) is the cargo pickup cloud, which gives +5 percent when flown through (see Laser). Kills refill the boost meter instead.
 - Full charge fires the selected style ability with Y / F. The meter must be full. The ability drains it. The Style capacitor upgrade makes it charge faster.
 - Selection: D-pad left / right (or 1, 2, 3) picks the ability. The selected ability shows beside the meter.
 - Pip starts with one ability (Blink). The others are bought in the Garage.
 Abilities (Nate's early ideas, adapted; all TUNE):
 - **Blink:** a short teleport in any direction, through objects. The player aims with the steer input at the moment of firing. Distance about 60 m (Writer proposal). Brief invulnerability during the blink.
-- **Crust Shield:** the ship is indestructible and faster for 4 seconds. Collisions do no hull damage and ramming through civilian ships still counts for heat. Speed becomes the boost speed for the duration (without draining the meter). Firing it during the beam's escape window breaks the beam (T-069; it could not before).
+- **Crust Shield:** the ship is indestructible and faster for 4 seconds. Collisions do no hull damage and ramming through civilian ships still counts for heat. Speed becomes the boost speed for the duration (without draining the meter). Firing it opens the 0.5 second evade window, so it can dodge a tractor beam (see Heat and enforcers).
 - **Warp:** a jump about 800 m ahead along the tunnel (doubled in T-069 with the speeds), then flight resumes. It breaks Enforcer station-keeping. It is the old Warp Drive, adapted: no longer a pickup, and it follows the tunnel's curve (Writer interpretation). The ship is invulnerable during the jump and steering is locked for about 1 second. 800 m is still about 7 seconds of cruise.
-- Abilities do not stack and cannot be fired during another ability. Blink, Warp and Crust Shield (like a barrel roll) all break a tractor beam in its 0.5 second escape window.
+- Abilities do not stack and cannot be fired during another ability. Blink, Warp and Crust Shield (like a barrel roll) each open a 0.5 second evade window that dodges a tractor beam if it is open when the beam fires.
 
 ### Rating and reviews
 
@@ -305,7 +322,7 @@ Extra Crispy (the held-speed state, Nate's T-027 idea):
 - Feedback: a HUD "Extra Crispy" badge with a ring that drains with the remaining hold time, then "Cooling Down". A long flame trail, FOV at 100 degrees, a strong whoosh and a short radial blur. Shake and blur follow the existing reduce options.
 Boost gates (converted from Pepperoni Rings):
 - Large glowing hoops (about 18 m across, TUNE; it was about 40 m. Nate, T-069 playtest: "Boost gates are too large and easy to chain together"): pepperoni red with a melted-cheese glow, floating along the lanes. Flying through the opening collects the gate.
-- Each gate gives three things: +10 percent of the boost meter (capped at full), an instant Extra Crispy with a 1.5 second hold (it was 2.5 s, T-069), and a charge for the style drive (see Style drive and abilities).
+- Each gate gives three things: +10 percent of the boost meter (capped at full), an instant Extra Crispy with a 1.5 second hold (it was 2.5 s, T-069), a speed ramp (T-069 build 2, Nate, T-069 build 2 playtest: "After hitting a boost ring, make the ship speed ramp up over a short period instead of immediately jumping to extra crispy speed. It is jarring hitting a boost ring now when going slow."; the ship eases from its current speed up to boost speed over 0.5 seconds with an ease-out, TUNE; the state, HUD, meter tick and hold timer still start at once, and the 1.5 second hold counts from the gate), and a charge for the style drive (see Style drive and abilities).
 - If the ship is already Extra Crispy, the gate instead adds 1.5 seconds to the remaining hold. The remaining hold is capped at 6 seconds.
 - A gate taken during Recharging counts toward the 25 percent needed to unlock boost.
 - A collected gate dims for the rest of the run (there is no respawn: a level is one run).
@@ -328,7 +345,7 @@ Always:
 - Gate markers: boost gates within 400 m show a small marker dot. No edge arrows.
 - Enforcer indicators: an arrow at the screen edge for an Enforcer that is off screen, only at heat 1 and above. Enforcers hold station ahead, so most are on screen.
 - Lock-on bracket (T-069): a bracket on the target under the reticle that closes in over the 0.4 s it takes to build a lock, then shows a solid "Locked" state. A "Lock Lost" flicker when the lock breaks. Indestructible objects never show a bracket.
-- Beam countdown (T-069, replaces the capture ring): when a cruiser starts its 3 second charge, a countdown ring closes over the cruiser and a HUD warning ("Tractor Beam Incoming!") shows. When the beam fires, an escape prompt ("Roll or Blink NOW!") flashes for the 0.5 second window. A broken beam shows "Beam Broken".
+- Beam countdown (T-069, replaces the capture ring): when a cruiser starts its 3 second charge, a countdown ring closes over the cruiser and a HUD warning ("Tractor Beam Incoming!") shows. In build 2 the countdown's last half second reads as a timing hint ("Roll... NOW!") so the player knows when to roll or fire an ability; there is no prompt after the beam fires. A dodged beam shows "Beam Dodged!". Not enough boost for a roll or thruster flashes the boost meter with "Not Enough Boost!". A Perfect Dodge pops "Perfect Dodge!" with the bullet time.
 - Pops: a kill shows a small boost-refill tick on the boost bar, and flying through a cargo cloud shows a style tick.
 - Radio subtitle: one line at the bottom for radio and Enforcer chatter.
 Review and fail screens:
@@ -481,8 +498,19 @@ M2 is not signed off. Nate's first playtest (T-069): "I like the direction overa
 3. Boost gates: 18 m opening, offset chains, 1.5 s hold (T-071 / T-072, layout in T-077).
 4. Laser risk and reward: collision speed loss, kill boost refills and the cargo cloud (T-073 / T-074).
 5. Reticle and lock-on: camera pan and Recentre removed, right stick nudges the reticle, lock-on and homing (T-073 / T-074).
-6. Enforcers rebuilt: station ahead, destructible, no ramming, telegraphed beam with an escape window (T-075 / T-076).
+6. Enforcers rebuilt: station ahead, destructible, no ramming, telegraphed beam (T-075 / T-076; the escape window was replaced by evade i-frames in round 3).
 7. Playtest build 2 (T-077): re-author the Cheddar Reach Run for the new speeds and the smaller, offset gate chains (density stays 1 to 2 ships per 100 m); set the customer to none (neutral) so heat and ships hit count; retune stars so a first clean run gets 3 stars and a fast, stylish or well-blasted run gets 5; package a Windows build with an updated README.
+
+### M2 round 3 and playtest build 3 (T-079 and following)
+
+Nate's build 2 playtest (T-069): "Last play test feels very good." Round 3 is feel refinements only; no scope change. All numbers are TUNE tunables, and each change must pass QA's tests and ship in the playtest build.
+1. Thrusters return: Thrust Up (A with no direction) and Thrust Down (X), held, 4000 cm/s, 0.2 boost per second, cancel when both are held.
+2. Barrel rolls cost 10 percent boost, with a "Not Enough Boost!" cue.
+3. Reticle Y fixed: stick or mouse up moves the reticle up.
+4. Tractor beam uses evade i-frames: a roll or style ability opens a 0.5 second evade window that must be open when the beam fires; the post-fire escape window is removed.
+5. Boost gates ramp speed over 0.5 seconds instead of snapping.
+6. Perfect Dodge: bullet time, +40 style, a speed burst, a 2 second cooldown, and a Bullet Time accessibility option.
+7. Playtest build 3: after tests are green and merged, package a Windows build (T-079) with an updated README (new controls and a what's-new section). Nate plays it before M2 sign-off.
 
 ### M3 Vertical slice
 

@@ -116,7 +116,7 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 [BRK_H3_040] ENFORCER UNIT 7: All units, the pizza courier. All of them. All units. (heat 3)
 [BRK_H3_050] ENFORCER UNIT 7: Please hold still. The beam arrives in three seconds. (heat 3, beam charging)
 [BRK_H3_060] ENFORCER UNIT 7-AND-A-HALF: Your cooperation is not optional. It is thanked. (heat 3)
-[BRK_H3_070] ENFORCER UNIT 12: Whatever you do, do not roll when it fires. That would be hard for me. (heat 3, beam)
+[BRK_H3_070] ENFORCER UNIT 12: Whatever you do, do not roll just as it fires. That would be hard for me. (heat 3, beam)
 [BRK_H3_080] ENFORCER UNIT 7: Our cruisers are sturdy. Twelve hits sturdy. Please do not count. (heat 3)
 
 ## Enforcer radio: capture
@@ -337,7 +337,7 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 [UI_HUD_CAPTURE_BROKEN] Beam Broken
 [UI_HUD_BEAM_CHARGING] Beam Charging
 [UI_HUD_BEAM_INCOMING] Tractor Beam Incoming!
-[UI_HUD_BEAM_ESCAPE] Roll or Blink NOW!
+[UI_HUD_BEAM_TIME_ROLL] Roll... NOW!
 [UI_HUD_BEAM_DODGED] Beam Dodged!
 [UI_HUD_ENFORCER_NEAR] Enforcer
 [UI_HUD_ENFORCER_DOWN] Enforcer Down! Heat Up!
@@ -352,6 +352,7 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 [UI_HUD_CARGO_CLOUD] Cargo Cloud! Style Up
 [UI_HUD_SPEED_LOST] Slowed Down!
 [UI_OPT_RETICLE_NUDGE] Reticle Nudge
+[UI_OPT_SLOWMO] Bullet Time
 
 ## HUD: style drive and abilities
 
@@ -363,6 +364,8 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 [UI_HUD_GATE_STYLE] Boost Gate!
 [UI_HUD_BARREL_ROLL_STYLE] Roll Through!
 [UI_HUD_CHAIN] Chain!
+[UI_HUD_PERFECT_DODGE] Perfect Dodge!
+[UI_HUD_NO_BOOST] Not Enough Boost!
 [UI_ABILITY_BLINK_NAME] Blink
 [UI_ABILITY_BLINK_DESC] Pop through anything. Aim, then go.
 [UI_ABILITY_CRUST_SHIELD_NAME] Crust Shield
@@ -384,6 +387,8 @@ Review picking rule (for the Programmer): choose by customer type and star band 
 [UI_HUD_GATE] Boost Gate
 [UI_HUD_THRUST_UP] Thrust Up
 [UI_HUD_THRUST_DOWN] Thrust Down
+[UI_CTRL_THRUST_UP] Thrust Up (hold)
+[UI_CTRL_THRUST_DOWN] Thrust Down (hold)
 [UI_HUD_BARREL_ROLL] Barrel Roll!
 [UI_HUD_ALT_ABOVE] above
 [UI_HUD_ALT_BELOW] below
@@ -627,3 +632,9 @@ Replaced by the telegraphed tractor beam countdown and the removal of camera pan
 [UI_HUD_CAPTURE_RING] Tractor Beam
 [UI_HUD_CAPTURE_WARNING] Tractor Beam! Roll out!
 [UI_OPT_CAMERA_PAN] Camera Pan
+
+## Retired: M2 round 3 (T-069 build 2)
+
+Replaced by the beam timing hint: the 0.5 second escape window after the beam fires is gone, so the evade has to happen before it fires. Kept so IDs never change and existing code and tests keep working. Do not use in new content.
+
+[UI_HUD_BEAM_ESCAPE] Roll or Blink NOW!
