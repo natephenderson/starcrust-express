@@ -9,7 +9,7 @@
 //   UStyleDriveComponent::WarpDistanceCm 80000 (800 m, was 400 m). Near miss (300 cm surface to surface), Blink (6000 cm) and the hull radius stay.
 //   Unchanged: boost drain 0.125/s and refill 0.05/s, MinSpeedAfterHazard 100, barrel roll slide 3000 cm and times, Level Out rate, the hit speed halving.
 // NOT automated (authored data and internals, T-077 and the Enforcer tasks): the traffic lane speeds in the authored tunnel and the Enforcers' own chase speeds
-// ("doubled" in the spec). The Enforcer chase is covered only as far as the existing Test.Enforcer tests keep the chasers within range of a ship at the new speeds.
+// ("doubled" in the spec). T-075: the Enforcers keeping pace at cruise and at boost is now tested in EnforcerStationTests.cpp (Test.Enforcer.Speed.*).
 // Camera lag at the new speeds: Test.Camera.Tunnel (TunnelCameraTests.cpp) now runs at the model's speeds.
 
 #include "Misc/AutomationTest.h"

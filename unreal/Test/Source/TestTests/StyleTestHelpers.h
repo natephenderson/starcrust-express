@@ -55,10 +55,10 @@
 //     damage, no heat, even though an object sits in between). Stays inside the tube (ATunnelTrack::ClampInside). Breaks tractor beams
 //     (UHeatComponent::BreakTractorBeams).
 //   CRUST SHIELD: ApplyHullDamage returns false and the hull is untouched for CrustShieldSec. Speed goes to BoostSpeed without draining the boost meter. Ramming
-//     a civilian ship still raises heat (OffenceHeat). Does NOT break tractor beams. Afterwards speed returns to cruise and hull damage works.
+//     a civilian ship still raises heat (OffenceHeat). T-076: breaks a tractor beam in its escape window like the others (it did not before). Afterwards speed returns to cruise and hull damage works.
 //   WARP: the ship ends the jump WarpDistanceCm (800 m since T-071, was 400 m) ahead ALONG THE TUNNEL SPLINE (follows the curve), inside the tube, heading roughly along the tunnel
 //     (within 35 degrees). Invulnerable from the moment of firing through the jump. Steering is ignored for WarpSteerLockSec, works again afterwards.
-//     Breaks tractor beams. (A warp with under 400 m of tunnel left is unspecified and not tested.)
+//     Breaks tractor beams in the escape window (T-076: Blink, Warp and Crust Shield all call UHeatComponent::BreakTractorBeams). (A warp with under 400 m of tunnel left is unspecified and not tested.)
 //   RESTART (my choice, ATunnelTrack::RestartRun): the meter goes to 0, the running ability ends at once (no invulnerability, no shield speed, no steering lock,
 //     a half-finished Warp does not continue), the chain memory is cleared. The SELECTED ability stays (a preference, not run state).
 //   SELECTION: D-pad left / right and keys 1 / 2 / 3. Refused for a locked ability (bPrototypeUnlockAllAbilities off): selection unchanged.
@@ -121,8 +121,8 @@ namespace StyleTest
 	}
 
 	/**
-	 * A tunnel with the ship at its start, cruising hands off, harmless Enforcers (no shot or ram damage, no heat decay), a run started.
-	 * Straight: 3 km along +X, so the tunnel Right is +Y and Up is +Z. Curved: a 400 m radius arc (2.5 rad, 1000 m long) turning towards +Y, then straight on.
+	 * A tunnel with the ship at its start, cruising hands off, harmless Enforcers (no shot damage, no heat decay), a run started.
+	 * Straight: 9 km along +X (T-076: long enough for a beam charge and an 800 m Warp after it), so the tunnel Right is +Y and Up is +Z. Curved: a 400 m radius arc (2.5 rad, 1000 m long) turning towards +Y, then straight on.
 	 */
 	struct FStyleRig
 	{
@@ -154,7 +154,7 @@ namespace StyleTest
 			}
 			else
 			{
-				for (int32 i = 0; i <= 10; ++i) { Pts.Add(FVector(30000.f * i, 0, 0)); }
+				for (int32 i = 0; i <= 30; ++i) { Pts.Add(FVector(30000.f * i, 0, 0)); }
 			}
 			T->BuildFromPoints(Pts, Radius);
 			const FTransform Start = T->GetStartTransform();
@@ -166,7 +166,6 @@ namespace StyleTest
 			FlightTest::Fly(P);
 			H->DecayDelaySec = 1.0e6f;
 			H->ShootDamage = 0.f;
-			H->RamDamage = 0.f;
 			T->StartRun(100);
 			W.Tick(0.5f);
 			Speed = P->GetFlightModel().GetSpeed();
@@ -241,11 +240,11 @@ namespace StyleTest
 			return P->GetFlightModel().IsBarrelRolling();
 		}
 
-		/** Heat 3, run until a Cruiser beam is on Pip. */
-		bool GoToBeam(float Max = 12.f)
+		/** T-076: heat 3, run until a Cruiser has charged its telegraphed beam and fired it: the 0.5 s escape window is open (IsBeamOnPip). */
+		bool GoToBeam(float Max = 30.f)
 		{
 			H->AddHeat(3.f);
-			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && !H->IsBeamOnPip(); ++i) { W.Tick(Frame); }
+			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && !H->IsBeamOnPip() && !T->IsRunFailed(); ++i) { W.Tick(Frame); }
 			return H->IsBeamOnPip();
 		}
 

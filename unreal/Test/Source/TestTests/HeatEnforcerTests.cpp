@@ -1,3 +1,8 @@
+// T-075 (code task T-076) CHANGED THIS FILE for the round 2 Enforcer rework (see EnforcerTestHelpers.h for the new API and rules). RETIRED here: the indestructible-Enforcer test, the
+// held-beam capture tests (3 s hold, capture progress, drain, re-acquire delay, barrel roll breaking a held beam), the stagger tests and the capture ring HUD test (the new beam tests
+// are in EnforcerBeamTests.cpp, the destructible ones in EnforcerDestroyTests.cpp). CHANGED: defaults, chasers spawn ahead, damage is shots only (no ram), beam checks use the charge,
+// the restart and capture-end tests use the new beam. The header comment below is the T-055 original and is superseded where it mentions ram, stagger, capture or "behind".
+//
 // T-055 (code task T-056): heat and Enforcers. Written before the code exists, so this file does not compile until the Programmer adds the API below.
 // Names are QA's; match them (or tell QA in a task note, never weaken a check).
 // Design Doc: Heat and enforcers, Traffic and obstacles (Enforcer cruiser row), Hull and fail states (Captured), Rating (heat peak), HUD (heat stars, capture ring).
@@ -124,7 +129,7 @@ namespace HeatTest
 			if (!H) { return; }
 			FlightTest::Fly(P);
 			if (!bDecay) { H->DecayDelaySec = 1.0e6f; }
-			if (bHarmless) { H->ShootDamage = 0.f; H->RamDamage = 0.f; }
+			if (bHarmless) { H->ShootDamage = 0.f; }
 			T->StartRun(100);
 			T->OnRunFailed.AddLambda([this](const FTunnelRunOutcome& O) { ++FailCount; LastOutcome = O; });
 			P->OnLaserBolt.AddLambda([this](const FLaserBoltEvent& E) { Bolts.Add(E); });
@@ -168,17 +173,18 @@ namespace HeatTest
 			return H->GetEnforcers().Num() >= N;
 		}
 
-		bool WaitForBeam(float Max = 12.f)
+		/** T-076: ticks until a Cruiser has started its telegraphed beam charge. */
+		bool WaitForCharge(float Max = 25.f)
 		{
-			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && !H->IsBeamOnPip(); ++i) { W.Tick(Frame); }
-			return H->IsBeamOnPip();
+			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && !H->IsBeamCharging(); ++i) { W.Tick(Frame); }
+			return H->IsBeamCharging();
 		}
 
-		/** Heat 3 and run until a beam is on Pip. */
-		bool GoToBeam()
+		/** Heat 3 and run until a Cruiser starts charging. */
+		bool GoToCharge()
 		{
 			H->AddHeat(3.f);
-			return WaitForBeam();
+			return WaitForCharge();
 		}
 
 		/** A barrel roll to the right through the debug input (a press of the thruster with the stick right). */
@@ -249,17 +255,15 @@ bool FHtDefaults::RunTest(const FString&)
 	TestEqual(TEXT("Default decay delay 8 s"), Cdo->DecayDelaySec, 8.f);
 	TestEqual(TEXT("1 star per 4 s"), Cdo->DecaySecPerStar, 4.f);
 	TestEqual(TEXT("Shot 5 hull"), Cdo->ShootDamage, 5.f);
-	TestEqual(TEXT("Ram 15 hull"), Cdo->RamDamage, 15.f);
-	TestEqual(TEXT("Beam reaches 80 m"), Cdo->TractorRangeCm, 8000.f);
-	TestEqual(TEXT("Capture after 3 s"), Cdo->CaptureSec, 3.f);
-	TestEqual(TEXT("Stagger 0.5 s"), Cdo->StaggerSec, 0.5f);
+	TestTrue(TEXT("The beam reaches the stations (T-076: 8000 is no longer pinned, the stations are 60 to 90 m ahead)"), Cdo->TractorRangeCm >= Cdo->StationAheadMaxCm);
 	TestTrue(TEXT("A small chaser count (1 to 4)"), Cdo->ChaserCount >= 1 && Cdo->ChaserCount <= 4);
 	TestEqual(TEXT("Heat starts at 0"), H->GetHeat(), 0.f);
 	TestEqual(TEXT("Stars start at 0"), H->GetHeatStars(), 0);
 	TestEqual(TEXT("Peak starts at 0"), H->GetHeatPeak(), 0.f);
 	TestEqual(TEXT("No Enforcers at heat 0"), H->GetEnforcers().Num(), 0);
 	TestFalse(TEXT("No beam"), H->IsBeamOnPip());
-	TestEqual(TEXT("No capture progress"), H->GetCaptureProgress(), 0.f);
+	TestFalse(TEXT("No charge"), H->IsBeamCharging());
+	TestFalse(TEXT("No escape window"), H->IsBeamEscapeWindowOpen());
 	return true;
 }
 
@@ -438,33 +442,7 @@ bool FHtBoltOnEnforcer::RunTest(const FString&)
 	for (const FLaserBoltEvent& E : R.Bolts) { if (E.Target == Enf) { ++OnEnforcer; } }
 	TestEqual(TEXT("All three hit it (set up)"), OnEnforcer, 3);
 	TestNearlyEqual(TEXT("Heat +0.5 per bolt"), R.H->GetHeat(), 3.f * R.H->OffenceHeat, 0.001f);
-	TestFalse(TEXT("It cannot be destroyed"), Enf->IsDestroyed());
-	return true;
-}
-
-HEAT_TEST(FHtEnfIndestructible, "Test.Enforcer.Laser.EnforcersCannotBeDestroyed")
-bool FHtEnfIndestructible::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	ATrafficObject* Enf = R.Place(ETrafficType::Enforcer, 9000.f);
-	if (!TestNotNull(TEXT("Authored Enforcer"), Enf)) { return false; }
-	TestTrue(TEXT("Twelve bolts"), R.FireBolts(12));
-	TestFalse(TEXT("Authored Enforcer survives"), Enf->IsDestroyed());
-	TestEqual(TEXT("It took no counted hits"), Enf->GetLaserHitsTaken(), 0);
-	for (const FLaserBoltEvent& E : R.Bolts) { if (E.Target == Enf) { TestFalse(TEXT("Bolt did not kill"), E.bKilled); } }
-	TestNearlyEqual(TEXT("Twelve bolts push heat to the cap"), R.H->GetHeat(), 3.f, 0.001f);
-
-	// A chasing one too.
-	FHeatRig R2(false, true);
-	if (!TestTrue(TEXT("Rig 2"), R2.Valid())) { return false; }
-	R2.H->AddHeat(1.f);
-	AEnforcerShip* C = R2.H->SpawnEnforcer(EEnforcerKind::Patrol, R2.Dist() + 5000.f);
-	if (!TestNotNull(TEXT("Chaser"), C)) { return false; }
-	TestTrue(TEXT("One bolt"), R2.FireBolts(1));
-	R2.W.Tick(1.f);
-	TestTrue(TEXT("Chaser still alive and registered"), IsValid(C) && R2.H->GetEnforcers().Contains(C));
-	TestFalse(TEXT("Chaser not destroyed"), C->IsDestroyed());
+	TestFalse(TEXT("Three of its twelve hits: still alive (T-076: Enforcers can be destroyed, see EnforcerDestroyTests.cpp)"), Enf->IsDestroyed());
 	return true;
 }
 
@@ -584,7 +562,7 @@ bool FHtNoChaseBelowOne::RunTest(const FString&)
 	return true;
 }
 
-HEAT_TEST(FHtChaseSpawn, "Test.Enforcer.Chase.OneStarSpawnsChasersBehindTheShipInsideTheTube")
+HEAT_TEST(FHtChaseSpawn, "Test.Enforcer.Chase.OneStarSpawnsChasersAheadOfTheShipInsideTheTube")
 bool FHtChaseSpawn::RunTest(const FString&)
 {
 	FHeatRig R(false, true);
@@ -597,7 +575,7 @@ bool FHtChaseSpawn::RunTest(const FString&)
 	{
 		if (!TestNotNull(TEXT("Enforcer"), E)) { continue; }
 		TestTrue(TEXT("It is an Enforcer type"), E->GetTrafficType() == ETrafficType::Enforcer);
-		TestTrue(FString::Printf(TEXT("Behind the ship (%.0f vs %.0f)"), R.DistOf(E), PawnDist), R.DistOf(E) < PawnDist);
+		TestTrue(FString::Printf(TEXT("Ahead of the ship (%.0f vs %.0f), T-076"), R.DistOf(E), PawnDist), R.DistOf(E) > PawnDist);
 		TestTrue(TEXT("Inside the tube"), R.T->IsInside(E->GetActorLocation()));
 	}
 	return true;
@@ -683,20 +661,18 @@ bool FHtNoDamageBelowTwo::RunTest(const FString&)
 
 namespace HeatTest
 {
-	/** Heat 2 with the given damage tunables; the ship gets hurt by the Enforcers alone. Returns false (after reporting) if no damage came in 25 s. */
-	inline bool CheckDamage(FAutomationTestBase& Test, float Shoot, float Ram)
+	/** Heat 2 with the given shot damage; the ship gets hurt by the Enforcers' bolts alone (T-076: no rams). Returns false (after reporting) if no damage came in 25 s. */
+	inline bool CheckDamage(FAutomationTestBase& Test, float Shoot)
 	{
 		FHeatRig R(false, false);
 		if (!Test.TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 		R.H->ShootDamage = Shoot;
-		R.H->RamDamage = Ram;
 		R.H->AddHeat(2.f);
 		const FHullTrace Tr = TraceHull(R, 25.f);
 		Test.TestTrue(FString::Printf(TEXT("Heat 2: the Enforcers hurt the ship within 25 s (%d hits, ended at %.1f s)"), Tr.Drops.Num(), Tr.End), Tr.Drops.Num() >= 1);
 		for (int32 i = 0; i < Tr.Drops.Num(); ++i)
 		{
-			const bool bKnown = FMath::IsNearlyEqual(Tr.Drops[i], Shoot, 0.01f) || FMath::IsNearlyEqual(Tr.Drops[i], Ram, 0.01f);
-			Test.TestTrue(FString::Printf(TEXT("Hit %d cost %.2f: a shot (%.0f) or a ram (%.0f), no wall or table damage"), i, Tr.Drops[i], Shoot, Ram), bKnown);
+			Test.TestTrue(FString::Printf(TEXT("Hit %d cost %.2f: a shot (%.0f), nothing else (no ram, no wall or table damage)"), i, Tr.Drops[i], Shoot), FMath::IsNearlyEqual(Tr.Drops[i], Shoot, 0.01f));
 			if (i > 0)
 			{
 				Test.TestTrue(FString::Printf(TEXT("Hits are at least the invulnerability time apart (%.2f s)"), Tr.Times[i] - Tr.Times[i - 1]),
@@ -708,16 +684,16 @@ namespace HeatTest
 	}
 }
 
-HEAT_TEST(FHtDamageDefault, "Test.Enforcer.Damage.AtTwoStarsTheyShootFiveAndRamFifteen")
+HEAT_TEST(FHtDamageDefault, "Test.Enforcer.Damage.AtTwoStarsTheyShootFive")
 bool FHtDamageDefault::RunTest(const FString&)
 {
-	return CheckDamage(*this, 5.f, 15.f);
+	return CheckDamage(*this, 5.f);
 }
 
-HEAT_TEST(FHtDamageTuned, "Test.Enforcer.Damage.ShotAndRamDamageAreTunables")
+HEAT_TEST(FHtDamageTuned, "Test.Enforcer.Damage.ShotDamageIsATunable")
 bool FHtDamageTuned::RunTest(const FString&)
 {
-	return CheckDamage(*this, 7.f, 20.f);
+	return CheckDamage(*this, 7.f);
 }
 
 HEAT_TEST(FHtInvuln, "Test.Enforcer.Damage.AnEnforcerHitStartsTheInvulnerabilityWindow")
@@ -761,9 +737,9 @@ bool FHtNoBeamBelowThree::RunTest(const FString&)
 	R.H->AddHeat(2.5f);
 	R.WaitForEnforcers(1);
 	bool bBeam = false;
-	for (int32 i = 0; i < 12 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R.H->IsBeamOnPip() || R.H->GetCaptureProgress() > 0.f; }
+	for (int32 i = 0; i < 12 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R.H->IsBeamOnPip() || R.H->IsBeamCharging(); }
 	TestTrue(TEXT("Enforcers were there (set up)"), R.H->GetEnforcers().Num() >= 1);
-	TestFalse(TEXT("No beam and no capture progress at 2.5 stars"), bBeam);
+	TestFalse(TEXT("No beam charge and no beam at 2.5 stars"), bBeam);
 	TestFalse(TEXT("Not captured"), R.T->IsRunFailed());
 	return true;
 }
@@ -776,129 +752,9 @@ bool FHtBeamRange::RunTest(const FString&)
 	R.H->TractorRangeCm = 10.f;   // nothing is that close
 	R.H->AddHeat(3.f);
 	bool bBeam = false;
-	for (int32 i = 0; i < 10 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R.H->IsBeamOnPip(); }
+	for (int32 i = 0; i < 10 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R.H->IsBeamOnPip() || R.H->IsBeamCharging(); }
 	TestTrue(TEXT("A Cruiser exists (set up)"), R.CountKind(EEnforcerKind::Cruiser) >= 1);
-	TestFalse(TEXT("No beam out of range"), bBeam);
-	return true;
-}
-
-HEAT_TEST(FHtBeamOn, "Test.Enforcer.Tractor.ACruiserWithinRangeBeamsPipAtThreeStars")
-bool FHtBeamOn::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	if (!TestTrue(TEXT("A beam comes on within 12 s"), R.GoToBeam())) { return false; }
-	bool bBeaming = false;
-	for (const AEnforcerShip* E : R.H->GetEnforcers())
-	{
-		if (E->IsTractorBeamOn())
-		{
-			bBeaming = true;
-			TestTrue(TEXT("It is a Cruiser"), E->GetKind() == EEnforcerKind::Cruiser);
-			TestTrue(FString::Printf(TEXT("Within the beam range (%.0f cm)"), FVector::Dist(E->GetActorLocation(), R.P->GetActorLocation())),
-				FVector::Dist(E->GetActorLocation(), R.P->GetActorLocation()) <= R.H->TractorRangeCm + 300.f);
-		}
-	}
-	TestTrue(TEXT("A ship reports its beam on"), bBeaming);
-	return true;
-}
-
-HEAT_TEST(FHtCapture, "Test.Enforcer.Tractor.ABeamHeldForThreeSecondsIsACapturedFail")
-bool FHtCapture::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	if (!TestTrue(TEXT("A beam comes on"), R.GoToBeam())) { return false; }
-	TestFalse(TEXT("Not failed the moment the beam comes on"), R.T->IsRunFailed());
-	float HeldSec = 0.f;
-	bool bProgressChecked = false;
-	for (int32 i = 0; i < 6 * 60 && !R.T->IsRunFailed(); ++i)
-	{
-		R.W.Tick(Frame);
-		if (R.H->IsBeamOnPip()) { HeldSec += Frame; }
-		if (!bProgressChecked && HeldSec >= 1.5f)
-		{
-			bProgressChecked = true;
-			TestNearlyEqual(TEXT("Halfway after 1.5 s of beam"), R.H->GetCaptureProgress(), 0.5f, 0.15f);
-			TestFalse(TEXT("Not failed halfway"), R.T->IsRunFailed());
-		}
-	}
-	if (!TestTrue(TEXT("The run failed (captured)"), R.T->IsRunFailed())) { return false; }
-	TestTrue(FString::Printf(TEXT("After about CaptureSec of beam (%.2f s)"), HeldSec), HeldSec >= R.H->CaptureSec - 0.4f && HeldSec <= R.H->CaptureSec + 0.7f);
-	TestTrue(TEXT("The track says Captured"), R.T->GetRunOutcome().FailReason == ERunFailReason::Captured);
-	TestTrue(TEXT("The pawn says Captured"), R.P->GetFailReason() == ERunFailReason::Captured);
-	TestEqual(TEXT("The fail event fired once"), R.FailCount, 1);
-	TestTrue(TEXT("The event carries Captured"), R.LastOutcome.FailReason == ERunFailReason::Captured);
-	R.W.Tick(3.f);
-	TestEqual(TEXT("Still once"), R.FailCount, 1);
-	return true;
-}
-
-HEAT_TEST(FHtCaptureTunable, "Test.Enforcer.Tractor.TheCaptureTimeIsATunable")
-bool FHtCaptureTunable::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->CaptureSec = 1.f;
-	if (!TestTrue(TEXT("A beam comes on"), R.GoToBeam())) { return false; }
-	R.W.Tick(1.6f);
-	TestTrue(TEXT("Captured after about 1 s of beam"), R.T->IsRunFailed() && R.T->GetRunOutcome().FailReason == ERunFailReason::Captured);
-	return true;
-}
-
-HEAT_TEST(FHtBreakDrain, "Test.Enforcer.Tractor.CaptureProgressDrainsWhenTheBeamBreaksAndNeverCaptures")
-bool FHtBreakDrain::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->BeamReacquireDelaySec = 6.f;
-	if (!TestTrue(TEXT("A beam comes on"), R.GoToBeam())) { return false; }
-	R.W.Tick(1.5f);
-	const float Before = R.H->GetCaptureProgress();
-	TestTrue(FString::Printf(TEXT("Progress built up (%.2f)"), Before), Before > 0.25f && Before < 0.9f);
-	R.H->BreakTractorBeams();
-	TestFalse(TEXT("No beam on Pip after the break"), R.H->IsBeamOnPip());
-	R.W.Tick(0.6f);
-	const float Mid = R.H->GetCaptureProgress();
-	TestTrue(FString::Printf(TEXT("Progress drains (%.2f -> %.2f)"), Before, Mid), Mid < Before - 0.1f);
-	R.W.Tick(R.H->CaptureDrainSec + 0.5f);
-	TestEqual(TEXT("Drained to 0"), R.H->GetCaptureProgress(), 0.f);
-	TestFalse(TEXT("Beams stay off during the re-acquire delay"), R.H->IsBeamOnPip());
-	TestFalse(TEXT("Not captured"), R.T->IsRunFailed());
-	return true;
-}
-
-HEAT_TEST(FHtBeamRestartsAfterBreak, "Test.Enforcer.Tractor.ABrokenBeamCanComeBackAfterTheDelay")
-bool FHtBeamRestartsAfterBreak::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->BeamReacquireDelaySec = 1.f;
-	if (!TestTrue(TEXT("A beam comes on"), R.GoToBeam())) { return false; }
-	R.H->BreakTractorBeams();
-	R.W.Tick(0.5f);
-	TestFalse(TEXT("Still off inside the delay"), R.H->IsBeamOnPip());
-	TestTrue(TEXT("Back on within 8 s (heat still 3)"), R.WaitForBeam(8.f));
-	return true;
-}
-
-HEAT_TEST(FHtRollBreaks, "Test.Enforcer.Tractor.ABarrelRollBreaksTheBeam")
-bool FHtRollBreaks::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->BeamReacquireDelaySec = 6.f;
-	if (!TestTrue(TEXT("A beam comes on"), R.GoToBeam())) { return false; }
-	R.W.Tick(1.5f);
-	const float Before = R.H->GetCaptureProgress();
-	TestTrue(FString::Printf(TEXT("Progress built up (%.2f)"), Before), Before > 0.25f);
-	if (!TestTrue(TEXT("The barrel roll started (set up)"), R.BarrelRoll())) { return false; }
-	R.W.Tick(0.1f);
-	TestFalse(TEXT("The roll broke the beam"), R.H->IsBeamOnPip());
-	R.W.Tick(1.f);
-	TestTrue(FString::Printf(TEXT("Progress drains after the roll (%.2f -> %.2f)"), Before, R.H->GetCaptureProgress()), R.H->GetCaptureProgress() < Before - 0.1f);
-	R.W.Tick(3.f);
-	TestFalse(TEXT("Never captured"), R.T->IsRunFailed());
+	TestFalse(TEXT("No charge and no beam out of range"), bBeam);
 	return true;
 }
 
@@ -909,64 +765,17 @@ bool FHtBeamHeatDrop::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.H->DecayDelaySec = 0.5f;
 	R.H->DecaySecPerStar = 4.f;
-	R.H->BeamReacquireDelaySec = 0.1f;
 	R.H->AddHeat(3.f);
 	R.W.Tick(2.f);   // heat is about 2.6: out of the 3 star level, still 2 stars
 	TestTrue(TEXT("Heat fell below 3 but not below 2 (set up)"), R.H->GetHeat() < 2.9f && R.H->GetHeat() > 2.2f);
 	bool bBeam = false;
-	for (int32 i = 0; i < 3 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R.H->IsBeamOnPip(); }
+	for (int32 i = 0; i < 3 * 60; ++i) { R.W.Tick(Frame); bBeam = bBeam || R.H->IsBeamOnPip() || R.H->IsBeamCharging(); }
 	TestTrue(TEXT("Enforcers are still chasing (set up)"), R.H->GetEnforcers().Num() >= 1);
 	TestFalse(TEXT("No beam on Pip below 3 stars"), bBeam);
 	TestFalse(TEXT("Not captured"), R.T->IsRunFailed());
 	return true;
 }
 
-// ---------------------------------------------------------------- stagger
-
-HEAT_TEST(FHtStagger, "Test.Enforcer.Laser.ABoltStaggersAChaserForHalfASecondAndRaisesHeat")
-bool FHtStagger::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->AddHeat(1.f);
-	R.WaitForEnforcers(1);
-	AEnforcerShip* E = R.H->SpawnEnforcer(EEnforcerKind::Patrol, R.Dist() + 5000.f);
-	if (!TestNotNull(TEXT("A chaser in the line of fire"), E)) { return false; }
-	TestFalse(TEXT("Not staggered yet"), E->IsStaggered());
-	TestTrue(TEXT("Chasing"), E->IsChasing());
-	const float HeatBefore = R.H->GetHeat();
-	TestTrue(TEXT("One bolt"), R.FireBolts(1));
-	if (!TestTrue(TEXT("The bolt hit the chaser (set up)"), R.Bolts.Num() >= 1 && R.Bolts.Last().Target == E)) { return false; }
-	TestTrue(TEXT("Staggered"), E->IsStaggered());
-	TestTrue(TEXT("Not chasing while staggered"), !E->IsChasing());
-	TestTrue(FString::Printf(TEXT("About half a second left (%.2f)"), E->GetStaggerSecondsLeft()),
-		E->GetStaggerSecondsLeft() > 0.2f && E->GetStaggerSecondsLeft() <= R.H->StaggerSec + 0.01f);
-	TestNearlyEqual(TEXT("Heat +0.5"), R.H->GetHeat(), HeatBefore + R.H->OffenceHeat, 0.001f);
-	R.W.Tick(R.H->StaggerSec + 0.3f);
-	TestFalse(TEXT("Recovered after the stagger"), E->IsStaggered());
-	TestTrue(TEXT("Chasing again"), E->IsChasing());
-	TestTrue(TEXT("Still alive"), IsValid(E) && R.H->GetEnforcers().Contains(E));
-	return true;
-}
-
-HEAT_TEST(FHtStaggerNoStack, "Test.Enforcer.Laser.RepeatedBoltsRestartTheStaggerButNeverStackIt")
-bool FHtStaggerNoStack::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->AddHeat(1.f);
-	R.WaitForEnforcers(1);
-	AEnforcerShip* E = R.H->SpawnEnforcer(EEnforcerKind::Cruiser, R.Dist() + 5000.f);
-	if (!TestNotNull(TEXT("A chaser in the line of fire"), E)) { return false; }
-	TestTrue(TEXT("Bolt"), R.FireBolts(1));
-	R.W.Tick(0.3f);
-	TestTrue(TEXT("Bolt again"), R.FireBolts(1));
-	if (R.Bolts.Num() >= 2 && R.Bolts.Last().Target == E)
-	{
-		TestTrue(FString::Printf(TEXT("Never more than one stagger (%.2f)"), E->GetStaggerSecondsLeft()), E->GetStaggerSecondsLeft() <= R.H->StaggerSec + 0.01f);
-	}
-	return true;
-}
 
 // ---------------------------------------------------------------- dropping back and run end
 
@@ -1028,8 +837,8 @@ bool FHtCaptureEnds::RunTest(const FString&)
 {
 	FHeatRig R(false, true);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	if (!TestTrue(TEXT("A beam comes on"), R.GoToBeam())) { return false; }
-	R.W.Tick(5.f);
+	if (!TestTrue(TEXT("A beam charge starts"), R.GoToCharge())) { return false; }
+	R.W.Tick(R.H->BeamChargeSec + R.H->BeamEscapeWindowSec + 1.f);
 	if (!TestTrue(TEXT("Captured (set up)"), R.T->IsRunFailed())) { return false; }
 	R.W.Tick(1.f);
 	TestEqual(TEXT("The Enforcers are gone"), R.H->GetEnforcers().Num(), 0);
@@ -1039,21 +848,21 @@ bool FHtCaptureEnds::RunTest(const FString&)
 
 // ---------------------------------------------------------------- restart
 
-HEAT_TEST(FHtRestart, "Test.Heat.Restart.RestartRunResetsHeatPeakEnforcersAndCapture")
+HEAT_TEST(FHtRestart, "Test.Heat.Restart.RestartRunResetsHeatPeakEnforcersAndBeam")
 bool FHtRestart::RunTest(const FString&)
 {
 	FHeatRig R(false, true);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	if (!TestTrue(TEXT("A beam comes on"), R.GoToBeam())) { return false; }
+	if (!TestTrue(TEXT("A beam charge starts"), R.GoToCharge())) { return false; }
 	R.W.Tick(1.f);
-	TestTrue(TEXT("Heat, peak, Enforcers and capture are all up (set up)"),
-		R.H->GetHeat() > 2.9f && R.H->GetHeatPeak() > 2.9f && R.H->GetEnforcers().Num() > 0 && R.H->GetCaptureProgress() > 0.f);
+	TestTrue(TEXT("Heat, peak, Enforcers and the charge are all up (set up)"),
+		R.H->GetHeat() > 2.9f && R.H->GetHeatPeak() > 2.9f && R.H->GetEnforcers().Num() > 0 && R.H->IsBeamCharging());
 	R.T->RestartRun();
 	TestEqual(TEXT("Heat 0"), R.H->GetHeat(), 0.f);
 	TestEqual(TEXT("Stars 0"), R.H->GetHeatStars(), 0);
 	TestEqual(TEXT("Peak 0"), R.H->GetHeatPeak(), 0.f);
 	TestEqual(TEXT("No Enforcers (immediately)"), R.H->GetEnforcers().Num(), 0);
-	TestEqual(TEXT("Capture 0"), R.H->GetCaptureProgress(), 0.f);
+	TestFalse(TEXT("No charge"), R.H->IsBeamCharging());
 	TestFalse(TEXT("No beam"), R.H->IsBeamOnPip());
 	R.W.Tick(3.f);
 	TestEqual(TEXT("Still no Enforcers after 3 s"), R.H->GetEnforcers().Num(), 0);
@@ -1070,14 +879,14 @@ bool FHtRestartAfterCapture::RunTest(const FString&)
 {
 	FHeatRig R(false, true);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	if (!TestTrue(TEXT("A beam comes on"), R.GoToBeam())) { return false; }
-	R.W.Tick(5.f);
+	if (!TestTrue(TEXT("A beam charge starts"), R.GoToCharge())) { return false; }
+	R.W.Tick(R.H->BeamChargeSec + R.H->BeamEscapeWindowSec + 1.f);
 	if (!TestTrue(TEXT("Captured (set up)"), R.T->IsRunFailed())) { return false; }
 	R.T->RestartRun();
 	TestFalse(TEXT("The run is not failed"), R.T->IsRunFailed());
 	TestEqual(TEXT("Heat 0"), R.H->GetHeat(), 0.f);
 	TestEqual(TEXT("Peak 0"), R.H->GetHeatPeak(), 0.f);
-	TestEqual(TEXT("Capture 0"), R.H->GetCaptureProgress(), 0.f);
+	TestFalse(TEXT("No charge"), R.H->IsBeamCharging());
 	R.W.Tick(2.f);
 	TestFalse(TEXT("Still not failed"), R.T->IsRunFailed());
 	return true;
@@ -1115,39 +924,3 @@ bool FHtHud::RunTest(const FString&)
 	return true;
 }
 
-HEAT_TEST(FHtHudCapture, "Test.Hud.Heat.TheCaptureRingFillsWithABeamAndDrainsAfterIt")
-bool FHtHudCapture::RunTest(const FString&)
-{
-	FHeatRig R(false, true);
-	ACrustBucketHUD* Hud = R.Valid() ? R.W.Spawn<ACrustBucketHUD>() : nullptr;
-	if (!TestTrue(TEXT("Rig"), R.Valid() && Hud)) { return false; }
-	Hud->UpdateHudData(R.P, nullptr);
-	TestEqual(TEXT("No ring at the start"), Hud->GetHudData().CaptureRingFraction, 0.f);
-	TestFalse(TEXT("No beam"), Hud->GetHudData().bCaptureActive);
-	TestTrue(TEXT("No warning"), Hud->GetHudData().CaptureWarningText.IsEmpty());
-	TestEqual(TEXT("Label from UI_HUD_CAPTURE_RING"), Hud->GetHudData().CaptureLabel, Ui(TEXT("UI_HUD_CAPTURE_RING")));
-	TestFalse(TEXT("The label row exists"), Hud->GetHudData().CaptureLabel.IsEmpty() || Hud->GetHudData().CaptureLabel == TEXT("UI_HUD_CAPTURE_RING"));
-
-	R.H->BeamReacquireDelaySec = 6.f;
-	if (!TestTrue(TEXT("A beam comes on"), R.GoToBeam())) { return false; }
-	R.W.Tick(1.f);
-	Hud->UpdateHudData(R.P, nullptr);
-	TestTrue(TEXT("Beam active"), Hud->GetHudData().bCaptureActive);
-	TestNearlyEqual(TEXT("Ring follows the capture progress"), Hud->GetHudData().CaptureRingFraction, R.H->GetCaptureProgress(), 0.001f);
-	TestTrue(TEXT("The ring is partly full"), Hud->GetHudData().CaptureRingFraction > 0.15f && Hud->GetHudData().CaptureRingFraction < 0.9f);
-	TestEqual(TEXT("Warning from UI_HUD_CAPTURE_WARNING"), Hud->GetHudData().CaptureWarningText, Ui(TEXT("UI_HUD_CAPTURE_WARNING")));
-	TestFalse(TEXT("The warning row exists"), Hud->GetHudData().CaptureWarningText.IsEmpty() || Hud->GetHudData().CaptureWarningText == TEXT("UI_HUD_CAPTURE_WARNING"));
-	const float Full = Hud->GetHudData().CaptureRingFraction;
-
-	R.H->BreakTractorBeams();
-	R.W.Tick(0.4f);
-	Hud->UpdateHudData(R.P, nullptr);
-	TestFalse(TEXT("Beam no longer active"), Hud->GetHudData().bCaptureActive);
-	TestTrue(TEXT("No warning once it broke"), Hud->GetHudData().CaptureWarningText.IsEmpty());
-	TestTrue(FString::Printf(TEXT("The ring drains (%.2f -> %.2f)"), Full, Hud->GetHudData().CaptureRingFraction), Hud->GetHudData().CaptureRingFraction < Full);
-	TestNearlyEqual(TEXT("Still follows the progress"), Hud->GetHudData().CaptureRingFraction, R.H->GetCaptureProgress(), 0.001f);
-	R.W.Tick(R.H->CaptureDrainSec + 0.5f);
-	Hud->UpdateHudData(R.P, nullptr);
-	TestEqual(TEXT("Ring empty"), Hud->GetHudData().CaptureRingFraction, 0.f);
-	return true;
-}

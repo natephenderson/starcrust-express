@@ -17,7 +17,7 @@
 //   float CollisionSpeedFraction;  // fraction of CRUISE speed a collision drops the ship to: 0.75 SmallDebris, 0.5 for every other type (civilian, cargo, Enforcer, medium and
 //                                  // large asteroid, star cruiser). Default 0.5.
 //   float KillBoostRefill;         // boost meter a laser kill gives (fraction of the full meter): SmallDebris 0.04, MediumAsteroid 0.06, Civilian 0.08, Cargo 0.12; 0 for LargeAsteroid
-//                                  // and StarCruiser. The Enforcer value is not pinned yet (T-076).
+//                                  // and StarCruiser. The Enforcer is 0.5 (T-076); its refill is still not pinned.
 // ATrafficObject collision (TrafficObject.cpp): on a collision episode (the same moment OnPlayerCollision fires, not while IsPhasing(), not while the Crust Shield runs) the pawn's flight
 //   model gets OnCollisionSpeedLoss(Spec.CollisionSpeedFraction). Once per episode. Hull damage, civilian-hit count and ram heat are exactly as before.
 // UStyleDriveComponent: float CargoCloudCharge = 5.f;   // style a cargo cloud gives when flown through; added like AddStyleCharge (NOT a chain event).
@@ -97,8 +97,8 @@ namespace AimTest
 	inline float Mag(const FVector2D& V) { return static_cast<float>(V.Size()); }
 
 	/**
-	 * A straight 6 km tunnel (along +X, so the tunnel Right is +Y and Up is +Z) with the ship at its start, flying hands off at cruise, harmless Enforcers (no shot or ram
-	 * damage, no heat decay). Input is held in members (Stick, bFire, bBoost, bBrake) so a test can change one thing at a time. No run is started unless a test does.
+	 * A straight 6 km tunnel (along +X, so the tunnel Right is +Y and Up is +Z) with the ship at its start, flying hands off at cruise, harmless Enforcers (no shot
+	 * damage, no heat decay; Enforcers no longer ram, T-076). Input is held in members (Stick, bFire, bBoost, bBrake) so a test can change one thing at a time. No run is started unless a test does.
 	 */
 	struct FAimRig
 	{
@@ -129,7 +129,6 @@ namespace AimTest
 			if (!H) { return; }
 			H->DecayDelaySec = 1.0e6f;
 			H->ShootDamage = 0.f;
-			H->RamDamage = 0.f;
 			Apply();
 			P->OnLaserBolt.AddLambda([this](const FLaserBoltEvent& E) { Bolts.Add(E); });
 			P->OnLaserKill.AddLambda([this](const FLaserKillEvent& E) { Kills.Add(E); });

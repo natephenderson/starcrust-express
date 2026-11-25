@@ -7,14 +7,12 @@ using namespace StyleTest;
 
 namespace StyleTest
 {
-	/** A beam on Pip that has held for a second (so the capture ring is clearly filling). Out: the capture progress now. */
-	inline bool SetUpBeam(FAutomationTestBase& T, FStyleRig& R, float& OutProgress)
+	/** T-076: heat 3 and run until a Cruiser has charged and fired its telegraphed beam: the 0.5 s escape window is open and the beam is on Pip. */
+	inline bool SetUpBeam(FAutomationTestBase& T, FStyleRig& R)
 	{
-		if (!T.TestTrue(TEXT("A Cruiser beam comes on at heat 3"), R.GoToBeam())) { return false; }
-		R.W.Tick(1.f);
-		if (!T.TestTrue(TEXT("The beam is still on a second later"), R.H->IsBeamOnPip())) { return false; }
-		OutProgress = R.H->GetCaptureProgress();
-		return T.TestTrue(FString::Printf(TEXT("The capture ring is filling (%f)"), OutProgress), OutProgress > 0.1f);
+		if (!T.TestTrue(TEXT("A Cruiser charges and fires its beam at heat 3"), R.GoToBeam())) { return false; }
+		T.TestTrue(TEXT("The escape window is open"), R.H->IsBeamEscapeWindowOpen());
+		return T.TestFalse(TEXT("Not captured yet"), R.T->IsRunFailed());
 	}
 }
 
@@ -119,14 +117,12 @@ bool FBlinkBeam::RunTest(const FString&)
 {
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	float Before = 0.f;
-	if (!SetUpBeam(*this, R, Before)) { return false; }
+	if (!SetUpBeam(*this, R)) { return false; }
 	TestTrue(TEXT("Blink fires"), R.Fire(EStyleAbility::Blink));
 	R.W.Tick(0.1f);
 	TestFalse(TEXT("The beam is broken"), R.H->IsBeamOnPip());
-	R.W.Tick(0.5f);
-	TestFalse(TEXT("And stays off for now"), R.H->IsBeamOnPip());
-	TestTrue(FString::Printf(TEXT("The capture ring drains (%f -> %f)"), Before, R.H->GetCaptureProgress()), R.H->GetCaptureProgress() < Before);
+	R.W.Tick(1.f);
+	TestFalse(TEXT("And the window running out later does not capture"), R.T->IsRunFailed());
 	return true;
 }
 
@@ -189,18 +185,17 @@ bool FShieldHeat::RunTest(const FString&)
 	return true;
 }
 
-STYLE_TEST(FShieldBeam, "Test.Style.CrustShield.DoesNotBreakTractorBeams")
+STYLE_TEST(FShieldBeam, "Test.Style.CrustShield.BreaksTheTractorBeamInTheEscapeWindow")
 bool FShieldBeam::RunTest(const FString&)
 {
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	float Before = 0.f;
-	if (!SetUpBeam(*this, R, Before)) { return false; }
+	if (!SetUpBeam(*this, R)) { return false; }
 	TestTrue(TEXT("Crust Shield fires"), R.Fire(EStyleAbility::CrustShield));
 	R.W.Tick(0.1f);
-	TestTrue(TEXT("The beam is still on"), R.H->IsBeamOnPip());
-	R.W.Tick(0.3f);
-	TestTrue(FString::Printf(TEXT("The capture ring keeps filling (%f -> %f)"), Before, R.H->GetCaptureProgress()), R.H->GetCaptureProgress() > Before);
+	TestFalse(TEXT("The beam is broken (T-076: the shield counts now)"), R.H->IsBeamOnPip());
+	R.W.Tick(1.f);
+	TestFalse(TEXT("And the window running out later does not capture"), R.T->IsRunFailed());
 	return true;
 }
 
@@ -298,13 +293,11 @@ bool FWarpBeam::RunTest(const FString&)
 {
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
-	float Before = 0.f;
-	if (!SetUpBeam(*this, R, Before)) { return false; }
+	if (!SetUpBeam(*this, R)) { return false; }
 	TestTrue(TEXT("Warp fires"), R.Fire(EStyleAbility::Warp));
 	R.W.Tick(0.1f);
 	TestFalse(TEXT("The beam is broken"), R.H->IsBeamOnPip());
-	R.W.Tick(0.5f);
-	TestFalse(TEXT("And stays off for now"), R.H->IsBeamOnPip());
-	TestTrue(FString::Printf(TEXT("The capture ring drains (%f -> %f)"), Before, R.H->GetCaptureProgress()), R.H->GetCaptureProgress() < Before);
+	R.W.Tick(1.f);
+	TestFalse(TEXT("And the window running out later does not capture"), R.T->IsRunFailed());
 	return true;
 }
