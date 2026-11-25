@@ -24,8 +24,8 @@ namespace
 	const FLinearColor LightBlue(0.1f, 0.3f, 1.f);
 	const FLinearColor LightOff(0.12f, 0.04f, 0.04f);
 
-	/** Enforcer bolt speed (cm/s). */
-	constexpr float BoltSpeed = 13000.f;
+	/** Enforcer bolt speed (cm/s, along the tunnel, backwards). Slow enough to see coming and leave the line; the ship's own speed closes the gap. */
+	constexpr float BoltSpeed = 4500.f;
 
 	template <class T>
 	T* LoadQuietly(const TCHAR* Path)
@@ -49,21 +49,28 @@ void AEnforcerBolt::Launch(ACrustBucketPawn* InTarget, const FVector& Velocity, 
 	Vel = Velocity;
 	Damage = InDamage;
 	SetActorRotation(Vel.Rotation());
-	Mesh = NewObject<UStaticMeshComponent>(this);
-	Mesh->SetStaticMesh(LoadQuietly<UStaticMesh>(SpherePath));
-	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Mesh->SetCastShadow(false);
-	Mesh->SetupAttachment(RootComponent);
-	Mesh->SetRelativeScale3D(FVector(5.f, 1.1f, 1.1f));
-	if (UMaterialInterface* Base = LoadQuietly<UMaterialInterface>(ColourMatPath))
+	auto MakeOrb = [this](const FVector& Scale, const FLinearColor& Colour) -> UStaticMeshComponent*
 	{
-		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(LoadQuietly<UStaticMesh>(SpherePath));
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->SetupAttachment(RootComponent);
+		C->SetRelativeScale3D(Scale);
+		if (UMaterialInterface* Base = LoadQuietly<UMaterialInterface>(ColourMatPath))
 		{
-			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.12f, 0.08f));
-			Mesh->SetMaterial(0, MID);
+			if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
+			{
+				MID->SetVectorParameterValue(TEXT("Color"), Colour);
+				C->SetMaterial(0, MID);
+			}
 		}
-	}
-	Mesh->RegisterComponent();
+		C->RegisterComponent();
+		return C;
+	};
+	// A big red orb with a hot white-yellow core: easy to read as it comes at the camera.
+	Mesh = MakeOrb(FVector(3.2f), FLinearColor(1.f, 0.1f, 0.05f));
+	Core = MakeOrb(FVector(1.6f), FLinearColor(1.f, 0.9f, 0.45f));
 }
 
 void AEnforcerBolt::Tick(float DeltaSeconds)
@@ -73,17 +80,25 @@ void AEnforcerBolt::Tick(float DeltaSeconds)
 	const FVector From = GetActorLocation();
 	const FVector To = From + Vel * DeltaSeconds;
 	SetActorLocation(To);
+	const float Pulse = 1.f + 0.2f * FMath::Sin(Age * 30.f);
+	if (Mesh) { Mesh->SetRelativeScale3D(FVector(3.2f * Pulse)); }
 	if (ACrustBucketPawn* P = Target.Get())
 	{
-		const double R = P->GetShipRadius() + 110.0;
+		const double R = P->GetShipRadius() + 160.0;
 		if (FMath::PointDistToSegment(P->GetActorLocation(), From, To) <= R)
 		{
 			P->ApplyHullDamage(Damage);
 			Destroy();
 			return;
 		}
+		// Past the ship (it flew by without hitting): gone.
+		if (FVector::DotProduct(To - P->GetActorLocation(), Vel.GetSafeNormal()) > 1500.0)
+		{
+			Destroy();
+			return;
+		}
 	}
-	if (Age > 3.f || !Target.IsValid())
+	if (Age > 8.f || !Target.IsValid())
 	{
 		Destroy();
 	}
@@ -96,6 +111,37 @@ AEnforcerShip::AEnforcerShip()
 	PrimaryActorTick.bCanEverTick = true;
 }
 
+float AEnforcerShip::StationAheadFor(int32 InSlot, float MinCm, float MaxCm)
+{
+	// Spread over the band so neighbouring slots are never side by side.
+	static const float Fractions[5] = { 0.3f, 0.8f, 0.55f, 1.0f, 0.05f };
+	return FMath::Lerp(MinCm, MaxCm, Fractions[FMath::Abs(InSlot) % 5]);
+}
+
+void AEnforcerShip::GetStation(float& OutAhead, float& OutRight, float& OutUp) const
+{
+	if (bOverride)
+	{
+		OutAhead = OverrideAhead; OutRight = OverrideRight; OutUp = OverrideUp;
+		return;
+	}
+	const UHeatComponent* H = Heat.Get();
+	OutAhead = StationAheadFor(Slot, H ? H->StationAheadMinCm : 6000.f, H ? H->StationAheadMaxCm : 9000.f);
+	const ATunnelTrack* T = TrackPtr.Get();
+	const ACrustBucketPawn* Pawn = PawnPtr.Get();
+	float TubeR = 6000.f;
+	if (T && Pawn)
+	{
+		TubeR = T->GetRadiusAt(T->GetClosestDistanceAlongTunnel(Pawn->GetActorLocation()) + OutAhead);
+	}
+	// A ring well clear of the centre line: a ship flying straight never touches a station.
+	const float Room = FMath::Max(TubeR - Spec.RadiusCm - 100.f, 0.f);
+	const float Radius = FMath::Min(FMath::Max(0.35f * (TubeR - Spec.RadiusCm), Spec.RadiusCm + 300.f), Room);
+	const float Angle = FMath::DegreesToRadians(60.f + 137.5f * Slot);
+	OutRight = FMath::Cos(Angle) * Radius;
+	OutUp = FMath::Sin(Angle) * Radius;
+}
+
 void AEnforcerShip::InitChaser(UHeatComponent* InHeat, ATunnelTrack* InTrack, ACrustBucketPawn* InPawn, EEnforcerKind InKind, float InDistCm, int32 InSlot)
 {
 	Heat = InHeat;
@@ -104,15 +150,23 @@ void AEnforcerShip::InitChaser(UHeatComponent* InHeat, ATunnelTrack* InTrack, AC
 	Kind = InKind;
 	Slot = InSlot;
 	Type = ETrafficType::Enforcer;
-	Spec = FTrafficSpec::For(ETrafficType::Enforcer);
+	Spec = FTrafficSpec::For(ETrafficType::Enforcer);   // the authored row is the Cruiser: 12 hits, 40 hull
+	if (Kind == EEnforcerKind::Patrol)
+	{
+		Spec.Toughness = 6;
+		Spec.HullDamage = 20.f;
+	}
 	Spec.RadiusCm = Kind == EEnforcerKind::Cruiser ? CruiserRadiusCm : PatrolRadiusCm;
-	bAvoidOnly = true;
+	bAvoidOnly = Spec.bAvoidOnly;
 	Dist = InDistCm;
-	LatX = 0.f;   // on the centre line; the sway takes over from here
-	LatY = 0.f;
+	float Ahead, Right, Up;
+	GetStation(Ahead, Right, Up);
+	LatX = Right;
+	LatY = Up;
 	ShotLeft = 1.2f + 0.8f * Slot;
-	RamLeft = (InHeat ? InHeat->RamIntervalSec : 7.f) * 0.7f + 1.5f * Slot;
 	BuildEnforcerLook();
+	// The ships are drawn bigger than their collision spheres so they read clearly 60 to 90 m ahead.
+	SetActorScale3D(FVector(1.7f));
 	Place(Dist, LatX, LatY);
 }
 
@@ -161,10 +215,10 @@ void AEnforcerShip::BuildEnforcerLook()
 		AddLookPart(CubePath, FVector(-0.2f * R, 0.f, 0.4f * R), FVector(0.5f * U, 1.2f * U, 0.12f * U), FRotator::ZeroRotator, EnfWhite, false);
 		LightA = AddLookPart(SpherePath, FVector(-0.2f * R, -0.5f * R, 0.55f * R), FVector(0.28f * U), FRotator::ZeroRotator, LightRed, false);
 		LightB = AddLookPart(SpherePath, FVector(-0.2f * R, 0.5f * R, 0.55f * R), FVector(0.28f * U), FRotator::ZeroRotator, LightBlue, false);
-		AddLookPart(SpherePath, FVector(1.0f * R, 0.f, -0.25f * R), FVector(0.5f * U), FRotator::ZeroRotator, FLinearColor(1.f, 0.9f, 0.3f), false);
+		Dish = AddLookPart(SpherePath, FVector(1.0f * R, 0.f, -0.25f * R), FVector(0.5f * U), FRotator::ZeroRotator, FLinearColor(1.f, 0.9f, 0.3f), false);
 	}
 
-	// The tractor beam: a translucent cylinder from the dish to the ship, set up every frame while on.
+	// The tractor beam: a translucent cylinder from the dish to the ship, set up every frame while charging or on.
 	BeamMesh = NewObject<UStaticMeshComponent>(this);
 	BeamMesh->SetStaticMesh(LoadQuietly<UStaticMesh>(CylinderPath));
 	BeamMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -182,23 +236,6 @@ void AEnforcerShip::BuildEnforcerLook()
 		}
 	}
 	BeamMesh->RegisterComponent();
-
-	// The stagger spark.
-	SparkMesh = NewObject<UStaticMeshComponent>(this);
-	SparkMesh->SetStaticMesh(LoadQuietly<UStaticMesh>(SpherePath));
-	SparkMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	SparkMesh->SetCastShadow(false);
-	SparkMesh->SetupAttachment(Root);
-	SparkMesh->SetVisibility(false);
-	if (UMaterialInterface* Base = LoadQuietly<UMaterialInterface>(ColourMatPath))
-	{
-		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
-		{
-			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.95f, 0.5f));
-			SparkMesh->SetMaterial(0, MID);
-		}
-	}
-	SparkMesh->RegisterComponent();
 }
 
 void AEnforcerShip::Place(float InDistCm, float X, float Y)
@@ -208,48 +245,117 @@ void AEnforcerShip::Place(float InDistCm, float X, float Y)
 	const FTunnelFrame F = T->GetTunnelFrameAt(InDistCm);
 	FVector P = F.Center + F.Right * X + F.Up * Y;
 	P = T->ClampInside(P, Spec.RadiusCm);
-	FQuat Q = FRotationMatrix::MakeFromXZ(F.Forward, F.Up).ToQuat();
-	if (StaggerLeft > 0.f)
+	// It faces back at the ship (the nose and the beam dish point at Pip).
+	FVector Facing = F.Forward;
+	if (const ACrustBucketPawn* Pawn = PawnPtr.Get())
 	{
-		Q = Q * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(FMath::Sin(Age * 40.f) * 25.f));
+		const FVector To = Pawn->GetActorLocation() - P;
+		if (To.SizeSquared() > 100.0) { Facing = To.GetSafeNormal(); }
 	}
-	SetActorLocationAndRotation(P, Q);
+	SetActorLocationAndRotation(P, FRotationMatrix::MakeFromXZ(Facing, F.Up).ToQuat());
 }
 
-void AEnforcerShip::Stagger(float Seconds)
+float AEnforcerShip::GetAheadCm() const
 {
-	StaggerLeft = Seconds;   // restarts, never stacks
-	SinceStagger = 0.f;
-	bBeamOn = false;
-	if (Mode == EMode::Lunge)
+	const ATunnelTrack* T = TrackPtr.Get();
+	const ACrustBucketPawn* Pawn = PawnPtr.Get();
+	if (!T || !Pawn) { return 0.f; }
+	return T->GetClosestDistanceAlongTunnel(GetActorLocation()) - T->GetClosestDistanceAlongTunnel(Pawn->GetActorLocation());
+}
+
+bool AEnforcerShip::IsOnStation() const
+{
+	if (bBroken || bLeaving || bDestroyed) { return false; }
+	const UHeatComponent* H = Heat.Get();
+	float Ahead, Right, Up;
+	GetStation(Ahead, Right, Up);
+	return FMath::Abs(GetAheadCm() - Ahead) <= (H ? H->StationToleranceCm : 1000.f);
+}
+
+void AEnforcerShip::SetStationOverride(float AheadCm, float RightCm, float UpCm)
+{
+	bOverride = true;
+	OverrideAhead = AheadCm;
+	OverrideRight = RightCm;
+	OverrideUp = UpCm;
+	bBroken = false;
+	// Snap onto it (a test hook: the pinned ship is where the test wants it at once).
+	const ATunnelTrack* T = TrackPtr.Get();
+	const ACrustBucketPawn* Pawn = PawnPtr.Get();
+	if (T && Pawn)
 	{
-		Mode = EMode::Recoil;
-		ModeLeft = 1.f;
+		Dist = FMath::Clamp(T->GetClosestDistanceAlongTunnel(Pawn->GetActorLocation()) + AheadCm, 0.f, T->GetLengthCm());
+		LatX = RightCm;
+		LatY = UpCm;
+		Place(Dist, LatX, LatY);
 	}
+}
+
+void AEnforcerShip::ClearStationOverride()
+{
+	bOverride = false;
+}
+
+void AEnforcerShip::BeginBeamCharge(float Seconds)
+{
+	bCharging = true;
+	ChargeTotal = FMath::Max(Seconds, KINDA_SMALL_NUMBER);
+	ChargeLeft = ChargeTotal;
+}
+
+void AEnforcerShip::CancelBeamCharge()
+{
+	bCharging = false;
+	ChargeLeft = 0.f;
+}
+
+void AEnforcerShip::BeginRecharge(float Seconds)
+{
+	RechargeLeft = Seconds;
+}
+
+void AEnforcerShip::TickBeamTimers(float DeltaSeconds)
+{
+	if (bCharging) { ChargeLeft -= DeltaSeconds; }
+	RechargeLeft = FMath::Max(0.f, RechargeLeft - DeltaSeconds);
 }
 
 void AEnforcerShip::SetTractorBeam(bool bOn)
 {
-	bBeamOn = bOn && Kind == EEnforcerKind::Cruiser && IsChasing();
+	bBeamOn = bOn && Kind == EEnforcerKind::Cruiser && !bLeaving && !bDestroyed;
 }
 
 void AEnforcerShip::BeginLeaving()
 {
 	bLeaving = true;
 	bBeamOn = false;
+	bCharging = false;
 	LeaveLeft = 3.f;
 }
 
 void AEnforcerShip::Tick(float DeltaSeconds)
 {
-	// Not ATrafficObject::Tick: a chaser has no lane, does not move by lane speed, and its contact is handled here (RamDamage, never the authored 40).
+	// Not ATrafficObject::Tick: an Enforcer has no lane and does not move by lane speed. Its contact with the ship is the ordinary traffic collision.
 	AActor::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
-	SinceStagger += DeltaSeconds;
-	StaggerLeft = FMath::Max(0.f, StaggerLeft - DeltaSeconds);
+	if (bDestroyed)
+	{
+		if (!bWasDestroyed)
+		{
+			bWasDestroyed = true;
+			bBeamOn = false;
+			bCharging = false;
+			if (BeamMesh) { BeamMesh->SetVisibility(false); }
+			if (LightA) { LightA->SetVisibility(false); }
+			if (LightB) { LightB->SetVisibility(false); }
+		}
+		TickPop(DeltaSeconds);
+		return;
+	}
 	if (bLeaving) { LeaveLeft -= DeltaSeconds; }
 	TickMotion(DeltaSeconds);
 	TickLook(DeltaSeconds);
+	TickPlayerCollision();
 }
 
 void AEnforcerShip::TickMotion(float DeltaSeconds)
@@ -259,97 +365,93 @@ void AEnforcerShip::TickMotion(float DeltaSeconds)
 	UHeatComponent* H = Heat.Get();
 	if (!T || !Pawn || !H) { return; }
 
-	const FVector ShipLoc = Pawn->GetActorLocation();
-	const float ShipDist = T->GetClosestDistanceAlongTunnel(ShipLoc);
-	const FTunnelFrame SF = T->GetTunnelFrameAt(ShipDist);
-	const FVector Rel = ShipLoc - SF.Center;
-	const float ShipX = static_cast<float>(FVector::DotProduct(Rel, SF.Right));
-	const float ShipY = static_cast<float>(FVector::DotProduct(Rel, SF.Up));
+	const float ShipDist = T->GetClosestDistanceAlongTunnel(Pawn->GetActorLocation());
 	const float ShipSpeed = Pawn->GetFlightModel().GetSpeed();
 	const float HeatNow = H->GetHeat();
+	float TargetAhead, TargetX, TargetY;
+	GetStation(TargetAhead, TargetX, TargetY);
 
 	float Speed = ShipSpeed;
-	float TargetX = LatX, TargetY = LatY, LatRate = 2.f;
-	const float Gap = GetSlotGapCm();
 	if (bLeaving)
 	{
-		Speed = ShipSpeed * 0.35f;
+		Speed = ShipSpeed * 1.6f;   // flies off ahead
 	}
-	else if (StaggerLeft > 0.f)
+	else if (Pawn->IsWarping())
 	{
-		Speed = ShipSpeed * 0.55f;
-	}
-	else if (Mode == EMode::Lunge)
-	{
-		Speed = ShipSpeed + FMath::Clamp((ShipDist - Dist) * 2.5f, -2500.f, 9000.f);
-		TargetX = ShipX;
-		TargetY = ShipY;
-		LatRate = 4.f;
-		ModeLeft -= DeltaSeconds;
-		if (FVector::Dist(GetActorLocation(), ShipLoc) < Spec.RadiusCm + Pawn->GetShipRadius())
-		{
-			Pawn->ApplyHullDamage(H->RamDamage);
-			Mode = EMode::Recoil;
-			ModeLeft = 2.f;
-			RamLeft = H->RamIntervalSec + 1.5f * Slot;
-		}
-		else if (ModeLeft <= 0.f)
-		{
-			Mode = EMode::Recoil;
-			ModeLeft = 1.f;
-			RamLeft = 3.f;
-		}
+		// A Warp breaks the station: the Enforcer carries on at the old speed and the ship leaves it far behind.
+		bBroken = true;
+		RetakeLeft = H->RetakeStationSec;
+		Speed = HeldSpeed > 0.f ? HeldSpeed : ShipSpeed;
 	}
 	else
 	{
-		const float Extra = Mode == EMode::Recoil ? 3500.f : 0.f;
-		const float Desired = ShipDist - Gap - Extra;
-		Speed = ShipSpeed + FMath::Clamp((Desired - Dist) * 1.5f, -2500.f, 5000.f);
-		TargetX = FMath::Sin(Age * 0.8f + Slot * 2.1f) * 900.f + ShipX * 0.3f;
-		TargetY = FMath::Sin(Age * 0.6f + Slot * 1.3f) * 500.f + ShipY * 0.3f;
-		if (Mode == EMode::Recoil)
+		HeldSpeed = ShipSpeed;
+		const float Gap = (ShipDist + TargetAhead) - Dist;   // positive: the station is further ahead than the Enforcer
+		if (bBroken)
 		{
-			ModeLeft -= DeltaSeconds;
-			if (ModeLeft <= 0.f) { Mode = EMode::Chase; }
+			// Catching up: closes the gap so that the station is re-taken about RetakeStationSec after the jump ended.
+			RetakeLeft -= DeltaSeconds;
+			Speed = FMath::Clamp(ShipSpeed + Gap / FMath::Max(RetakeLeft, 0.25f), 0.f, ShipSpeed + 80000.f);
+			if (FMath::Abs(Gap) <= H->StationToleranceCm) { bBroken = false; }
 		}
-		else if (HeatNow >= 2.f - 1.0e-4f)
+		else
 		{
-			// Two stars and up: shoot every ShotIntervalSec and now and then ram.
-			ShotLeft -= DeltaSeconds;
-			if (ShotLeft <= 0.f)
-			{
-				ShotLeft = H->ShotIntervalSec;
-				Fire();
-			}
-			RamLeft -= DeltaSeconds;
-			if (RamLeft <= 0.f)
-			{
-				Mode = EMode::Lunge;
-				ModeLeft = 2.5f;
-			}
+			// Matches the ship's speed (so a boost or a brake never moves the station) and eases onto the station.
+			Speed = ShipSpeed + FMath::Clamp(Gap * 1.5f, -6000.f, 6000.f);
+		}
+	}
+
+	// From 2 stars, on station, it shoots backwards.
+	if (!bLeaving && !bBroken && HeatNow >= 2.f - 1.0e-4f && !Pawn->IsBlownUp())
+	{
+		ShotLeft -= DeltaSeconds;
+		if (ShotLeft <= 0.f)
+		{
+			ShotLeft = H->ShotIntervalSec;
+			Fire();
 		}
 	}
 
 	Dist = FMath::Clamp(Dist + Speed * DeltaSeconds, 0.f, T->GetLengthCm());
-	LatX = FMath::FInterpTo(LatX, TargetX, DeltaSeconds, LatRate);
-	LatY = FMath::FInterpTo(LatY, TargetY, DeltaSeconds, LatRate);
+	LatX = FMath::FInterpTo(LatX, TargetX, DeltaSeconds, 2.5f);
+	LatY = FMath::FInterpTo(LatY, TargetY, DeltaSeconds, 2.5f);
 	Place(Dist, LatX, LatY);
 }
 
 void AEnforcerShip::Fire()
 {
 	ACrustBucketPawn* Pawn = PawnPtr.Get();
+	ATunnelTrack* T = TrackPtr.Get();
 	UHeatComponent* H = Heat.Get();
 	UWorld* World = GetWorld();
-	if (!Pawn || !H || !World) { return; }
+	if (!Pawn || !T || !H || !World) { return; }
 	const FVector Start = GetActorLocation() + GetActorForwardVector() * Spec.RadiusCm;
-	const FVector ShipVel = Pawn->GetFlightModel().GetVelocity();
-	float Time = FVector::Dist(Start, Pawn->GetActorLocation()) / BoltSpeed;
-	for (int32 i = 0; i < 3; ++i)
+	// The bolt is aimed at where the ship will be if it keeps flying straight down the tunnel: leaving the line in time dodges it.
+	const FTunnelFrame F = T->GetTunnelFrameAt(T->GetClosestDistanceAlongTunnel(Pawn->GetActorLocation()));
+	const FVector V = F.Forward * FVector::DotProduct(Pawn->GetFlightModel().GetVelocity(), F.Forward);
+	const FVector Rel = Pawn->GetActorLocation() - Start;
+	// Intercept: |Rel + V t| = BoltSpeed t, the smallest positive t.
+	const double A = V.SizeSquared() - static_cast<double>(BoltSpeed) * BoltSpeed;
+	const double B = 2.0 * FVector::DotProduct(Rel, V);
+	const double C = Rel.SizeSquared();
+	double Time = Rel.Size() / BoltSpeed;
+	if (FMath::Abs(A) < 1.0)
 	{
-		Time = static_cast<float>(FVector::Dist(Start, Pawn->GetActorLocation() + ShipVel * Time)) / BoltSpeed;
+		if (B < -1.0) { Time = -C / B; }
 	}
-	const FVector Aim = Pawn->GetActorLocation() + ShipVel * Time;
+	else
+	{
+		const double Disc = B * B - 4.0 * A * C;
+		if (Disc >= 0.0)
+		{
+			const double Sq = FMath::Sqrt(Disc);
+			const double R1 = (-B - Sq) / (2.0 * A), R2 = (-B + Sq) / (2.0 * A);
+			const double Lo = FMath::Min(R1, R2), Hi = FMath::Max(R1, R2);
+			if (Lo > 0.0) { Time = Lo; } else if (Hi > 0.0) { Time = Hi; }
+		}
+	}
+	Time = FMath::Clamp(Time, 0.05, 3.0);
+	const FVector Aim = Pawn->GetActorLocation() + V * Time;
 	const FVector Dir = (Aim - Start).GetSafeNormal();
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -361,8 +463,9 @@ void AEnforcerShip::Fire()
 
 void AEnforcerShip::TickLook(float DeltaSeconds)
 {
-	// Flashing red / blue light while it chases.
-	const bool bPhase = FMath::Fmod(Age, 0.3f) < 0.15f;
+	// Flashing red / blue lights (faster while the beam charges).
+	const float Period = bCharging ? 0.14f : 0.3f;
+	const bool bPhase = FMath::Fmod(Age, Period) < Period * 0.5f;
 	if (bLeaving)
 	{
 		SetPartColour(LightA, LightOff);
@@ -374,22 +477,20 @@ void AEnforcerShip::TickLook(float DeltaSeconds)
 		SetPartColour(LightB, bPhase ? LightOff : LightBlue);
 	}
 
-	if (SparkMesh)
+	// The beam dish swells and glows red as the charge closes.
+	if (Dish)
 	{
-		const bool bSpark = SinceStagger < 0.3f;
-		SparkMesh->SetVisibility(bSpark);
-		if (bSpark)
-		{
-			const float T = SinceStagger / 0.3f;
-			SparkMesh->SetRelativeLocation(FVector(Spec.RadiusCm * 0.6f, 0.f, Spec.RadiusCm * 0.2f));
-			SparkMesh->SetRelativeScale3D(FVector(Spec.RadiusCm / 100.f * (0.5f + 1.8f * T)));
-		}
+		const float Frac = bCharging ? GetBeamChargeFraction() : 0.f;
+		const float U = Spec.RadiusCm / 100.f;
+		const float Swell = (bCharging || bBeamOn) ? (1.f + 0.7f * (bBeamOn ? 1.f : Frac) + 0.1f * FMath::Sin(Age * 25.f)) : 1.f;
+		Dish->SetRelativeScale3D(FVector(0.5f * U * Swell));
+		SetPartColour(Dish, bBeamOn ? FLinearColor(0.35f, 1.f, 0.55f) : FMath::Lerp(FLinearColor(1.f, 0.9f, 0.3f), FLinearColor(1.f, 0.1f, 0.05f), Frac));
 	}
 
 	if (BeamMesh)
 	{
 		ACrustBucketPawn* Pawn = PawnPtr.Get();
-		const bool bShow = bBeamOn && Pawn;
+		const bool bShow = (bBeamOn || bCharging) && Pawn;
 		BeamMesh->SetVisibility(bShow);
 		if (bShow)
 		{
@@ -397,9 +498,15 @@ void AEnforcerShip::TickLook(float DeltaSeconds)
 			const FVector To = Pawn->GetActorLocation();
 			const FVector Axis = To - From;
 			const float Len = static_cast<float>(Axis.Size());
-			const float Pulse = 1.f + 0.15f * FMath::Sin(Age * 14.f);
+			// Charging: a thin flickering aiming line that thickens; fired: the full ship-width beam.
+			const float Width = bBeamOn ? BeamWidthCm * (1.f + 0.15f * FMath::Sin(Age * 14.f))
+				: FMath::Lerp(25.f, 90.f, GetBeamChargeFraction()) * (0.7f + 0.3f * FMath::Sin(Age * 40.f));
 			BeamMesh->SetWorldLocationAndRotation((From + To) * 0.5, FRotationMatrix::MakeFromZ(Axis.GetSafeNormal()).Rotator());
-			BeamMesh->SetWorldScale3D(FVector(BeamWidthCm / 100.f * Pulse, BeamWidthCm / 100.f * Pulse, FMath::Max(Len, 1.f) / 100.f));
+			BeamMesh->SetWorldScale3D(FVector(Width / 100.f, Width / 100.f, FMath::Max(Len, 1.f) / 100.f));
+			if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(BeamMesh->GetMaterial(0)))
+			{
+				MID->SetVectorParameterValue(TEXT("Color"), bBeamOn ? FLinearColor(0.35f, 1.f, 0.55f) : FLinearColor(1.f, 0.25f, 0.1f));
+			}
 		}
 	}
 }

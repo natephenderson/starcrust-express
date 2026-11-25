@@ -3,6 +3,8 @@
 #include "TunnelTrack.h"
 #include "CrustBucketPawn.h"
 #include "TrafficObject.h"
+#include "StyleDriveComponent.h"
+#include "ShipFlightModel.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
@@ -78,19 +80,26 @@ void UHeatComponent::SetHeat(float Value)
 
 void UHeatComponent::OnLaserBolt(const FLaserBoltEvent& Event)
 {
+	// Every bolt that hits an Enforcer is a small offence (the killing bolt too; the kill adds EnforcerKillHeat on top).
 	if (Event.Target && Event.Target->GetTrafficType() == ETrafficType::Enforcer)
 	{
-		AddHeat(OffenceHeat);
-		if (AEnforcerShip* Ship = Cast<AEnforcerShip>(Event.Target))
-		{
-			Ship->Stagger(StaggerSec);
-		}
+		AddHeat(EnforcerHitHeat);
 	}
 }
 
 void UHeatComponent::OnLaserKill(const FLaserKillEvent& Event)
 {
-	if (Event.bRaisesHeat)
+	if (Event.Type == ETrafficType::Enforcer)
+	{
+		// An Enforcer shot down: EnforcerKillHeat instead of the civilian OffenceHeat (no double count). It leaves the list at once.
+		AddHeat(EnforcerKillHeat);
+		SinceEnforcerDown = 0.f;
+		if (AEnforcerShip* Ship = Cast<AEnforcerShip>(Event.Object))
+		{
+			Enforcers.Remove(Ship);
+		}
+	}
+	else if (Event.bRaisesHeat)
 	{
 		AddHeat(OffenceHeat);
 	}
@@ -98,7 +107,7 @@ void UHeatComponent::OnLaserKill(const FLaserKillEvent& Event)
 
 void UHeatComponent::Purge()
 {
-	Enforcers.RemoveAll([](AEnforcerShip* E) { return !IsValid(E); });
+	Enforcers.RemoveAll([](AEnforcerShip* E) { return !IsValid(E) || E->IsDestroyed(); });
 }
 
 void UHeatComponent::DestroyAllEnforcers()
@@ -152,9 +161,20 @@ AEnforcerShip* UHeatComponent::SpawnChaser(EEnforcerKind Kind, float DistanceCm,
 	return E;
 }
 
+int32 UHeatComponent::FreeSlot() const
+{
+	for (int32 Slot = 0; Slot < 16; ++Slot)
+	{
+		bool bTaken = false;
+		for (const AEnforcerShip* E : Enforcers) { bTaken = bTaken || (E && !E->IsLeaving() && E->GetSlot() == Slot); }
+		if (!bTaken) { return Slot; }
+	}
+	return 0;
+}
+
 AEnforcerShip* UHeatComponent::SpawnEnforcer(EEnforcerKind Kind, float DistanceAlongTunnelCm)
 {
-	return SpawnChaser(Kind, DistanceAlongTunnelCm, CountLive());
+	return SpawnChaser(Kind, DistanceAlongTunnelCm, FreeSlot());
 }
 
 void UHeatComponent::SpawnArrivals()
@@ -169,33 +189,85 @@ void UHeatComponent::SpawnArrivals()
 	bool bHasCruiser = HasLiveCruiser();
 	while (CountLive() < ChaserCount)
 	{
-		const int32 Slot = CountLive();
+		const int32 Slot = FreeSlot();
 		const EEnforcerKind Kind = (GetHeatStars() >= 3 && !bHasCruiser) ? EEnforcerKind::Cruiser : EEnforcerKind::Patrol;
 		bHasCruiser = bHasCruiser || Kind == EEnforcerKind::Cruiser;
-		// They come in from behind and close up to their slot.
-		if (!SpawnChaser(Kind, ShipDist - AEnforcerShip::SlotGapCm(Kind, Slot) - 4000.f, Slot))
+		// They come in from AHEAD: they appear beyond their station and slow down onto it.
+		const float Ahead = AEnforcerShip::StationAheadFor(Slot, StationAheadMinCm, StationAheadMaxCm) + 12000.f;
+		if (!SpawnChaser(Kind, ShipDist + Ahead, Slot))
 		{
 			break;
 		}
 	}
 }
 
-bool UHeatComponent::IsBeamOnPip() const
+float UHeatComponent::GetBeamChargeRemainingSec() const
 {
-	for (const AEnforcerShip* E : Enforcers)
+	const AEnforcerShip* E = GetChargingEnforcer();
+	return E ? E->GetBeamChargeRemainingSec() : 0.f;
+}
+
+float UHeatComponent::GetBeamChargeFraction() const
+{
+	const AEnforcerShip* E = GetChargingEnforcer();
+	return E ? E->GetBeamChargeFraction() : 0.f;
+}
+
+AEnforcerShip* UHeatComponent::GetChargingEnforcer() const
+{
+	AEnforcerShip* Best = nullptr;
+	for (AEnforcerShip* E : Enforcers)
 	{
-		if (E && E->IsTractorBeamOn()) { return true; }
+		if (E && !E->IsDestroyed() && E->IsBeamCharging() && (!Best || E->GetBeamChargeRemainingSec() < Best->GetBeamChargeRemainingSec())) { Best = E; }
 	}
-	return false;
+	return Best;
+}
+
+void UHeatComponent::ClearBeamState()
+{
+	bWindowOpen = false;
+	WindowLeft = 0.f;
+	for (AEnforcerShip* E : Enforcers)
+	{
+		if (E) { E->CancelBeamCharge(); E->SetTractorBeam(false); }
+	}
+}
+
+void UHeatComponent::EscapeBeam()
+{
+	// Free: the window closes, every beam goes off and the Cruisers that fired wait before charging again.
+	bWindowOpen = false;
+	WindowLeft = 0.f;
+	SinceDodged = 0.f;
+	for (AEnforcerShip* E : Enforcers)
+	{
+		if (E && E->IsTractorBeamOn()) { E->BeginRecharge(BeamRechargeSec); }
+		if (E) { E->SetTractorBeam(false); }
+	}
 }
 
 void UHeatComponent::BreakTractorBeams()
 {
-	for (AEnforcerShip* E : Enforcers)
+	if (bWindowOpen) { EscapeBeam(); }
+}
+
+void UHeatComponent::FireBeam(AEnforcerShip* Cruiser)
+{
+	Cruiser->CancelBeamCharge();
+	const ACrustBucketPawn* Pawn = GetPawn();
+	// A barrel roll or style ability that is already running when the beam fires slips out of it at once.
+	const bool bBusy = Pawn && (Pawn->GetFlightModel().IsBarrelRolling() || (Pawn->StyleDrive && Pawn->StyleDrive->IsAbilityActive()));
+	Cruiser->SetTractorBeam(true);
+	if (bBusy && !bWindowOpen)
 	{
-		if (E) { E->SetTractorBeam(false); }
+		EscapeBeam();
+		return;
 	}
-	ReacquireLeft = BeamReacquireDelaySec;
+	if (!bWindowOpen)
+	{
+		bWindowOpen = true;
+		WindowLeft = BeamEscapeWindowSec;
+	}
 }
 
 void UHeatComponent::ResetForRetry()
@@ -203,8 +275,10 @@ void UHeatComponent::ResetForRetry()
 	Heat = 0.f;
 	Peak = 0.f;
 	SinceOffence = 1.0e6f;
-	Progress = 0.f;
-	ReacquireLeft = 0.f;
+	SinceDodged = 1.0e6f;
+	SinceEnforcerDown = 1.0e6f;
+	bWindowOpen = false;
+	WindowLeft = 0.f;
 	bArriving = false;
 	ArrivalLeft = 0.f;
 	DestroyAllEnforcers();
@@ -215,11 +289,14 @@ void UHeatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	Purge();
 	SinceOffence += DeltaTime;
+	SinceDodged += DeltaTime;
+	SinceEnforcerDown += DeltaTime;
 
 	ATunnelTrack* T = GetTrack();
 	if (T && T->GetRunOutcome().bFinished)
 	{
 		// The run is over (fail or delivery): the Enforcers go and none come back. The heat and peak stay readable.
+		ClearBeamState();
 		if (Enforcers.Num() > 0) { DestroyAllEnforcers(); }
 		bArriving = false;
 		return;
@@ -241,15 +318,9 @@ void UHeatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
 		}
 		if (Stars >= 1 && CountLive() < ChaserCount && !bArriving)
 		{
-			if (CountLive() == 0)
-			{
-				bArriving = true;
-				ArrivalLeft = ArrivalDelaySec;
-			}
-			else
-			{
-				SpawnArrivals();
-			}
+			// The first arrivals, and the replacements for a ship that was shot down, come after the arrival delay.
+			bArriving = true;
+			ArrivalLeft = ArrivalDelaySec;
 		}
 		if (bArriving)
 		{
@@ -267,13 +338,14 @@ void UHeatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorC
 				if (ACrustBucketPawn* Pawn = GetPawn())
 				{
 					const float ShipDist = T->GetClosestDistanceAlongTunnel(Pawn->GetActorLocation());
-					SpawnChaser(EEnforcerKind::Cruiser, ShipDist - AEnforcerShip::SlotGapCm(EEnforcerKind::Cruiser, CountLive()) - 4000.f, CountLive());
+					const int32 Slot = FreeSlot();
+					SpawnChaser(EEnforcerKind::Cruiser, ShipDist + AEnforcerShip::StationAheadFor(Slot, StationAheadMinCm, StationAheadMaxCm) + 12000.f, Slot);
 				}
 			}
 		}
 	}
 
-	// Chasers that finished dropping back are gone.
+	// Enforcers that finished flying off are gone.
 	for (int32 i = Enforcers.Num() - 1; i >= 0; --i)
 	{
 		AEnforcerShip* E = Enforcers[i];
@@ -295,26 +367,51 @@ void UHeatComponent::TickBeams(float DeltaTime)
 	{
 		return;
 	}
-	ReacquireLeft = FMath::Max(0.f, ReacquireLeft - DeltaTime);
-	const bool bCanBeam = GetHeatStars() >= 3 && ReacquireLeft <= 0.f;
+	const bool bThree = GetHeatStars() >= 3;
+
+	// The window: it runs out without an escape and the ship is captured.
+	if (bWindowOpen)
+	{
+		bool bAnyBeam = false;
+		for (const AEnforcerShip* E : Enforcers) { bAnyBeam = bAnyBeam || (E && E->IsTractorBeamOn()); }
+		if (!bAnyBeam)
+		{
+			// The Cruiser that fired was destroyed: the beam is gone with it.
+			bWindowOpen = false;
+			WindowLeft = 0.f;
+		}
+		else
+		{
+			WindowLeft -= DeltaTime;
+			if (WindowLeft <= 0.f)
+			{
+				ClearBeamState();
+				if (T) { T->FailRun(ERunFailReason::Captured); }
+				return;
+			}
+		}
+	}
+
 	for (AEnforcerShip* E : Enforcers)
 	{
-		if (!E) { continue; }
-		const bool bOn = bCanBeam && E->GetKind() == EEnforcerKind::Cruiser && E->IsChasing()
-			&& FVector::Dist(E->GetActorLocation(), Pawn->GetActorLocation()) <= TractorRangeCm;
-		E->SetTractorBeam(bOn);
-	}
-	if (IsBeamOnPip())
-	{
-		Progress = FMath::Min(1.f, Progress + DeltaTime / FMath::Max(CaptureSec, KINDA_SMALL_NUMBER));
-	}
-	else
-	{
-		Progress = FMath::Max(0.f, Progress - DeltaTime / FMath::Max(CaptureDrainSec, KINDA_SMALL_NUMBER));
-	}
-	if (Progress >= 1.f)
-	{
-		for (AEnforcerShip* E : Enforcers) { if (E) { E->SetTractorBeam(false); } }
-		if (T) { T->FailRun(ERunFailReason::Captured); }
+		if (!E || E->IsDestroyed()) { continue; }
+		E->TickBeamTimers(DeltaTime);
+		if (E->GetKind() != EEnforcerKind::Cruiser) { continue; }
+		if (E->IsBeamCharging())
+		{
+			if (!bThree || !E->IsOnStation() || E->IsLeaving())
+			{
+				E->CancelBeamCharge();
+			}
+			else if (E->GetBeamChargeRemainingSec() <= 0.f)
+			{
+				FireBeam(E);
+			}
+		}
+		else if (bThree && !bWindowOpen && !E->IsTractorBeamOn() && E->IsOnStation() && E->GetBeamRechargeRemainingSec() <= 0.f
+			&& FVector::Dist(E->GetActorLocation(), Pawn->GetActorLocation()) <= TractorRangeCm)
+		{
+			E->BeginBeamCharge(BeamChargeSec);
+		}
 	}
 }

@@ -1342,7 +1342,7 @@ void ACrustBucketPawn::FireLaserBolt()
 		SpawnLaserFx(HitPoint, 1.5f, 5.f, 0.16f, FLinearColor(1.f, 0.95f, 0.6f));
 		if (Bolt.bKilled)
 		{
-			SpawnLaserFx(Bolt.Target->GetActorLocation(), 1.5f, 6.f, 0.35f, bRaisesHeat ? FLinearColor(1.f, 0.1f, 0.05f) : FLinearColor(1.f, 0.8f, 0.2f));
+			SpawnLaserFx(Bolt.Target->GetActorLocation(), 1.5f, Bolt.Target->GetTrafficType() == ETrafficType::Enforcer ? 16.f : 6.f, Bolt.Target->GetTrafficType() == ETrafficType::Enforcer ? 0.6f : 0.35f, bRaisesHeat ? FLinearColor(1.f, 0.1f, 0.05f) : FLinearColor(1.f, 0.8f, 0.2f));
 		}
 	}
 
@@ -1351,7 +1351,7 @@ void ACrustBucketPawn::FireLaserBolt()
 	{
 		SecondsSinceKill = 0.f;
 		bLastKillRaisedHeat = bRaisesHeat;
-		if (bRaisesHeat) { ++CivilianKills; }
+		if (bRaisesHeat && Bolt.Target->IsCivilian()) { ++CivilianKills; }
 		if (Bolt.Target->IsCivilian()) { ++CiviliansHit; }
 		FLaserKillEvent Kill;
 		Kill.Type = Bolt.Target->GetTrafficType();

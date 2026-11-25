@@ -119,14 +119,29 @@ struct TEST_API FCrustBucketHudData
 	FString HeatStageText;
 	/** Seconds since heat last rose (the stars flash for a moment). */
 	float SecondsSinceHeatRise = 1.0e6f;
-	/** The capture progress, 0..1: rises with a beam, drains after it breaks. */
-	float CaptureRingFraction = 0.f;
-	/** A Cruiser beam is on Pip now. */
-	bool bCaptureActive = false;
-	/** UI_HUD_CAPTURE_RING. */
-	FString CaptureLabel;
-	/** UI_HUD_CAPTURE_WARNING while a beam is on, else empty. */
-	FString CaptureWarningText;
+	/** A Cruiser is counting down its tractor beam charge (T-076). */
+	bool bBeamCharging = false;
+	/** Seconds until that beam fires; 0 when none charges. */
+	float BeamChargeRemainingSec = 0.f;
+	/** 0..1, the countdown ring closing; 0 when none charges. */
+	float BeamChargeFraction = 0.f;
+	/** The Cruiser the ring is drawn over; null when none charges. */
+	class AEnforcerShip* BeamChargeShip = nullptr;
+	/** UI_HUD_BEAM_CHARGING, always. */
+	FString BeamChargeLabel;
+	/** UI_HUD_BEAM_INCOMING while a beam charges, else empty. */
+	FString BeamWarningText;
+	/** The beam has fired: the 0.5 s escape window is open. */
+	bool bBeamEscapeWindow = false;
+	/** UI_HUD_BEAM_ESCAPE while the window is open, else empty. */
+	FString BeamEscapeText;
+	/** UI_HUD_BEAM_DODGED for about a second after an escape, else empty. */
+	FString BeamDodgedText;
+	/** UI_HUD_ENFORCER_DOWN for about a second after an Enforcer was shot down, else empty. */
+	FString EnforcerDownText;
+	/** Seconds since the last escape / Enforcer kill (for the pop animation). */
+	float SecondsSinceBeamDodged = 1.0e6f;
+	float SecondsSinceEnforcerDown = 1.0e6f;
 
 	// ---- Style drive (T-058) ----
 	/** The style meter, 0..1. */
@@ -227,7 +242,7 @@ private:
 	void DrawStylePanel(float S);
 	void DrawStylePop(float S);
 	void DrawHeatPanel(float S);
-	void DrawCaptureRing(const ACrustBucketPawn* Pawn, float S);
+	void DrawBeamWarning(const ACrustBucketPawn* Pawn, float S);
 	void DrawStar(float CX, float CY, float Radius, const FLinearColor& Fill);
 	void DrawCrosshair(const ACrustBucketPawn* Pawn, float S);
 	void DrawLockOn(const ACrustBucketPawn* Pawn, float S);

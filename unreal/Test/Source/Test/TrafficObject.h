@@ -64,6 +64,8 @@ protected:
 	void BuildLook();
 	void AddPart(const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour, bool bStripes);
 	void PlaceOnTrack();
+	/** Sphere-distance contact with every Crust Bucket: one OnPlayerCollision, hull damage and speed loss per overlap episode. */
+	void TickPlayerCollision();
 	void StartPop();
 	void TickPop(float DeltaSeconds);
 
