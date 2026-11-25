@@ -4,6 +4,7 @@
 #include "StyleDriveComponent.h"
 #include "PlorzodShop.h"
 #include "TrafficObject.h"
+#include "CargoCloud.h"
 #include "HeatComponent.h"
 #include "BoostGate.h"
 #include "Components/DynamicMeshComponent.h"
@@ -706,6 +707,10 @@ void ATunnelTrack::RestartRun()
 	for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
 	{
 		It->ResetForRetry(Start);
+	}
+	for (TActorIterator<ACargoCloud> It(World); It; ++It)
+	{
+		It->Destroy();
 	}
 	WallHitCount = 0;
 	WallCooldownLeft = 0.f;

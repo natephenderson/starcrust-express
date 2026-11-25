@@ -14,7 +14,7 @@ STEPS = [
     (5.5, "CbThruster 0 70"),  # thrust up, held
     (5.95, "SHOT"),
     (7.8, "CbToShop"),
-    (8.2, "CbPan 1 0.3"),      # right stick pushed right and a little up
+    (8.2, "CbReticle 1 0.3"),      # right stick pushed right and a little up
     (9.4, "SHOT"),
     (9.8, "QUIT"),
 ]

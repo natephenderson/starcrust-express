@@ -21,7 +21,7 @@ public:
 
 	/** If set, the zeroed value is handed to this pawn as camera pan movement (counts) instead of being thrown away. */
 	UPROPERTY()
-	TWeakObjectPtr<ACrustBucketPawn> PanTarget;
+	TWeakObjectPtr<ACrustBucketPawn> NudgeTarget;
 
 protected:
 	virtual FInputActionValue ModifyRaw_Implementation(const UEnhancedPlayerInput* PlayerInput, FInputActionValue CurrentValue, float DeltaTime) override;

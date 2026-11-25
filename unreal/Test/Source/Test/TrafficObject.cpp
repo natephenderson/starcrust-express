@@ -119,6 +119,7 @@ void ATrafficObject::Tick(float DeltaSeconds)
 			E.Pawn = Pawn;
 			OnPlayerCollision.Broadcast(E);
 			Pawn->ApplyHullDamage(Spec.HullDamage);
+			Pawn->NotifyTrafficSpeedLoss(Spec.CollisionSpeedFraction);
 			if (Spec.bCivilian && !Pawn->IsPhasing()) { Pawn->NotifyCivilianHit(); }
 			// Ramming a civilian or cargo ship is an offence (not while Blinking or Warping, which fly through traffic).
 			if (Spec.bCivilian && Pawn->HeatComp && !Pawn->IsPhasing())

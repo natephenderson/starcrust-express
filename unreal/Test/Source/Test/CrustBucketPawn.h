@@ -22,8 +22,6 @@ class ATrafficObject;
 
 DECLARE_MULTICAST_DELEGATE(FOnHonkRequested);
 DECLARE_MULTICAST_DELEGATE(FOnPauseRequested);
-/** The camera snapped back behind the ship (L3 after its delay, or the middle mouse button). */
-DECLARE_MULTICAST_DELEGATE(FOnCameraRecentred);
 /** A level out started, from C or from the L3 + R3 chord. */
 DECLARE_MULTICAST_DELEGATE(FOnLevelOutRequested);
 /** A barrel roll started. Direction: -1 left, +1 right. */
@@ -175,8 +173,8 @@ public:
 	UFUNCTION(Exec) void CbBoost(int32 Held);
 	/** Holds Brake (1) or releases it (0) until the real input changes it (screenshots and playtests). */
 	UFUNCTION(Exec) void CbBrake(int32 Held);
-	/** Holds the camera pan stick at (X, Y) until called again with 0 0 (screenshots). */
-	UFUNCTION(Exec) void CbPan(float X, float Y);
+	/** Holds the reticle stick at (X, Y) until called again with 0 0 (screenshots). */
+	UFUNCTION(Exec) void CbReticle(float X, float Y);
 	/** Sets the heat to Value stars (0 to 3) as an offence (playtest and screenshots). */
 	UFUNCTION(Exec) void CbHeat(float Value);
 	/** Applies Amount hull damage (playtest and screenshots). */
@@ -197,18 +195,31 @@ public:
 	/** Visual lean of the ship meshes in degrees (positive = right side lowered). Cosmetic only. */
 	float GetVisualLeanDeg() const;
 
-	/** Camera pan: X = yaw in degrees (stick right is positive), Y = pitch (stick up is positive). The pan state, not the lagged camera. */
-	FVector2D GetCameraPanDeg() const { return CameraPan; }
+	/** Reticle offset from the nose in degrees: X = yaw (right positive), Y = pitch (up positive). Length <= ReticleConeDeg. */
+	FVector2D GetReticleOffsetDeg() const { return ReticleOffset; }
+	/** World unit vector the bolts fire along: the nose turned by the reticle offset. */
+	FVector GetAimDirection() const;
+	bool IsLockedOn() const { return bLocked && LockTargetPtr.IsValid(); }
+	ATrafficObject* GetLockTarget() const { return IsLockedOn() ? LockTargetPtr.Get() : nullptr; }
+	/** 0 with no candidate under the reticle, rising to 1 over LockOnSeconds, 1 while locked. */
+	float GetLockProgress() const;
+	float GetSecondsSinceLockLost() const { return SecondsSinceLockLost; }
+	float GetSecondsSinceBoostRefill() const { return SecondsSinceBoostRefill; }
+	float GetSecondsSinceCargoCloud() const { return SecondsSinceCargoCloud; }
+	float GetSecondsSinceSpeedLoss() const { return SecondsSinceSpeedLoss; }
+	/** A traffic collision happened: speed drops to CruiseFraction of cruise (not while phasing or under the Crust Shield). */
+	void NotifyTrafficSpeedLoss(float CruiseFraction);
+	/** The ship flew through a cargo cloud. */
+	void NotifyCargoCloudCollected();
 	/** HUD notice: 2 for about a second after a barrel roll starts, else 0. */
 	int32 GetManeuverNotice() const { return SecondsSinceRoll < 1.f ? 2 : 0; }
 	/** Mouse movement (counts) while the right mouse button is held; called by the steer mouse mapping's gate modifier. */
-	void AddMousePan(float Mx, float My);
+	void AddMouseNudge(float Mx, float My);
 	/** True while Look back is held (R3 after its delay, or V). */
 	bool IsLookingBack() const { return bLookBackKey || bLookBackR3; }
 
 	FOnHonkRequested OnHonkRequested;
 	FOnPauseRequested OnPauseRequested;
-	FOnCameraRecentred OnCameraRecentred;
 	FOnLevelOutRequested OnLevelOutRequested;
 	FOnBarrelRollStarted OnBarrelRollStarted;
 
@@ -253,18 +264,20 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Camera") float AimFarDistanceCm = 10000.f;
 	/** Motion blur amount on the camera (the engine default is 0.5). Applied in BeginPlay. */
 	UPROPERTY(EditAnywhere, Category = "Camera") float MotionBlurAmount = 0.2f;
-	/** Camera pan limits in degrees (Design Doc, Camera). */
-	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMaxYaw = 120.f;
-	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMaxUp = 60.f;
-	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMaxDown = 30.f;
-	/** Right stick radial dead zone. */
-	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanDeadZone = 0.1f;
-	/** Time constant (s) of the ease back to centre after the stick or right mouse button is released (about 0.4 s to settle). */
-	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanEaseSec = 0.085f;
-	/** Degrees of pan per mouse count while the right mouse button is held. */
-	UPROPERTY(EditAnywhere, Category = "Camera") float CameraPanMouseScale = 0.25f;
-	/** Accessibility: false switches camera pan off (the stick and right mouse button then do nothing). */
-	UPROPERTY(EditAnywhere, Category = "Camera") bool bCameraPanEnabled = true;
+	/** Reticle (T-074): the right stick, or the mouse with the right button held, nudges where bolts fire, inside a cone around the nose. */
+	UPROPERTY(EditAnywhere, Category = "Reticle") float ReticleConeDeg = 12.f;
+	UPROPERTY(EditAnywhere, Category = "Reticle") float ReticleDeadZone = 0.1f;
+	/** Time constant (s) of the reticle following the stick and springing back. */
+	UPROPERTY(EditAnywhere, Category = "Reticle") float ReticleEaseSec = 0.085f;
+	/** Degrees of reticle per mouse count while the right mouse button is held. */
+	UPROPERTY(EditAnywhere, Category = "Reticle") float ReticleMouseScale = 0.25f;
+	/** Accessibility: false switches the nudge off (UI_OPT_RETICLE_NUDGE); bolts then fire along the nose. */
+	UPROPERTY(EditAnywhere, Category = "Reticle") bool bReticleNudgeEnabled = true;
+	/** Seconds the reticle must hover over a destructible target to lock it. */
+	UPROPERTY(EditAnywhere, Category = "Reticle") float LockOnSeconds = 0.4f;
+	/** Angle (deg) around the aim direction inside which an object counts as under the reticle. */
+	UPROPERTY(EditAnywhere, Category = "Reticle") float LockToleranceDeg = 2.f;
+
 	/** L3 and R3 each wait this long (s, measured from the first press) for the other one before acting alone. TUNE. */
 	UPROPERTY(EditAnywhere, Category = "Input") float ChordWindowSec = 0.15f;
 	/** Multiplier on mouse delta for steering. */
@@ -326,15 +339,17 @@ private:
 	void ClearBurst();
 	void OnSteer(const FInputActionValue& Value);
 	void OnRoll(const FInputActionValue& Value);
-	void OnCameraPanInput(const FInputActionValue& Value);
+	void OnReticleInput(const FInputActionValue& Value);
 	/** Requests a level out (from C or the L3 + R3 chord): latches it in the flight model and tells listeners. */
 	void RequestLevelOut();
-	/** Reads L3 and R3 and runs the chord timing: alone after the window = Recentre / Look back, together inside it = Level out. */
+	/** Reads L3 and R3 and runs the chord timing: alone after the window = Look back (L3 alone does nothing), together inside it = Level out. */
 	void UpdateChord(float DeltaSeconds);
-	void RecentreCamera();
-	/** Pan from the stick or the right mouse button, ease back, and aim the spring arm. */
-	void UpdateCameraPan(float DeltaSeconds);
-	/** Aims the spring arm: the ship's orientation without the barrel roll's spin, plus the pan. */
+	/** Nudge the reticle from the stick or the right mouse button and ease it back to centre. */
+	void UpdateReticle(float DeltaSeconds);
+	/** Builds, holds and breaks the lock. */
+	void UpdateLock(float DeltaSeconds);
+	void ClearLock(bool bLost);
+	/** Aims the spring arm: the ship's orientation without the barrel roll's spin (the look back turns it round). */
 	void UpdateCameraAim();
 
 	struct FChordClick
@@ -348,8 +363,16 @@ private:
 	FChordClick ChordR3;
 	bool bLookBackR3 = false;
 	bool bLookBackKey = false;
-	FVector2D CameraPan = FVector2D::ZeroVector;
-	FVector2D PanStick = FVector2D::ZeroVector;
+	FVector2D ReticleOffset = FVector2D::ZeroVector;
+	TWeakObjectPtr<ATrafficObject> LockTargetPtr;
+	/** The object under the reticle that the lock is building on. */
+	TWeakObjectPtr<ATrafficObject> CandidatePtr;
+	float LockBuildSec = 0.f;
+	bool bLocked = false;
+	float SecondsSinceLockLost = 1.0e6f;
+	float SecondsSinceBoostRefill = 1.0e6f;
+	float SecondsSinceCargoCloud = 1.0e6f;
+	float SecondsSinceSpeedLoss = 1.0e6f;
 	/** One frame left of a CbThruster press. */
 	int32 DebugThrusterFrames = 0;
 	FVector2D MousePanPending = FVector2D::ZeroVector;
@@ -420,8 +443,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectBlinkAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectShieldAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectWarpAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> CameraPanAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> RecentreAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ReticleAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookBackAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> HonkAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> PauseAction;

@@ -37,6 +37,8 @@ struct FShipInput
 	bool bThruster = false;
 	/** The laser fire button is held (RT past 30 percent, left mouse). Read by the pawn, not the flight model. */
 	bool bLaser = false;
+	/** The reticle stick (X right, Y up, magnitude clamped to 1). Read by the pawn, not the flight model. */
+	FVector2D Reticle = FVector2D::ZeroVector;
 };
 
 struct TEST_API FShipFlightModel
@@ -111,6 +113,10 @@ struct TEST_API FShipFlightModel
 
 	/** Halves the current speed (never to 0). Does not touch the boost meter. */
 	void OnHazardHit();
+	/** A traffic collision: speed drops to TopSpeed * CruiseFraction (never below MinSpeedAfterHazard, never raised). Ends Extra Crispy; leaves the meter alone. */
+	void OnCollisionSpeedLoss(float CruiseFraction);
+	/** Adds to the boost meter (clamped to 1); crossing BoostReuseThreshold unlocks a locked boost. */
+	void AddBoostMeter(float Amount);
 
 	float GetSpeed() const { return Speed; }
 	float GetBoostMeter() const { return BoostMeter; }

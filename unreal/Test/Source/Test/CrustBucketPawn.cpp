@@ -29,6 +29,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "BoostGate.h"
 #include "Engine/Engine.h"
+#include "CargoCloud.h"
 
 ACrustBucketPawn::ACrustBucketPawn()
 {
@@ -276,9 +277,9 @@ void ACrustBucketPawn::CbBrake(int32 Held)
 	Input.bBrake = Held != 0;
 }
 
-void ACrustBucketPawn::CbPan(float X, float Y)
+void ACrustBucketPawn::CbReticle(float X, float Y)
 {
-	PanStick = FVector2D(X, Y);
+	Input.Reticle = FVector2D(X, Y);
 }
 
 void ACrustBucketPawn::CbTeleport(float XMeters, float YMeters, float ZMeters)
@@ -524,7 +525,10 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	SeenRollCount = Flight.GetBarrelRollCount();
 	SecondsSinceRoll = 1.0e6f;
 	DebugThrusterFrames = 0;
-	CameraPan = FVector2D::ZeroVector;
+	ReticleOffset = FVector2D::ZeroVector;
+	MousePanPending = FVector2D::ZeroVector;
+	ClearLock(false);
+	SecondsSinceLockLost = SecondsSinceBoostRefill = SecondsSinceCargoCloud = SecondsSinceSpeedLoss = 1.0e6f;
 	Input.bLevelOut = false;
 	Input.bThruster = false;
 	LaserCoil = 0.f;
@@ -615,7 +619,13 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	InvulnLeft = FMath::Max(0.f, InvulnLeft - DeltaSeconds);
 
 	UpdateChord(DeltaSeconds);
-	UpdateCameraPan(DeltaSeconds);
+	UpdateReticle(DeltaSeconds);
+	UpdateLock(DeltaSeconds);
+	UpdateCameraAim();
+	SecondsSinceLockLost += DeltaSeconds;
+	SecondsSinceBoostRefill += DeltaSeconds;
+	SecondsSinceCargoCloud += DeltaSeconds;
+	SecondsSinceSpeedLoss += DeltaSeconds;
 	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
 		if (PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Bottom)) { RequestContinue(); }
@@ -792,10 +802,8 @@ void ACrustBucketPawn::BuildInputAssets()
 	MakeSelect(StyleSelectBlinkAction, TEXT("IA_StyleSelectBlink"));
 	MakeSelect(StyleSelectShieldAction, TEXT("IA_StyleSelectShield"));
 	MakeSelect(StyleSelectWarpAction, TEXT("IA_StyleSelectWarp"));
-	CameraPanAction = NewObject<UInputAction>(this, TEXT("IA_CameraPan"));
-	CameraPanAction->ValueType = EInputActionValueType::Axis2D;
-	RecentreAction = NewObject<UInputAction>(this, TEXT("IA_Recentre"));
-	RecentreAction->ValueType = EInputActionValueType::Boolean;
+	ReticleAction = NewObject<UInputAction>(this, TEXT("IA_Reticle"));
+	ReticleAction->ValueType = EInputActionValueType::Axis2D;
 	LookBackAction = NewObject<UInputAction>(this, TEXT("IA_LookBack"));
 	LookBackAction->ValueType = EInputActionValueType::Boolean;
 	HonkAction = NewObject<UInputAction>(this, TEXT("IA_Honk"));
@@ -842,11 +850,11 @@ void ACrustBucketPawn::BuildInputAssets()
 		Stick.Modifiers.Insert(DZ, 0);
 	}
 	{
-		// The mouse steers, except while the right mouse button is held: then the same movement pans the camera (read in UpdateCameraPan).
+		// The mouse steers, except while the right mouse button is held: then the same movement nudges the reticle (read in UpdateReticle).
 		FEnhancedActionKeyMapping& Mouse = MappingContext->MapKey(SteerAction, EKeys::Mouse2D);
 		UInputModifierZeroWhileKeyHeld* Gate = NewObject<UInputModifierZeroWhileKeyHeld>(this);
 		Gate->Key = EKeys::RightMouseButton;
-		Gate->PanTarget = this;
+		Gate->NudgeTarget = this;
 		Mouse.Modifiers.Add(Gate);
 		UInputModifierScalar* Scl = NewObject<UInputModifierScalar>(this);
 		Scl->Scalar = FVector(MouseSteerScale);
@@ -872,7 +880,7 @@ void ACrustBucketPawn::BuildInputAssets()
 	// Thruster: one button, the direction held with it picks the maneuver (read by the flight model on the press).
 	Add(ThrusterAction, EKeys::Gamepad_FaceButton_Bottom, false, false);
 	Add(ThrusterAction, EKeys::SpaceBar, false, false);
-	// Laser (T-054): R2 / RT (held past 30 percent pull, TUNE) and the left mouse button. The right mouse button stays the camera pan.
+	// Laser (T-054): R2 / RT (held past 30 percent pull, TUNE) and the left mouse button. The right mouse button nudges the reticle.
 	{
 		FEnhancedActionKeyMapping& Trigger = MappingContext->MapKey(LaserAction, EKeys::Gamepad_RightTriggerAxis);
 		UInputTriggerDown* Down = NewObject<UInputTriggerDown>(this);
@@ -892,20 +900,19 @@ void ACrustBucketPawn::BuildInputAssets()
 	}
 	Add(BrakeAction, EKeys::LeftControl, false, false);
 
-	// Camera pan: right stick (radial dead zone, TUNE). Holding the right mouse button pans with the mouse; that key is mapped here so it
-	// shows up as the pan binding, but its value is zeroed: UpdateCameraPan reads the button and the mouse delta directly.
+	// Reticle (T-074): right stick (radial dead zone, TUNE). Holding the right mouse button nudges with the mouse; that key is mapped here so it
+	// shows up as the reticle binding, but its value is zeroed: UpdateReticle reads the button and the mouse delta directly.
 	{
-		FEnhancedActionKeyMapping& Stick = MappingContext->MapKey(CameraPanAction, EKeys::Gamepad_Right2D);
+		FEnhancedActionKeyMapping& Stick = MappingContext->MapKey(ReticleAction, EKeys::Gamepad_Right2D);
 		UInputModifierDeadZone* DZ = NewObject<UInputModifierDeadZone>(this);
 		DZ->Type = EDeadZoneType::Radial;
-		DZ->LowerThreshold = CameraPanDeadZone;
+		DZ->LowerThreshold = ReticleDeadZone;
 		DZ->UpperThreshold = 1.0f;
 		Stick.Modifiers.Insert(DZ, 0);
 	}
-	MappingContext->MapKey(CameraPanAction, EKeys::RightMouseButton).Modifiers.Add(NewObject<UInputModifierAlwaysZero>(this));
-	// L3 and R3: Recentre and Look back act through the chord timing in UpdateChord (they must wait to see whether the other click follows),
-	// so these two mappings carry a zero value and never fire the actions by themselves. Middle mouse and V act at once.
-	MappingContext->MapKey(RecentreAction, EKeys::Gamepad_LeftThumbstick).Modifiers.Add(NewObject<UInputModifierAlwaysZero>(this));
+	MappingContext->MapKey(ReticleAction, EKeys::RightMouseButton).Modifiers.Add(NewObject<UInputModifierAlwaysZero>(this));
+	// R3: Look back acts through the chord timing in UpdateChord (it must wait to see whether L3 follows for the Level out chord), so the mapping
+	// carries a zero value and never fires the action by itself. L3 alone does nothing. V acts at once.
 	MappingContext->MapKey(LookBackAction, EKeys::Gamepad_RightThumbstick).Modifiers.Add(NewObject<UInputModifierAlwaysZero>(this));
 
 	// Press-once actions: holding the button must not repeat-fire.
@@ -922,7 +929,6 @@ void ACrustBucketPawn::BuildInputAssets()
 	AddPressed(StyleSelectBlinkAction, EKeys::One);
 	AddPressed(StyleSelectShieldAction, EKeys::Two);
 	AddPressed(StyleSelectWarpAction, EKeys::Three);
-	AddPressed(RecentreAction, EKeys::MiddleMouseButton);
 	Add(LookBackAction, EKeys::V, false, false);
 	AddPressed(LevelOutAction, EKeys::C);
 	AddPressed(HonkAction, EKeys::Gamepad_DPad_Down);
@@ -984,11 +990,10 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(RetryAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestRetry(); });
 		EIC->BindActionInstanceLambda(ContinueAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestContinue(); });
 		EIC->BindActionInstanceLambda(LevelOutAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestLevelOut(); });
-		EIC->BindActionInstanceLambda(RecentreAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RecentreCamera(); });
 		EIC->BindActionInstanceLambda(LookBackAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { bLookBackKey = true; });
 		EIC->BindActionInstanceLambda(LookBackAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { bLookBackKey = false; });
-		EIC->BindAction(CameraPanAction, ETriggerEvent::Triggered, this, &ACrustBucketPawn::OnCameraPanInput);
-		EIC->BindAction(CameraPanAction, ETriggerEvent::Completed, this, &ACrustBucketPawn::OnCameraPanInput);
+		EIC->BindAction(ReticleAction, ETriggerEvent::Triggered, this, &ACrustBucketPawn::OnReticleInput);
+		EIC->BindAction(ReticleAction, ETriggerEvent::Completed, this, &ACrustBucketPawn::OnReticleInput);
 	}
 }
 
@@ -1002,12 +1007,12 @@ void ACrustBucketPawn::OnRoll(const FInputActionValue& Value)
 	Input.Roll = Value.Get<float>();
 }
 
-void ACrustBucketPawn::OnCameraPanInput(const FInputActionValue& Value)
+void ACrustBucketPawn::OnReticleInput(const FInputActionValue& Value)
 {
-	PanStick = Value.Get<FVector2D>();
+	Input.Reticle = Value.Get<FVector2D>();
 }
 
-void ACrustBucketPawn::AddMousePan(float Mx, float My)
+void ACrustBucketPawn::AddMouseNudge(float Mx, float My)
 {
 	MousePanPending += FVector2D(Mx, My);
 }
@@ -1016,12 +1021,6 @@ void ACrustBucketPawn::RequestLevelOut()
 {
 	Input.bLevelOut = true;
 	OnLevelOutRequested.Broadcast();
-}
-
-void ACrustBucketPawn::RecentreCamera()
-{
-	CameraPan = FVector2D::ZeroVector;
-	OnCameraRecentred.Broadcast();
 }
 
 void ACrustBucketPawn::UpdateChord(float DeltaSeconds)
@@ -1063,7 +1062,7 @@ void ACrustBucketPawn::UpdateChord(float DeltaSeconds)
 		Press(ChordR3, ChordL3);
 	}
 
-	// A short R3 tap does nothing (look back lasts while held). A short L3 tap still recentres when its window ends.
+	// A short R3 tap does nothing (look back lasts while held). A short L3 tap does nothing either.
 	if (!bR3)
 	{
 		ChordR3.bPending = false;
@@ -1076,7 +1075,6 @@ void ACrustBucketPawn::UpdateChord(float DeltaSeconds)
 		if (ChordL3.Held >= ChordWindowSec)
 		{
 			ChordL3.bPending = false;
-			RecentreCamera();
 		}
 	}
 	if (ChordR3.bPending)
@@ -1090,41 +1088,143 @@ void ACrustBucketPawn::UpdateChord(float DeltaSeconds)
 	}
 }
 
-void ACrustBucketPawn::UpdateCameraPan(float DeltaSeconds)
+void ACrustBucketPawn::UpdateReticle(float DeltaSeconds)
 {
+	if (!bReticleNudgeEnabled)
+	{
+		ReticleOffset = FVector2D::ZeroVector;
+		MousePanPending = FVector2D::ZeroVector;
+		return;
+	}
 	const APlayerController* PC = Cast<APlayerController>(GetController());
-	const bool bMouseDrag = bCameraPanEnabled && PC && PC->IsInputKeyDown(EKeys::RightMouseButton);
-	const FVector2D Stick = bCameraPanEnabled ? PanStick : FVector2D::ZeroVector;
-
+	const bool bMouseDrag = PC && PC->IsInputKeyDown(EKeys::RightMouseButton);
 	if (bMouseDrag)
 	{
-		CameraPan += MousePanPending * CameraPanMouseScale;
+		// The mouse adds to the offset and it stays where the mouse left it until the button is released.
+		ReticleOffset += MousePanPending * ReticleMouseScale;
 	}
 	else
 	{
-		// Stick at full push = the limit. Let go and it eases back to centre.
-		const FVector2D Target(Stick.X * CameraPanMaxYaw, Stick.Y * (Stick.Y > 0.0 ? CameraPanMaxUp : CameraPanMaxDown));
-		const float Alpha = 1.f - FMath::Exp(-DeltaSeconds / FMath::Max(CameraPanEaseSec, UE_KINDA_SMALL_NUMBER));
-		CameraPan += (Target - CameraPan) * Alpha;
-		if (Target.IsNearlyZero() && CameraPan.IsNearlyZero(0.05))
+		// A stick push of s targets s * cone in its direction. Let go and the reticle springs back to centre.
+		FVector2D Stick = Input.Reticle.ContainsNaN() ? FVector2D::ZeroVector : Input.Reticle;
+		const double StickLen = Stick.Size();
+		if (StickLen > 1.0) { Stick /= StickLen; }
+		const FVector2D Target = Stick * ReticleConeDeg;
+		const float Alpha = 1.f - FMath::Exp(-DeltaSeconds / FMath::Max(ReticleEaseSec, UE_KINDA_SMALL_NUMBER));
+		ReticleOffset += (Target - ReticleOffset) * Alpha;
+		if (Target.IsNearlyZero() && ReticleOffset.IsNearlyZero(0.02))
 		{
-			CameraPan = FVector2D::ZeroVector;
+			ReticleOffset = FVector2D::ZeroVector;
 		}
 	}
 	MousePanPending = FVector2D::ZeroVector;
-	CameraPan.X = FMath::Clamp(CameraPan.X, -CameraPanMaxYaw, CameraPanMaxYaw);
-	CameraPan.Y = FMath::Clamp(CameraPan.Y, -CameraPanMaxDown, CameraPanMaxUp);
+	const double Len = ReticleOffset.Size();
+	if (Len > ReticleConeDeg) { ReticleOffset *= ReticleConeDeg / Len; }
+}
 
-	UpdateCameraAim();
+FVector ACrustBucketPawn::GetAimDirection() const
+{
+	const double Deg = ReticleOffset.Size();
+	if (Deg < 1.0e-6) { return Flight.GetForward(); }
+	const double Rad = FMath::DegreesToRadians(Deg);
+	// Local frame: X forward, Y right, Z up. Yaw is toward +Y, pitch toward +Z.
+	const FVector Local(FMath::Cos(Rad), FMath::Sin(Rad) * ReticleOffset.X / Deg, FMath::Sin(Rad) * ReticleOffset.Y / Deg);
+	return Flight.GetOrientation().RotateVector(Local).GetSafeNormal();
+}
+
+namespace
+{
+	double AngleBetweenDeg(const FVector& A, const FVector& B)
+	{
+		const double D = FVector::DotProduct(A.GetSafeNormal(), B.GetSafeNormal());
+		return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(D, -1.0, 1.0)));
+	}
+}
+
+float ACrustBucketPawn::GetLockProgress() const
+{
+	if (IsLockedOn()) { return 1.f; }
+	return CandidatePtr.IsValid() ? FMath::Clamp(LockBuildSec / FMath::Max(LockOnSeconds, UE_KINDA_SMALL_NUMBER), 0.f, 1.f) : 0.f;
+}
+
+void ACrustBucketPawn::ClearLock(bool bLost)
+{
+	if (bLost) { SecondsSinceLockLost = 0.f; }
+	bLocked = false;
+	LockTargetPtr.Reset();
+	CandidatePtr.Reset();
+	LockBuildSec = 0.f;
+}
+
+void ACrustBucketPawn::UpdateLock(float DeltaSeconds)
+{
+	UWorld* World = GetWorld();
+	if (!World) { return; }
+	const FVector Origin = GetActorLocation();
+
+	if (bLocked)
+	{
+		// Held while the target lives, stays in range and stays inside the cone around the NOSE (the reticle may move away).
+		const ATrafficObject* Target = LockTargetPtr.Get();
+		if (!IsValid(Target) || Target->IsDestroyed()) { ClearLock(false); return; }
+		const FVector To = Target->GetActorLocation() - Origin;
+		if (To.Size() > LaserRangeCm || AngleBetweenDeg(Flight.GetForward(), To) > ReticleConeDeg) { ClearLock(true); }
+		return;
+	}
+
+	// Candidate: the nearest live object in range within the tolerance of the aim. An indestructible one in front blocks the lock.
+	const FVector Aim = GetAimDirection();
+	ATrafficObject* Best = nullptr;
+	double BestDist = TNumericLimits<double>::Max();
+	for (TActorIterator<ATrafficObject> It(World); It; ++It)
+	{
+		ATrafficObject* O = *It;
+		if (!IsValid(O) || O->IsDestroyed()) { continue; }
+		const FVector To = O->GetActorLocation() - Origin;
+		const double Dist = To.Size();
+		if (Dist > LaserRangeCm || Dist < 1.0 || Dist >= BestDist) { continue; }
+		if (AngleBetweenDeg(Aim, To) > LockToleranceDeg) { continue; }
+		BestDist = Dist;
+		Best = O;
+	}
+	if (!Best || Best->IsIndestructible())
+	{
+		CandidatePtr.Reset();
+		LockBuildSec = 0.f;
+		return;
+	}
+	if (CandidatePtr.Get() != Best)
+	{
+		CandidatePtr = Best;
+		LockBuildSec = 0.f;
+	}
+	LockBuildSec += DeltaSeconds;
+	if (LockBuildSec >= LockOnSeconds - 1.0e-4f)
+	{
+		bLocked = true;
+		LockTargetPtr = Best;
+	}
+}
+
+void ACrustBucketPawn::NotifyTrafficSpeedLoss(float CruiseFraction)
+{
+	if (IsPhasing() || (StyleDrive && StyleDrive->IsShieldActive())) { return; }
+	Flight.OnCollisionSpeedLoss(CruiseFraction);
+	SecondsSinceSpeedLoss = 0.f;
+}
+
+void ACrustBucketPawn::NotifyCargoCloudCollected()
+{
+	if (StyleDrive) { StyleDrive->AddStyleCharge(StyleDrive->CargoCloudCharge); }
+	SecondsSinceCargoCloud = 0.f;
 }
 
 void ACrustBucketPawn::UpdateCameraAim()
 {
 	// The spring arm orbits the ship; its own rotation lag smooths the swing. Look back points the arm straight along the tail.
 	// It follows the ship's orientation WITHOUT the barrel roll's spin (loops, pitch and manual roll still count; the lean is mesh-only).
-	const bool bBack = IsLookingBack();
-	const FRotator Pan(bBack ? 0.f : CameraPan.Y, bBack ? 180.f : CameraPan.X, 0.f);
-	SpringArm->SetWorldRotation(Flight.GetCameraOrientation() * Pan.Quaternion());
+	const FRotator Back(0.f, IsLookingBack() ? 180.f : 0.f, 0.f);
+	SpringArm->SetWorldRotation(Flight.GetCameraOrientation() * Back.Quaternion());
 }
 
 // ------------------------------------------------------------------------------------------------ laser (T-054)
@@ -1161,10 +1261,19 @@ void ACrustBucketPawn::TickLaser(float DeltaSeconds, bool bWantFire)
 void ACrustBucketPawn::FireLaserBolt()
 {
 	const FVector Origin = GetActorLocation();
-	const FVector Dir = Flight.GetForward();
+	FVector Dir = GetAimDirection();
 	FLaserBoltEvent Bolt;
 	float HitDist = LaserRangeCm;
-	if (UWorld* World = GetWorld())
+	ATrafficObject* Locked = GetLockTarget();
+	if (Locked && !Locked->IsDestroyed())
+	{
+		// Locked: the bolt homes onto the target, whatever stands in the line.
+		const FVector To = Locked->GetActorLocation() - Origin;
+		Dir = To.GetSafeNormal();
+		Bolt.Target = Locked;
+		HitDist = FMath::Clamp(static_cast<float>(To.Size() - Locked->GetCollisionRadius()), 0.f, LaserRangeCm);
+	}
+	else if (UWorld* World = GetWorld())
 	{
 		// Nearest live traffic object whose sphere the ray crosses within range. Gates, the shell and everything else are ignored.
 		for (TActorIterator<ATrafficObject> It(World); It; ++It)
@@ -1249,6 +1358,21 @@ void ACrustBucketPawn::FireLaserBolt()
 		Kill.bRaisesHeat = bRaisesHeat;
 		Kill.Object = Bolt.Target;
 		OnLaserKill.Broadcast(Kill);
+
+		// Risk and reward (T-074): a kill refills the boost meter, and a cargo ship spills a cloud of style.
+		const FTrafficSpec KillSpec = FTrafficSpec::For(Kill.Type);
+		if (KillSpec.KillBoostRefill > 0.f)
+		{
+			Flight.AddBoostMeter(KillSpec.KillBoostRefill);
+			SecondsSinceBoostRefill = 0.f;
+		}
+		if (Kill.Type == ETrafficType::Cargo)
+		{
+			if (UWorld* World = GetWorld())
+			{
+				World->SpawnActor<ACargoCloud>(ACargoCloud::StaticClass(), Bolt.Target->GetActorLocation(), FRotator::ZeroRotator);
+			}
+		}
 	}
 }
 

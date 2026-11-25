@@ -6,10 +6,10 @@ FInputActionValue UInputModifierZeroWhileKeyHeld::ModifyRaw_Implementation(const
 {
 	if (PlayerInput && PlayerInput->IsPressed(Key))
 	{
-		if (ACrustBucketPawn* Pawn = PanTarget.Get())
+		if (ACrustBucketPawn* Pawn = NudgeTarget.Get())
 		{
 			const FVector2D Move = CurrentValue.Get<FVector2D>();
-			Pawn->AddMousePan(Move.X, Move.Y);
+			Pawn->AddMouseNudge(Move.X, Move.Y);
 		}
 		return FInputActionValue(CurrentValue.GetValueType(), FVector::ZeroVector);
 	}

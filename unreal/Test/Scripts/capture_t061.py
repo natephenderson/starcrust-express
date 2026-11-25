@@ -34,11 +34,11 @@ elif MODE == "aim":
            (3.4, "CbFire 0"), (3.5, "CbSpawnTraffic 0 0 120 0"), (4.2, "SHOT"), (4.5, "QUIT")]
 elif MODE == "heat":
     G = []
-    PRE = [(1.0, "CbToTunnel 5300"), (1.2, "CbHeat 3"), (3.0, "SHOT"), (3.6, "SHOT"), (3.7, "CbPan 0.9 0.15"), (4.2, "SHOT"), (4.7, "SHOT"), (5.3, "SHOT"), (5.8, "QUIT")]
+    PRE = [(1.0, "CbToTunnel 5300"), (1.2, "CbHeat 3"), (3.0, "SHOT"), (3.6, "SHOT"), (3.7, "CbReticle 0.9 0.15"), (4.2, "SHOT"), (4.7, "SHOT"), (5.3, "SHOT"), (5.8, "QUIT")]
 else:
     G = []
     PRE = [(1.0, "CbToTunnel 1010"), (1.2, "CbStyleSelect 0"), (1.3, "CbStyleFire"), (1.36, "SHOT"), (1.5, "SHOT"), (1.7, "SHOT"),
-           (2.5, "CbToTunnel 5300"), (2.6, "CbHeat 3"), (3.8, "CbPan 0.9 0.15"), (4.6, "SHOT"), (5.1, "SHOT"), (5.6, "SHOT"), (6.0, "QUIT")]
+           (2.5, "CbToTunnel 5300"), (2.6, "CbHeat 3"), (3.8, "CbReticle 0.9 0.15"), (4.6, "SHOT"), (5.1, "SHOT"), (5.6, "SHOT"), (6.0, "QUIT")]
 
 
 def tick(dt):
