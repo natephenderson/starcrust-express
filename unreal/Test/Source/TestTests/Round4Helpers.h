@@ -1,3 +1,7 @@
+// T-085 (round 5) NOTE: Round5Helpers.h SUPERSEDES this contract where they differ. SUPERSEDED here: the scripted roll slide (BarrelRollDistance, RollSlideEaseInSec, the 2500 cm / 20 degree slide profile),
+// RollCarryFraction and the roll carry (all REMOVED: the roll is a physical impulse, see Round5Helpers.h), GateRampSecMin / Max defaults (now 0.3 / 0.45) and the smoothstep gate ramp shape, FOVSmoothSec 0.35
+// (now 0.12), CameraSpeedSmoothSec 0.3 (now 0.1), the "dominant axis" thrust rule (now the thrust cone), and GetManeuverVelocity() holding the roll slide (now only the thrust). Still valid: the thrust
+// remap by stick on the press (inside the cone), EvadeWindowSec 0.3, the perfect dodge prediction, GetCameraTrailSpeed(), the FOV smoothing rules (critically damped), RestartRun clearing the history.
 // T-081 (code task T-082): shared helpers and the API contract for M2 round 4 (Nate's T-069 build 3 playtest). Spec: work/T-069/m2_round4_spec.md sections 1-5 (Design Doc updated by T-083).
 // Written before the code exists: the new and changed tests do not compile until the Programmer adds the API below. Names are QA's: match them, or tell QA in a task note (never weaken a check).
 // Every number is a tunable, read live by the tests. R3 (Round3Helpers.h) is still included; where this file contradicts it, THIS FILE WINS.
@@ -84,81 +88,6 @@
 namespace R4
 {
 	using namespace R3;
-
-	/** Everything the slide tests need from one roll, traced against a control that gets the same stick and no button. */
-	struct FSlideTrace
-	{
-		FVector Right0 = FVector::RightVector;     // ship right and forward at the press
-		FVector Fwd0 = FVector::ForwardVector;
-		int32 Dir = 1;
-		FVector Disp = FVector::ZeroVector;        // integral of (rolled velocity - control velocity) over the roll frames (press frame to the frame the roll ends, inclusive)
-		float DispRight = 0.f;                     // component along Right0 * Dir
-		float DispFwd = 0.f;                       // component along Fwd0
-		float DispUp = 0.f;
-		float DispTotal = 0.f;
-		float Peak = 0.f;                          // largest |velocity difference| on a roll frame
-		int32 RollFrames = 0;                      // frames counted as the roll
-		TArray<float> Speed;                       // |difference| on every traced frame (roll and after)
-		TArray<float> Side;                        // the difference along Right0 * Dir on every traced frame
-		TArray<bool> bRolling;                     // IsBarrelRolling() after the step
-		int32 EndIndex = -1;                       // index of the first frame with IsBarrelRolling() false after the roll began
-		float MaxManeuverAfter = 0.f;              // largest |GetManeuverVelocity()| after the roll ended (the carry must not live there)
-		float MaxSpeedDiff = 0.f;                  // largest |GetSpeed() difference| to the control
-	};
-
-	/** Rolls Dir (-1 left, +1 right) on a fresh model (the stick at (Dir, 0) on the press frame only), traces Frames frames. The control gets the same stick and no button. */
-	inline FSlideTrace TraceSlide(FShipFlightModel& M, FShipFlightModel& C, int32 Dir, int32 Frames)
-	{
-		FSlideTrace T;
-		T.Dir = Dir;
-		T.Right0 = M.GetOrientation().GetRightVector();
-		T.Fwd0 = M.GetOrientation().GetForwardVector();
-		bool bWasRolling = false;
-		for (int32 i = 0; i < Frames; ++i)
-		{
-			const FVector2D S = (i == 0) ? FVector2D(static_cast<double>(Dir), 0.0) : FVector2D::ZeroVector;
-			const bool bCount = (i == 0) || M.IsBarrelRolling();
-			M.Step(FlightTest::Dt, Thr(i == 0, S));
-			C.Step(FlightTest::Dt, Thr(false, S));
-			const FVector Diff = M.GetVelocity() - C.GetVelocity();
-			const float Sp = static_cast<float>(Diff.Size());
-			T.Speed.Add(Sp);
-			T.Side.Add(static_cast<float>(FVector::DotProduct(Diff, T.Right0 * static_cast<double>(Dir))));
-			T.bRolling.Add(M.IsBarrelRolling());
-			T.MaxSpeedDiff = FMath::Max(T.MaxSpeedDiff, FMath::Abs(M.GetSpeed() - C.GetSpeed()));
-			if (bCount)
-			{
-				T.Disp += Diff * static_cast<double>(FlightTest::Dt);
-				// The peak is read on frames where the roll is still spinning after the step: the frame the roll ends may show the last slide step and the hand-over together.
-				if (M.IsBarrelRolling()) { T.Peak = FMath::Max(T.Peak, Sp); }
-				++T.RollFrames;
-			}
-			if (M.IsBarrelRolling()) { bWasRolling = true; }
-			else if (bWasRolling && T.EndIndex < 0) { T.EndIndex = i; }
-			if (T.EndIndex >= 0 && i > T.EndIndex) { T.MaxManeuverAfter = FMath::Max(T.MaxManeuverAfter, static_cast<float>(M.GetManeuverVelocity().Size())); }
-		}
-		T.DispRight = static_cast<float>(FVector::DotProduct(T.Disp, T.Right0 * static_cast<double>(Dir)));
-		T.DispFwd = static_cast<float>(FVector::DotProduct(T.Disp, T.Fwd0));
-		T.DispUp = static_cast<float>(FVector::DotProduct(T.Disp, FVector::UpVector));
-		T.DispTotal = static_cast<float>(T.Disp.Size());
-		return T;
-	}
-
-	/** Two fresh settled models (rolled, control) with the same tunables applied by Setup. */
-	template <class TSetup>
-	inline FSlideTrace TraceSlideWith(int32 Dir, int32 Frames, TSetup Setup, FShipFlightModel* OutM = nullptr)
-	{
-		FShipFlightModel M = Fresh();
-		FShipFlightModel C = Fresh();
-		Setup(M);
-		Setup(C);
-		return TraceSlide(M, C, Dir, Frames);
-	}
-
-	inline FSlideTrace TraceSlideDefault(int32 Dir, int32 Frames = 150)
-	{
-		return TraceSlideWith(Dir, Frames, [](FShipFlightModel&) {});
-	}
 
 	/** Smoothstep as the spec defines it. */
 	inline float Smooth(float S) { S = FMath::Clamp(S, 0.f, 1.f); return S * S * (3.f - 2.f * S); }

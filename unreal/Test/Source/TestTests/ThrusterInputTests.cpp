@@ -1,3 +1,5 @@
+// T-085 (code task T-086, M2 round 5): the roll is a physical impulse (RollImpulseTests.cpp), measured here on the WEIGHTY pawn (the real handling) 4 s after the press, when it has settled: about 2500 cm to the
+// roll side (2000 to 3100 here, the model tests pin 2500 +-15 percent). A press refused for the cooldown adds no velocity (it used to be "no slide": the first roll's momentum is still there now).
 // T-081 (code task T-082, M2 round 4): the slide is 2500 cm turned 20 degrees toward the nose plus a carry (distance checks updated to about 2350 cm to the side plus the drift); the weak sideways push
 // no longer thrusts up (CHANGED: FThrInWeakStick). The thrust tests are in ThrustInputTests.cpp.
 // T-078 (code task T-079): THRUST RETURNS (M2 round 3). The T-041 "thrust up is removed" tests in this file were REVERSED or RETIRED: A / Space with no sideways stick now thrusts up (held), and a weak sideways push,
@@ -95,7 +97,7 @@ namespace ThrusterInput
 	{
 		FQaPlayerWorld W;
 		ACrustBucketPawn* P = nullptr;
-		if (!Setup(T, W, P)) { return; }
+		if (!Setup(T, W, P, true)) { return; }
 		FReleaseAll Guard(W);
 		FPawnEvents Ev(*P);
 		const FVector Start = P->GetActorLocation();
@@ -103,12 +105,12 @@ namespace ThrusterInput
 		const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
 		PressWithLeftStick(W, Button, StickX, 0.f);
 		W.Release(Button);
-		Wait(W, 0.9f);   // roll 0.6 s, then settle
+		Wait(W, 4.f);   // roll 0.6 s, then the momentum settles
 		const FVector D = Delta(P, Start);
 		const float Along = LateralAlong(D, Right0, Dir);
 		T.TestEqual(TEXT("One roll started"), Ev.Rolls, 1);
 		T.TestEqual(TEXT("In the stick's direction"), Ev.LastRollDirection, Dir);
-		T.TestTrue(FString::Printf(TEXT("T-081: slid about 2350 cm to the roll side plus the carry's drift (got %f)"), Along), Along > 2250.f && Along < 3300.f);
+		T.TestTrue(FString::Printf(TEXT("T-085: moved about 2500 cm to the roll side once settled (got %f)"), Along), Along > 2000.f && Along < 3100.f);
 		T.TestTrue(FString::Printf(TEXT("No climb or dive from the roll (%f)"), D.Z), FMath::Abs(D.Z) < 150.0);
 		T.TestTrue(FString::Printf(TEXT("Heading not turned by the roll (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) < 6.f);
 		T.TestTrue(FString::Printf(TEXT("Ship is level again (roll %f, pitch %f)"), P->GetFlightModel().GetRollDeg(), P->GetFlightModel().GetPitchDeg()),
@@ -139,7 +141,7 @@ bool FThrInRollKeyboard::RunTest(const FString&)
 		const FKey Side = (Dir < 0) ? EKeys::A : EKeys::D;
 		FQaPlayerWorld W;
 		ACrustBucketPawn* P = nullptr;
-		if (!Setup(*this, W, P)) { return false; }
+		if (!Setup(*this, W, P, true)) { return false; }
 		FReleaseAll Guard(W);
 		FPawnEvents Ev(*P);
 		const FVector Start = P->GetActorLocation();
@@ -149,11 +151,11 @@ bool FThrInRollKeyboard::RunTest(const FString&)
 		W.Tick(2 * Frame);
 		W.Release(Side);   // A / D steer too, so let go once the press has read it
 		W.Release(EKeys::SpaceBar);
-		Wait(W, 0.9f);
+		Wait(W, 4.f);
 		const float Along = LateralAlong(Delta(P, Start), Right0, Dir);
 		TestEqual(FString::Printf(TEXT("Space + %s: one roll"), *Side.ToString()), Ev.Rolls, 1);
 		TestEqual(FString::Printf(TEXT("Space + %s: direction"), *Side.ToString()), Ev.LastRollDirection, Dir);
-		TestTrue(FString::Printf(TEXT("Space + %s: T-081: slid about 2350 cm plus the carry's drift (got %f)"), *Side.ToString(), Along), Along > 2250.f && Along < 3300.f);
+		TestTrue(FString::Printf(TEXT("Space + %s: T-085: about 2500 cm to the roll side once settled (got %f)"), *Side.ToString(), Along), Along > 2000.f && Along < 3100.f);
 		TestTrue(FString::Printf(TEXT("Space + %s: no climb (%f)"), *Side.ToString(), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 150.0);
 	}
 	return true;
@@ -225,18 +227,19 @@ bool FThrInRollCooldown::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
+	if (!Setup(*this, W, P, true)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, -1.f, 0.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.9f);   // t = 0.9 s: roll over (0.6 s), about 0.3 s of the cooldown left (ends at 1.2 s)
 	const FVector Before = P->GetActorLocation();
+	const float VyBefore = static_cast<float>(P->GetFlightModel().GetVelocity().Y);
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 1.f, 0.f);
 	W.Release(EKeys::Gamepad_FaceButton_Bottom);
 	Wait(W, 0.1f);   // t = 1.05 s: still inside the cooldown
 	TestEqual(TEXT("Press during the cooldown: no second roll"), Ev.Rolls, 1);
-	TestTrue(FString::Printf(TEXT("No slide from it (%f)"), P->GetActorLocation().Y - Before.Y), FMath::Abs(P->GetActorLocation().Y - Before.Y) < 100.0);
+	TestTrue(FString::Printf(TEXT("T-085: no new impulse from it: the ship is still drifting LEFT from the first roll (Y velocity %f, it was %f), a roll right would have turned it right"), P->GetFlightModel().GetVelocity().Y, VyBefore), VyBefore < -200.f && P->GetFlightModel().GetVelocity().Y < 0.0);
 	TestTrue(FString::Printf(TEXT("And no thrust up (%f)"), P->GetActorLocation().Z - Before.Z), FMath::Abs(P->GetActorLocation().Z - Before.Z) < 100.0);
 	Wait(W, 0.4f);   // t = 1.45 s: cooldown over (1.2 s); the old 1.0 s cooldown would still block until 1.6 s
 	PressWithLeftStick(W, EKeys::Gamepad_FaceButton_Bottom, 1.f, 0.f);
@@ -272,7 +275,7 @@ bool FThrInRollDuringBoost::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
 	ACrustBucketPawn* P = nullptr;
-	if (!Setup(*this, W, P)) { return false; }
+	if (!Setup(*this, W, P, true)) { return false; }
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
 	W.Press(EKeys::Gamepad_FaceButton_Right);   // B: boost
@@ -284,8 +287,8 @@ bool FThrInRollDuringBoost::RunTest(const FString&)
 	Wait(W, 0.2f);
 	TestTrue(FString::Printf(TEXT("Still boosting after starting a roll (speed %f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() > P->TopSpeed + 500.f);
 	W.Release(EKeys::Gamepad_FaceButton_Right);
-	Wait(W, 0.6f);
+	Wait(W, 3.5f);
 	TestEqual(TEXT("The roll happened"), Ev.Rolls, 1);
-	TestTrue(FString::Printf(TEXT("T-081: slid about 2350 cm sideways, plus the drift (%f)"), LateralAlong(Delta(P, Start), Right0, 1)), LateralAlong(Delta(P, Start), Right0, 1) > 2200.f);
+	TestTrue(FString::Printf(TEXT("T-085: moved about 2500 cm sideways once settled (%f)"), LateralAlong(Delta(P, Start), Right0, 1)), LateralAlong(Delta(P, Start), Right0, 1) > 2000.f);
 	return true;
 }

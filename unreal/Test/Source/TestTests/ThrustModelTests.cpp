@@ -2,6 +2,9 @@
 // T-081 (code task T-082, M2 round 4, spec section 4): THE THRUST IS REMAPPED. On the A press the stick's dominant axis decides: sideways = barrel roll, vertical = a held thrust up (stick up) or
 // down (stick down), a neutral stick = nothing. While thrusting, stick Y is the thrust direction (flip it and the thrust flips, neutral ends it) and does not pitch the ship; yaw still works. X / Left
 // Alt are gone, so the "down button" tests, the "up + down cancel" tests and "a plain press thrusts up" are RETIRED (see the T-081 handoff). API and the rules: Round4Helpers.h.
+// T-085 (code task T-086, M2 round 5, spec section 2): the dominant-axis rule is REPLACED by the THRUST CONE: A + a stick within ThrustConeDeg (20 degrees) of straight up / down is the thrust, every other stick past
+// the dead zone is a barrel roll (diagonals included), a neutral or weak stick is nothing. CHANGED here: FThrustDirectionRule (the 0.6, 0.7 diagonals are rolls now, the exact-50-percent case is gone). The cone
+// itself is tested in RollDirectionTests.cpp (Test.RollDirection.Model.*). API: Round5Helpers.h.
 // Speed 4000 cm/s along the ship's up axis, ramp in about 0.15 s, ease out about 0.2 s, drain 0.2 per second, nothing while the meter is empty or recharging: unchanged.
 
 #include "Round4Helpers.h"
@@ -372,14 +375,13 @@ namespace ThrustRemap
 }
 using namespace ThrustRemap;
 
-THRUST_TEST(FThrustDirectionRule, "Test.Thrust.Model.OnThePressTheSticksDominantAxisPicksRollThrustUpThrustDownOrNothing")
+THRUST_TEST(FThrustDirectionRule, "Test.Thrust.Model.OnThePressTheThrustConePicksThrustUpOrDownEverythingElsePastTheDeadZoneRollsAndNeutralIsNothing")
 bool FThrustDirectionRule::RunTest(const FString&)
 {
 	struct FCase { float X, Y; EPick Want; const TCHAR* Why; };
 	const FCase Cases[] = {
 		{ 0.f, 0.f, EPick::Nothing, TEXT("neutral") },
 		{ 0.3f, 0.f, EPick::Nothing, TEXT("a weak sideways push") },
-		{ 0.5f, 0.f, EPick::Nothing, TEXT("exactly 50 percent is not past the threshold") },
 		{ 0.51f, 0.f, EPick::Roll, TEXT("just past 50 percent right") },
 		{ -0.51f, 0.f, EPick::Roll, TEXT("just past 50 percent left") },
 		{ 1.f, 0.f, EPick::Roll, TEXT("full right") },
@@ -391,8 +393,9 @@ bool FThrustDirectionRule::RunTest(const FString&)
 		{ 0.9f, 0.3f, EPick::Roll, TEXT("mostly right") },
 		{ -0.9f, -0.3f, EPick::Roll, TEXT("mostly left") },
 		{ 0.8f, 0.7f, EPick::Roll, TEXT("a diagonal, sideways larger") },
-		{ 0.6f, 0.7f, EPick::Up, TEXT("a diagonal, up larger") },
-		{ -0.6f, -0.7f, EPick::Down, TEXT("a diagonal, down larger") },
+		{ 0.6f, 0.7f, EPick::Roll, TEXT("a diagonal 40 degrees off vertical: a roll now (the thrust cone is 20 degrees)") },
+		{ -0.6f, -0.7f, EPick::Roll, TEXT("a diagonal 40 degrees off vertical, down: a roll now") },
+		{ 0.4f, 0.9f, EPick::Roll, TEXT("24 degrees off vertical: outside the cone") },
 		{ 0.9f, -0.2f, EPick::Roll, TEXT("right with a little down") },
 	};
 	for (const FCase& C : Cases)

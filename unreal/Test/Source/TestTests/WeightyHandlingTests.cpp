@@ -90,7 +90,6 @@ bool FWeightyDefaults::RunTest(const FString&)
 	TestEqual(TEXT("VelocityLagSec (0.3 s time constant)"), M.VelocityLagSec, 0.3f);
 	TestEqual(TEXT("Sharp turn multiplier is unchanged"), M.SharpTurnMultiplier, 1.75f);
 	TestEqual(TEXT("Roll rate is unchanged"), M.RollRate, 120.f);
-	TestEqual(TEXT("Barrel roll distance (T-081: 2500, was 3000)"), M.BarrelRollDistance, 2500.f);
 	TestEqual(TEXT("Barrel roll time is unchanged"), M.BarrelRollSec, 0.6f);
 	TestEqual(TEXT("Barrel roll cooldown is unchanged"), M.BarrelRollCooldownSec, 0.6f);
 
@@ -499,7 +498,8 @@ bool FWeightyDriftsWide::RunTest(const FString&)
 	return true;
 }
 
-WEIGHTY_TEST(FWeightyVelocityWithManeuver, "Test.Weighty.Velocity.TheBarrelRollSlideIsStillOnTopOfTheVelocity")
+// T-085 (round 5): the barrel roll is an impulse in the momentum vector now (RollImpulseTests.cpp); this test keeps the identity for flight WITHOUT a roll: velocity = direction * speed + the thrust.
+WEIGHTY_TEST(FWeightyVelocityWithManeuver, "Test.Weighty.Velocity.TheVelocityIsTheDirectionTimesTheSpeedPlusTheThrust")
 bool FWeightyVelocityWithManeuver::RunTest(const FString&)
 {
 	FShipFlightModel M;
@@ -507,10 +507,8 @@ bool FWeightyVelocityWithManeuver::RunTest(const FString&)
 	Run(M, 1.f, SteerIn(1.f, 0.f));   // some momentum first
 	FShipInput Press = MakeInput();
 	Press.bThruster = true;
-	Press.Steer = FVector2D(-1.0, 0.0);
-	M.Step(Dt, Press);
-	Press.Steer = FVector2D::ZeroVector;
-	for (int32 i = 0; i < 20; ++i)
+	Press.Steer = FVector2D(0.0, 1.0);   // A + stick up: a held thrust up
+	for (int32 i = 0; i < 30; ++i)
 	{
 		M.Step(Dt, Press);
 		const FVector Expected = M.GetVelocityDirection() * M.GetSpeed() + M.GetManeuverVelocity();
@@ -520,8 +518,8 @@ bool FWeightyVelocityWithManeuver::RunTest(const FString&)
 			break;
 		}
 	}
-	TestTrue(TEXT("The roll is on"), M.IsBarrelRolling());
-	TestTrue(TEXT("It adds sideways velocity"), M.GetManeuverVelocity().SizeSquared() > 1.0);
+	TestTrue(TEXT("The thrust is on"), M.GetThrustSpeed() > 3000.f);
+	TestTrue(TEXT("It adds vertical velocity"), M.GetManeuverVelocity().SizeSquared() > 1.0);
 	return true;
 }
 

@@ -5,6 +5,8 @@
 // RETIRED (T-081): Test.Thrust.Map.ThrustDownIsXAndLeftAlt, Test.Thrust.Input.GamepadXThrustsDownWhileHeldAndCostsBoost, Test.Thrust.Input.LeftAltThrustsDownWhileHeld,
 // Test.Thrust.Input.UpAndDownHeldTogetherCancelNoMovementAndNoDrain, Test.Thrust.Input.LettingGoOfOneOfTheTwoLeavesTheOtherInControl. CHANGED: the A / Space "no stick thrusts up" tests, the empty / recharge /
 // dry / wall tests (they hold the stick up or down now). API and rules: Round4Helpers.h.
+// T-085 (code task T-086, round 5): the stick that picks thrust must be inside the 20 degree cone around straight up / down (FThrustInYawStillWorks now holds 0.3 / 0.95); the cone and the diagonal rolls
+// are tested in RollDirectionTests.cpp. API: Round5Helpers.h.
 
 #include "ControlsTestHelpers.h"
 #include "Round4Helpers.h"
@@ -307,7 +309,7 @@ bool FThrustInYawStillWorks::RunTest(const FString&)
 	FReleaseAll Guard(W);
 	FPawnEvents Ev(*P);
 	const float Yaw0 = YawDeg(P->GetFlightModel().GetForward());
-	const FHold H = HoldA(W, P, 0.9f, 1.f, 0.4f);   // right and mostly up: not past the roll threshold, vertical wins: thrust up
+	const FHold H = HoldA(W, P, 0.95f, 1.f, 0.3f);   // right and mostly up, 18 degrees off vertical: inside the 20 degree thrust cone (T-085; 0.4 / 0.9 is a roll now)
 	TestTrue(FString::Printf(TEXT("It thrusts up (%f cm)"), H.Dz), H.Dz > 3000.f);
 	TestTrue(FString::Printf(TEXT("and it turned right while it did (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) > 8.f);
 	TestEqual(TEXT("No roll"), Ev.Rolls, 0);

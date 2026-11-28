@@ -272,10 +272,11 @@ bool FRetStickInput::RunTest(const FString&)
 	{
 		CtlTest::FSticks S;
 		S.RX = static_cast<float>(D.Stick.X);
-		S.RY = static_cast<float>(D.Stick.Y);   // stick up is +Y on a gamepad
+		S.RY = static_cast<float>(D.Stick.Y);   // injected through the real input path: T-085 flips the Y of the pad by default, so the reticle goes to (X, -Y)
 		CtlTest::Run(W, S, 0.8f);
 		const FVector2D Off = P->GetReticleOffsetDeg();
-		TestTrue(FString::Printf(TEXT("Right stick %s: the reticle went to the cone (%f, %f)"), D.Name, Off.X, Off.Y), FVector2D::DotProduct(Off, D.Stick) >= Cone - 0.6f && Mag(Off) <= Cone + 0.05f);
+		const FVector2D Want(D.Stick.X, -D.Stick.Y);
+		TestTrue(FString::Printf(TEXT("Right stick %s: the reticle went to the cone, X as pushed and Y flipped (%f, %f)"), D.Name, Off.X, Off.Y), FVector2D::DotProduct(Off, Want) >= Cone - 0.6f && Mag(Off) <= Cone + 0.05f);
 		CtlTest::Wait(W, 1.f);
 		TestTrue(FString::Printf(TEXT("Right stick %s: and sprang back (%f)"), D.Name, Mag(P->GetReticleOffsetDeg())), Mag(P->GetReticleOffsetDeg()) < 0.1f);
 	}

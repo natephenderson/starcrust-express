@@ -1,17 +1,17 @@
 // T-078 (code task T-079): BOOST GATE SPEED RAMP (spec work/T-069/m2_round3_spec.md section 5). "It is jarring hitting a boost ring now when going slow."
-// T-081 (code task T-082, M2 round 4, spec section 5c, Nate: "Hitting a boost ring at low speed still feels jerky"): the ramp is a SMOOTHSTEP (it eases in AND out, so the acceleration in the first frames
-// is low and peaks in the middle, where the old ease-out had its highest acceleration in the very first frame), and its LENGTH scales with the speed gap: GateRampSecMin 0.5 s from cruise (or faster) up
-// to GateRampSecMax 0.9 s from drift speed (or slower), linear in between. GateSpeedRampSec is gone. API and rules: Round4Helpers.h. The T-078 tests that assumed an ease-out or a 0.5 s ramp from the drift
-// were CHANGED (FromDrift, FromCruise, EverythingElseAtOnce, Tunable, Pawn, RealGate); the rest are as they were.
+// T-081 (round 4): the ramp length scales with the speed gap (GateRampSecMin from cruise to GateRampSecMax from drift, linear in between); GateSpeedRampSec is gone.
+// T-085 (code task T-086, M2 round 5, spec section 3, Nate: "it's too slow moving now"): the ramp is SHORTER and PUNCHIER: GateRampSecMin 0.3 s (was 0.5) from cruise, GateRampSecMax 0.45 s (was 0.9) from
+// drift, an ease-in for the first 0.05 s (no one-frame acceleration spike) and then an EASE-OUT (most of the speed gain lands early). The round 4 smoothstep tests (FGateRampSmoothstep, FGateRampGentleStart)
+// were REPLACED by FGateRampShape, and the length numbers of the other tests were changed. The shape is pinned as properties (see Round5Helpers.h), not as a formula.
 // A boost gate and a Pepperoni Ring share the code path (FShipFlightModel::OnPepperoniRingHit), so both ramp.
 
-#include "Round4Helpers.h"
+#include "Round5Helpers.h"
 #include "BoostGate.h"
 #include "TunnelTrack.h"
 
 using namespace FlightTest;
 using namespace R3;
-using namespace R4;
+using namespace R5;
 
 namespace GateRamp
 {
@@ -29,43 +29,43 @@ namespace GateRamp
 }
 using namespace GateRamp;
 
-R3_TEST(FGateRampDefaults, "Test.GateRamp.Defaults.HalfASecondFromCruiseNinePointTenthsFromDrift")
+R3_TEST(FGateRampDefaults, "Test.GateRamp.Defaults.ThreeTenthsOfASecondFromCruiseFortyFiveHundredthsFromDrift")
 bool FGateRampDefaults::RunTest(const FString&)
 {
 	const FShipFlightModel M;
-	TestEqual(TEXT("GateRampSecMin 0.5"), M.GateRampSecMin, 0.5f);
-	TestEqual(TEXT("GateRampSecMax 0.9"), M.GateRampSecMax, 0.9f);
+	TestEqual(TEXT("GateRampSecMin 0.3"), M.GateRampSecMin, 0.3f);
+	TestEqual(TEXT("GateRampSecMax 0.45"), M.GateRampSecMax, 0.45f);
 	const ACrustBucketPawn* P = GetDefault<ACrustBucketPawn>();
-	TestEqual(TEXT("Pawn GateRampSecMin"), P->GateRampSecMin, 0.5f);
-	TestEqual(TEXT("Pawn GateRampSecMax"), P->GateRampSecMax, 0.9f);
+	TestEqual(TEXT("Pawn GateRampSecMin"), P->GateRampSecMin, 0.3f);
+	TestEqual(TEXT("Pawn GateRampSecMax"), P->GateRampSecMax, 0.45f);
 	return true;
 }
 
-R3_TEST(FGateRampFromDrift, "Test.GateRamp.Model.FromDriftTheRampTakesNineTenthsOfASecondAndTheSpeedIsStillLowAtHalfASecond")
+R3_TEST(FGateRampFromDrift, "Test.GateRamp.Model.FromDriftTheRampTakesFortyFiveHundredthsOfASecondAndMostOfTheGainLandsEarly")
 bool FGateRampFromDrift::RunTest(const FString&)
 {
 	FShipFlightModel M = AtDrift();
 	const float Start = M.GetSpeed();
 	if (!TestNearlyEqual(TEXT("Set up: drifting"), Start, M.BrakeDriftSpeed, 1.f)) { return false; }
 	const TArray<float> V = RampSpeeds(M, 90);   // the hit, then 90 frames
-	TestTrue(FString::Printf(TEXT("No snap on the hit (%f after the first frame)"), V[0]), V[0] < Start + 0.02f * (M.BoostSpeed - Start));
+	TestTrue(FString::Printf(TEXT("No snap on the hit (%f after the first frame)"), V[0]), V[0] < Start + 0.04f * (M.BoostSpeed - Start));
 	const float End = RampEndSec(V, M);
-	TestTrue(FString::Printf(TEXT("From drift it reaches boost speed after about 0.9 s (%f s)"), End), Near(End, 0.9f, 0.05f));
-	TestTrue(FString::Printf(TEXT("0.1 s in the speed is still at the bottom of the ramp (%f)"), V[5]), Progress(V[5], Start, M.BoostSpeed) < 0.06f);
-	TestTrue(FString::Printf(TEXT("0.5 s in it has only just passed the middle (smoothstep: %f)"), V[29]), Progress(V[29], Start, M.BoostSpeed) > 0.4f && Progress(V[29], Start, M.BoostSpeed) < 0.65f);
-	TestTrue(FString::Printf(TEXT("and at 1.0 s it is at boost speed (%f)"), V[59]), V[59] >= M.BoostSpeed - 1.f);
+	TestTrue(FString::Printf(TEXT("From drift it reaches boost speed after about 0.45 s (%f s)"), End), Near(End, 0.45f, 0.05f));
+	TestTrue(FString::Printf(TEXT("0.1 s in the speed has already made real progress (%f of the way)"), Progress(V[5], Start, M.BoostSpeed)), Progress(V[5], Start, M.BoostSpeed) > 0.15f && Progress(V[5], Start, M.BoostSpeed) < 0.6f);
+	TestTrue(FString::Printf(TEXT("0.2 s in more than half of the gain is there (%f)"), Progress(V[11], Start, M.BoostSpeed)), Progress(V[11], Start, M.BoostSpeed) > 0.45f);
+	TestTrue(FString::Printf(TEXT("and at 0.5 s it is at boost speed (%f)"), V[29]), V[29] >= M.BoostSpeed - 1.f);
 	TestTrue(FString::Printf(TEXT("Never past it (max %f)"), M.BoostSpeed), V.Last() <= M.BoostSpeed + 1.f);
 	return true;
 }
 
-R3_TEST(FGateRampFromCruise, "Test.GateRamp.Model.FromCruiseTheRampTakesHalfASecondAndNeverFallsOrOvershoots")
+R3_TEST(FGateRampFromCruise, "Test.GateRamp.Model.FromCruiseTheRampTakesThreeTenthsOfASecondAndNeverFallsOrOvershoots")
 bool FGateRampFromCruise::RunTest(const FString&)
 {
 	FShipFlightModel M;
 	Settle(M);
 	const float Start = M.GetSpeed();
 	M.OnPepperoniRingHit();
-	TestTrue(FString::Printf(TEXT("No snap (%f)"), M.GetSpeed()), M.GetSpeed() < Start + 0.1f * (M.BoostSpeed - Start));
+	TestTrue(FString::Printf(TEXT("No snap (%f)"), M.GetSpeed()), M.GetSpeed() < Start + 0.04f * (M.BoostSpeed - Start));
 	float Prev = M.GetSpeed();
 	bool bMonotonic = true, bBounded = true;
 	TArray<float> V;
@@ -80,12 +80,12 @@ bool FGateRampFromCruise::RunTest(const FString&)
 	TestTrue(TEXT("The speed never falls during the ramp"), bMonotonic);
 	TestTrue(TEXT("And never passes boost speed"), bBounded);
 	const float End = RampEndSec(V, M);
-	TestTrue(FString::Printf(TEXT("From cruise it reaches boost speed after about 0.5 s (%f s)"), End), Near(End, 0.5f, 0.05f));
-	TestTrue(FString::Printf(TEXT("0.1 s in it is only a tenth of the way up (smoothstep of 0.2 is 0.104) (%f)"), V[5]), Progress(V[5], Start, M.BoostSpeed) < 0.15f);
+	TestTrue(FString::Printf(TEXT("From cruise it reaches boost speed after about 0.3 s (%f s)"), End), Near(End, 0.3f, 0.05f));
+	TestTrue(FString::Printf(TEXT("0.1 s in it is already a good part of the way up (%f)"), Progress(V[5], Start, M.BoostSpeed)), Progress(V[5], Start, M.BoostSpeed) > 0.2f && Progress(V[5], Start, M.BoostSpeed) < 0.8f);
 	return true;
 }
 
-R3_TEST(FGateRampLinearInTheGap, "Test.GateRamp.Model.TheRampLengthIsLinearInTheSpeedGapBetweenHalfASecondAndNineTenths")
+R3_TEST(FGateRampLinearInTheGap, "Test.GateRamp.Model.TheRampLengthIsLinearInTheSpeedGapBetweenThreeTenthsAndFortyFiveHundredths")
 bool FGateRampLinearInTheGap::RunTest(const FString&)
 {
 	for (const float Target : { 11000.f, 9000.f, 6300.f, 3000.f })
@@ -102,12 +102,12 @@ bool FGateRampLinearInTheGap::RunTest(const FString&)
 		FShipFlightModel M;
 		Settle(M);
 		M.OnPepperoniRingHit();
-		Run(M, 2.1f, MakeInput());   // the 0.5 s ramp, the 1.5 s hold, 0.1 s of the ease-down
+		Run(M, 2.1f, MakeInput());   // the ramp, the 1.5 s hold, 0.3 s or more of the ease-down
 		const float From = M.GetSpeed();
 		if (TestTrue(FString::Printf(TEXT("Set up: ease-down above cruise (%f)"), From), M.IsCoolingDown() && From > M.TopSpeed + 200.f))
 		{
 			const TArray<float> V = RampSpeeds(M, 60);
-			TestTrue(FString::Printf(TEXT("A hit at %f cm/s (a small gap) ramps in 0.5 s, not less (%f s)"), From, RampEndSec(V, M)), Near(RampEndSec(V, M), M.GateRampSecMin, 0.05f));
+			TestTrue(FString::Printf(TEXT("A hit at %f cm/s (a small gap) ramps in 0.3 s, not less (%f s)"), From, RampEndSec(V, M)), Near(RampEndSec(V, M), M.GateRampSecMin, 0.05f));
 		}
 	}
 	{
@@ -115,35 +115,13 @@ bool FGateRampLinearInTheGap::RunTest(const FString&)
 		M.OnHazardHit();   // 800 cm/s, below the drift
 		const float From = M.GetSpeed();
 		const TArray<float> V = RampSpeeds(M, 90);
-		TestTrue(FString::Printf(TEXT("A hit at %f cm/s (below the drift speed) ramps in 0.9 s, not more (%f s)"), From, RampEndSec(V, M)), Near(RampEndSec(V, M), M.GateRampSecMax, 0.05f));
+		TestTrue(FString::Printf(TEXT("A hit at %f cm/s (below the drift speed) ramps in 0.45 s, not more (%f s)"), From, RampEndSec(V, M)), Near(RampEndSec(V, M), M.GateRampSecMax, 0.05f));
 	}
 	return true;
 }
 
-R3_TEST(FGateRampSmoothstep, "Test.GateRamp.Model.TheRampFollowsASmoothstepCurve")
-bool FGateRampSmoothstep::RunTest(const FString&)
-{
-	for (const bool bDrift : { true, false })
-	{
-		FShipFlightModel M = bDrift ? AtDrift() : FShipFlightModel();
-		if (!bDrift) { Settle(M); }
-		const float From = M.GetSpeed();
-		const float D = ExpectedGateRampSec(M, From);
-		const TArray<float> V = RampSpeeds(M, 80);
-		for (const float F : { 0.1f, 0.25f, 0.5f, 0.75f, 0.9f })
-		{
-			const int32 Idx = FMath::Clamp(FMath::RoundToInt(F * D / Dt) - 1, 0, V.Num() - 1);
-			const float T = (Idx + 1) * Dt / D;
-			const float Want = Smooth(T);
-			const float Got = Progress(V[Idx], From, M.BoostSpeed);
-			TestTrue(FString::Printf(TEXT("%s: %.0f percent of the way through the ramp the speed is %f of the way up (smoothstep %f)"), bDrift ? TEXT("Drift") : TEXT("Cruise"), T * 100.f, Got, Want), Near(Got, Want, 0.035f));
-		}
-	}
-	return true;
-}
-
-R3_TEST(FGateRampGentleStart, "Test.GateRamp.Model.TheAccelerationIsLowInTheFirstFramesAndPeaksInTheMiddleOfTheRamp")
-bool FGateRampGentleStart::RunTest(const FString&)
+R3_TEST(FGateRampShape, "Test.GateRamp.Model.TheRampEasesInForTheFirstFiftyMillisecondsThenEasesOutSoTheAccelerationPeaksEarlyAndOnlyFalls")
+bool FGateRampShape::RunTest(const FString&)
 {
 	for (const bool bDrift : { true, false })
 	{
@@ -152,7 +130,7 @@ bool FGateRampGentleStart::RunTest(const FString&)
 		const float From = M.GetSpeed();
 		const float D = ExpectedGateRampSec(M, From);
 		const float Gap = M.BoostSpeed - From;
-		const TArray<float> V = RampSpeeds(M, 80);
+		const TArray<float> V = RampSpeeds(M, 60);
 		const int32 N = FMath::RoundToInt(D / Dt);
 		TArray<float> A;   // cm/s^2 on each ramp frame
 		float Prev = From;
@@ -161,15 +139,20 @@ bool FGateRampGentleStart::RunTest(const FString&)
 		for (int32 i = 0; i < A.Num(); ++i) { if (A[i] > A[PeakI]) { PeakI = i; } }
 		const float Peak = A[PeakI];
 		const TCHAR* Label = bDrift ? TEXT("Drift") : TEXT("Cruise");
-		TestTrue(FString::Printf(TEXT("%s: the peak acceleration is in the middle of the ramp (frame %d of %d)"), Label, PeakI, N), PeakI >= FMath::RoundToInt(0.35f * N) && PeakI <= FMath::RoundToInt(0.65f * N));
-		TestTrue(FString::Printf(TEXT("%s: the first frame accelerates gently (%f against a peak of %f)"), Label, A[0], Peak), A[0] < 0.1f * Peak);
-		TestTrue(FString::Printf(TEXT("%s: so do the first three frames (%f)"), Label, A[2]), A[2] < 0.4f * Peak);
-		TestTrue(FString::Printf(TEXT("%s: the peak is a smoothstep's, about 1.5 x gap / length = %f (got %f); the old ease-out started at 2 x"), Label, 1.5f * Gap / D, Peak), Peak < 1.7f * Gap / D && Peak > 1.3f * Gap / D);
-		bool bUnimodal = true;
-		for (int32 i = 1; i <= PeakI; ++i) { bUnimodal = bUnimodal && A[i] >= A[i - 1] - 0.02f * Peak; }
-		for (int32 i = PeakI + 1; i < A.Num(); ++i) { bUnimodal = bUnimodal && A[i] <= A[i - 1] + 0.02f * Peak; }
-		TestTrue(FString::Printf(TEXT("%s: it rises to the peak and then falls (one hump)"), Label), bUnimodal);
-		if (bDrift) { TestTrue(FString::Printf(TEXT("Drift: the old ease-out peaked at about 60000 cm/s^2 at once; now the peak stays under 30000 (%f)"), Peak), Peak < 30000.f); }
+		TestTrue(FString::Printf(TEXT("%s: the peak acceleration is early, on frame %d (ease-in for the first 0.05 s, then ease-out)"), Label, PeakI), PeakI >= 2 && PeakI <= 7);
+		TestTrue(FString::Printf(TEXT("%s: the first frame is gentle, no one-frame spike (%f against a peak of %f)"), Label, A[0], Peak), A[0] < 0.4f * Peak);
+		TestTrue(FString::Printf(TEXT("%s: the peak is that of an ease-out, 1.5 to 3.3 x gap / length = %f (got %f)"), Label, Gap / D, Peak), Peak > 1.5f * Gap / D && Peak < 3.3f * Gap / D);
+		bool bFalls = true;
+		for (int32 i = PeakI + 1; i < A.Num(); ++i) { bFalls = bFalls && A[i] <= A[i - 1] + 0.03f * Peak; }
+		TestTrue(FString::Printf(TEXT("%s: after the peak the acceleration only falls"), Label), bFalls);
+		TestTrue(FString::Printf(TEXT("%s: and it is small on the last ramp frame (%f)"), Label, A.Last()), A.Last() < 0.35f * Peak);
+		TestTrue(FString::Printf(TEXT("%s: 0.05 s in the speed has made %f of the gain (1 to 35 percent)"), Label, Progress(V[2], From, M.BoostSpeed)), Progress(V[2], From, M.BoostSpeed) > 0.01f && Progress(V[2], From, M.BoostSpeed) < 0.35f);
+		const int32 Half = FMath::RoundToInt(0.5f * D / Dt) - 1;
+		TestTrue(FString::Printf(TEXT("%s: half way through the ramp at least 60 percent of the gain has landed (%f)"), Label, Progress(V[Half], From, M.BoostSpeed)), Progress(V[Half], From, M.BoostSpeed) >= 0.6f);
+		bool bMonotonic = true;
+		float Last = From;
+		for (const float S : V) { bMonotonic = bMonotonic && S >= Last - 0.01f && S <= M.BoostSpeed + 1.f; Last = S; }
+		TestTrue(FString::Printf(TEXT("%s: the speed never falls and never passes boost speed"), Label), bMonotonic);
 	}
 	return true;
 }
@@ -190,7 +173,7 @@ bool FGateRampEverythingElseAtOnce::RunTest(const FString&)
 	TestNearlyEqual(TEXT("+10 percent meter at once"), M.GetBoostMeter(), Meter0 + M.RingMeterBonus, 0.001f);
 	M.Step(Dt, MakeInput());
 	TestTrue(TEXT("Still Extra Crispy while the speed ramps"), M.IsExtraCrispy());
-	TestTrue(FString::Printf(TEXT("and the speed is hardly off the drift after a frame (%f)"), M.GetSpeed()), M.GetSpeed() < M.BrakeDriftSpeed + 0.01f * (M.BoostSpeed - M.BrakeDriftSpeed));
+	TestTrue(FString::Printf(TEXT("and the speed is hardly off the drift after a frame (%f)"), M.GetSpeed()), M.GetSpeed() < M.BrakeDriftSpeed + 0.04f * (M.BoostSpeed - M.BrakeDriftSpeed));
 	return true;
 }
 
@@ -202,7 +185,7 @@ bool FGateRampHoldFromTheGate::RunTest(const FString&)
 	StepFor(M, 1.4f, MakeInput());
 	TestTrue(FString::Printf(TEXT("1.4 s after the gate it is still holding (%f s left)"), M.GetExtraCrispyTimeRemaining()), M.IsExtraCrispy() && M.GetExtraCrispyTimeRemaining() < 0.15f);
 	StepFor(M, 0.2f, MakeInput());
-	TestFalse(TEXT("1.6 s after the gate the 1.5 s hold is over (a hold counted from the end of the 0.9 s ramp would still run)"), M.IsExtraCrispy());
+	TestFalse(TEXT("1.6 s after the gate the 1.5 s hold is over (a hold counted from the end of the 0.45 s ramp would still run)"), M.IsExtraCrispy());
 	TestTrue(TEXT("and the ease-down has begun"), M.IsCoolingDown());
 	return true;
 }
@@ -262,20 +245,21 @@ bool FGateRampTunable::RunTest(const FString&)
 		M.GateRampSecMax = 2.f;
 		M.RingHoldSec = 8.f;
 		const TArray<float> V = RampSpeeds(M, 150);
-		TestTrue(FString::Printf(TEXT("A 2 s drift ramp is not done at 1.5 s (%f)"), V[89]), V[89] < M.BoostSpeed - 500.f);
+		TestTrue(FString::Printf(TEXT("A 2 s drift ramp is far from done at 1 s (%f)"), V[59]), V[59] < M.BoostSpeed - 1500.f);
+		TestTrue(FString::Printf(TEXT("and not done at 1.5 s either (%f)"), V[89]), V[89] < M.BoostSpeed - 1.f);
 		TestTrue(FString::Printf(TEXT("but ends at about 2 s (%f)"), RampEndSec(V, M)), Near(RampEndSec(V, M), 2.f, 0.06f));
 	}
 	{
-		// Min 0.3 s: the cruise ramp is 0.3 s and the drift ramp is untouched.
+		// Min 0.6 s: the cruise ramp is 0.6 s and the drift ramp is untouched.
 		FShipFlightModel M;
 		Settle(M);
-		M.GateRampSecMin = 0.3f;
+		M.GateRampSecMin = 0.6f;
 		const TArray<float> V = RampSpeeds(M, 60);
-		TestTrue(FString::Printf(TEXT("A 0.3 s cruise ramp ends at about 0.3 s (%f)"), RampEndSec(V, M)), Near(RampEndSec(V, M), 0.3f, 0.05f));
+		TestTrue(FString::Printf(TEXT("A 0.6 s cruise ramp ends at about 0.6 s (%f)"), RampEndSec(V, M)), Near(RampEndSec(V, M), 0.6f, 0.06f));
 		FShipFlightModel D = AtDrift();
-		D.GateRampSecMin = 0.3f;
+		D.GateRampSecMin = 0.6f;
 		const TArray<float> VD = RampSpeeds(D, 90);
-		TestTrue(FString::Printf(TEXT("and the drift ramp is still 0.9 s (%f)"), RampEndSec(VD, D)), Near(RampEndSec(VD, D), 0.9f, 0.05f));
+		TestTrue(FString::Printf(TEXT("and the drift ramp is still 0.45 s (%f)"), RampEndSec(VD, D)), Near(RampEndSec(VD, D), 0.45f, 0.05f));
 	}
 	{
 		FShipFlightModel M = AtDrift();
@@ -304,7 +288,7 @@ bool FGateRampBrake::RunTest(const FString&)
 
 // ---------------------------------------------------------------- the pawn
 
-R3_TEST(FGateRampPawn, "Test.GateRamp.Pawn.ARingHitFromTheDriftEasesTheShipOverNineTenthsOfASecondAndTheDistanceShowsItDidNotSnap")
+R3_TEST(FGateRampPawn, "Test.GateRamp.Pawn.ARingHitFromTheDriftEasesTheShipOverFortyFiveHundredthsOfASecondAndTheDistanceShowsItDidNotSnap")
 bool FGateRampPawn::RunTest(const FString&)
 {
 	FQaTestWorld W;
@@ -319,14 +303,13 @@ bool FGateRampPawn::RunTest(const FString&)
 	const FVector A = P->GetActorLocation();
 	P->NotifyPepperoniRingHit();
 	TestTrue(TEXT("Extra Crispy at once"), P->IsExtraCrispy());
-	W.Tick(0.1f);
-	TestTrue(FString::Printf(TEXT("0.1 s later still at the bottom of the ramp (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < Start + 0.06f * (P->BoostSpeed - Start));
-	W.Tick(0.4f);
+	W.Tick(Dt);
+	TestTrue(FString::Printf(TEXT("One frame later the speed has hardly moved (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < Start + 0.04f * (P->BoostSpeed - Start));
+	W.Tick(0.49f);
 	const float Flown = static_cast<float>((P->GetActorLocation() - A).X);
-	TestTrue(FString::Printf(TEXT("In 0.5 s it flew %f cm; a snap to boost speed would be %f"), Flown, P->BoostSpeed * 0.5f), Flown < 0.5f * P->BoostSpeed * 0.5f);
-	TestTrue(FString::Printf(TEXT("and at 0.5 s it is not at boost speed yet (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() < P->BoostSpeed - 3000.f);
-	W.Tick(0.5f);
-	TestTrue(FString::Printf(TEXT("At boost speed by 1.0 s (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() >= P->BoostSpeed - 1.f);
+	const float Gap = P->BoostSpeed - Start;
+	TestTrue(FString::Printf(TEXT("In 0.5 s it flew %f cm; a snap to boost speed would be %f"), Flown, P->BoostSpeed * 0.5f), Flown < 0.5f * P->BoostSpeed - 0.1f * Gap * P->GateRampSecMax);
+	TestTrue(FString::Printf(TEXT("and at 0.5 s it is at boost speed (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() >= P->BoostSpeed - 1.f);
 	return true;
 }
 
@@ -345,12 +328,12 @@ bool FGateRampPawnTunable::RunTest(const FString&)
 	{
 		FQaTestWorld W;
 		if (!TestTrue(TEXT("World"), W.IsReady())) { return false; }
-		ACrustBucketPawn* P = W.SpawnWith<ACrustBucketPawn>([](ACrustBucketPawn* Pawn) { Pawn->GateRampSecMin = 0.2f; });
+			ACrustBucketPawn* P = W.SpawnWith<ACrustBucketPawn>([](ACrustBucketPawn* Pawn) { Pawn->GateRampSecMin = 0.1f; });
 		if (!TestNotNull(TEXT("Pawn"), P)) { return false; }
 		W.Tick(0.5f);
 		P->NotifyPepperoniRingHit();
-		W.Tick(0.3f);
-		TestTrue(FString::Printf(TEXT("GateRampSecMin 0.2 on the pawn: a ring at cruise is at boost speed within 0.3 s (%f)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() >= P->BoostSpeed - 1.f);
+		W.Tick(0.15f);
+		TestTrue(FString::Printf(TEXT("GateRampSecMin 0.1 on the pawn: a ring at cruise is at boost speed within 0.15 s (%f; the default 0.3 s ramp would not be)"), P->GetFlightModel().GetSpeed()), P->GetFlightModel().GetSpeed() >= P->BoostSpeed - 1.f);
 	}
 	return true;
 }

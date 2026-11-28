@@ -2,7 +2,7 @@
 //
 // How a dodge is built (deterministic, no dry run): a static object is spawned DodgeAheadCm (3300) ahead of the ship on the centre lane, the ship is on the centre line, so the ship's straight flight at
 // 11000 cm/s touches it about 0.27 s later (ship radius 160 + debris radius 150): a predicted threat from the first tick (the lookahead is 0.3 s). Two frames later the player rolls (stick right + A on
-// one frame) or thrusts (A + stick up or down held). The slide (2500 cm along the side vector, 20 degrees toward the nose) or the thrust takes the ship clear of the object long before contact (hundreds
+// one frame) or thrusts (A + stick up or down held). The roll's impulse (T-085: RollImpulse along the side vector, 20 degrees toward the nose, the ship moves about 300 cm sideways within 0.05 s) or the thrust takes the ship clear of the object long before contact (hundreds
 // of cm in the 0.25 s that are left), and the ship passes it without touching it. The gap at the pass is NOT specified (it may be over the 300 cm of a near miss), so no test relies on it.
 
 #pragma once
