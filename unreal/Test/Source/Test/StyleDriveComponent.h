@@ -24,7 +24,7 @@ enum class EStyleEvent : uint8
 	NearMiss,
 	Gate,
 	RollGap,
-	/** T-079: a roll or held thruster past an object within PerfectDodgeGapCm. Replaces the near miss. */
+	/** T-082: a roll or thrust started after the object was predicted to hit and before the contact, then a clean pass. Replaces the near miss. */
 	PerfectDodge
 };
 
@@ -59,10 +59,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "StyleDrive") float CargoCloudCharge = 5.f;
 	/** 3 m. */
 	UPROPERTY(EditAnywhere, Category = "StyleDrive") float NearMissDistanceCm = 300.f;
-	// ---- Perfect dodge (T-079). A barrel roll or held thruster (or within the grace after either) passes a live object within PerfectDodgeGapCm without touching it. ----
-	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeGapCm = 150.f;
+	// ---- Perfect dodge (T-082): judged by prediction. A roll or thrust that starts after an object was predicted to touch the ship (within the lookahead) and before the contact, then a clean pass. ----
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeLookaheadSec = 0.3f;
 	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeCharge = 40.f;
-	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeGraceSec = 0.2f;
 	/** Seconds of game time at (at least) boost speed, without draining the meter. */
 	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeSpeedSec = 1.f;
 	/** Bullet time: global time dilation SlowMoScale for SlowMoSec of REAL time, easing back to 1 over the last SlowMoEaseSec. */
@@ -136,6 +135,15 @@ public:
 	float GetPerfectDodgeCooldownLeftSec() const;
 	bool IsPerfectDodgeBurstActive() const { return BurstLeft > 0.f; }
 
+	// ---- Collision prediction (evaluated on the last tick) ----
+	/** O is predicted to touch the ship within PerfectDodgeLookaheadSec. */
+	bool IsThreatPredicted(const ATrafficObject* O) const;
+	bool HasPredictedThreat() const { return GetPredictedThreat() != nullptr; }
+	/** The soonest predicted contact, nullptr when none. */
+	ATrafficObject* GetPredictedThreat() const;
+	/** Seconds to that contact (0 < t <= lookahead); a negative number when there is none. */
+	float GetPredictedContactSec() const;
+
 	// ---- HUD pop text ----
 	EStyleEvent GetLastEvent() const { return LastEvent; }
 	float GetLastEventCharge() const { return LastEventCharge; }
@@ -148,8 +156,18 @@ private:
 		float MinGap = 1.0e9f;
 		bool bTouched = false;
 		bool bRolled = false;
-		bool bPerfect = false;
 	};
+
+	/** Per object: the prediction and the perfect dodge latch. */
+	struct FPredState
+	{
+		bool bPredicted = false;
+		float ContactSec = -1.f;
+		/** A roll or thrust started after the object was predicted and before its contact. */
+		bool bArmed = false;
+		bool bTouched = false;
+	};
+	void UpdatePredictions(const ACrustBucketPawn* Pawn, bool bManeuverStart);
 
 	ACrustBucketPawn* GetPawn() const;
 	ATunnelTrack* GetTrack();
@@ -190,8 +208,10 @@ private:
 	float BurstLeft = 0.f;
 	bool bSlowActive = false;
 	double SlowStartReal = 0.0;
-	/** Game seconds since a roll or a held thruster was last active. */
-	float SinceManeuver = 1.0e6f;
+	TMap<TWeakObjectPtr<ATrafficObject>, FPredState> Predictions;
+	int32 LastRollCount = 0;
+	bool bLastThrustHeld = false;
+	bool bManeuverSynced = false;
 
 	// Near miss bookkeeping: objects being passed, and objects already judged (so staying near one counts once).
 	TMap<TWeakObjectPtr<ATrafficObject>, FPassState> Passing;

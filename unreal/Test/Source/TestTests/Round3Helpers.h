@@ -2,6 +2,9 @@
 // Written before the code exists: the new test files do not compile until the Programmer adds the API below. Names are QA's: match them, or tell QA in a task note
 // (never weaken a check). Every number is a tunable, read live by the tests. Design Doc: Controls, Boost, Extra Crispy and gates, Tractor beam, Style drive, HUD.
 //
+// T-081 (round 4) NOTE: the thruster API below is SUPERSEDED where Round4Helpers.h says so: X / Left Alt (bThrusterDown) are gone, the stick on the press picks roll / thrust up / thrust down /
+// nothing, and EvadeWindowSec is 0.3. GateSpeedRampSec is replaced by GateRampSecMin / GateRampSecMax. PerfectDodgeGapCm and PerfectDodgeGraceSec are gone. Read Round4Helpers.h first.
+//
 // ===================================================== API (module Test)
 // FShipInput (ShipFlightModel.h)
 //   NEW  bool bThrusterDown = false;   // X / Left Alt held. bThruster (A / Space) keeps its meaning and decides ON THE PRESS: a sideways stick = barrel roll,
@@ -110,15 +113,20 @@ namespace R3
 
 	// ------------------------------------------------------------ flight model helpers
 
-	/** A thruster input: A/Space held (bUp), X/Left Alt held (bDown), the stick at Steer (read on the press). */
-	inline FShipInput Thr(bool bUp, bool bDown = false, FVector2D Steer = FVector2D::ZeroVector)
+	/** T-081 (round 4): a thruster input: A/Space held (bHeld), the stick at Steer (read on the press: sideways = roll, vertical = thrust, neutral = nothing; while thrusting stick Y is the direction). */
+	inline FShipInput Thr(bool bHeld, FVector2D Steer = FVector2D::ZeroVector)
 	{
 		FShipInput In;
-		In.bThruster = bUp;
-		In.bThrusterDown = bDown;
+		In.bThruster = bHeld;
 		In.Steer = Steer;
 		return In;
 	}
+
+	/** A held and the stick held up / down: thrust up / down (T-081). */
+	inline FShipInput ThrUp() { return Thr(true, FVector2D(0.0, 1.0)); }
+	inline FShipInput ThrDown() { return Thr(true, FVector2D(0.0, -1.0)); }
+	/** ThrDown() when bDown, else ThrUp(). */
+	inline FShipInput ThrDir(bool bDown) { return bDown ? ThrDown() : ThrUp(); }
 
 	inline FShipFlightModel Fresh()
 	{

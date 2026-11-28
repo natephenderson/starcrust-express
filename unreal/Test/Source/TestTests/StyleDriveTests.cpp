@@ -124,15 +124,17 @@ bool FStyleGate::RunTest(const FString&)
 namespace StyleTest
 {
 	/**
-	 * A barrel roll to the right passing a hazard. A dry run in an empty tunnel records the roll's path and ship radius, then the hazard is put in the Right lane
-	 * so that at about 0.55 s into the roll (the slide almost done) the ship (lateral position set before the roll) is GapCm clear of it, surface to surface. Deterministic: both runs tick the same frames.
+	 * A barrel roll to the right passing a hazard. A dry run in an empty tunnel records the roll's path (position and ship radius on each frame), then the hazard is put in the Right lane at the along-tunnel
+	 * position the rolling ship has at 0.4 s into the roll, and the ship's starting lateral position is solved (bisection on the recorded path) so that the CLOSEST APPROACH of the rolling ship to the
+	 * hazard is GapCm, surface to surface. GapCm is 100 (it was 280): the rolling ship now flies 20 degrees off its nose, so the pass is judged only if the hazard is still ahead of the NOSE when the 300 cm zone is entered. Deterministic: both runs tick the same frames. T-081 (round 4): the slide now holds its speed to the end of the roll (it used to be 98 percent done at 0.55 s) and
+	 * runs 20 degrees ahead, so the closest approach is solved on the whole path instead of one sample.
 	 */
 	struct FRollPlan
 	{
 		bool bValid = false;
-		float StartLateral = 0.f;   // where the ship starts, so it is GapCm from the hazard at the sample frame
-		float AlongCm = 0.f;        // the hazard's distance ahead of the ship at the start
-		float SampleLateral = 0.f;  // the ship's lateral position at the sample frame (the same without a roll: the control)
+		float StartLateral = 0.f;     // where the ship starts, so the rolling ship's closest approach to the hazard is GapCm
+		float AlongCm = 0.f;          // the hazard's distance ahead of the ship at the start
+		float ControlLateral = 0.f;   // the lateral position from which a ship flying straight (no roll) passes at GapCm: the control
 	};
 
 	inline FRollPlan PlanRollGap(ETrafficType Type, float GapCm)
@@ -141,24 +143,44 @@ namespace StyleTest
 		FStyleRig D;
 		if (!D.Valid()) { return Plan; }
 		const FVector S0 = D.P->GetActorLocation();
+		const float NormalRadius = D.P->GetShipRadius();
 		if (!D.BarrelRoll()) { return Plan; }
-		int32 Sampled = 0;
-		FVector Rel = FVector::ZeroVector;
-		float Radius = 0.f;
-		for (int32 i = 0; i < 31; ++i)   // about 0.55 s into the roll: the slide (smoothstep over 0.6 s) is 98 percent done, so the closest approach stays near the planned gap
+		constexpr int32 SampleFrame = 24;   // 0.4 s into the roll: well inside the 0.6 s spin
+		TArray<FVector> Path;
+		TArray<float> Rad;
+		bool bRollingAtSample = false;
+		for (int32 i = 0; i < 40; ++i)
 		{
 			D.W.Tick(Frame);
-			++Sampled;
+			Path.Add(D.P->GetActorLocation() - S0);
+			Rad.Add(D.P->GetShipRadius());
+			if (i == SampleFrame) { bRollingAtSample = D.P->GetFlightModel().IsBarrelRolling(); }
 		}
-		if (!D.P->GetFlightModel().IsBarrelRolling()) { return Plan; }
-		Rel = D.P->GetActorLocation() - S0;
-		Radius = D.P->GetShipRadius();
 		const float HazardRadius = FTrafficSpec::For(Type).RadiusCm;
 		const float HazardY = D.T->GetLaneOffsetCm(ETunnelLane::Right, 0.f).X;   // the Right lane's lateral offset (tunnel Right = +Y)
-		Plan.SampleLateral = HazardY - (Radius + HazardRadius + GapCm);
-		Plan.StartLateral = Plan.SampleLateral - static_cast<float>(Rel.Y);
-		Plan.AlongCm = static_cast<float>(Rel.X);
-		Plan.bValid = Sampled > 0 && Rel.Y > 500.f && Rel.X > 100.f;
+		const FVector& Sample = Path[SampleFrame];
+		auto MinGap = [&](float StartY)
+		{
+			float Min = 1.0e9f;
+			for (int32 i = 0; i < Path.Num(); ++i)
+			{
+				const double Dx = Path[i].X - Sample.X;
+				const double Dy = static_cast<double>(StartY) + Path[i].Y - HazardY;
+				const double Dz = Path[i].Z;
+				Min = FMath::Min(Min, static_cast<float>(FMath::Sqrt(Dx * Dx + Dy * Dy + Dz * Dz)) - Rad[i] - HazardRadius);
+			}
+			return Min;
+		};
+		float Lo = HazardY - 9000.f, Hi = HazardY;   // far left: a big gap; on the hazard's own line: a collision
+		for (int32 i = 0; i < 60; ++i)
+		{
+			const float Mid = 0.5f * (Lo + Hi);
+			if (MinGap(Mid) > GapCm) { Lo = Mid; } else { Hi = Mid; }
+		}
+		Plan.StartLateral = 0.5f * (Lo + Hi);
+		Plan.AlongCm = static_cast<float>(Sample.X);
+		Plan.ControlLateral = HazardY - (NormalRadius + HazardRadius + GapCm);
+		Plan.bValid = bRollingAtSample && Sample.Y > 500.f && Sample.X > 100.f && MinGap(Plan.StartLateral) > GapCm - 5.f && MinGap(Plan.StartLateral) < GapCm + 5.f;
 		return Plan;
 	}
 }
@@ -166,8 +188,8 @@ namespace StyleTest
 STYLE_TEST(FStyleRollGap, "Test.Style.Charge.BarrelRollThroughAGapNearAHazardAddsTwenty")
 bool FStyleRollGap::RunTest(const FString&)
 {
-	const FRollPlan Plan = PlanRollGap(ETrafficType::MediumAsteroid, 280.f);
-	if (!TestTrue(FString::Printf(TEXT("The dry run found a usable roll path (lateral start %f, along %f)"), Plan.StartLateral, Plan.AlongCm), Plan.bValid)) { return false; }
+	const FRollPlan Plan = PlanRollGap(ETrafficType::MediumAsteroid, 100.f);
+	if (!TestTrue(FString::Printf(TEXT("The dry run found a usable roll path (lateral start %f, along %f; T-081: solved on the whole path)"), Plan.StartLateral, Plan.AlongCm), Plan.bValid)) { return false; }
 
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
@@ -184,14 +206,14 @@ bool FStyleRollGap::RunTest(const FString&)
 STYLE_TEST(FStyleRollGapControl, "Test.Style.Charge.TheSameGapWithoutARollIsAPlainNearMiss")
 bool FStyleRollGapControl::RunTest(const FString&)
 {
-	const FRollPlan Plan = PlanRollGap(ETrafficType::MediumAsteroid, 280.f);
+	const FRollPlan Plan = PlanRollGap(ETrafficType::MediumAsteroid, 100.f);
 	if (!TestTrue(TEXT("The dry run found a usable roll path"), Plan.bValid)) { return false; }
 
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig built"), R.Valid())) { return false; }
 	ATrafficObject* O = R.Obj(ETrafficType::MediumAsteroid, Plan.AlongCm, 0.f, ETunnelLane::Right);
 	if (!TestNotNull(TEXT("Hazard spawned"), O)) { return false; }
-	R.SetLateral(Plan.SampleLateral);   // flies straight along the line the rolling ship reached
+	R.SetLateral(Plan.ControlLateral);   // flies straight at the same closest-approach gap
 	R.W.Tick(0.1f + 2.5f);
 	TestEqual(TEXT("No collision"), R.P->GetHull(), R.P->GetMaxHull());
 	TestTrue(FString::Printf(TEXT("Without a roll it is a plain near miss, 10 (got %f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 10.f, 0.01f));

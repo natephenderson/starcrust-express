@@ -1,93 +1,15 @@
-// T-078 (code task T-079): PERFECT DODGE (spec work/T-069/m2_round3_spec.md section 6). A barrel roll or a held thruster (or within 0.2 s after either) that passes a live object with a SURFACE gap
-// of 150 cm or less, without touching it, is a Perfect Dodge: +40 style as a chain event (replacing the near miss / roll gap charge), a speed burst (boost speed for 1 s of game time, no drain),
-// bullet time (global time dilation 0.3 for 0.6 s of REAL time, easing back over the last 0.15 s), a 2 s real-time cooldown, a HUD pop. bSlowMoEnabled off: the reward without the slow motion.
-// API and rules: Round3Helpers.h. Time dilation is reset in teardown (R3::FDilationGuard) so a failing test cannot leave later tests slowed.
-//
-// How a pass is built (deterministic, no dry run): a static object is spawned 300 cm ahead of the ship on the centre lane and the ship is stepped sideways onto the object's plane so the
-// surface gap is exactly GapCm, then the ship flies past it in 2 to 6 frames. The roll, thrust or nothing is already running when the pass starts. The measured gap on the frames of the pass is the
-// planned one plus a few tens of cm (the ship moves while it passes), so the tests keep clear of the 150 cm edge by about 30 cm (30 / 60 cm in, 190 / 220 cm out).
+// T-078 (code task T-079): PERFECT DODGE (spec work/T-069/m2_round3_spec.md section 6): +40 style as a chain event (replacing the near miss / roll gap charge), a speed burst (boost speed for 1 s of game
+// time, no drain), bullet time (global time dilation 0.3 for 0.6 s of REAL time, easing back over the last 0.15 s), a 2 s real-time cooldown, a HUD pop. bSlowMoEnabled off: the reward without the slow motion.
+// T-081 (code task T-082, M2 round 4, spec section 2): the TRIGGER changed. It is no longer "within 150 cm while rolling or thrusting (or 0.2 s after)": every frame the game PREDICTS a collision within
+// PerfectDodgeLookaheadSec (0.3 s) from the ship's position and real velocity, and a roll start or thrust start after a threat was predicted (and before its contact), followed by a pass WITHOUT contact, is the
+// Perfect Dodge. The trigger tests are in PerfectDodgePredictionTests.cpp; the tests below that were about the removed 150 cm gap rule and the 0.2 s grace rule are RETIRED (FPdGraceRoll, FPdGraceThrust,
+// FPdOverTheGap, FPdEdge, FPdGapIsTunable) and the rest now build their dodge by prediction (PerfectDodgeHelpers.h). Reward, burst, bullet time, cooldown, HUD, restart: the same checks as before.
+// API and rules: Round4Helpers.h (and Round3Helpers.h for the reward). Time dilation is reset in teardown (R3::FDilationGuard) so a failing test cannot leave later tests slowed.
 
-#include "StyleTestHelpers.h"
-#include "Round3Helpers.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
+#include "PerfectDodgeHelpers.h"
 
 using namespace StyleTest;
 using namespace R3;
-
-namespace PD
-{
-	/** The thruster pressed with the stick right on one frame, then let go: the roll starts on the next tick. */
-	inline bool RollNow(FStyleRig& R)
-	{
-		FShipInput In = FlightTest::MakeInput();
-		In.Steer = FVector2D(1.0, 0.0);
-		In.bThruster = true;
-		R.P->SetDebugInput(In);
-		R.W.Tick(Frame);
-		In.bThruster = false;
-		In.Steer = FVector2D::ZeroVector;
-		R.P->SetDebugInput(In);
-		return R.P->GetFlightModel().IsBarrelRolling();
-	}
-
-	inline void Frames(FStyleRig& R, int32 N) { for (int32 i = 0; i < N; ++i) { R.W.Tick(Frame); } }
-
-	/** An object 300 cm ahead, the ship stepped sideways onto its plane so the SURFACE gap is GapCm. Static, centre lane. */
-	inline ATrafficObject* PlaceBeside(FStyleRig& R, float GapCm, ETrafficType Type = ETrafficType::SmallDebris, float AheadCm = 300.f)
-	{
-		ATrafficObject* O = R.Obj(Type, AheadCm);
-		if (!O) { return nullptr; }
-		FVector L = R.P->GetActorLocation();
-		L.Y = O->GetActorLocation().Y + R.OffsetForGap(O, GapCm);
-		L.Z = O->GetActorLocation().Z;
-		R.P->SetActorLocation(L);
-		return O;
-	}
-
-	/** Ticks until the pass was judged (any style event) or Max frames pass. Returns the frames it took (Max if nothing happened). */
-	inline int32 TickUntilJudged(FStyleRig& R, int32 Max = 40)
-	{
-		const float Style0 = R.S->GetStyleEarned();
-		const int32 Count0 = R.S->GetPerfectDodgeCount();
-		for (int32 i = 1; i <= Max; ++i)
-		{
-			R.W.Tick(Frame);
-			if (R.S->GetPerfectDodgeCount() != Count0 || R.S->GetStyleEarned() != Style0) { return i; }
-		}
-		return Max;
-	}
-
-	/** Roll right, fly NFrames, then pass an object at GapCm. NFrames 33 = the roll is nearly done (slow slide), still spinning; 40 = ended 0.07 s ago; 56 = ended 0.33 s ago. */
-	inline void RollThenPass(FStyleRig& R, int32 NFrames, float GapCm, ETrafficType Type = ETrafficType::SmallDebris)
-	{
-		RollNow(R);
-		Frames(R, NFrames - 1);
-		PlaceBeside(R, GapCm, Type);
-		TickUntilJudged(R);
-	}
-
-	/** Thrust held for HoldFrames (up or down), released, NAfter frames, then a pass at GapCm. Leaves the input released. */
-	inline void ThrustThenPass(FStyleRig& R, bool bDown, int32 HoldFrames, int32 NAfter, float GapCm)
-	{
-		R.P->SetDebugInput(Thr(!bDown, bDown));
-		Frames(R, HoldFrames);
-		R.P->SetDebugInput(FlightTest::MakeInput());
-		Frames(R, NAfter);
-		PlaceBeside(R, GapCm);
-		TickUntilJudged(R);
-	}
-
-	/** Thrust held through the pass itself. */
-	inline void ThrustHeldPass(FStyleRig& R, bool bDown, int32 HoldFrames, float GapCm)
-	{
-		R.P->SetDebugInput(Thr(!bDown, bDown));
-		Frames(R, HoldFrames);
-		PlaceBeside(R, GapCm);
-		TickUntilJudged(R);
-		R.P->SetDebugInput(FlightTest::MakeInput());
-	}
-}
 using namespace PD;
 
 // ---------------------------------------------------------------- defaults
@@ -96,9 +18,8 @@ R3_TEST(FPdDefaults, "Test.PerfectDodge.Defaults.TheSpecNumbersAreTheTunableDefa
 bool FPdDefaults::RunTest(const FString&)
 {
 	const UStyleDriveComponent* C = GetDefault<UStyleDriveComponent>();
-	TestEqual(TEXT("Perfect dodge gap 150 cm"), C->PerfectDodgeGapCm, 150.f);
+	TestEqual(TEXT("T-081: the prediction looks 0.3 s ahead"), C->PerfectDodgeLookaheadSec, 0.3f);
 	TestEqual(TEXT("+40 style"), C->PerfectDodgeCharge, 40.f);
-	TestEqual(TEXT("0.2 s grace after a roll or thrust"), C->PerfectDodgeGraceSec, 0.2f);
 	TestEqual(TEXT("1.0 s speed burst"), C->PerfectDodgeSpeedSec, 1.f);
 	TestEqual(TEXT("Time dilation 0.3"), C->SlowMoScale, 0.3f);
 	TestEqual(TEXT("for 0.6 s of real time"), C->SlowMoSec, 0.6f);
@@ -118,17 +39,17 @@ bool FPdDefaults::RunTest(const FString&)
 	return true;
 }
 
-// ---------------------------------------------------------------- the trigger
+// ---------------------------------------------------------------- the trigger (the full rules are in PerfectDodgePredictionTests.cpp)
 
-R3_TEST(FPdRoll, "Test.PerfectDodge.Trigger.ABarrelRollPastAnObjectWithin150cmIsAPerfectDodgeWorthExactlyForty")
+R3_TEST(FPdRoll, "Test.PerfectDodge.Trigger.ABarrelRollStartedAfterAThreatWasPredictedThatClearsItIsAPerfectDodgeWorthExactlyForty")
 bool FPdRoll::RunTest(const FString&)
 {
 	FStyleRig R;
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	TestEqual(TEXT("One perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
-	TestTrue(FString::Printf(TEXT("+40 style, replacing the roll gap +20 (not 60, not 50) (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 40.f, 0.01f));
+	TestTrue(FString::Printf(TEXT("+40 style, replacing the near miss and the roll gap (not 50, not 60) (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 40.f, 0.01f));
 	TestTrue(TEXT("The event is a PerfectDodge"), R.S->GetLastEvent() == EStyleEvent::PerfectDodge);
 	TestTrue(FString::Printf(TEXT("worth 40 (%f)"), R.S->GetLastEventCharge()), FMath::IsNearlyEqual(R.S->GetLastEventCharge(), 40.f, 0.01f));
 	TestEqual(TEXT("A chain of one"), R.S->GetLastChainLength(), 1);
@@ -137,7 +58,7 @@ bool FPdRoll::RunTest(const FString&)
 	return true;
 }
 
-R3_TEST(FPdThrustUpAndDown, "Test.PerfectDodge.Trigger.AHeldThrusterUpOrDownPastAnObjectWithin150cmIsAPerfectDodge")
+R3_TEST(FPdThrustUpAndDown, "Test.PerfectDodge.Trigger.AThrustStartedAfterAThreatWasPredictedUpOrDownThatClearsItIsAPerfectDodge")
 bool FPdThrustUpAndDown::RunTest(const FString&)
 {
 	for (const bool bDown : { false, true })
@@ -145,57 +66,11 @@ bool FPdThrustUpAndDown::RunTest(const FString&)
 		FStyleRig R;
 		FDilationGuard Guard(R.W.World);
 		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		ThrustHeldPass(R, bDown, 20, 60.f);
+		DodgeByThrust(R, bDown);
 		TestEqual(FString::Printf(TEXT("%s: one perfect dodge"), bDown ? TEXT("Down") : TEXT("Up")), R.S->GetPerfectDodgeCount(), 1);
 		TestTrue(FString::Printf(TEXT("%s: +40 style (%f)"), bDown ? TEXT("Down") : TEXT("Up"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 40.f, 0.01f));
 		TestTrue(TEXT("The event is a PerfectDodge"), R.S->GetLastEvent() == EStyleEvent::PerfectDodge);
-	}
-	return true;
-}
-
-R3_TEST(FPdGraceRoll, "Test.PerfectDodge.Trigger.ARollThatEndedJustNowStillCountsButOneThatEndedLongAgoDoesNot")
-bool FPdGraceRoll::RunTest(const FString&)
-{
-	{
-		FStyleRig R;
-		FDilationGuard Guard(R.W.World);
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		RollThenPass(R, 40, 30.f);   // the 0.6 s roll ended about 0.07 s before the pass
-		TestFalse(TEXT("The roll is over at the pass (set up)"), R.P->GetFlightModel().IsBarrelRolling());
-		TestEqual(TEXT("Within 0.2 s after the roll: a perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
-	}
-	{
-		FStyleRig R;
-		FDilationGuard Guard(R.W.World);
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		RollThenPass(R, 56, 30.f);   // ended about 0.33 s before
-		TestEqual(TEXT("0.33 s after the roll: no perfect dodge"), R.S->GetPerfectDodgeCount(), 0);
-		TestTrue(FString::Printf(TEXT("a plain near miss, +10 (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 10.f, 0.01f));
-		TestEqual(TEXT("No bullet time"), Dilation(R.W.World), 1.f);
-	}
-	return true;
-}
-
-R3_TEST(FPdGraceThrust, "Test.PerfectDodge.Trigger.AThrusterThatWasLetGoJustNowStillCountsButOneLetGoLongAgoDoesNot")
-bool FPdGraceThrust::RunTest(const FString&)
-{
-	for (const bool bDown : { false, true })
-	{
-		{
-			FStyleRig R;
-			FDilationGuard Guard(R.W.World);
-			if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-			ThrustThenPass(R, bDown, 20, 5, 60.f);   // let go about 0.1 s before the pass
-			TestEqual(FString::Printf(TEXT("%s let go 0.1 s ago: a perfect dodge"), bDown ? TEXT("Down") : TEXT("Up")), R.S->GetPerfectDodgeCount(), 1);
-		}
-		{
-			FStyleRig R;
-			FDilationGuard Guard(R.W.World);
-			if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-			ThrustThenPass(R, bDown, 20, 20, 60.f);   // let go about 0.37 s before the pass
-			TestEqual(FString::Printf(TEXT("%s let go 0.37 s ago: no perfect dodge"), bDown ? TEXT("Down") : TEXT("Up")), R.S->GetPerfectDodgeCount(), 0);
-			TestTrue(FString::Printf(TEXT("a plain near miss, +10 (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 10.f, 0.01f));
-		}
+		TestEqual(TEXT("No contact"), R.P->GetHull(), R.P->GetMaxHull());
 	}
 	return true;
 }
@@ -217,74 +92,22 @@ bool FPdNoManeuver::RunTest(const FString&)
 	return true;
 }
 
-R3_TEST(FPdOverTheGap, "Test.PerfectDodge.Trigger.AGapOver150cmIsTheOldRuleEvenWithARollOrThrust")
-bool FPdOverTheGap::RunTest(const FString&)
-{
-	{
-		FStyleRig R;
-		FDilationGuard Guard(R.W.World);
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		RollThenPass(R, 33, 220.f);
-		TestEqual(TEXT("Roll, 220 cm: no perfect dodge"), R.S->GetPerfectDodgeCount(), 0);
-		TestTrue(FString::Printf(TEXT("the old roll gap charge, +20 (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 20.f, 0.01f));
-		TestTrue(TEXT("a RollGap event"), R.S->GetLastEvent() == EStyleEvent::RollGap);
-		TestEqual(TEXT("No bullet time"), Dilation(R.W.World), 1.f);
-	}
-	{
-		FStyleRig R;
-		FDilationGuard Guard(R.W.World);
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		ThrustHeldPass(R, false, 20, 220.f);
-		TestEqual(TEXT("Thrust, 220 cm: no perfect dodge"), R.S->GetPerfectDodgeCount(), 0);
-		TestTrue(FString::Printf(TEXT("the plain near miss, +10 (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 10.f, 0.01f));
-	}
-	{
-		FStyleRig R;
-		FDilationGuard Guard(R.W.World);
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		RollThenPass(R, 33, 330.f);
-		TestEqual(TEXT("Roll, 330 cm: not even a near miss"), R.S->GetStyle(), 0.f);
-	}
-	return true;
-}
-
-R3_TEST(FPdEdge, "Test.PerfectDodge.Trigger.TheEdgeIsOneHundredAndFiftyCentimetresOfSurfaceGap")
-bool FPdEdge::RunTest(const FString&)
-{
-	for (const TPair<float, int32> Case : { TPair<float, int32>(120.f, 1), TPair<float, int32>(190.f, 0) })
-	{
-		FStyleRig R;
-		FDilationGuard Guard(R.W.World);
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		ThrustHeldPass(R, false, 20, Case.Key);
-		TestEqual(FString::Printf(TEXT("Gap %.0f cm: %d perfect dodges"), Case.Key, Case.Value), R.S->GetPerfectDodgeCount(), Case.Value);
-	}
-	return true;
-}
-
-R3_TEST(FPdGapIsTunable, "Test.PerfectDodge.Trigger.TheGapIsATunable")
-bool FPdGapIsTunable::RunTest(const FString&)
-{
-	FStyleRig R;
-	FDilationGuard Guard(R.W.World);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.S->PerfectDodgeGapCm = 260.f;
-	ThrustHeldPass(R, false, 20, 190.f);
-	TestEqual(TEXT("A 190 cm pass is a perfect dodge with a 260 cm gap"), R.S->GetPerfectDodgeCount(), 1);
-	return true;
-}
-
-R3_TEST(FPdTouching, "Test.PerfectDodge.Trigger.TouchingTheObjectIsNotADodgeEvenInARoll")
+R3_TEST(FPdTouching, "Test.PerfectDodge.Trigger.TouchingTheObjectIsNotADodgeEvenWithARollAfterThePrediction")
 bool FPdTouching::RunTest(const FString&)
 {
 	FStyleRig R;
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	RollThenPass(R, 33, -80.f);   // overlapping: a collision
-	R.W.Tick(0.5f);
+	// A 15 m asteroid dead ahead: the roll's 2500 cm slide cannot clear it in the 0.25 s that are left, so the ship hits it.
+	ATrafficObject* O = ThreatAhead(R, ETrafficType::LargeAsteroid);
+	if (!TestNotNull(TEXT("Object"), O)) { return false; }
+	if (!TestTrue(TEXT("It is a predicted threat (set up)"), R.S->IsThreatPredicted(O))) { return false; }
+	RollNow(R);
+	R.W.Tick(1.0f);
 	TestTrue(FString::Printf(TEXT("It was a hit (hull %f of %f)"), R.P->GetHull(), R.P->GetMaxHull()), R.P->GetHull() < R.P->GetMaxHull());
 	TestEqual(TEXT("No perfect dodge"), R.S->GetPerfectDodgeCount(), 0);
 	TestEqual(TEXT("and no style"), R.S->GetStyle(), 0.f);
+	TestEqual(TEXT("and no bullet time"), Dilation(R.W.World), 1.f);
 	return true;
 }
 
@@ -294,14 +117,14 @@ bool FPdDestroyedObject::RunTest(const FString&)
 	FStyleRig R;
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.P->SetDebugInput(Thr(true));
-	Frames(R, 20);
-	ATrafficObject* O = PlaceBeside(R, 60.f);
+	ATrafficObject* O = ThreatAhead(R);
 	if (!TestNotNull(TEXT("Object"), O)) { return false; }
 	for (int32 i = 0; i < 8 && !O->IsDestroyed(); ++i) { O->ApplyLaserHit(); }   // shot down before the ship passes it
 	if (!TestTrue(TEXT("Destroyed (set up)"), O->IsDestroyed())) { return false; }
-	TickUntilJudged(R, 20);
-	R.P->SetDebugInput(FlightTest::MakeInput());
+	R.W.Tick(Frame);
+	TestFalse(TEXT("A destroyed object is no threat"), R.S->IsThreatPredicted(O));
+	RollNow(R);
+	TickUntilJudged(R, 40);
 	TestEqual(TEXT("No perfect dodge past a destroyed object"), R.S->GetPerfectDodgeCount(), 0);
 	TestEqual(TEXT("and no style"), R.S->GetStyle(), 0.f);
 	return true;
@@ -313,13 +136,10 @@ bool FPdOncePerObject::RunTest(const FString&)
 	FStyleRig R;
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.P->SetDebugInput(Thr(true));
-	Frames(R, 20);
-	ATrafficObject* O = PlaceBeside(R, 60.f, ETrafficType::LargeAsteroid, 300.f);   // a 15 m object: the ship stays inside 3 m of it for several frames
-	if (!TestNotNull(TEXT("Object"), O)) { return false; }
-	R.W.Tick(0.6f);
-	R.P->SetDebugInput(FlightTest::MakeInput());
-	TestEqual(TEXT("One perfect dodge, not one per frame"), R.S->GetPerfectDodgeCount(), 1);
+	DodgeByThrust(R, false);
+	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
+	R.W.Tick(3.0f);   // the thrust is let go; the ship flies on, the object is far behind
+	TestEqual(TEXT("One perfect dodge, however long it takes afterwards"), R.S->GetPerfectDodgeCount(), 1);
 	TestTrue(FString::Printf(TEXT("+40 once (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 40.f, 0.01f));
 	return true;
 }
@@ -336,7 +156,7 @@ bool FPdChainAfterNearMiss::RunTest(const FString&)
 	TickUntilJudged(R);
 	if (!TestTrue(FString::Printf(TEXT("A plain near miss first (%f, set up)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 10.f, 0.01f))) { return false; }
 	Frames(R, 6);
-	RollThenPass(R, 33, 30.f);   // 0.7 s later: well inside the 2 s chain window
+	DodgeByRoll(R);   // 0.7 s later: well inside the 2 s chain window
 	TestEqual(TEXT("A perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
 	TestEqual(TEXT("The second link of the chain"), R.S->GetLastChainLength(), 2);
 	TestTrue(FString::Printf(TEXT("40 + 5 = 45 for it (%f)"), R.S->GetLastEventCharge()), FMath::IsNearlyEqual(R.S->GetLastEventCharge(), 45.f, 0.01f));
@@ -350,7 +170,7 @@ bool FPdChainBeforeNearMiss::RunTest(const FString&)
 	FStyleRig R;
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	if (!TestEqual(TEXT("A perfect dodge first (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	Frames(R, 60);   // the roll and its grace are long over; the time dilation is on, so this is a short game time and the chain window is open
 	PlaceBeside(R, 100.f);
@@ -373,7 +193,7 @@ bool FPdBurst::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.P->SetDebugInput(FlightTest::MakeInput());
 	const float Boost = R.P->BoostSpeed;
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	Frames(R, 2);
 	TestTrue(TEXT("The burst is on"), R.S->IsPerfectDodgeBurstActive());
@@ -410,7 +230,7 @@ bool FPdBurstTunable::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.P->bSlowMoEnabled = false;   // plain game time, so 1 s of game time is 1 s of real time
 	R.S->PerfectDodgeSpeedSec = 0.3f;
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	R.W.Tick(1.f);
 	TestTrue(FString::Printf(TEXT("A 0.3 s burst is long over after 1 s (speed %f)"), R.P->GetFlightModel().GetSpeed()), R.P->GetFlightModel().GetSpeed() < R.P->BoostSpeed - 500.f);
@@ -426,7 +246,7 @@ bool FPdBulletTime::RunTest(const FString&)
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	TestEqual(TEXT("Normal time before"), Dilation(R.W.World), 1.f);
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	// t counts REAL seconds from the frame the dodge registered: every World tick below is 1/60 s of real time.
 	TArray<float> D;
@@ -463,7 +283,7 @@ bool FPdBulletTimeTunables::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.S->SlowMoScale = 0.5f;
 	R.S->SlowMoSec = 1.2f;
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	R.W.Tick(0.5f);
 	TestTrue(FString::Printf(TEXT("0.5 at 0.5 s (%f)"), Dilation(R.W.World)), FMath::IsNearlyEqual(Dilation(R.W.World), 0.5f, 0.02f));
@@ -480,7 +300,7 @@ bool FPdGameTimers::RunTest(const FString&)
 	FStyleRig R;
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	R.W.Tick(Frame * 3.f);
 	R.P->NotifyPepperoniRingHit();   // a 1.5 s Extra Crispy hold (game time)
@@ -501,7 +321,7 @@ bool FPdSlowMoOff::RunTest(const FString&)
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.P->bSlowMoEnabled = false;
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	TestEqual(TEXT("A perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
 	TestTrue(FString::Printf(TEXT("+40 style (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 40.f, 0.01f));
 	Frames(R, 2);
@@ -521,20 +341,22 @@ bool FPdCooldown::RunTest(const FString&)
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	// First one.
-	ThrustHeldPass(R, false, 15, 60.f);
+	DodgeByThrust(R, false);
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	TestTrue(FString::Printf(TEXT("The cooldown is about 2 s right after (%f)"), R.S->GetPerfectDodgeCooldownLeftSec()), R.S->GetPerfectDodgeCooldownLeftSec() > 1.8f && R.S->GetPerfectDodgeCooldownLeftSec() <= 2.001f);
-	// About 1.3 s of real time later: a second qualifying pass is refused.
+	// About 0.9 s of real time later: a second qualifying dodge is refused.
 	Frames(R, 50);
 	TestTrue(FString::Printf(TEXT("Real time ran down the cooldown, not game time (%f left after 0.9 s)"), R.S->GetPerfectDodgeCooldownLeftSec()), R.S->GetPerfectDodgeCooldownLeftSec() > 0.95f && R.S->GetPerfectDodgeCooldownLeftSec() < 1.25f);
-	ThrustHeldPass(R, true, 12, 60.f);
+	const float Style1 = R.S->GetStyleEarned();
+	DodgeByThrust(R, true);
 	TestEqual(TEXT("Inside the cooldown: no second perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
-	TestTrue(TEXT("it is a plain near miss"), R.S->GetLastEvent() == EStyleEvent::NearMiss);
+	TestTrue(TEXT("whatever else it was (nothing, a near miss), it is not a perfect dodge event"), R.S->GetLastEvent() != EStyleEvent::PerfectDodge || R.S->GetStyleEarned() == Style1);
+	TestTrue(FString::Printf(TEXT("and it earned no 40 (%f -> %f)"), Style1, R.S->GetStyleEarned()), R.S->GetStyleEarned() - Style1 < 39.f);
 	TestEqual(TEXT("and no new bullet time"), Dilation(R.W.World), 1.f);
 	// 3 s of real time after the first: ready again.
 	R.W.Tick(1.3f);
 	TestEqual(TEXT("The cooldown is over"), R.S->GetPerfectDodgeCooldownLeftSec(), 0.f);
-	ThrustHeldPass(R, false, 12, 60.f);
+	DodgeByThrust(R, false);
 	TestEqual(TEXT("After 2 s of real time a second perfect dodge works"), R.S->GetPerfectDodgeCount(), 2);
 	R.W.Tick(Frame * 8.f);
 	TestTrue(FString::Printf(TEXT("with its own bullet time (%f)"), Dilation(R.W.World)), Dilation(R.W.World) < 0.5f);
@@ -549,10 +371,10 @@ bool FPdCooldownTunable::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.S->PerfectDodgeCooldownSec = 0.5f;
 	R.P->bSlowMoEnabled = false;
-	ThrustHeldPass(R, false, 15, 60.f);
+	DodgeByThrust(R, false);
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	Frames(R, 60);
-	ThrustHeldPass(R, true, 12, 60.f);
+	DodgeByThrust(R, true);
 	TestEqual(TEXT("With a 0.5 s cooldown the next one 1 s later counts"), R.S->GetPerfectDodgeCount(), 2);
 	return true;
 }
@@ -568,7 +390,7 @@ bool FPdHud::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid() && Hud)) { return false; }
 	Hud->UpdateHudData(R.P, nullptr);
 	TestTrue(TEXT("No pop before"), Hud->GetHudData().PerfectDodgeText.IsEmpty());
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	R.W.Tick(1.0f);
 	Hud->UpdateHudData(R.P, nullptr);
@@ -608,7 +430,7 @@ bool FPdRestart::RunTest(const FString&)
 	FStyleRig R;
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	Frames(R, 10);
 	if (!TestTrue(FString::Printf(TEXT("In bullet time (set up, %f)"), Dilation(R.W.World)), Dilation(R.W.World) < 0.5f)) { return false; }
@@ -624,7 +446,7 @@ bool FPdRestart::RunTest(const FString&)
 	TestTrue(TEXT("and time stays at 1.0"), FMath::IsNearlyEqual(Dilation(R.W.World), 1.f, 0.0001f));
 	// The new run can dodge at once: no cooldown carried over.
 	R.P->SetDebugInput(FlightTest::MakeInput());
-	RollThenPass(R, 33, 30.f);
+	DodgeByRoll(R);
 	TestEqual(TEXT("A perfect dodge in the new run, straight away"), R.S->GetPerfectDodgeCount(), 1);
 	R.W.Tick(Frame * 8.f);
 	TestTrue(TEXT("with its bullet time"), Dilation(R.W.World) < 0.5f);
@@ -639,15 +461,16 @@ bool FPdRestartThrust::RunTest(const FString&)
 		FStyleRig R;
 		FDilationGuard Guard(R.W.World);
 		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		R.P->SetDebugInput(Thr(!bDown, bDown));
+		R.P->SetDebugInput(ThrDir(bDown));
 		Frames(R, 30);
 		if (!TestTrue(FString::Printf(TEXT("Thrusting (set up, %f)"), R.P->GetFlightModel().GetThrustSpeed()), FMath::Abs(R.P->GetFlightModel().GetThrustSpeed()) > 3000.f)) { return false; }
 		R.T->RestartRun();
 		TestEqual(TEXT("Thrust speed is 0 after the restart"), R.P->GetFlightModel().GetThrustSpeed(), 0.f);
 		TestEqual(TEXT("The boost meter is full again"), R.P->GetBoostFraction(), 1.f);
-		const float Z0 = static_cast<float>(R.P->GetActorLocation().Z);
-		R.W.Tick(1.f);
-		TestTrue(FString::Printf(TEXT("%s: the held button was cleared by the restart, the ship does not carry on climbing or diving (%f cm)"), bDown ? TEXT("Down") : TEXT("Up"), R.P->GetActorLocation().Z - Z0), FMath::Abs(static_cast<float>(R.P->GetActorLocation().Z) - Z0) < 5.f);
+		// The stick is still held (the debug input is the player's hand): it pitches the ship as usual, but with the button cleared by the restart it must not thrust again.
+		float MaxThrust = 0.f;
+		for (int32 i = 0; i < 60; ++i) { R.W.Tick(Frame); MaxThrust = FMath::Max(MaxThrust, FMath::Abs(R.P->GetFlightModel().GetThrustSpeed())); }
+		TestTrue(FString::Printf(TEXT("%s: the held button was cleared by the restart, the ship does not thrust again (max thrust %f)"), bDown ? TEXT("Down") : TEXT("Up"), MaxThrust), MaxThrust < 0.5f);
 		TestFalse(TEXT("and no evade window or roll came out of it"), R.P->IsEvading());
 	}
 	return true;

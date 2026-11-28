@@ -541,7 +541,6 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	SecondsSinceLockLost = SecondsSinceBoostRefill = SecondsSinceCargoCloud = SecondsSinceSpeedLoss = 1.0e6f;
 	Input.bLevelOut = false;
 	Input.bThruster = false;
-	Input.bThrusterDown = false;
 	SeenRefusedCount = Flight.GetRollRefusedCount();
 	EvadeAge = 1.0e6f;
 	SecondsSinceNoBoost = 1.0e6f;
@@ -599,7 +598,11 @@ void ACrustBucketPawn::ApplyFlightTunables()
 	Flight.ThrustEaseOutSec = ThrustEaseOutSec;
 	Flight.ThrustDrainPerSec = ThrustDrainPerSec;
 	Flight.BarrelRollBoostCost = BarrelRollBoostCost;
-	Flight.GateSpeedRampSec = GateSpeedRampSec;
+	Flight.BarrelRollForwardAngleDeg = BarrelRollForwardAngleDeg;
+	Flight.RollCarryFraction = RollCarryFraction;
+	Flight.GateRampSecMin = GateRampSecMin;
+	Flight.GateRampSecMax = GateRampSecMax;
+	Flight.FOVSmoothSec = FOVSmoothSec;
 }
 
 void ACrustBucketPawn::BeginPlay()
@@ -628,6 +631,8 @@ void ACrustBucketPawn::SnapCameraLag()
 	SpringArm->bEnableCameraLag = false;
 	SpringArm->bEnableCameraRotationLag = false;
 	bHaveLagLoc = false;
+	CameraTrailSpeed = static_cast<float>(Flight.GetVelocity().Size());
+	SpringArm->CameraLagSpeed = FMath::Clamp(CameraTrailSpeed / FMath::Max(CameraLagMaxCm, 100.f), CameraLagSpeedBase, 200.f);
 	LagWarmupFrames = 2;
 }
 
@@ -659,14 +664,18 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		SpringArm->bEnableCameraRotationLag = true;
 	}
 	// Camera lag that does not grow with speed (T-061): the lag distance is about speed / lag speed, so the lag speed rises with the ship's real speed
-	// (Boost, Extra Crispy and the Warp jump included) and the camera trails by at most about CameraLagMaxCm.
+	// (Boost, Extra Crispy and the Warp jump included) and the camera trails by at most about CameraLagMaxCm. The speed is low-passed (T-082) so a sudden
+	// speed change (a boost ring from drift, a hazard hit) moves the lag gradually: no pop.
 	if (DeltaSeconds > KINDA_SMALL_NUMBER)
 	{
 		const FVector Now = GetActorLocation();
 		const float MoveSpeed = bHaveLagLoc ? static_cast<float>((Now - LastLagLoc).Size()) / DeltaSeconds : 0.f;
 		LastLagLoc = Now;
 		bHaveLagLoc = true;
-		SpringArm->CameraLagSpeed = FMath::Clamp(MoveSpeed / FMath::Max(CameraLagMaxCm, 100.f), CameraLagSpeedBase, 200.f);
+		const float Raw = IsWarping() ? MoveSpeed : static_cast<float>(Flight.GetVelocity().Size());
+		const float K = CameraSpeedSmoothSec > UE_KINDA_SMALL_NUMBER ? 1.f - FMath::Exp(-DeltaSeconds / CameraSpeedSmoothSec) : 1.f;
+		CameraTrailSpeed += (Raw - CameraTrailSpeed) * K;
+		SpringArm->CameraLagSpeed = FMath::Clamp(CameraTrailSpeed / FMath::Max(CameraLagMaxCm, 100.f), CameraLagSpeedBase, 200.f);
 	}
 	SecondsSinceKill += DeltaSeconds;
 	TickLaserFx(DeltaSeconds);
@@ -712,7 +721,6 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		Eff.Steer = FVector2D::ZeroVector;
 		Eff.Roll = 0.f;
 		Eff.bThruster = false;
-		Eff.bThrusterDown = false;
 		Eff.bSharpTurnLeft = Eff.bSharpTurnRight = false;
 	}
 	Flight.bForceBoostSpeed = StyleDrive->IsShieldActive() || StyleDrive->IsPerfectDodgeBurstActive();
@@ -820,8 +828,6 @@ void ACrustBucketPawn::BuildInputAssets()
 	LevelOutAction->ValueType = EInputActionValueType::Boolean;
 	ThrusterAction = NewObject<UInputAction>(this, TEXT("IA_Thruster"));
 	ThrusterAction->ValueType = EInputActionValueType::Boolean;
-	ThrusterDownAction = NewObject<UInputAction>(this, TEXT("IA_ThrusterDown"));
-	ThrusterDownAction->ValueType = EInputActionValueType::Boolean;
 	auto MakeSelect = [this](TObjectPtr<UInputAction>& Slot, const TCHAR* Name)
 	{
 		Slot = NewObject<UInputAction>(this, Name);
@@ -907,12 +913,10 @@ void ACrustBucketPawn::BuildInputAssets()
 	Add(SharpTurnRightAction, EKeys::Gamepad_RightShoulder, false, false);
 	Add(SharpTurnRightAction, EKeys::E, false, false);
 
-	// Thruster (A / Space): the stick on the press picks the maneuver: sideways = barrel roll, anything else = thrust UP while held (flight model).
+	// Thruster (A / Space): the stick on the press picks the maneuver: sideways = barrel roll, up or down = thrust while held, neutral = nothing (flight model).
 	Add(ThrusterAction, EKeys::Gamepad_FaceButton_Bottom, false, false);
 	Add(ThrusterAction, EKeys::SpaceBar, false, false);
-	// Thrust DOWN (X / Left Alt), held.
-	Add(ThrusterDownAction, EKeys::Gamepad_FaceButton_Left, false, false);
-	Add(ThrusterDownAction, EKeys::LeftAlt, false, false);
+	// X and Left Alt are unbound (T-082): thrust up and down come from A / Space with the stick (or W / S) up or down.
 	// Laser (T-054): R2 / RT (held past 30 percent pull, TUNE) and the left mouse button. The right mouse button nudges the reticle.
 	{
 		FEnhancedActionKeyMapping& Trigger = MappingContext->MapKey(LaserAction, EKeys::Gamepad_RightTriggerAxis);
@@ -1011,9 +1015,6 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bThruster = true; });
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bThruster = false; });
-
-		EIC->BindActionInstanceLambda(ThrusterDownAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bThrusterDown = true; });
-		EIC->BindActionInstanceLambda(ThrusterDownAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bThrusterDown = false; });
 
 		EIC->BindActionInstanceLambda(StyleAbilityAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->FireSelectedAbility(); });
 		EIC->BindActionInstanceLambda(StyleSelectLeftAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->CycleSelection(-1); });
