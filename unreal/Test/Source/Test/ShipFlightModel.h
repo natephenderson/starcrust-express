@@ -33,10 +33,8 @@ struct FShipInput
 	bool bSharpTurnRight = false;
 	/** A tap (true for even one frame) latches a smooth return of pitch and roll to level, keeping the heading. Pitch steering (Steer.Y != 0) cancels it. */
 	bool bLevelOut = false;
-	/** The thruster button is held this frame. A press (false to true between two Steps) picks the maneuver from Steer on that frame. */
+	/** The thruster button is held this frame. A press (false to true between two Steps) picks the maneuver from Steer on that frame: dominant X = barrel roll, dominant Y (past the threshold) = thrust up or down, else nothing. */
 	bool bThruster = false;
-	/** The thrust-down button is held (X / Left Alt). Thrust up is bThruster pressed with no sideways stick. */
-	bool bThrusterDown = false;
 	/** The laser fire button is held (RT past 30 percent, left mouse). Read by the pawn, not the flight model. */
 	bool bLaser = false;
 	/** The reticle stick (X right, Y up, magnitude clamped to 1). Read by the pawn, not the flight model. */
@@ -92,10 +90,16 @@ struct TEST_API FShipFlightModel
 
 	// Thruster maneuvers (Design Doc: Controls, Thruster maneuvers; T-034). All TUNE.
 	/** Barrel roll: sideways slide (cm), spin time (s), pause after it ends (s), and the hitbox scale while it spins. */
-	float BarrelRollDistance = 3000.f;
+	float BarrelRollDistance = 2500.f;
 	float BarrelRollSec = 0.6f;
 	float BarrelRollCooldownSec = 0.6f;
 	float BarrelRollHitboxScale = 0.7f;
+	/** The slide runs along the side vector turned this many degrees toward the nose (T-082). */
+	float BarrelRollForwardAngleDeg = 20.f;
+	/** Fraction of the peak slide speed handed into the main velocity when the roll ends; decays with VelocityLagSec. */
+	float RollCarryFraction = 0.35f;
+	/** Seconds the slide takes to ease in to its peak speed; it holds the peak to the end of the roll. */
+	float RollSlideEaseInSec = 0.15f;
 	/** The press reads the stick as left or right past this fraction (and larger than the vertical push). */
 	float ThrusterDirectionThreshold = 0.5f;
 
@@ -106,8 +110,11 @@ struct TEST_API FShipFlightModel
 	float ThrustDrainPerSec = 0.2f;
 	/** A barrel roll takes this fraction of the whole meter when it starts; refused below it. */
 	float BarrelRollBoostCost = 0.10f;
-	/** A boost gate or ring eases the speed to BoostSpeed over this long (ease-out); <= 0 is the old snap. */
-	float GateSpeedRampSec = 0.5f;
+	/** A boost gate or ring eases the speed to BoostSpeed with a smoothstep over lerp(Min, Max, alpha) seconds: Min from cruise speed (or faster), Max from the brake drift speed (or slower). Both <= 0 is the old snap. */
+	float GateRampSecMin = 0.5f;
+	float GateRampSecMax = 0.9f;
+	/** Smoothing time (s) of the camera FOV (critically damped toward the speed target). <= 0 follows the target at once. */
+	float FOVSmoothSec = 0.35f;
 
 	/** Crust Shield: fly at BoostSpeed whatever the input, without using or draining the boost meter and without entering Extra Crispy. */
 	bool bForceBoostSpeed = false;
@@ -141,8 +148,8 @@ struct TEST_API FShipFlightModel
 	void SetOrientation(const FQuat& NewOrientation) { Orientation = NewOrientation.GetNormalized(); VelocityDir = GetForward(); }
 	/** Unit vector the ship is moving along; lags the nose by VelocityLagSec. */
 	FVector GetVelocityDirection() const { return VelocityDir; }
-	/** GetVelocityDirection() * GetSpeed() + GetManeuverVelocity(). */
-	FVector GetVelocity() const { return VelocityDir * static_cast<double>(Speed) + ManeuverVelocity; }
+	/** GetVelocityDirection() * GetSpeed() + GetManeuverVelocity() + the decaying roll carry. */
+	FVector GetVelocity() const { return VelocityDir * static_cast<double>(Speed) + ManeuverVelocity + RollCarry; }
 
 	/** Elevation of the nose above the horizon in degrees (nose up positive): asin(Forward.Z). */
 	float GetPitchDeg() const;
@@ -157,8 +164,8 @@ struct TEST_API FShipFlightModel
 	int32 GetBarrelRollDirection() const { return bRolling ? RollDirection : 0; }
 	/** Signed cm/s along the ship's up axis (up positive) from held thrusters; 0 when not thrusting and eased out. */
 	float GetThrustSpeed() const { return ThrustNow; }
-	/** A thrust button is held: A / Space chosen as thrust on its press, or X / Left Alt (even while the meter is empty). */
-	bool IsThrusterHeld() const { return bThrustUpLatched || bThrusterDownHeld; }
+	/** A / Space was chosen as thrust on its press and is still held (even while the meter is empty). */
+	bool IsThrusterHeld() const { return bThrustUpLatched; }
 	/** Raises the speed to at least S (a perfect dodge burst). Never lowers it. */
 	void SetSpeedAtLeast(float S) { Speed = FMath::Max(Speed, S); }
 	/** Roll presses refused because the meter was under BarrelRollBoostCost. */
@@ -170,7 +177,7 @@ struct TEST_API FShipFlightModel
 	/** The orientation without the barrel roll's spin: what the chase camera follows (loops, pitch and manual roll still count). */
 	FQuat GetCameraOrientation() const;
 
-	/** CameraFOVCruise at TopSpeed rising linearly to CameraFOVBoost at BoostSpeed, clamped. */
+	/** The smoothed FOV: follows CameraFOVCruise at TopSpeed rising linearly to CameraFOVBoost at BoostSpeed (by the actual speed), critically damped over FOVSmoothSec. */
 	float GetCameraFOV() const;
 
 private:
@@ -183,6 +190,8 @@ private:
 	void StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn);
 	/** One frame of speed: Extra Crispy hold and ease, boost, cruise and brake. */
 	void StepSpeed(float Dt, const FShipInput& In);
+	float FOVTarget() const;
+	void StepFOV(float Dt);
 
 	void EndExtraCrispy() { HoldRemaining = 0.f; EaseRemaining = 0.f; bGateRamping = false; }
 
@@ -211,13 +220,18 @@ private:
 	float RollSpinDeg = 0.f;
 	FVector RollRight = FVector::RightVector;
 	FVector ManeuverVelocity = FVector::ZeroVector;
+	/** Roll slide: unit direction, peak speed, and the carry handed into the main velocity at the end of the roll. */
+	FVector RollSlideDir = FVector::RightVector;
+	float RollSlidePeak = 0.f;
+	FVector RollCarry = FVector::ZeroVector;
 
 	// Held thrust state.
 	/** The press that started the current hold chose thrust up (cleared when the button is released). */
 	bool bThrustUpLatched = false;
 	/** Thrust is wanted and allowed this frame: drains the meter. */
 	bool bThrustDraining = false;
-	bool bThrusterDownHeld = false;
+	/** Current thrust direction: the sign of the stick Y while the thrust is latched and |Y| is past the threshold. */
+	float ThrustDirNow = 0.f;
 	float ThrustNow = 0.f;
 	float ThrustTarget = 0.f;
 	int32 RollRefusedCount = 0;
@@ -226,4 +240,10 @@ private:
 	bool bGateRamping = false;
 	float GateRampTime = 0.f;
 	float GateRampFrom = 0.f;
+	float GateRampDuration = 0.5f;
+
+	// Smoothed camera FOV.
+	bool bFOVInit = false;
+	float FOVNow = 75.f;
+	float FOVRate = 0.f;
 };

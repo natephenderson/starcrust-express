@@ -87,6 +87,8 @@ public:
 	void NotifyHazardHit();
 	/** Radius of the hitbox in cm (shrinks during a barrel roll). The tunnel wall uses it as the ship radius. */
 	float GetShipRadius() const;
+	/** The filtered speed (cm/s) that drives the camera lag: a low-pass of |velocity| over CameraSpeedSmoothSec. */
+	float GetCameraTrailSpeed() const { return CameraTrailSpeed; }
 	/**
 	 * Tunnel wall response (T-048): moves the ship to NewLocation (no sweep) and turns its heading by HeadingVelocityDelta, the change the wall made
 	 * to the ship's velocity. The new heading is the direction of (Forward * Speed + Delta); speed, boost and cruise are untouched.
@@ -261,9 +263,18 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustEaseOutSec = 0.2f;
 	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustDrainPerSec = 0.2f;
 	UPROPERTY(EditAnywhere, Category = "Thrust") float BarrelRollBoostCost = 0.10f;
-	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float GateSpeedRampSec = 0.5f;
+	/** Boost gate speed ramp (smoothstep): GateRampSecMin from cruise or faster, GateRampSecMax from the brake drift speed or slower. */
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float GateRampSecMin = 0.5f;
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float GateRampSecMax = 0.9f;
+	/** Barrel roll slide (T-082): degrees toward the nose, and the fraction of the peak slide speed carried into the main velocity at the end. */
+	UPROPERTY(EditAnywhere, Category = "Thrust") float BarrelRollForwardAngleDeg = 20.f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float RollCarryFraction = 0.35f;
+	/** Smoothing time of the camera FOV (s). */
+	UPROPERTY(EditAnywhere, Category = "Camera") float FOVSmoothSec = 0.35f;
+	/** Low-pass time of the speed that drives the camera lag (s). */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraSpeedSmoothSec = 0.3f;
 	/** Length of the evade window (s), read live. */
-	UPROPERTY(EditAnywhere, Category = "Evade") float EvadeWindowSec = 0.5f;
+	UPROPERTY(EditAnywhere, Category = "Evade") float EvadeWindowSec = 0.3f;
 	/** Accessibility (UI_OPT_SLOWMO): false = a Perfect Dodge gives its reward without the time dilation. */
 	UPROPERTY(EditAnywhere, Category = "Evade") bool bSlowMoEnabled = true;
 	/** Extra Crispy and Pepperoni Ring tunables (Design Doc), copied into the flight model at BeginPlay. */
@@ -359,6 +370,7 @@ private:
 	void SnapCameraLag();
 	FVector LastLagLoc = FVector::ZeroVector;
 	bool bHaveLagLoc = false;
+	float CameraTrailSpeed = 11000.f;
 	void TickLaser(float DeltaSeconds, bool bWantFire);
 	void FireLaserBolt();
 	void SpawnLaserFx(const FVector& WorldPos, float StartScale, float EndScale, float Life, const FLinearColor& Colour, const FVector& WorldVel = FVector::ZeroVector, bool bCube = false);
@@ -477,7 +489,6 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleAbilityAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LevelOutAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ThrusterAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> ThrusterDownAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectLeftAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectRightAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectBlinkAction;

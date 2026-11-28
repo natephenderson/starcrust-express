@@ -238,7 +238,7 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 			{
 				AutoRolledThisCharge = true;
 				In.bThruster = true;
-				In.Steer.X = 1.f;
+				In.Steer = FVector2D(1.0, 0.0);
 				UE_LOG(LogTemp, Display, TEXT("T061SIM beam countdown: rolling with %.2f s left (evade window %.2f s)"), Left, EvadeWindowSec);
 			}
 		}

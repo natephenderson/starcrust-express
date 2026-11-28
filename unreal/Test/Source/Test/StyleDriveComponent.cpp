@@ -267,7 +267,8 @@ void UStyleDriveComponent::ResetForRetry()
 	PerfectDodgeCount = 0;
 	bHadDodge = false;
 	BurstLeft = 0.f;
-	SinceManeuver = 1.0e6f;
+	Predictions.Reset();
+	bManeuverSynced = false;
 	EndSlowMo();
 }
 
@@ -355,7 +356,6 @@ void UStyleDriveComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	SinceEvent += DeltaTime;
 	SteerLockLeft = FMath::Max(0.f, SteerLockLeft - DeltaTime);
 	BurstLeft = FMath::Max(0.f, BurstLeft - DeltaTime);
-	SinceManeuver += DeltaTime;
 	if (bSlowActive)
 	{
 		// The run ended (fail or delivery) or the ship is wrecked: bullet time ends with it.
@@ -402,9 +402,17 @@ void UStyleDriveComponent::TickNearMisses()
 	const FVector Fwd = Pawn->GetFlightModel().GetForward();
 	const float ShipRadius = Pawn->GetShipRadius();
 	const bool bRolling = Pawn->GetFlightModel().IsBarrelRolling();
-	// A roll or a held thruster is "active"; the grace keeps it for PerfectDodgeGraceSec after it ends.
-	if (bRolling || Pawn->GetFlightModel().IsThrusterHeld()) { SinceManeuver = 0.f; }
-	const bool bManeuver = SinceManeuver <= PerfectDodgeGraceSec;
+	// A roll or thrust that STARTS this tick arms every object that was predicted on the last tick (UpdatePredictions).
+	const FShipFlightModel& Flight = Pawn->GetFlightModel();
+	bool bManeuverStart = false;
+	if (bManeuverSynced)
+	{
+		bManeuverStart = Flight.GetBarrelRollCount() > LastRollCount || (Flight.IsThrusterHeld() && !bLastThrustHeld);
+	}
+	LastRollCount = Flight.GetBarrelRollCount();
+	bLastThrustHeld = Flight.IsThrusterHeld();
+	bManeuverSynced = true;
+	UpdatePredictions(Pawn, bManeuverStart);
 	for (TActorIterator<ATrafficObject> It(World); It; ++It)
 	{
 		ATrafficObject* O = *It;
@@ -420,6 +428,17 @@ void UStyleDriveComponent::TickNearMisses()
 		const FVector ToObj = O->GetActorLocation() - ShipLoc;
 		const float Along = static_cast<float>(FVector::DotProduct(ToObj, Fwd));
 		const float Gap = static_cast<float>(ToObj.Size()) - ShipRadius - O->GetCollisionRadius();
+		// A perfect dodge: armed by a roll or thrust between the prediction and the contact, never touched, now behind the ship. The gap at the pass does not matter.
+		if (const FPredState* Pred = Predictions.Find(Key))
+		{
+			if (Pred->bArmed && !Pred->bTouched && Along < 0.f && GetPerfectDodgeCooldownLeftSec() <= 0.f)
+			{
+				Passing.Remove(Key);
+				Judged.Add(Key);
+				StartPerfectDodge();
+				continue;
+			}
+		}
 		FPassState* State = Passing.Find(Key);
 		if (!State)
 		{
@@ -435,7 +454,6 @@ void UStyleDriveComponent::TickNearMisses()
 		State->MinGap = FMath::Min(State->MinGap, Gap);
 		if (Gap <= 0.f) { State->bTouched = true; }
 		if (Gap <= NearMissDistanceCm && bRolling) { State->bRolled = true; }
-		if (Gap <= PerfectDodgeGapCm && bManeuver) { State->bPerfect = true; }
 		if (Along < 0.f || Gap > NearMissDistanceCm)
 		{
 			const FPassState Done = *State;
@@ -443,13 +461,91 @@ void UStyleDriveComponent::TickNearMisses()
 			Judged.Add(Key);
 			if (!Done.bTouched && Done.MinGap <= NearMissDistanceCm)
 			{
-				if (Done.bPerfect && GetPerfectDodgeCooldownLeftSec() <= 0.f)
-				{
-					StartPerfectDodge();
-					continue;
-				}
 				Charge(Done.bRolled ? EStyleEvent::RollGap : EStyleEvent::NearMiss, Done.bRolled ? RollGapCharge : NearMissCharge);
 			}
 		}
 	}
+}
+
+// ------------------------------------------------------------------------------------------------ collision prediction
+
+namespace
+{
+	/** The first time in 0..Lookahead the two spheres touch, with R the object relative to the ship and V its relative velocity. -1 when they do not (or already overlap). */
+	float PredictContact(const FVector& R, const FVector& V, float Reach, float Lookahead)
+	{
+		const double R2 = R.SizeSquared();
+		const double S2 = static_cast<double>(Reach) * Reach;
+		if (R2 <= S2) { return -1.f; }
+		const double A = V.SizeSquared();
+		if (A < 1.0e-6) { return -1.f; }
+		const double B = FVector::DotProduct(R, V);
+		if (B >= 0.0) { return -1.f; }
+		const double Disc = B * B - A * (R2 - S2);
+		if (Disc < 0.0) { return -1.f; }
+		const double T = (-B - FMath::Sqrt(Disc)) / A;
+		return (T >= 0.0 && T <= Lookahead) ? static_cast<float>(FMath::Max(T, 1.0e-4)) : -1.f;
+	}
+}
+
+void UStyleDriveComponent::UpdatePredictions(const ACrustBucketPawn* Pawn, bool bManeuverStart)
+{
+	UWorld* World = GetWorld();
+	if (!Pawn || !World) { return; }
+	for (auto It = Predictions.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || It.Key()->IsDestroyed()) { It.RemoveCurrent(); }
+	}
+	const ATunnelTrack* Tunnel = GetTrack();
+	const FVector ShipLoc = Pawn->GetActorLocation();
+	const FVector ShipVel = Pawn->GetFlightModel().GetVelocity();
+	const float ShipRadius = Pawn->GetShipRadius();
+	for (TActorIterator<ATrafficObject> It(World); It; ++It)
+	{
+		ATrafficObject* O = *It;
+		if (!IsValid(O) || O->IsDestroyed()) { continue; }
+		FPredState& P = Predictions.FindOrAdd(TWeakObjectPtr<ATrafficObject>(O));
+		const FVector R = O->GetActorLocation() - ShipLoc;
+		const float Reach = ShipRadius + O->GetCollisionRadius();
+		if (R.Size() <= Reach) { P.bTouched = true; }
+		// What was predicted on the last tick is what a roll or thrust that starts now reacts to.
+		if (bManeuverStart && P.bPredicted && !P.bTouched) { P.bArmed = true; }
+		// The object's own velocity: its lane speed along the tunnel (negative = oncoming).
+		FVector ObjVel = FVector::ZeroVector;
+		if (Tunnel && !FMath::IsNearlyZero(O->GetLaneSpeed()))
+		{
+			ObjVel = Tunnel->GetTunnelFrameAt(O->GetDistanceAlongTunnel()).Forward * static_cast<double>(O->GetLaneSpeed());
+		}
+		const float T = PredictContact(R, ObjVel - ShipVel, Reach, PerfectDodgeLookaheadSec);
+		P.bPredicted = T > 0.f;
+		P.ContactSec = T;
+	}
+}
+
+bool UStyleDriveComponent::IsThreatPredicted(const ATrafficObject* O) const
+{
+	const FPredState* P = O ? Predictions.Find(TWeakObjectPtr<ATrafficObject>(const_cast<ATrafficObject*>(O))) : nullptr;
+	return P && P->bPredicted;
+}
+
+ATrafficObject* UStyleDriveComponent::GetPredictedThreat() const
+{
+	ATrafficObject* Best = nullptr;
+	float BestT = 1.0e9f;
+	for (const TPair<TWeakObjectPtr<ATrafficObject>, FPredState>& Pair : Predictions)
+	{
+		if (Pair.Value.bPredicted && Pair.Key.IsValid() && Pair.Value.ContactSec < BestT)
+		{
+			BestT = Pair.Value.ContactSec;
+			Best = Pair.Key.Get();
+		}
+	}
+	return Best;
+}
+
+float UStyleDriveComponent::GetPredictedContactSec() const
+{
+	const ATrafficObject* O = GetPredictedThreat();
+	const FPredState* P = O ? Predictions.Find(TWeakObjectPtr<ATrafficObject>(const_cast<ATrafficObject*>(O))) : nullptr;
+	return P ? P->ContactSec : -1.f;
 }
