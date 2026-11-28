@@ -199,13 +199,15 @@ bool FDirDiagonalRollsAreStillOneRoll::RunTest(const FString&)
 		FShipFlightModel M = Fresh();
 		const float Before = M.GetBoostMeter();
 		float MaxThrust = 0.f;
+		float AfterPress = Before;
 		for (int32 i = 0; i < 60; ++i)   // A held on for a second with the stick kept where it was: one roll, never a thrust
 		{
 			M.Step(Dt, Thr(true, S));
+			if (i == 0) { AfterPress = M.GetBoostMeter(); }   // the cost is taken on the press frame; the meter refills (0.05/s) afterwards
 			MaxThrust = FMath::Max(MaxThrust, FMath::Abs(M.GetThrustSpeed()));
 		}
 		TestEqual(FString::Printf(TEXT("Stick (%g, %g): one roll"), S.X, S.Y), M.GetBarrelRollCount(), 1);
-		TestTrue(FString::Printf(TEXT("Stick (%g, %g): 10 percent of the meter (%f -> %f)"), S.X, S.Y, Before, M.GetBoostMeter()), Near(Before - M.GetBoostMeter(), 0.10f, 0.01f));
+		TestTrue(FString::Printf(TEXT("Stick (%g, %g): 10 percent of the meter on the press frame (%f -> %f)"), S.X, S.Y, Before, AfterPress), Near(Before - AfterPress, 0.10f, 0.01f));
 		TestTrue(FString::Printf(TEXT("Stick (%g, %g): and the held A never turned into a thrust (%f)"), S.X, S.Y, MaxThrust), MaxThrust < 0.5f);
 	}
 	return true;
