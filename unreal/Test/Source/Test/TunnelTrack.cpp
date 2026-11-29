@@ -587,7 +587,16 @@ bool ATunnelTrack::IsRunOn() const
 
 UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
 {
-	RunCustomer = CustomerType;
+	if (bPickCustomerFromRoster && FTunnelRegistry::GetRoster(FMetaRules::TunnelFor(Difficulty)).Num() > 0)
+	{
+		// A fresh launch uses the order card's pick (or rolls one); Retry keeps the run's customer.
+		if (!bKeepRunCustomer) { RunCustomer = bHasPendingCustomer ? PendingCustomer : RollCustomer(); }
+	}
+	else
+	{
+		RunCustomer = CustomerType;
+	}
+	bHasPendingCustomer = false;
 	const float Extra = RunCustomer == ECustomerType::SleepyHermit ? ScoreTuning.HermitExtraSeconds : 0.f;
 	ActiveOrder = NewObject<UDeliveryOrder>(this);
 	ActiveOrder->Start(Fare, GetTimerSeconds() + Extra);
@@ -607,6 +616,36 @@ UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
 		}
 	}
 	return ActiveOrder;
+}
+
+ECustomerType ATunnelTrack::RollCustomer()
+{
+	const ETunnelId Id = FMetaRules::TunnelFor(Difficulty);
+	if (bPickCustomerFromRoster && FTunnelRegistry::GetRoster(Id).Num() > 0)
+	{
+		PendingCustomer = FTunnelRegistry::PickCustomer(Id, FMath::FRand());
+		bHasPendingCustomer = true;
+		return PendingCustomer;
+	}
+	bHasPendingCustomer = false;
+	return CustomerType;
+}
+
+ECustomerType ATunnelTrack::GetOrderCustomer() const
+{
+	return bHasPendingCustomer ? PendingCustomer : CustomerType;
+}
+
+FOrderCardInfo ATunnelTrack::GetOrderCard() const
+{
+	FOrderCardInfo C;
+	C.Tunnel = FMetaRules::TunnelFor(Difficulty);
+	C.Customer = GetOrderCustomer();
+	C.CustomerUiId = FName(FRunScoring::CustomerUiId(C.Customer));
+	C.QuirkUiId = FTunnelRegistry::QuirkUiId(C.Customer);
+	C.Fare = FRunScoring::FareFor(Difficulty);
+	C.TimerSec = GetTimerSeconds() + (C.Customer == ECustomerType::SleepyHermit ? ScoreTuning.HermitExtraSeconds : 0.f);
+	return C;
 }
 
 void ATunnelTrack::AbandonRun()
@@ -752,7 +791,9 @@ void ATunnelTrack::RestartRun()
 	}
 	WallHitCount = 0;
 	WallCooldownLeft = 0.f;
+	bKeepRunCustomer = true;
 	StartRun(RunFare > 0 ? RunFare : DefaultFare);   // clears the outcome and the drop ring
+	bKeepRunCustomer = false;
 	SpawnPlacements();
 }
 

@@ -1,5 +1,7 @@
 #include "CrustBucketPawn.h"
 #include "MetaRules.h"
+#include "ProfileStore.h"
+#include "StarcrustSaveGame.h"
 #include "TunnelTrack.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -515,6 +517,14 @@ void ACrustBucketPawn::RequestContinue()
 void ACrustBucketPawn::CbHurt(float Amount)
 {
 	ApplyHullDamage(Amount);
+}
+
+void ACrustBucketPawn::CbUpgrades(int32 Level)
+{
+	TArray<int32>& Levels = FProfileStore::Get().UpgradeLevels;
+	for (int32& L : Levels) { L = FMath::Clamp(Level, 0, FMetaRules::MaxUpgradeLevel); }
+	ApplyUpgradeLevels(Levels);
+	RestoreFullHull();
 }
 
 void ACrustBucketPawn::SetShipVisible(bool bVisible)

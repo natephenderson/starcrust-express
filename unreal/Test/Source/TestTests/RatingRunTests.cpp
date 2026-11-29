@@ -179,10 +179,10 @@ bool FRunStarsFromThresholds::RunTest(const FString&)
 	return true;
 }
 
-RATING_TEST(FRunCheapskateThresholds, "Test.Stars.Run.CheapskateNeedsTwentyPercentMore")
+RATING_TEST(FRunCheapskateThresholds, "Test.Stars.Run.CheapskateNeedsTenPercentMore")
 bool FRunCheapskateThresholds::RunTest(const FString&)
 {
-	// A clean run after 1 s scores about 6 x (timer - 1) + 300. The top threshold sits 6 below that (5 stars for anyone), x1.2 puts it far above.
+	// A clean run after 1 s scores about 6 x (timer - 1) + 300. The top threshold sits 6 below that (5 stars for anyone), x1.1 puts it above.
 	FRunRig Probe;
 	if (!TestTrue(TEXT("Rig"), Probe.Valid())) { return false; }
 	const float Top = 6.f * (Probe.T->GetTimerSeconds() - 2.f) + 300.f;
@@ -191,7 +191,7 @@ bool FRunCheapskateThresholds::RunTest(const FString&)
 	if (!TestTrue(TEXT("The plain customer reaches the top threshold (set up)"), Plain.Score >= Top)) { return false; }
 	TestEqual(TEXT("Plain: 5 stars"), Plain.Stars, 5);
 	const FTunnelRunOutcome Cheap = CleanDelivery(Th, ECustomerType::Cheapskate);
-	TestTrue(TEXT("Cheapskate: below the raised 5-star bar (set up)"), Cheap.Score < Top * 1.2f);
+	TestTrue(TEXT("Cheapskate: below the raised 5-star bar (set up)"), Cheap.Score < Top * 1.1f);
 	TestEqual(TEXT("Cheapskate: 4 stars"), Cheap.Stars, 4);
 	return true;
 }

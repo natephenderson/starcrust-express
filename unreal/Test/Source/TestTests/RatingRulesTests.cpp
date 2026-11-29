@@ -146,11 +146,12 @@ bool FStarsPerTunnel::RunTest(const FString&)
 	return true;
 }
 
-RATING_TEST(FStarsCheap, "Test.Stars.Thresholds.CheapskateThresholdsAreTwentyPercentHarder")
+RATING_TEST(FStarsCheap, "Test.Stars.Thresholds.CheapskateThresholdsAreTenPercentHarder")
 bool FStarsCheap::RunTest(const FString&)
 {
-	const TArray<float> Th = { 100.f, 200.f, 300.f, 400.f };   // x1.2 = 120, 240, 360, 480
-	struct { float Score; int32 Stars; } Cases[] = { { 110.f, 1 }, { 120.f, 2 }, { 239.f, 2 }, { 240.f, 3 }, { 359.f, 3 }, { 360.f, 4 }, { 479.f, 4 }, { 480.f, 5 } };
+	// T-101: the Design Doc says 10 percent (Director decision T-095: a 435 bar becomes about 480); this was 20 percent in M2.
+	const TArray<float> Th = { 100.f, 200.f, 300.f, 400.f };   // x1.1 = 110, 220, 330, 440 (cases stay 1 away from the bars: float rounding)
+	struct { float Score; int32 Stars; } Cases[] = { { 105.f, 1 }, { 111.f, 2 }, { 219.f, 2 }, { 221.f, 3 }, { 329.f, 3 }, { 331.f, 4 }, { 439.f, 4 }, { 441.f, 5 } };
 	for (const auto& C : Cases)
 	{
 		TestEqual(*FString::Printf(TEXT("Cheapskate, score %.0f"), C.Score), FRunScoring::ComputeStars(C.Score, Th, ECustomerType::Cheapskate), C.Stars);

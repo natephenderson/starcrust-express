@@ -1,5 +1,5 @@
 """Headless balance run of T2_TunnelGreybox (T-061): PIE with the pawn's autopilot (CbAuto) flying the whole tunnel, results in the log as "T061SIM" lines.
-Env: SIM_MODE (0 off, 1 centre line, 2 weave, 3 weave + gates), SIM_FLAGS (1 boost, 2 laser all, 4 laser free targets, 8 ability, 16 quit when done: always set), SIM_PRE (console commands, ';' separated,
+Env: SIM_MAP (map path, default the Cheddar Reach Run), SIM_MODE (0 off, 1 centre line, 2 weave, 3 weave + gates), SIM_FLAGS (1 boost, 2 laser all, 4 laser free targets, 8 ability, 16 quit when done: always set), SIM_PRE (console commands, ';' separated,
 run once at the start), SIM_SLOMO (time dilation).
 Run: python work/T-061/sim.py <mode> <flags> [pre-commands]
 """
@@ -11,7 +11,8 @@ FLAGS = int(os.environ.get("SIM_FLAGS", "0")) | 16
 PRE = [c for c in os.environ.get("SIM_PRE", "").split(";") if c.strip()]
 SLOMO = os.environ.get("SIM_SLOMO", "1")
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-les.load_level("/Game/Maps/T2_TunnelGreybox")
+MAP = os.environ.get("SIM_MAP", "/Game/Maps/T2_TunnelGreybox")
+les.load_level(MAP)
 les.editor_request_begin_play()
 st = {"t": 0.0, "i": 0, "h": None}
 STEPS = [(1.0, c) for c in PRE] + [(1.2, f"slomo {SLOMO}"), (1.3, f"CbAuto {MODE} {FLAGS}")]
