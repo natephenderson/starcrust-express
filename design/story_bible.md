@@ -7,8 +7,8 @@ Tone: bright, cartoony, affectionate satire of fast food chains and ride-share r
 ### Peppy Plorzod's: the chain
 
 - What it is: the galaxy's largest and worst pizza chain, with more than 40,000 outlets (mostly in the same three systems). It delivers by courier ship because its ovens do not travel and its customers will not leave their couches.
-- The promise ("Late Is Free"): every order carries the Plorzod Guarantee: if the pizza is late, the customer gets it for free. Plorzod invented it as an ad stunt, never expecting to lose a bet against his own routes. The small print (added after the warp roads opened) says the pizza must also arrive "in one piece". The courier, not the chain, pays for failure: no fare, and a one-star review on the courier's record.
-- v2 change: the Guarantee used to cost the courier only a tip. Now a late, wrecked or arrested courier fails the delivery and gets a one-star review that drags down the driver rating (see Customer reviews and the driver rating).
+- The promise ("Late Is Free"): every order carries the Plorzod Guarantee: if the pizza is late, the customer gets it for free. Plorzod invented it as an ad stunt, never expecting to lose a bet against his own routes. The small print (added after the warp roads opened) says the pizza must also arrive "in one piece". Customers judge that by the pizza's condition (see Pizza condition below). The courier, not the chain, pays for failure: no fare, and a one-star review on the courier's record.
+- v2 change: the Guarantee used to cost the courier only a tip. Now a late or wrecked courier fails the delivery and gets a one-star review that drags down the driver rating (see Customer reviews and the driver rating).
 - Slogan: "Peppy Plorzod's: It's Pizza, Probably!"
 - Alternate slogans used on signs and radio: "Hot-ish. Fast-ish. Yours!", "Now With 11% More Pepperoni (Terms Apply)", "We Deliver. Eventually.", and on every junction sign "Plorzod's: Next Exit, Every Exit."
 
@@ -75,11 +75,35 @@ Other places: Plorzod Station Prime, the old hub, is now just the junction where
 ### Traffic
 
 Everything below is a visible traffic type in the tunnels. See the Design Doc (Traffic and obstacles) for how each one plays.
-- **Civilian ships:** commuters and tourists in bubble pods, saucer hatchbacks, tour pods and the occasional unicycle with a force field. Slow, polite, always in the wrong lane. Other Plorzod's couriers (the other 200 pilots) appear as civilians too, and shooting a colleague is "an HR matter". Orbital Oven Co. pods appear as the quietest, tidiest traffic. All of them can be shot, and shooting any of them raises heat.
+- **Civilian ships:** commuters and tourists in bubble pods, saucer hatchbacks, tour pods and the occasional unicycle with a force field. Slow, polite, always in the wrong lane. Other Plorzod's couriers (the other 200 pilots) appear as civilians too, and shooting a colleague is "an HR matter". Orbital Oven Co. pods appear as the quietest, tidiest traffic. All of them can be shot, and every one that pops drops scrap (see Scrap: who buys it).
 - **Cargo ships:** big, slow haulers with a lot of rope. Their cargo is silly and spills when they pop: rubber ducks, mattresses, garden gnomes, crates of one-size-fits-all socks, space-hamster wheels, tubs of mystery dip. Spilled cargo is comic only. It bounces off the shell and is gone in seconds.
 - **Star cruisers:** huge luxury liners and tour barges full of waving VIPs, with ice-cream decks and rooftop pools. They cannot be shot: the hull is "armoured against everything except being embarrassing". They sit across lanes at their own speed. They are the tunnel's walls and the player has to go around.
 - **Enforcers:** the police of the Warp Roads (see Factions).
 - **Debris and asteroids:** lost hubcaps, loose panels, a floating sofa, spare gnomes, and rocks. Small and medium ones can be shot. Large asteroids are marked red and white and cannot.
+
+### Scrap: who buys it
+
+- What it is: a popped ship leaves no wreckage with people in it, because every pilot is in an escape pod. What is left is "scrap": hubcaps, loose bolts, hull plating, crumbs of one-size-fits-all socks, all tidied into bright, glowing chunks. They drift after the Crust Bucket in a magnetic cloud. Plorzod's calls the ship's tidy-up beam "a customer service feature".
+- Who buys it: every junction's Plorzod's has a Scrap Chute at the back, a hatch labelled "RECYCLING (AND PIZZA)". Wrench-Wrench runs it. They pay Cheddar for scrap by the bucket (1 Cheddar each), weigh it with a spoon and never explain what it is for. The kitchen has theories. Plorzod's theory: "Scrap? That is just toppings with ambition, team!"
+- Why it is funny and kind: the scrap is always "donated" by someone who is fine and waving from a pod. Nobody is poorer for it, and the Chute thanks everybody, including the ones who got shot.
+- In play: the review card shows "Scrap salvaged" and what the Chute would pay. Selling it and buying upgrades come with the Garage in M3.
+
+### Pizza condition
+
+- The Guarantee's small print says "in one piece". Every box carries a Wobble Sticker (Plorzod's calls it the Box-O-Meter) that records every bump, tilt and sideways slide. The customer reads the sticker, and the clock, and nothing else.
+- A battered ship makes a battered pizza. The stages are pristine (cheese on the pizza), dinged (the cheese slid, a few pepperonis relocated) and smashed (folded in half, soggy, the pepperoni is in the box lid, pizza soup).
+- Because the sticker is all they read, customers no longer get a "trip summary" of ships shot, and they do not care. Shooting is the courier's business. Dents are the customer's.
+- In play: the hull bar is the pizza's condition, and it is half of the review.
+
+### Enforcer encounters
+
+- The Tunnel Enforcement Patrol does not wait for the courier to misbehave. The Authority posts them at fixed points along every tunnel "for your safety", and they are paid per ticket, so they are always happy to see you. There are four kinds of post.
+- Stakeouts: saucers parked in alcoves or behind billboards, under a sign that reads "NOT A STAKEOUT". Their lights come on a second before they pull out as the courier passes. Unit 7 insists they are simply parked.
+- The police station: a lit, cheerful station on the tunnel wall with a "SLOW DOWN" sign that Unit 12 painted on his first day. A larger squad and the first cruiser pull out of it into the lanes.
+- Roadblocks: two cruisers parked across the lanes, leaving a polite gap. They start charging their beams as the courier approaches. "Thread the gap or shoot us. Either is paperwork."
+- On-ramp patrols: a side tube merges into the tunnel, and a patrol joins beside the courier from it, then moves ahead, insisting on right of way.
+- Ideas not used yet: a speed-trap camera that calls in a squad, a chase finale near the customer exit, a convoy of "confiscated pizza" worth blasting for bonus scrap, and a rival delivery driver.
+- The tractor beam: a cruiser's beam holds the Crust Bucket still, and by law both ships slow to "cruising speed" while the Enforcer apologises for the delay. The pizza takes a beating while the courier mashes the boost button to shake free, or spends a Warp as a very polite escape. A well-timed parry sends the beam back down the line and the cruiser pops, apologising.
 
 ### Comedic destruction rules
 
@@ -87,15 +111,15 @@ These keep the laser lovably terrible and not grim (open question 4, recommended
 1. **Nobody visibly dies.** Every destroyed ship ejects an escape pod with a pilot waving a small rude sign. The pod always shows and always flies off. Sign ideas: "I HAVE A LAWYER", "I WAS GOING TO SIGNAL", "SEE YOU IN THE REVIEW", "NOT THE MINT CONDITION", "THIS IS FINE".
 2. **Pop, don't blast.** A destroyed ship goes off with confetti, toppings, sparkles and a cartoon puff of smoke. No fire, no wreckage with people in it, no gore.
 3. **Cargo spills.** Cargo ships burst into their cargo (see Traffic). It is only for laughs.
-4. **Consequences are paperwork.** The cost of a kill is heat, tickets, a fine on the review card and a one-star mark, never an injury.
-5. **Pip does not die either.** When the Crust Bucket blows up, it bursts into a cloud of toppings and Pip ejects in a pizza-box escape pod, holding a "REVIEW ME" sign. When captured, Pip gets a ticket and a stern talking-to.
+4. **Consequences are paperwork, and scrap.** A kill pays scrap and never costs the courier a star. The price of a rough ride is a dented pizza and a worse review, never an injury.
+5. **Pip does not die either.** When the Crust Bucket blows up, it bursts into a cloud of toppings and Pip ejects in a pizza-box escape pod, holding a "REVIEW ME" sign. When a tractor beam grabs him, Pip is held still while the Enforcer says sorry about the paperwork.
 6. **Off-limits targets are funny too.** Star cruisers and large asteroids cannot be destroyed, and the game says why in a joke (a bolt pinging off a cruiser). Enforcers can be shot down, and say "Please stop that" while it happens.
 7. **No real-world tragedy.** No references to real disasters or injuries. Keep the tone as cartoon slapstick.
 
 ### Customer reviews and the driver rating
 
-- After every delivery the customer posts a review in the style of a ride-share app: a 1 to 5 star rating, a short comment, and 1 to 3 tags (for example "Fast", "Stylish", "Reckless", "Smelled of pepperoni", "Hit my cousin").
-- Plorzod's sends each customer a "trip summary" showing how many ships the courier shot. Customers react to it, which is how a reviewer knows everything that happened in the tunnel.
+- After every delivery the customer posts a review in the style of a ride-share app: a 1 to 5 star rating, a short comment, and 1 to 3 tags (for example "Fast", "Perfect pie", "Soggy", "Folded in half", "Smelled of pepperoni").
+- Plorzod's puts a Wobble Sticker on every box. It tells the customer how fast the pizza came and how much it was shaken, and that is all a review is built from: speed and pizza condition. Customers never see how many ships were shot (see Pizza condition).
 - Reviews match the customer type (see Recurring customer types). A fail is always a one-star review and it is always funny. Tone samples (not Script IDs): "Never arrived. Courier exploded. Would not recommend. Was entertaining." and "Arrived in a bucket. 5 stars. Don't ask."
 - Pip cannot reply to reviews. Pip's replies, if the player ever sees them, are always "Thanks for ordering!"
 - The driver rating is the average of the last 20 reviews. It shows on the Profile with the review history. Plorzod's calls it the "Courier Excellence Index". Management says that anything over 3.0 is "elite".
@@ -146,18 +170,18 @@ In v2 the customers are reviewers. Each type leaves a star review, and has a qui
 - Voice: crisp, formal. Counts seconds out loud. "Eleven seconds early. Acceptable." "You are late. Do not explain."
 - Tunnels: Sauce Nebula Bypass, Gorgonzola Gap Interchange.
 2. The Big Spender (examples: Baron Quill Fanshaw, Lady Brisket-Vance)
-- Personality: rich, bored, wants a show. Rates style.
-- Review quirk: style earned counts double. If the player earned no style at all, the review is capped at 3 stars.
+- Personality: rich, bored, wants a show. Rates speed and spectacle.
+- Review quirk (Writer proposal): the tip is doubled at 5 stars and nothing is paid below 4 stars. The score itself is plain.
 - Voice: lordly, dramatic. "Make it dazzling." "Bravo, bravo! Do it again!"
 - Tunnels: Pepperoni Rings Loop, Gorgonzola Gap Interchange.
 3. The Hangry Hordes (examples: the Blorp Triplets, Moon Base 4's Under-Fives)
 - Personality: a gang of small aliens who will cry, chant and bounce on the couch. They love anything that moves fast and anything that goes pop. Not picky.
-- Review quirk: lenient. Heat and civilians hit are ignored. Their reviews are mostly exclamation marks.
+- Review quirk: lenient. Pizza condition is ignored (a squashed pizza is a fun pizza). Their reviews are mostly exclamation marks.
 - Voice: loud, simple, a lot of repeated words. "PIZZA! PIZZA! PIZZA!" "Again! Again!"
 - Tunnels: Cheddar Reach Run, Pepperoni Rings Loop.
 4. The Sleepy Hermit (examples: Old Gorb, Madame Snoozle)
 - Personality: lives alone, has forgotten they ordered, falls asleep waiting. Kind, easy-going. Orders have longer timers.
-- Review quirk: heat is ignored and the timer is 10 seconds longer. The Hermit is the one customer who never complains and thanks you anyway, even after a fail, and still leaves one star "because the system makes me".
+- Review quirk: the timer is 10 seconds longer. The Hermit is the one customer who never complains and thanks you anyway, even after a fail, and still leaves one star "because the system makes me".
 - Voice: slow, mumbling, kind. "Oh, is it Tuesday?" "Thank you, dear. Take a mint."
 - Tunnels: Cheddar Reach Run, Sauce Nebula Bypass.
 5. The Cheapskate (examples: Mr. Nix Dobbins, Penny Pinch III)
@@ -166,11 +190,11 @@ In v2 the customers are reviewers. Each type leaves a star review, and has a qui
 - Voice: whining, calculating. "Hmm, 3 pepperonis. I paid for 4." "Late? I mean ... oh, what a shame."
 - Tunnels: all.
 6. The Critic (examples: Chef Marguerite Vol, Sir Crustus Lowe)
-- Personality: a food critic trapped in the wrong chain; rates the delivery, not the pizza. Wants a smooth, tidy flight.
-- Review quirk: hull left and civilians hit both count double. Their reviews read like theatre reviews.
+- Personality: a food critic trapped in the wrong chain; rates the delivery, not the pizza. Wants a smooth, tidy flight and an unsquashed pizza.
+- Review quirk: pizza condition counts double. Their reviews read like theatre reviews.
 - Voice: lofty, scathing, poetic. "A bold landing, if reckless." "I give it two stars. One for the speed."
 - Tunnels: Pepperoni Rings Loop, Gorgonzola Gap Interchange, Sauce Nebula Bypass.
-Notes for Design: the quirks above are my proposals (they use the score terms in the Design Doc). In the first greybox tunnel every customer uses the plain score.
+Notes for Design: the quirks above are my proposals (they use the two score terms in the Design Doc after round 7: time left and pizza condition). In the first greybox tunnel every customer uses the plain score.
 
 # Factions
 
@@ -179,7 +203,7 @@ Notes for Design: the quirks above are my proposals (they use the score terms in
 - Management: Peppy Plorzod and Auto-Plorzod. The only two management positions. Both are optimistic.
 - The Kitchen: unseen cooks who send pizzas out on a conveyor belt and never come out. The Route map screen is run by Mort the Counter Clerk (a bored robot who reads out the tunnel list).
 - Couriers: the player and about 200 other pilots. Other couriers are seen only as background traffic (small pods with the chain's logo), and can be shot.
-- Mechanic: Wrench-Wrench, a two-headed engineer in the Garage (a menu screen in v2) who sells upgrades, abilities, paint and trails and explains nothing.
+- Mechanic: Wrench-Wrench, a two-headed engineer in the Garage (a menu screen in v2) who sells upgrades, paint and trails, buys scrap at the Scrap Chute and explains nothing.
 
 ### Customers
 
@@ -197,12 +221,12 @@ A regulator whose inspectors never show up (everyone is afraid of the Gorgonzola
 
 Writer proposal: the Enforcers sit beside the Board, they do not replace it. The Director decides.
 - Who they are: the Tunnel Enforcement Patrol, the traffic police of the Warp Roads, run by the Spiral Transit Authority. People just say "the Enforcers". Unlike the Board's inspectors, the Enforcers always show up, and fast, because they are paid per ticket.
-- Gameplay role: they appear when the player's heat rises, arrive from ahead, hold station in front of Pip, shoot back at him and finally charge tractor beams with a countdown (see Design Doc, Heat and enforcers). They no longer ram, and they can be shot down. A few patrols also sit in tunnels.
+- Gameplay role: they wait at fixed posts along every tunnel (stakeouts, the police station, roadblocks and on-ramp patrols, see Enforcer encounters). When the courier passes, a wave arrives from ahead, holds station in front of Pip, shoots back at him and charges tractor beams with a countdown (see Design Doc, Enforcers and encounters). They no longer ram, and they can be shot down for scrap. There is no heat: they show up because they are posted there.
 - Look: chunky, round blue-and-white cruisers with big flashing sirens and a "WE ARE HERE TO HELP" sign. Art decides the final look.
 - Personality: polite, procedural, endlessly patient, sorry about the paperwork. They never swear and they never get angry. They only get more formal.
-- Voice (radio chatter, escalating with heat): heat 1 "Please slow down. Please." Heat 2 "This is your second courtesy warning." Heat 3 "We are going to need you to stop being a problem."
+- Voice (radio chatter, by encounter): stakeout "This is not a stakeout. We are simply parked." Police station "Welcome to the station. You were told to slow down." Roadblock "There is a gap. It is a polite gap." Lockdown "Beam connected. Please enjoy the stillness."
 - Callsigns: Unit 7, Unit 7-and-a-half, and Unit 12 (who is on his first day).
-- On a capture: Pip gets a ticket ("Reckless Delivery in a Delivery Zone") and a stern talking-to, then goes back to the junction to try again. Nobody is hurt.
+- On a lockdown: the beam holds Pip still while the cruiser apologises for the delay, and the pizza takes a beating. Pip breaks free by mashing the boost button, or spends a Warp. If the pizza is wrecked first, Pip ejects as usual. Nobody is hurt, and nobody is arrested any more.
 - Running gag: the Enforcers' favourite citations are made up on the spot ("Excessive Sauce", "Driving While Hungry").
 
 # Quests
@@ -212,7 +236,7 @@ Superseded in v2: shifts of 3 to 5 orders and the shift report.
 
 ### Route goals (the "orders of the day")
 
-- Trainee Run: "Your first delivery. Smile, fly, don't ask." Teaches the laser, boost gates and heat (Cheddar Reach Run).
+- Trainee Run: "Your first delivery. Smile, fly, don't ask." Teaches the laser, scrap, boost gates and the four Enforcer posts (Cheddar Reach Run).
 - Five-Star Streak: three 4-star or better reviews in a row for a bonus.
 - Free Pizza Friday: a themed route in which the manager announces Plorzod's will accept lateness (it does not). Comedy only.
 - Employee of the Month run: a higher-paying route at each rank, with a ceremony.
@@ -259,7 +283,7 @@ Terms to use consistently in the Script and UI.
 - Review: the customer's 1 to 5 star rating of a delivery, with a comment and tags.
 - Driver rating: the average of the last 20 reviews. Plorzod's calls it the Courier Excellence Index.
 - Pay multiplier: the driver rating's effect on pay (0.6x at 1.0 stars to 1.4x at 5.0).
-- Fail: blown up, captured, or out of time. Always a funny one-star review.
+- Fail: wrecked or out of time. Always a funny one-star review.
 - Late: the timer ran out before the drop. The level fails and the pizza is free.
 - The Guarantee / Plorzod Guarantee: "Late Is Free".
 - Warp Roads: the network of warp-tunnel highways. Also "the tunnels".
@@ -270,15 +294,17 @@ Terms to use consistently in the Script and UI.
 - Boost gate: a glowing hoop in a tunnel (the old Pepperoni Ring). +10 percent boost, Extra Crispy and style.
 - Extra Crispy: the held-speed state at boost speed.
 - Laser: the ship's forward weapon (R2). It has a laser coil bar for overheating.
-- Heat: the wanted level, 0 to 3 stars. Rises with offences; brings the Enforcers.
-- Enforcers: the Tunnel Enforcement Patrol. They hold station ahead, shoot and tractor-beam.
-- Capture: a tractor beam that Pip fails to escape (barrel roll or style ability) in its half-second window after a 3 second countdown.
-- Hull: the ship's health.
-- Style drive: the meter charged by near misses, gates and barrel rolls.
-- Style ability: Blink, Crust Shield or Warp, fired with Y.
-- Blink: a short teleport in any direction.
-- Crust Shield: indestructible and faster for a few seconds.
-- Warp: a jump forward along the tunnel.
+- Scrap: glowing chunks dropped by anything shot. Sold at the Scrap Chute for 1 Cheddar each (from M3).
+- Scrap Chute: the recycling hatch at the back of every junction Plorzod's. Wrench-Wrench buys scrap there.
+- Enforcers: the Tunnel Enforcement Patrol. They wait at posts along each tunnel, hold station ahead, shoot and tractor-beam.
+- Encounter: one Enforcer wave at a post. The four kinds are stakeout, police station, roadblock and on-ramp patrol.
+- Lockdown: a tractor beam that connects. The ship is held still and slowed to cruising speed, and the pizza is slowly damaged, until Pip mashes boost or spends a Warp.
+- Parry: a 0.2 second shield on Y. A perfect parry sends a tractor beam back and pops the cruiser.
+- Hull: the ship's health. The pizza's condition shows it.
+- Pizza condition: how much of the pizza survived the trip. Half of the review.
+- Wobble Sticker: the sticker on every box that records bumps (the Box-O-Meter).
+- Style meter: the meter charged by near misses, perfect dodges and perfect parries. A full meter banks a Warp.
+- Warp: a jump forward along the tunnel, fired with X. It is the only style ability and the style meter's reward.
 - Escape pod: where every destroyed ship's pilot goes, with a rude sign.
 - Crust Bucket: the player's Delivery Pod.
 - Delivery Pod: the chain's standard courier ship.
@@ -292,3 +318,4 @@ Terms to use consistently in the Script and UI.
 - Napkin algorithm: Plorzod's routing method.
 - Rival: Orbital Oven Co.
 - Retired in v2: shift, order pickup, Quick Pickup, power-up, charge, Warp Drive (as a power-up), Gravity Shifter, Wormhole, Transit Anchor, Depot, tip tiers (Blazing, Hot, Warm, Lukewarm).
+- Retired in round 7: Heat (the wanted level), Capture (the instant arrest), Blink, Crust Shield, style ability select, the trip summary.
