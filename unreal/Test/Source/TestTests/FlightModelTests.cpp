@@ -241,7 +241,7 @@ bool FFlightStoppedBarrelRolls::RunTest(const FString&)
 	Press.bThruster = true;
 	M.Step(Dt, Press);
 	TestTrue(TEXT("Barrel rolling at drift speed"), M.IsBarrelRolling());
-	TestTrue(FString::Printf(TEXT("Slides sideways (%s)"), *M.GetManeuverVelocity().ToString()), M.GetManeuverVelocity().SizeSquared() > 1.0);
+	TestTrue(FString::Printf(TEXT("Moves sideways (T-085: the roll impulse is in the velocity, %s)"), *M.GetVelocity().ToString()), FMath::Abs(M.GetVelocity().Y) > 1000.0);
 	return true;
 }
 
@@ -735,7 +735,7 @@ bool FFlightFovTop::RunTest(const FString&)
 	return true;
 }
 
-// T-081 (code task T-082, M2 round 4, spec section 5): the FOV follows the ship's ACTUAL speed and is smoothed (critically damped, FOVSmoothSec 0.35), with no Extra Crispy snap. The end values are the
+// T-081 (code task T-082, M2 round 4, spec section 5): the FOV follows the ship's ACTUAL speed and is smoothed (critically damped, FOVSmoothSec 0.12 since T-085), with no Extra Crispy snap. The end values are the
 // same (75 at and below TopSpeed, 100 at BoostSpeed) once the smoothing has settled. The new behaviour is in CameraSmoothingTests.cpp; the tests below were CHANGED to wait for the smoothing.
 
 FLIGHT_TEST(FFlightFovBoost, "Test.Flight.CameraFOV.MaxBoostIs100")

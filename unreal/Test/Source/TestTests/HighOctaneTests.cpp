@@ -7,7 +7,7 @@
 //   ATunnelTrack::CruiseSpeedCmPerSec 11000 (par = length / 11000, so the same tunnel has half the par; the 15 s timer grace is unchanged).
 //   ACrustBucketPawn::LaserRangeCm 30000 (was 15000).
 //   UStyleDriveComponent::WarpDistanceCm 80000 (800 m, was 400 m). Near miss (300 cm surface to surface), Blink (6000 cm) and the hull radius stay.
-//   Unchanged: boost drain 0.125/s and refill 0.05/s, MinSpeedAfterHazard 100, barrel roll slide (T-081: now 2500 cm, see RollSlideTests.cpp) and times, Level Out rate, the hit speed halving.
+//   Unchanged: boost drain 0.125/s and refill 0.05/s, MinSpeedAfterHazard 100, barrel roll times (T-085: the roll is an impulse now, see RollImpulseTests.cpp), Level Out rate, the hit speed halving.
 // NOT automated (authored data and internals, T-077 and the Enforcer tasks): the traffic lane speeds in the authored tunnel and the Enforcers' own chase speeds
 // ("doubled" in the spec). T-075: the Enforcers keeping pace at cruise and at boost is now tested in EnforcerStationTests.cpp (Test.Enforcer.Speed.*).
 // Camera lag at the new speeds: Test.Camera.Tunnel (TunnelCameraTests.cpp) now runs at the model's speeds.
@@ -43,7 +43,6 @@ bool FHighOctaneModelDefaults::RunTest(const FString&)
 	TestEqual(TEXT("BoostDrainPerSec"), M.BoostDrainPerSec, 0.125f);
 	TestEqual(TEXT("BoostRefillPerSec"), M.BoostRefillPerSec, 0.05f);
 	TestEqual(TEXT("MinSpeedAfterHazard"), M.MinSpeedAfterHazard, 100.f);
-	TestEqual(TEXT("Barrel roll slide (T-081: 2500, was 3000; see Test.RollSlide.*)"), M.BarrelRollDistance, 2500.f);
 	TestEqual(TEXT("SharpTurnMultiplier"), M.SharpTurnMultiplier, 1.75f);
 	return true;
 }
@@ -172,7 +171,7 @@ bool FHighOctaneFov::RunTest(const FString&)
 	M.ExtraCrispySpeedFraction = 2.f;   // no Extra Crispy hold: plain boost
 	Settle(M);
 	TestNearlyEqual(TEXT("FOV 75 at cruise 11000"), M.GetCameraFOV(), 75.f, 0.01f);
-	// T-081: the FOV is smoothed (FOVSmoothSec 0.35), so it is read at a steady speed. Half way: the ship flies on at 11000 while the cruise speed is lowered to 5500 (and the slow-down switched off),
+	// T-081: the FOV is smoothed (FOVSmoothSec 0.12), so it is read at a steady speed. Half way: the ship flies on at 11000 while the cruise speed is lowered to 5500 (and the slow-down switched off),
 	// which puts 11000 half way between 5500 and 16500: FOV 87.5.
 	{
 		FShipFlightModel H;

@@ -13,6 +13,8 @@
 //
 // T-081 (code task T-082, M2 round 4): the slide is 2500 cm along the side vector turned 20 degrees toward the nose, with a carry (see RollSlideTests.cpp); the old "slides 30 m sideways" test is
 // RETIRED (replaced by Test.RollSlide.Model.*), FDirectionReadAtPress and FRollCooldownNoThrustUp CHANGED for the A + stick thrust remap, FRollIgnoredDuringRoll CHANGED for the new distance.
+// T-085 (code task T-086, M2 round 5): the roll is a PHYSICAL IMPULSE in the ship's one momentum vector (RollImpulseTests.cpp), not a slide in GetManeuverVelocity() (which holds only the thrust now). CHANGED:
+// TraceRoll integrates GetVelocity(), FRollNeverTurnsTheShip no longer pins the forward speed (the impulse's nose part adds speed that decays back), FRollIgnoredDuringRoll reads the velocity.
 // Barrel roll spin (0.6 s, ease-out cubic), slide (2500 cm, was 3000), 0.6 s cooldown after the roll ends (was 1 s, T-043), 0.7 hitbox: all as before.
 // Direction is read from FShipInput::Steer on the press frame (the left stick after the pawn's dead zone, or A/D on keyboard).
 
@@ -102,7 +104,7 @@ namespace ThrusterModel
 		{
 			const bool bHeld = (i == 0) || bHoldButton;
 			M.Step(Dt, Thr(bHeld, i == 0 ? FVector2D(Dir, 0.f) : FVector2D::ZeroVector));
-			const FVector V = M.GetManeuverVelocity();
+			const FVector V = M.GetVelocity();
 			T.Disp += V * Dt;
 			const float Roll = M.GetRollDeg();
 			T.SpinDeg += FMath::UnwindDegrees(Roll - PrevRoll);
@@ -278,7 +280,7 @@ bool FRollNeverTurnsTheShip::RunTest(const FString&)
 		Run(C, 0.2f, MakeInput(false, FVector2D(0, 1)));
 		// The press frame may legitimately apply the stick's yaw (one frame, the same in both runs, or dropped in the roll run).
 		// After that frame the two runs must never drift apart: the roll itself adds no turn.
-		float FwdAt1 = 0.f, PitchAt1 = 0.f, MaxFwdDrift = 0.f, MaxPitchDrift = 0.f, MaxSpeed = 0.f;
+		float FwdAt1 = 0.f, PitchAt1 = 0.f, MaxFwdDrift = 0.f, MaxPitchDrift = 0.f;
 		for (int32 i = 0; i < 120; ++i)
 		{
 			const FVector2D S = (i == 0) ? FVector2D(Dir, 0.f) : FVector2D::ZeroVector;
@@ -292,12 +294,10 @@ bool FRollNeverTurnsTheShip::RunTest(const FString&)
 				MaxFwdDrift = FMath::Max(MaxFwdDrift, FMath::Abs(Fwd - FwdAt1));
 				MaxPitchDrift = FMath::Max(MaxPitchDrift, FMath::Abs(Pit - PitchAt1));
 			}
-			MaxSpeed = FMath::Max(MaxSpeed, FMath::Abs(M.GetSpeed() - C.GetSpeed()));
 		}
 		TestTrue(FString::Printf(TEXT("Dir %d: at most one frame of stick yaw difference at the press (%f deg)"), Dir, FwdAt1), FwdAt1 < 2.0f);
 		TestTrue(FString::Printf(TEXT("Dir %d: heading (forward vector) drifts by nothing during and after the roll (max %f deg)"), Dir, MaxFwdDrift), MaxFwdDrift < 0.05f);
 		TestTrue(FString::Printf(TEXT("Dir %d: pitch drifts by nothing (max %f deg)"), Dir, MaxPitchDrift), MaxPitchDrift < 0.05f);
-		TestTrue(FString::Printf(TEXT("Dir %d: forward speed unchanged (max %f)"), Dir, MaxSpeed), MaxSpeed < 0.01f);
 	}
 	return true;
 }
@@ -369,10 +369,10 @@ bool FRollIgnoredDuringRoll::RunTest(const FString&)
 		const bool bDown = (i % 6) < 3;
 		const FVector2D S = (i % 12 == 6) ? FVector2D(1.f, 0.f) : (i == 0 ? FVector2D(-1.f, 0.f) : FVector2D::ZeroVector);
 		M.Step(Dt, Thr(bDown, S));
-		Disp += M.GetManeuverVelocity() * Dt;
+		Disp += M.GetVelocity() * Dt;
 	}
 	TestEqual(TEXT("Only the first press rolled"), M.GetBarrelRollCount(), 1);
-	TestTrue(FString::Printf(TEXT("Direction stayed left (slide Y %f, T-081: 2500 cm turned 20 degrees is about 2350 to the side)"), Disp.Y), Disp.Y < -2100.0);
+	TestTrue(FString::Printf(TEXT("Direction stayed left (moved %f cm sideways in the first 0.6 s; a roll right on top would show here; T-085: the impulse, about 2000 cm)"), Disp.Y), Disp.Y < -1200.0);
 	return true;
 }
 

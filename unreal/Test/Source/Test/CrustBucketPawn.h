@@ -89,6 +89,9 @@ public:
 	float GetShipRadius() const;
 	/** The filtered speed (cm/s) that drives the camera lag: a low-pass of |velocity| over CameraSpeedSmoothSec. */
 	float GetCameraTrailSpeed() const { return CameraTrailSpeed; }
+	/** Extra camera trail (cm) and FOV (degrees) from the forward acceleration: positive pulls back while speeding up, negative pushes in while braking. Zero while warping. */
+	float GetCameraKickCm() const;
+	float GetCameraKickFOV() const;
 	/**
 	 * Tunnel wall response (T-048): moves the ship to NewLocation (no sweep) and turns its heading by HeadingVelocityDelta, the change the wall made
 	 * to the ship's velocity. The new heading is the direction of (Forward * Speed + Delta); speed, boost and cruise are untouched.
@@ -263,16 +266,28 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustEaseOutSec = 0.2f;
 	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustDrainPerSec = 0.2f;
 	UPROPERTY(EditAnywhere, Category = "Thrust") float BarrelRollBoostCost = 0.10f;
-	/** Boost gate speed ramp (smoothstep): GateRampSecMin from cruise or faster, GateRampSecMax from the brake drift speed or slower. */
-	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float GateRampSecMin = 0.5f;
-	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float GateRampSecMax = 0.9f;
+	/** Boost gate speed ramp (ease-in then ease-out): GateRampSecMin from cruise or faster, GateRampSecMax from the brake drift speed or slower. */
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float GateRampSecMin = 0.3f;
+	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float GateRampSecMax = 0.45f;
 	/** Barrel roll slide (T-082): degrees toward the nose, and the fraction of the peak slide speed carried into the main velocity at the end. */
 	UPROPERTY(EditAnywhere, Category = "Thrust") float BarrelRollForwardAngleDeg = 20.f;
-	UPROPERTY(EditAnywhere, Category = "Thrust") float RollCarryFraction = 0.35f;
+	/** Physical barrel roll (T-086): instant impulse (cm/s), loosened grip time constant and loose time, thrust cone, vertical scale. Copied into the flight model. */
+	UPROPERTY(EditAnywhere, Category = "Thrust") float RollImpulse = 5250.f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float RollGripSec = 0.55f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float RollLooseSec = 0.35f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustConeDeg = 20.f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float RollVerticalScale = 1.f;
+	/** Acceleration kick ("pushed back in your seat"): smoothing times, cm and degrees per 10000 cm/s^2 of forward acceleration, and the caps. */
+	UPROPERTY(EditAnywhere, Category = "Camera") float CamKickRiseSec = 0.06f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CamKickFallSec = 0.45f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CamKickCmPer10k = 250.f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CamKickMaxCm = 400.f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CamKickFOVPer10k = 3.f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CamKickFOVMaxDeg = 5.f;
 	/** Smoothing time of the camera FOV (s). */
-	UPROPERTY(EditAnywhere, Category = "Camera") float FOVSmoothSec = 0.35f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float FOVSmoothSec = 0.12f;
 	/** Low-pass time of the speed that drives the camera lag (s). */
-	UPROPERTY(EditAnywhere, Category = "Camera") float CameraSpeedSmoothSec = 0.3f;
+	UPROPERTY(EditAnywhere, Category = "Camera") float CameraSpeedSmoothSec = 0.1f;
 	/** Length of the evade window (s), read live. */
 	UPROPERTY(EditAnywhere, Category = "Evade") float EvadeWindowSec = 0.3f;
 	/** Accessibility (UI_OPT_SLOWMO): false = a Perfect Dodge gives its reward without the time dilation. */
@@ -312,7 +327,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Reticle") float ReticleMouseScale = 0.25f;
 	/** Accessibility: false switches the nudge off (UI_OPT_RETICLE_NUDGE); bolts then fire along the nose. */
 	UPROPERTY(EditAnywhere, Category = "Reticle") bool bReticleNudgeEnabled = true;
-	/** If a particular pad reports the right stick Y upside down (stick up arrives as negative), set this (console: CbReticleInvertY 1) to flip the stick's Y. Default off: Unreal reports stick up as +Y. */
+	/** If a particular pad reports the right stick Y upside down (stick up arrives as negative), set this (console: CbReticleInvertY 1) to flip the stick's Y. Default off: the pad Y is flipped by default (T-086), this flips it back. */
 	UPROPERTY(EditAnywhere, Category = "Reticle") bool bReticleInvertY = false;
 	/** Seconds the reticle must hover over a destructible target to lock it. */
 	UPROPERTY(EditAnywhere, Category = "Reticle") float LockOnSeconds = 0.4f;
@@ -371,6 +386,9 @@ private:
 	FVector LastLagLoc = FVector::ZeroVector;
 	bool bHaveLagLoc = false;
 	float CameraTrailSpeed = 11000.f;
+	float KickAccel = 0.f;
+	float KickLastSpeed = 11000.f;
+	float KickValue(float PerTenK, float MaxValue) const;
 	void TickLaser(float DeltaSeconds, bool bWantFire);
 	void FireLaserBolt();
 	void SpawnLaserFx(const FVector& WorldPos, float StartScale, float EndScale, float Life, const FLinearColor& Colour, const FVector& WorldVel = FVector::ZeroVector, bool bCube = false);

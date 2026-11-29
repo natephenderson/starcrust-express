@@ -98,7 +98,7 @@ bool FPdTouching::RunTest(const FString&)
 	FStyleRig R;
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	// A 15 m asteroid dead ahead: the roll's 2500 cm slide cannot clear it in the 0.25 s that are left, so the ship hits it.
+	// A 15 m asteroid dead ahead (radius 1500 cm): the roll's impulse moves the ship about 700 cm sideways in the 0.12 s that are left, nowhere near the 1660 cm it needs to clear it, so the ship hits it.
 	ATrafficObject* O = ThreatAhead(R, ETrafficType::LargeAsteroid);
 	if (!TestNotNull(TEXT("Object"), O)) { return false; }
 	if (!TestTrue(TEXT("It is a predicted threat (set up)"), R.S->IsThreatPredicted(O))) { return false; }
