@@ -14,6 +14,13 @@ struct TEST_API FRunScoreTuning
 	/** Round 7: score = SecondsLeft x TimePointsPerSec + PizzaCondition x ConditionPoints, and nothing else. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float TimePointsPerSec = 6.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float ConditionPoints = 300.f;
+	/** Customer quirks (T-103): multipliers on the time and condition terms. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float ClockWatcherTimeMult = 2.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float ClockWatcherConditionMult = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CriticTimeMult = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CriticConditionMult = 2.f;
+	/** Hangry Hordes: the score's condition term uses 1.0 whatever the damage (the card still shows the real condition). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) bool bHangryHordesPerfectCondition = true;
 	/** Cheddar one scrap sells for (shown on the review card; selling comes with the M3 Garage). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float ScrapToCheddar = 1.f;
 	/** Cheapskate: every star threshold x this. */

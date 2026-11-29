@@ -25,7 +25,7 @@ PROFILE = [(0, 6400), (40000, 6100), (100000, 7300), (170000, 6100), (250000, 72
 
 # Rating (T-061). Scores needed for 2, 3, 4 and 5 stars, and the score weights this tunnel uses (everything else keeps the Design Doc default).
 STAR_THRESHOLDS = [100, 300, 410, 435]   # round 7 (T-091): score = time x 6 + pizza condition x 300, calibrated with the autopilot (was 100 / 180 / 380 / 520)
-SCORE_TUNING = {"PointsPerSecond": 6, "PointsPerStyle": 2, "PointsPerHeatStar": 60, "PointsPerCivilian": 30, "FastTimeFraction": 0.3}   # T-077: style 1.5 to 2; Fast = 30 percent of the 83 s timer (25 s)
+SCORE_TUNING = {"FastTimeFraction": 0.3}   # T-077: style 1.5 to 2; Fast = 30 percent of the 83 s timer (25 s)
 
 # Visual half-extent of each type, as built by ATrafficObject::BuildLook (cargo and cruiser are the widest), used for the fit rule.
 EXTENT = {"SMALL_DEBRIS": 220, "CIVILIAN": 380, "MEDIUM_ASTEROID": 620, "CARGO": 900, "LARGE_ASTEROID": 1450, "STAR_CRUISER": 1900, "ENFORCER": 1700}

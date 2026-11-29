@@ -107,8 +107,11 @@ FRunScoreTerms FRunScoring::ComputeScore(const FRunScoreInput& In, const FRunSco
 {
 	FRunScoreTerms T;
 	T.Time = In.SecondsLeft * Tuning.TimePointsPerSec;
-	T.Condition = FMath::Clamp(In.PizzaCondition, 0.f, 1.f) * Tuning.ConditionPoints;
-	if (In.Customer == ECustomerType::ClockWatcher) { T.Time *= 2.f; }
+	float Condition = FMath::Clamp(In.PizzaCondition, 0.f, 1.f);
+	if (In.Customer == ECustomerType::HangryHordes && Tuning.bHangryHordesPerfectCondition) { Condition = 1.f; }
+	T.Condition = Condition * Tuning.ConditionPoints;
+	if (In.Customer == ECustomerType::ClockWatcher) { T.Time *= Tuning.ClockWatcherTimeMult; T.Condition *= Tuning.ClockWatcherConditionMult; }
+	if (In.Customer == ECustomerType::Critic) { T.Time *= Tuning.CriticTimeMult; T.Condition *= Tuning.CriticConditionMult; }
 	T.Total = T.Time + T.Condition;
 	return T;
 }
