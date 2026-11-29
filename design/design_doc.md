@@ -314,7 +314,7 @@ Tractor beam: lockdown and escape (Nate, T-069 build 6 playtest: "make the enfor
   - Speed. The ship eases to cruise speed (11000) over 0.5 s. The cruiser matches it and holds 60 m ahead, with the beam visible between them.
   - Damage. LockdownDamagePerSec = 5 percent of max hull per second.
   - HUD. "MASH BOOST!" with a break-free bar, and "or WARP (X)" when a Warp is banked.
-- Break free by mashing boost: each boost press adds BreakPerTap = 0.12. The bar decays at BreakDecayPerSec = 0.35. At 1.0 the beam snaps. About 6 taps per second breaks free in about 1.7 s.
+- Break free by mashing boost: each boost press adds BreakPerTap = 0.15 (T-092 review; 0.12 was too slow). The bar decays at BreakDecayPerSec = 0.35. At 1.0 the beam snaps. About 6 taps per second breaks free in about 1.7 s.
 - Break free with a Warp: press X with a Warp banked. The beam breaks and the Warp fires as normal.
 - After breaking free: BeamImmunitySec = 1.5 s of immunity from beams, and the cruiser's beam recharges after BeamCooldownSec = 6 s.
 - Failing: a lockdown can still end the run, but only if the hull hits 0, which is the normal wreck.
@@ -628,7 +628,7 @@ Nate's build 6 playtest (T-069): "Movement feels good for now, I think we can co
 2. Scrap: every kill drops scrap (civilian 5, cargo 15, saucer 25, cruiser 60, asteroid and debris 1), pulled in within 2500 cm, lost 3000 cm behind. A scrap counter on the HUD, "Scrap salvaged: N" on the review card (1 Cheddar each, selling in M3). No kill-based penalties.
 3. Driver rating from speed and hull only: Score = TimeLeftSec x 6 + PizzaCondition x 300. The hull bar becomes "Pizza condition". Star thresholds are calibrated with the autopilot, and the Programmer reports the measured scores. Review comments come from the new time and pizza-condition pools.
 4. Mandatory Enforcer encounters: the EnforcerEncounter actor and four entry styles (stakeout, police station, roadblock, on-ramp merge), laid out in the Cheddar Reach Run at about 20, 40, 60 and 80 percent.
-5. Tractor beam lockdown: no control, eased to cruise speed, 5 percent hull per second, break free by mashing boost (0.12 per tap) or by spending a Warp. Beam immunity 1.5 s, beam cooldown 6 s. No instant game over.
+5. Tractor beam lockdown: no control, eased to cruise speed, 5 percent hull per second, break free by mashing boost (0.15 per tap) or by spending a Warp. Beam immunity 1.5 s, beam cooldown 6 s. No instant game over.
 6. Parry on Y (R): a 0.2 s shield, perfect parry reflects the beam and destroys the cruiser, a mistimed parry costs 15 percent boost. The beam cue reads "PARRY... NOW!".
 7. Style meter rework: only near misses (+4), perfect dodges (+20) and perfect parries (+30) charge it, chains up to 3 times, collisions cost 15, a full meter banks one Warp. Blink, Crust Shield and ability select are removed.
 8. Controls: Warp on X (F), Parry on Y (R), Retry on Backspace (Back unchanged). The README and HUD hints are updated.
