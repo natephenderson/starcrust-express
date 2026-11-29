@@ -18,7 +18,7 @@
 #include "GameFramework/PlayerInput.h"
 #include "MouseGateModifier.h"
 #include "StyleDriveComponent.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "ShipLeanComponent.h"
 #include "DeliveryDropZone.h"
 #include "DeliveryOrder.h"
@@ -89,7 +89,7 @@ ACrustBucketPawn::ACrustBucketPawn()
 
 	StyleDrive = CreateDefaultSubobject<UStyleDriveComponent>(TEXT("StyleDrive"));
 	Lean = CreateDefaultSubobject<UShipLeanComponent>(TEXT("Lean"));
-	HeatComp = CreateDefaultSubobject<UHeatComponent>(TEXT("HeatComp"));
+	EnforcerComp = CreateDefaultSubobject<UEnforcerComponent>(TEXT("EnforcerComp"));
 
 	WarpTrail = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WarpTrail"));
 	WarpTrail->SetupAttachment(Collision);
@@ -384,6 +384,93 @@ void ACrustBucketPawn::NotifyScrapCollected(int32 Value)
 	SecondsSinceScrapPickup = 0.f;
 }
 
+void ACrustBucketPawn::SetDebugInput(const FShipInput& In)
+{
+	// A boost that goes from released to held is a press (the same thing the real button does), so tests can mash through the debug input.
+	if (In.bBoost && !Input.bBoost) { NotifyBoostPress(); }
+	Input = In;
+}
+
+void ACrustBucketPawn::NotifyBoostPress()
+{
+	if (EnforcerComp && !bBlownUp) { EnforcerComp->MashBoostTap(); }
+}
+
+void ACrustBucketPawn::SetBoostFraction(float Value)
+{
+	Flight.SetBoostMeter(Value);
+}
+
+void ACrustBucketPawn::ApplyLockdownDamage(float Amount)
+{
+	if (!(Amount > 0.f) || bBlownUp)
+	{
+		return;
+	}
+	const float HullBefore = Hull;
+	Hull = FMath::Clamp(Hull - Amount, 0.f, MaxHull);
+	HullDamageTaken += FMath::Max(0.f, HullBefore - Hull);
+	if (Hull <= 0.f)
+	{
+		BlowUp();
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ parry
+
+bool ACrustBucketPawn::TryParry()
+{
+	if (bBlownUp || ParryWindowLeft > 0.f || ParryCooldownLeft > 0.f)
+	{
+		return false;
+	}
+	ParryWindowLeft = ParryWindowSec;
+	bParryConnected = false;
+	OnParryRequested.Broadcast();
+	return true;
+}
+
+void ACrustBucketPawn::TickParry(float DeltaSeconds)
+{
+	if (ParryWindowLeft > 0.f)
+	{
+		ParryWindowLeft -= DeltaSeconds;
+		if (ParryWindowLeft <= 0.f)
+		{
+			// The window ends. With no beam in it the parry was mistimed: it costs boost (a perfect parry costs nothing).
+			ParryWindowLeft = 0.f;
+			ParryCooldownLeft = ParryCooldownSec;
+			if (!bParryConnected)
+			{
+				SecondsSinceParryMiss = 0.f;
+				Flight.SetBoostMeter(Flight.GetBoostMeter() - ParryMissBoostCost);
+			}
+			bParryConnected = false;
+		}
+	}
+	else
+	{
+		ParryCooldownLeft = FMath::Max(0.f, ParryCooldownLeft - DeltaSeconds);
+	}
+}
+
+void ACrustBucketPawn::NotifyPerfectParry()
+{
+	bParryConnected = true;
+	++PerfectParryCount;
+	bHadPerfectParry = true;
+	const UWorld* World = GetWorld();
+	LastPerfectParryReal = World ? World->GetRealTimeSeconds() : 0.0;
+	if (StyleDrive) { StyleDrive->StartPerfectParry(); }
+}
+
+float ACrustBucketPawn::GetSecondsSincePerfectParry() const
+{
+	const UWorld* World = GetWorld();
+	if (!bHadPerfectParry || !World) { return 1.0e6f; }
+	return static_cast<float>(World->GetRealTimeSeconds() - LastPerfectParryReal);
+}
+
 bool ACrustBucketPawn::ApplyHullDamage(float Amount)
 {
 	if (!(Amount > 0.f) || bBlownUp || InvulnLeft > 0.f || (StyleDrive && StyleDrive->GrantsInvulnerability()))
@@ -422,11 +509,6 @@ void ACrustBucketPawn::RequestContinue()
 	{
 		Tunnel->ContinueRun();
 	}
-}
-
-void ACrustBucketPawn::CbHeat(float Value)
-{
-	if (HeatComp) { HeatComp->SetHeat(Value); }
 }
 
 void ACrustBucketPawn::CbHurt(float Amount)
@@ -557,7 +639,13 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	Input.bLevelOut = false;
 	Input.bThruster = false;
 	SeenRefusedCount = Flight.GetRollRefusedCount();
-	EvadeAge = 1.0e6f;
+	ParryWindowLeft = 0.f;
+	ParryCooldownLeft = 0.f;
+	bParryConnected = false;
+	PerfectParryCount = 0;
+	bHadPerfectParry = false;
+	LastPerfectParryReal = 0.0;
+	SecondsSinceParryMiss = 1.0e6f;
 	SecondsSinceNoBoost = 1.0e6f;
 	LaserCoil = 0.f;
 	bLaserOverheated = false;
@@ -566,7 +654,7 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	CiviliansHit = 0;
 	SecondsSinceKill = 1.0e6f;
 	bLastKillRaisedHeat = false;
-	if (HeatComp) { HeatComp->ResetForRetry(); }
+	if (EnforcerComp) { EnforcerComp->ResetForRetry(); }
 	if (StyleDrive) { StyleDrive->ResetForRetry(); }
 	ClearStyleFx();
 	ClearLaserFx();
@@ -660,9 +748,10 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	SecondsSinceRingHit += DeltaSeconds;
 	SecondsSinceRoll += DeltaSeconds;
-	EvadeAge += DeltaSeconds;
 	SecondsSinceNoBoost += DeltaSeconds;
 	InvulnLeft = FMath::Max(0.f, InvulnLeft - DeltaSeconds);
+	SecondsSinceParryMiss += DeltaSeconds;
+	TickParry(DeltaSeconds);
 
 	UpdateChord(DeltaSeconds);
 	UpdateReticle(DeltaSeconds);
@@ -721,7 +810,8 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		Lean->Advance(DeltaSeconds, (IsWarping() || StyleDrive->IsSteeringLocked()) ? 0.f : static_cast<float>(Steer.X));
 	}
 
-	TickLaser(DeltaSeconds, Input.bLaser && !IsWarping());
+	const bool bLockdown = EnforcerComp && EnforcerComp->IsLockedDown();
+	TickLaser(DeltaSeconds, Input.bLaser && !IsWarping() && !bLockdown);
 
 	if (IsWarping())
 	{
@@ -746,6 +836,16 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		Eff.bThruster = false;
 		Eff.bSharpTurnLeft = Eff.bSharpTurnRight = false;
 	}
+	if (bLockdown)
+	{
+		// Tractor lockdown: no steering, roll, thrust, boost or brake (the boost button only mashes the break free bar).
+		Eff.Steer = FVector2D::ZeroVector;
+		Eff.Roll = 0.f;
+		Eff.bThruster = false;
+		Eff.bSharpTurnLeft = Eff.bSharpTurnRight = false;
+		Eff.bBoost = false;
+		Eff.bBrake = false;
+	}
 	Flight.bForceBoostSpeed = StyleDrive->IsPerfectDodgeBurstActive();
 
 	if (DebugThrusterFrames > 0 && --DebugThrusterFrames == 0)
@@ -759,14 +859,20 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	{
 		Flight.Step(DeltaSeconds, Eff);
 	}
+	if (bLockdown)
+	{
+		// The ship eases to cruise speed over LockdownEaseSec and stays there, whatever the model made of the input.
+		const float Ease = FMath::Max(EnforcerComp->LockdownEaseSec, UE_KINDA_SMALL_NUMBER);
+		const float T = FMath::Clamp(EnforcerComp->GetLockdownSeconds() / Ease, 0.f, 1.f);
+		const float Target = FMath::Lerp(EnforcerComp->GetLockdownStartSpeed(), TopSpeed, T);
+		if (Flight.GetSpeed() > Target) { Flight.ForceSpeed(Target); }
+	}
 	Input.bLevelOut = false; // a tap: consumed (the model latches it)
 	if (Flight.GetBarrelRollCount() != SeenRollCount)
 	{
 		SeenRollCount = Flight.GetBarrelRollCount();
 		SecondsSinceRoll = 0.f;
 		OnBarrelRollStarted.Broadcast(Flight.GetLastBarrelRollDirection());
-		// A barrel roll opens the evade window (the tractor beam is dodged only if it is open when the beam fires).
-		OpenEvadeWindow();
 	}
 	if (Flight.GetRollRefusedCount() != SeenRefusedCount)
 	{
@@ -1024,6 +1130,7 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindAction(RollAction, ETriggerEvent::Triggered, this, &ACrustBucketPawn::OnRoll);
 		EIC->BindAction(RollAction, ETriggerEvent::Completed, this, &ACrustBucketPawn::OnRoll);
 
+		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { NotifyBoostPress(); });
 		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bBoost = true; });
 		EIC->BindActionInstanceLambda(BoostAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bBoost = false; });
 		EIC->BindActionInstanceLambda(BrakeAction, ETriggerEvent::Triggered, [this](const FInputActionInstance&) { Input.bBrake = true; });
@@ -1039,7 +1146,7 @@ void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		EIC->BindActionInstanceLambda(ThrusterAction, ETriggerEvent::Completed, [this](const FInputActionInstance&) { Input.bThruster = false; });
 
 		EIC->BindActionInstanceLambda(WarpAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { StyleDrive->FireWarp(); });
-		EIC->BindActionInstanceLambda(ParryAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnParryRequested.Broadcast(); });
+		EIC->BindActionInstanceLambda(ParryAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { TryParry(); });
 		EIC->BindActionInstanceLambda(HonkAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnHonkRequested.Broadcast(); });
 		EIC->BindActionInstanceLambda(PauseAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { OnPauseRequested.Broadcast(); });
 		EIC->BindActionInstanceLambda(RetryAction, ETriggerEvent::Started, [this](const FInputActionInstance&) { RequestRetry(); });

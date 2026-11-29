@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "RunEnums.h"
 
-/** Why a tunnel run failed (Design Doc: Hull and fail states). Captured is used by the later heat task. */
+/** Why a tunnel run failed (Design Doc: Hull and fail states). Captured is a legacy value (round 7: nothing fails a run as Captured any more; an unparried tractor beam is a lockdown). */
 enum class ERunFailReason : uint8
 {
 	None,
@@ -27,8 +27,6 @@ struct FTunnelRunOutcome
 	int32 Payout = 0;
 	float HullLeft = 0.f;
 	float SecondsRemaining = 0.f;
-	/** The highest heat of the run (T-056), set when the run ends. */
-	float HeatPeak = 0.f;
 
 	// ---- Score, pay and the review card (T-060). All zero / empty / None until the run ends; the score terms and pay stay 0 on a fail. ----
 	ECustomerType CustomerType = ECustomerType::None;

@@ -33,7 +33,6 @@ bool FThrustDefaults::RunTest(const FString&)
 	TestEqual(TEXT("Pawn ThrustEaseOutSec"), P->ThrustEaseOutSec, 0.2f);
 	TestEqual(TEXT("Pawn ThrustDrainPerSec"), P->ThrustDrainPerSec, 0.2f);
 	TestEqual(TEXT("Pawn BarrelRollBoostCost"), P->BarrelRollBoostCost, 0.10f);
-	TestEqual(TEXT("Pawn EvadeWindowSec (T-081: 0.3, was 0.5)"), P->EvadeWindowSec, 0.3f);
 	TestTrue(TEXT("Bullet time is on by default"), P->bSlowMoEnabled);
 	return true;
 }

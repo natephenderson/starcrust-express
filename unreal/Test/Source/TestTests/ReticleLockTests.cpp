@@ -614,7 +614,7 @@ bool FLockHoming::RunTest(const FString&)
 	return true;
 }
 
-AIM_TEST(FLockHomingHeat, "Test.LockOn.Locked.HomingBoltsKeepTheSameCoilHeatAndOffenceRules")
+AIM_TEST(FLockHomingHeat, "Test.LockOn.Locked.HomingBoltsKeepTheSameCoilAndKillRules")
 bool FLockHomingHeat::RunTest(const FString&)
 {
 	FAimRig R;
@@ -630,8 +630,7 @@ bool FLockHomingHeat::RunTest(const FString&)
 	TestTrue(TEXT("Fired the two bolts"), R.FireBolts(2));
 	TestTrue(TEXT("The civilian is destroyed by the second homing bolt"), O->IsDestroyed());
 	TestEqual(TEXT("One kill event"), R.Kills.Num(), 1);
-	TestTrue(TEXT("It raises heat"), R.Kills.Num() == 1 && R.Kills[0].bRaisesHeat && R.Kills[0].Object == O);
-	TestNearlyEqual(TEXT("Heat is one offence"), R.H->GetHeat(), R.H->OffenceHeat, 0.001f);
+	TestTrue(TEXT("The kill event names the target"), R.Kills.Num() == 1 && R.Kills[0].Object == O);
 	TestNearlyEqual(TEXT("The coil took two bolts of heat"), R.P->GetLaserCoil() - Coil0, 2.f * PerBolt, PerBolt * 0.4f);
 	return true;
 }

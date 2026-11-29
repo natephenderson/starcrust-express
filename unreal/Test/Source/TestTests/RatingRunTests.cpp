@@ -2,6 +2,7 @@
 // review card, continue / retry, restart. API contract: RatingTestHelpers.h. Delivery is simulated with ATunnelTrack::NotifyRingCrossed(), as the drop ring does.
 
 #include "Round7AHelpers.h"
+using namespace RatingTest;
 #include "EngineUtils.h"
 
 namespace

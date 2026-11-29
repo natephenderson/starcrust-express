@@ -4,7 +4,7 @@
 #include "TrafficObject.h"
 #include "BoostGate.h"
 #include "StyleDriveComponent.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "EngineUtils.h"
 #include "Engine/Engine.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -85,9 +85,9 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 			if (AutoCardTime > 1.5f && !AutoCardShot) { AutoCardShot = true; UKismetSystemLibrary::ExecuteConsoleCommand(World, TEXT("HighResShot 1920x1080"), GetWorld()->GetFirstPlayerController()); }
 			if (AutoCardTime < 3.f) { return; }
 		}
-		UE_LOG(LogTemp, Display, TEXT("T061SIM result mode=%d flags=%d delivered=%d fail=%d stars=%d score=%.1f time=%.1f left=%.2f style=%.1f hull=%.1f damage=%.1f condition=%.3f heatpeak=%.1f scoreTime=%.1f scoreCondition=%.1f scrap=%d maxWall=%.3f at=%.0f"),
+		UE_LOG(LogTemp, Display, TEXT("T061SIM result mode=%d flags=%d delivered=%d fail=%d stars=%d score=%.1f time=%.1f left=%.2f style=%.1f hull=%.1f damage=%.1f condition=%.3f lockdowns=%d parries=%d scoreTime=%.1f scoreCondition=%.1f scrap=%d maxWall=%.3f at=%.0f"),
 			AutoMode, AutoFlags, Out.bDelivered ? 1 : 0, static_cast<int32>(Out.FailReason), Out.Stars, Out.Score, AutoTime, Out.SecondsRemaining, StyleDrive ? StyleDrive->GetStyleEarned() : 0.f, Out.HullLeft,
-			Out.HullDamageTaken, Out.PizzaCondition, Out.HeatPeak, Out.ScoreTime, Out.ScoreCondition, Out.ScrapCollected, AutoMaxWallFrac, AutoMaxWallD);
+			Out.HullDamageTaken, Out.PizzaCondition, EnforcerComp ? EnforcerComp->GetLockdownCount() : 0, PerfectParryCount, Out.ScoreTime, Out.ScoreCondition, Out.ScrapCollected, AutoMaxWallFrac, AutoMaxWallD);
 		const int32 Flags = AutoFlags;
 		AutoMode = 0;
 		Input = FShipInput();
@@ -121,8 +121,8 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 	}
 	if (D >= AutoNextLogCm)
 	{
-		UE_LOG(LogTemp, Display, TEXT("T061SIM at d=%.0f t=%.2f speed=%.0f hull=%.0f style=%.0f heat=%.1f"), D, AutoTime, Flight.GetSpeed(), Hull,
-			StyleDrive ? StyleDrive->GetStyleEarned() : 0.f, HeatComp ? HeatComp->GetHeat() : 0.f);
+		UE_LOG(LogTemp, Display, TEXT("T061SIM at d=%.0f t=%.2f speed=%.0f hull=%.0f style=%.0f lockdowns=%d"), D, AutoTime, Flight.GetSpeed(), Hull,
+			StyleDrive ? StyleDrive->GetStyleEarned() : 0.f, EnforcerComp ? EnforcerComp->GetLockdownCount() : 0);
 		AutoNextLogCm = D + 5000.f;
 	}
 
@@ -174,7 +174,7 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 				const FVector Rel = O->GetActorLocation() - OF.Center;
 				const FVector2D OOff(FVector::DotProduct(Rel, OF.Right), FVector::DotProduct(Rel, OF.Up));
 				const float Gap = static_cast<float>((OOff - C).Size()) - O->GetCollisionRadius() - 200.f - 0.5f * O->GetDriftAmplitudeCm();
-				const bool bShootable = (AutoFlags & 6) && !O->IsIndestructible() && (!(AutoFlags & 4) || O->GetLaserRule() == ETrafficLaserRule::Free);
+				const bool bShootable = (AutoFlags & 2) && !O->IsIndestructible();
 				const float Urgency = 1.f + 16000.f / FMath::Max(2000.f, AtD - D);
 				// Soft clearance cost: nothing past 600 cm of clearance, rising steeply as the gap closes (a shootable object is worth less to avoid).
 				const float Close = FMath::Clamp((600.f - Gap) / 600.f, 0.f, 1.f);
@@ -199,50 +199,38 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 		const EBoostState BS = Flight.GetBoostState();   // keep holding boost while it drains (T-077: the old Ready-only test let go after one frame)
 		In.bBoost = (BS == EBoostState::Draining && Flight.GetBoostMeter() > 0.02f) || (BS == EBoostState::Ready && !Flight.IsExtraCrispy() && Flight.GetBoostMeter() > 0.3f);
 	}
-	if (AutoFlags & 6)
+	if (AutoFlags & 2)
 	{
 		bool bOn = false;
 		const float Aim = GetAimDistanceCm(&bOn);
 		In.bLaser = bOn && Aim < 24000.f;
-		if (In.bLaser && (AutoFlags & 4))
+	}
+	if (EnforcerComp)
+	{
+		if (EnforcerComp->IsLockedDown())
 		{
-			// Only free targets: find what the bolt would hit.
-			In.bLaser = false;
-			for (TActorIterator<ATrafficObject> It(World); It; ++It)
+			// A tractor lockdown: mash boost, about 10 presses a second (a rising edge every 0.1 s).
+			AutoMashTime += DeltaSeconds;
+			In.bBoost = FMath::Fmod(AutoMashTime, 0.1f) < 0.05f;
+		}
+		else
+		{
+			AutoMashTime = 0.f;
+			if ((AutoFlags & 64) && EnforcerComp->IsBeamCharging())
 			{
-				const ATrafficObject* O = *It;
-				if (!IsValid(O) || O->IsDestroyed()) { continue; }
-				const FVector ToC = O->GetActorLocation() - Pos;
-				const double Along = FVector::DotProduct(ToC, Flight.GetForward());
-				const double PerpSq = ToC.SizeSquared() - Along * Along;
-				const double R = O->GetCollisionRadius();
-				if (Along > 0.0 && PerpSq < R * R && Along - R < Aim + 50.f)
+				// Parry the beam: the shield goes up for the last of the countdown, so the 0.2 s window is over the moment it connects.
+				const float Left = EnforcerComp->GetBeamChargeRemainingSec();
+				if (Left > 0.f && Left <= ParryCueSec * 0.5f)
 				{
-					In.bLaser = O->GetLaserRule() == ETrafficLaserRule::Free;
-					break;
+					TryParry();
 				}
 			}
 		}
-	}
-	if ((AutoFlags & 32) && HeatComp)
-	{
-		// Times a barrel roll for the tractor beam: the evade window opens with the roll and lasts EvadeWindowSec, so the roll goes in a third of the window before the beam fires.
-		if (HeatComp->IsBeamCharging())
-		{
-			const float Left = HeatComp->GetBeamChargeRemainingSec();
-			if (!AutoRolledThisCharge && Left > 0.f && Left <= EvadeWindowSec * 0.6f)
-			{
-				AutoRolledThisCharge = true;
-				In.bThruster = true;
-				In.Steer = FVector2D(1.0, 0.0);
-				UE_LOG(LogTemp, Display, TEXT("T061SIM beam countdown: rolling with %.2f s left (evade window %.2f s)"), Left, EvadeWindowSec);
-			}
-		}
-		else { AutoRolledThisCharge = false; }
 	}
 	if ((AutoFlags & 8) && StyleDrive && StyleDrive->HasWarpCharge() && !StyleDrive->IsWarpActive())
 	{
 		StyleDrive->FireWarp();
 	}
+	if (In.bBoost && !Input.bBoost) { NotifyBoostPress(); }
 	Input = In;
 }

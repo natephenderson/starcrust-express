@@ -4,7 +4,7 @@
 #include "TrafficObject.h"
 #include "EnforcerShip.generated.h"
 
-class UHeatComponent;
+class UEnforcerComponent;
 class ATunnelTrack;
 class ACrustBucketPawn;
 class UStaticMeshComponent;
@@ -43,8 +43,8 @@ private:
 /**
  * An Enforcer (T-056, reworked in T-076). A traffic object of type Enforcer, but it rides the tunnel instead of a lane. It arrives from AHEAD of the ship, matches its speed
  * and holds station 60 to 90 m in front (staggered across the tube), facing back at the ship. From 2 stars it shoots bolts backwards. It can be shot down (a Patrol saucer
- * takes 6 hits, a Cruiser 12) and locked on; it never rams. A Cruiser also charges the telegraphed tractor beam at 3 stars (the HeatComponent drives the timers).
- * A Warp breaks the station: the Enforcers fall behind, then catch up and re-take it.
+ * takes 6 hits, a Cruiser 12) and locked on; it never rams. A Cruiser also charges the telegraphed tractor beam once it is on station (the EnforcerComponent drives the timers).
+ * A Warp breaks the station: the Enforcers fall behind, then catch up and re-take it. Round 7: it can start parked (a stakeout alcove or a roadblock) and is released later.
  */
 UCLASS()
 class TEST_API AEnforcerShip : public ATrafficObject
@@ -56,7 +56,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Places the Enforcer at DistanceCm along the tunnel. Slot picks its station (how far ahead, where across the tube). */
-	void InitChaser(UHeatComponent* InHeat, ATunnelTrack* InTrack, ACrustBucketPawn* InPawn, EEnforcerKind InKind, float InDistCm, int32 InSlot);
+	void InitChaser(UEnforcerComponent* InOwner, ATunnelTrack* InTrack, ACrustBucketPawn* InPawn, EEnforcerKind InKind, float InDistCm, int32 InSlot);
 
 	EEnforcerKind GetKind() const { return Kind; }
 	/** Saucer 25, Cruiser 60. */
@@ -66,8 +66,24 @@ public:
 	bool IsChasing() const { return !bLeaving; }
 	bool IsLeaving() const { return bLeaving; }
 	bool IsLeaveDone() const { return bLeaving && LeaveLeft <= 0.f; }
-	/** Heat fell below 1 star: it flies off ahead and goes. */
+	/** The wave is over: it flies off ahead and goes. */
 	void BeginLeaving();
+
+	// ---- Entry styles (round 7): parked in an alcove or at a roadblock, released later ----
+	/** Starts at that distance and offset from the centre line (Right, Up) and flies to its station from there. */
+	void StartAt(float DistCm, float Right, float Up);
+	/** Parks stationary along the tunnel at that distance and offset. TellSec > 0: lights on and released after that long (a stakeout); 0: stays until Release() (a roadblock). */
+	void ParkAt(float DistCm, float Right, float Up, float TellSec, bool bInRoadblock);
+	/** Leaves the park and takes its station. */
+	void Release();
+	bool IsParked() const { return bParked; }
+	/** The stakeout tell: true while parked in a stakeout. */
+	bool IsLightsOn() const { return bParked && bTellLights; }
+	bool IsRoadblock() const { return bRoadblock; }
+	/** A Cruiser may keep a running charge: on station, or part of a roadblock that was not broken by a Warp. */
+	bool CanHoldCharge() const { return IsOnStation() || (bRoadblock && !bBroken && !bLeaving && !bDestroyed); }
+	/** Destroys it at once through the normal path (scrap drops, pop). A perfect parry. */
+	void DestroyNow();
 
 	// ---- Station ----
 	/** Signed distance along the tunnel from the ship to this Enforcer; positive = ahead. */
@@ -80,17 +96,17 @@ public:
 	/** How far ahead the station of that slot is (cm). Slots are spread over the band so no two sit side by side. */
 	static float StationAheadFor(int32 InSlot, float MinCm, float MaxCm);
 
-	// ---- Tractor beam (Cruiser only; the HeatComponent drives these) ----
+	// ---- Tractor beam (Cruiser only; the EnforcerComponent drives these) ----
 	bool IsBeamCharging() const { return bCharging; }
 	float GetBeamChargeRemainingSec() const { return bCharging ? FMath::Max(0.f, ChargeLeft) : 0.f; }
 	float GetBeamChargeFraction() const { return bCharging && ChargeTotal > 0.f ? FMath::Clamp(1.f - ChargeLeft / ChargeTotal, 0.f, 1.f) : 0.f; }
-	float GetBeamRechargeRemainingSec() const { return FMath::Max(0.f, RechargeLeft); }
+	float GetBeamCooldownRemainingSec() const { return FMath::Max(0.f, CooldownLeft); }
 	bool IsTractorBeamOn() const { return bBeamOn; }
 	/** Width of the tractor beam (cm): about the ship's width, so the camera is not inside it (T-061). */
 	UPROPERTY(EditAnywhere, Category = "Beam") float BeamWidthCm = 320.f;
 	void BeginBeamCharge(float Seconds);
 	void CancelBeamCharge();
-	void BeginRecharge(float Seconds);
+	void BeginCooldown(float Seconds);
 	void TickBeamTimers(float DeltaSeconds);
 	void SetTractorBeam(bool bOn);
 
@@ -108,7 +124,7 @@ private:
 	UStaticMeshComponent* AddLookPart(const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour, bool bStripes);
 	void SetPartColour(UStaticMeshComponent* C, const FLinearColor& Colour);
 
-	TWeakObjectPtr<UHeatComponent> Heat;
+	TWeakObjectPtr<UEnforcerComponent> Owner;
 	TWeakObjectPtr<ATunnelTrack> TrackPtr;
 	TWeakObjectPtr<ACrustBucketPawn> PawnPtr;
 	EEnforcerKind Kind = EEnforcerKind::Patrol;
@@ -119,6 +135,14 @@ private:
 	bool bLeaving = false;
 	float LeaveLeft = 3.f;
 	float ShotLeft = 1.5f;
+
+	// Parked (stakeout alcove, roadblock).
+	bool bParked = false;
+	bool bTellLights = false;
+	bool bRoadblock = false;
+	float ParkTellLeft = 0.f;
+	float ParkRight = 0.f;
+	float ParkUp = 0.f;
 
 	// Station keeping.
 	bool bOverride = false;
@@ -136,7 +160,7 @@ private:
 	bool bCharging = false;
 	float ChargeLeft = 0.f;
 	float ChargeTotal = 0.f;
-	float RechargeLeft = 0.f;
+	float CooldownLeft = 0.f;
 	bool bBeamOn = false;
 	bool bWasDestroyed = false;
 

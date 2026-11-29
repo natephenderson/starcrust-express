@@ -1,5 +1,5 @@
 // T-075 (code task T-076): the Enforcers hold station AHEAD of Pip: arrival, station, staggering, facing, speed at cruise and boost, the Warp break and the bolts they fire.
-// API and rules: see the header in EnforcerTestHelpers.h. The old "behind the ship" chase tests are changed in HeatEnforcerTests.cpp.
+// API and rules: see the header in EnforcerTestHelpers.h. Round 7 (T-092): heat is gone, so the squads are spawned directly (FEnfRig::SpawnSquad); the old heat-driven chase tests are retired.
 
 #include "EnforcerTestHelpers.h"
 
@@ -7,36 +7,33 @@ using namespace EnfTest;
 
 // ---------------------------------------------------------------- tunables and retired API
 
-ENF_TEST(FEnfDefaults, "Test.Enforcer.Tunables.StationBeamAndKillDefaultsMatchTheSpec")
+ENF_TEST(FEnfDefaults, "Test.Enforcer.Tunables.StationBeamAndShotDefaultsMatchTheSpec")
 bool FEnfDefaults::RunTest(const FString&)
 {
-	const UHeatComponent* C = GetDefault<UHeatComponent>();
+	const UEnforcerComponent* C = GetDefault<UEnforcerComponent>();
 	TestEqual(TEXT("Station starts 60 m ahead"), C->StationAheadMinCm, 6000.f);
 	TestEqual(TEXT("Station ends 90 m ahead"), C->StationAheadMaxCm, 9000.f);
 	TestTrue(TEXT("A station tolerance of a few metres"), C->StationToleranceCm >= 300.f && C->StationToleranceCm <= 2000.f);
 	TestEqual(TEXT("Re-take station about 4 s after a Warp"), C->RetakeStationSec, 4.f);
 	TestEqual(TEXT("The beam charges 3 s"), C->BeamChargeSec, 3.f);
 	// T-078: the 0.5 s escape window is gone; the evade window (0.5 s) is a pawn tunable, pinned in Test.Thrust.Model.DefaultsMatchTheSpec.
-	TestEqual(TEXT("The Cruiser recharges 6 s"), C->BeamRechargeSec, 6.f);
-	TestEqual(TEXT("A kill adds half a star on top of the bolts"), C->EnforcerKillHeat, 0.5f);
-	TestEqual(TEXT("Each bolt that hits an Enforcer adds a tenth of a star"), C->EnforcerHitHeat, 0.1f);
-	TestEqual(TEXT("Civilian and cargo offences stay half a star"), C->OffenceHeat, 0.5f);
+	TestEqual(TEXT("The Cruiser's beam cooldown is 6 s"), C->BeamCooldownSec, 6.f);
+	TestEqual(TEXT("Shots come every 2.5 s"), C->ShotIntervalSec, 2.5f);
 	TestEqual(TEXT("Shot 5 hull"), C->ShootDamage, 5.f);
 	TestTrue(FString::Printf(TEXT("The beam can reach a Cruiser on station (%.0f vs %.0f)"), C->TractorRangeCm, C->StationAheadMaxCm), C->TractorRangeCm >= C->StationAheadMaxCm);
-	TestTrue(TEXT("A small chaser count (1 to 4)"), C->ChaserCount >= 1 && C->ChaserCount <= 4);
 	return true;
 }
 
 ENF_TEST(FEnfRetiredApi, "Test.Enforcer.Retired.TheRamCaptureProgressAndStaggerApiIsGone")
 bool FEnfRetiredApi::RunTest(const FString&)
 {
-	TestFalse(TEXT("No RamDamage (Enforcers never ram)"), THasRamDamage<UHeatComponent>::value);
-	TestFalse(TEXT("No RamIntervalSec"), THasRamInterval<UHeatComponent>::value);
-	TestFalse(TEXT("No CaptureSec (no 3 s hold)"), THasCaptureSec<UHeatComponent>::value);
-	TestFalse(TEXT("No CaptureDrainSec"), THasCaptureDrain<UHeatComponent>::value);
-	TestFalse(TEXT("No BeamReacquireDelaySec (replaced by BeamRechargeSec)"), THasReacquire<UHeatComponent>::value);
-	TestFalse(TEXT("No StaggerSec (the stagger is retired)"), THasStaggerSec<UHeatComponent>::value);
-	TestFalse(TEXT("No GetCaptureProgress"), THasCaptureProgress<UHeatComponent>::value);
+	TestFalse(TEXT("No RamDamage (Enforcers never ram)"), THasRamDamage<UEnforcerComponent>::value);
+	TestFalse(TEXT("No RamIntervalSec"), THasRamInterval<UEnforcerComponent>::value);
+	TestFalse(TEXT("No CaptureSec (no 3 s hold)"), THasCaptureSec<UEnforcerComponent>::value);
+	TestFalse(TEXT("No CaptureDrainSec"), THasCaptureDrain<UEnforcerComponent>::value);
+	TestFalse(TEXT("No BeamReacquireDelaySec"), THasReacquire<UEnforcerComponent>::value);
+	TestFalse(TEXT("No StaggerSec (the stagger is retired)"), THasStaggerSec<UEnforcerComponent>::value);
+	TestFalse(TEXT("No GetCaptureProgress"), THasCaptureProgress<UEnforcerComponent>::value);
 	TestFalse(TEXT("No IsStaggered on the ship"), THasIsStaggered<AEnforcerShip>::value);
 	return true;
 }
@@ -48,7 +45,7 @@ bool FEnfArrival::RunTest(const FString&)
 {
 	FEnfRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->AddHeat(1.f);
+	R.SpawnSquad(2, 0);
 	TSet<const AEnforcerShip*> Seen;
 	bool bAllAhead = true, bAllInside = true;
 	float Worst = 1.0e9f;
@@ -70,7 +67,7 @@ bool FEnfArrival::RunTest(const FString&)
 			bAllInside = bAllInside && R.T->IsInside(E->GetActorLocation());
 		}
 	}
-	TestEqual(TEXT("ChaserCount of them came"), Seen.Num(), R.H->ChaserCount);
+	TestEqual(TEXT("Both came"), Seen.Num(), 2);
 	TestTrue(FString::Printf(TEXT("Always ahead of the ship and clear of it (closest %.0f cm)"), Worst), bAllAhead);
 	TestTrue(TEXT("Always inside the tube"), bAllInside);
 	for (const AEnforcerShip* E : R.H->GetEnforcers()) { TestTrue(TEXT("Every Enforcer is on station after 20 s"), E && E->IsOnStation()); }
@@ -82,8 +79,8 @@ bool FEnfHold::RunTest(const FString&)
 {
 	FEnfRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->AddHeat(1.5f);
-	if (!TestTrue(TEXT("Both chasers settle on station within 15 s"), R.WaitOnStation(R.H->ChaserCount, 15.f))) { return false; }
+	R.SpawnSquad(2, 0);
+	if (!TestTrue(TEXT("Both settle on station within 15 s"), R.WaitOnStation(2, 15.f))) { return false; }
 	const float Lo = R.H->StationAheadMinCm - R.H->StationToleranceCm;
 	const float Hi = R.H->StationAheadMaxCm + R.H->StationToleranceCm;
 	bool bBand = true, bOn = true, bFacing = true, bInside = true;
@@ -102,7 +99,7 @@ bool FEnfHold::RunTest(const FString&)
 			bFacing = bFacing && Facing >= 0.9f;
 		}
 	}
-	TestEqual(TEXT("They stayed"), R.H->GetEnforcers().Num(), R.H->ChaserCount);
+	TestEqual(TEXT("They stayed"), R.H->GetEnforcers().Num(), 2);
 	TestTrue(TEXT("For 10 s they stayed 60 to 90 m ahead (with the tolerance)"), bBand);
 	TestTrue(TEXT("IsOnStation held the whole time"), bOn);
 	TestTrue(FString::Printf(TEXT("They face back at Pip (worst alignment %.2f)"), WorstFacing), bFacing);
@@ -115,8 +112,7 @@ bool FEnfStagger::RunTest(const FString&)
 {
 	FEnfRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->ChaserCount = 3;
-	R.H->AddHeat(3.f);   // 3 stars: a Cruiser comes too
+	R.SpawnSquad(2, 1);   // two saucers and a Cruiser
 	if (!TestTrue(TEXT("Three Enforcers on station"), R.WaitOnStation(3, 20.f))) { return false; }
 	TestTrue(TEXT("One of them is a Cruiser (set up)"), R.CountKind(EEnforcerKind::Cruiser) >= 1);
 	const TArray<AEnforcerShip*>& L = R.H->GetEnforcers();
@@ -156,8 +152,8 @@ bool FEnfSpeedCruise::RunTest(const FString&)
 {
 	FEnfRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->AddHeat(1.f);
-	if (!TestTrue(TEXT("On station"), R.WaitOnStation(R.H->ChaserCount, 15.f))) { return false; }
+	R.SpawnSquad(2, 0);
+	if (!TestTrue(TEXT("On station"), R.WaitOnStation(2, 15.f))) { return false; }
 	R.Run(2.f);
 	const float PipD0 = R.Dist();
 	TArray<float> D0;
@@ -178,8 +174,8 @@ bool FEnfSpeedBoost::RunTest(const FString&)
 {
 	FEnfRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->AddHeat(1.f);
-	if (!TestTrue(TEXT("On station"), R.WaitOnStation(R.H->ChaserCount, 15.f))) { return false; }
+	R.SpawnSquad(2, 0);
+	if (!TestTrue(TEXT("On station"), R.WaitOnStation(2, 15.f))) { return false; }
 	const float Lo = R.H->StationAheadMinCm - 2.f * R.H->StationToleranceCm;
 	const float Hi = R.H->StationAheadMaxCm + 2.f * R.H->StationToleranceCm;
 	R.bBoost = true;
@@ -213,14 +209,14 @@ bool FEnfSpeedBoost::RunTest(const FString&)
 
 namespace EnfTest
 {
-	/** Heat 1, settle on station, Warp, and time the Enforcers' return to station from the end of the jump. */
+	/** Two saucers, settle on station, Warp, and time the Enforcers' return to station from the end of the jump. */
 	inline bool CheckWarpRetake(FAutomationTestBase& Test, float RetakeSec, float MinSec, float MaxSec)
 	{
 		FEnfRig R;
 		if (!Test.TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 		R.H->RetakeStationSec = RetakeSec;
-		R.H->AddHeat(1.f);
-		if (!Test.TestTrue(TEXT("On station"), R.WaitOnStation(R.H->ChaserCount, 15.f))) { return false; }
+		R.SpawnSquad(2, 0);
+		if (!Test.TestTrue(TEXT("On station"), R.WaitOnStation(2, 15.f))) { return false; }
 		R.Run(1.f);
 		const float Hull = R.P->GetHull();
 		if (!Test.TestTrue(TEXT("The Warp fires"), R.Style())) { return false; }
@@ -268,27 +264,12 @@ bool FEnfWarpRetakeTuned::RunTest(const FString&)
 
 // ---------------------------------------------------------------- bolts
 
-ENF_TEST(FEnfBoltsBelowTwo, "Test.Enforcer.Bolts.NoBoltsBelowTwoStars")
-bool FEnfBoltsBelowTwo::RunTest(const FString&)
-{
-	FEnfRig R(false);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->AddHeat(1.5f);
-	if (!TestTrue(TEXT("On station"), R.WaitOnStation(R.H->ChaserCount, 15.f))) { return false; }
-	int32 MostBolts = 0;
-	for (int32 i = 0; i < 12 * 60; ++i) { R.Run(Frame); MostBolts = FMath::Max(MostBolts, LiveBolts(R.W.World).Num()); }
-	TestEqual(TEXT("No bolt in 12 s at 1.5 stars"), MostBolts, 0);
-	TestEqual(TEXT("No hull lost"), R.P->GetHull(), R.P->GetMaxHull());
-	return true;
-}
-
 ENF_TEST(FEnfBoltFlies, "Test.Enforcer.Bolts.ABoltIsAProjectileFiredBackwardsAtPipWithTravelTime")
 bool FEnfBoltFlies::RunTest(const FString&)
 {
 	FEnfRig R(false);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->ChaserCount = 1;
-	R.H->AddHeat(2.f);
+	R.SpawnSquad(1, 0);
 	AEnforcerBolt* Bolt = nullptr;
 	for (int32 i = 0; i < 15 * 60 && !Bolt; ++i)
 	{
@@ -296,7 +277,7 @@ bool FEnfBoltFlies::RunTest(const FString&)
 		const TArray<AEnforcerBolt*> B = LiveBolts(R.W.World);
 		if (B.Num() > 0) { Bolt = B[0]; }
 	}
-	if (!TestNotNull(TEXT("An Enforcer fires within 15 s at 2 stars"), Bolt)) { return false; }
+	if (!TestNotNull(TEXT("An Enforcer fires within 15 s"), Bolt)) { return false; }
 	TestEqual(TEXT("The hull is untouched on the frame the bolt appears (not hitscan)"), R.P->GetHull(), R.P->GetMaxHull());
 	const AEnforcerShip* Shooter = R.H->GetEnforcers().Num() > 0 ? R.H->GetEnforcers()[0] : nullptr;
 	if (Shooter) { TestTrue(TEXT("It starts at the Enforcer"), FVector::Dist(Bolt->GetActorLocation(), Shooter->GetActorLocation()) < 2500.f); }
@@ -320,8 +301,7 @@ bool FEnfBoltDodge::RunTest(const FString&)
 {
 	FEnfRig R(false);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->ChaserCount = 1;
-	R.H->AddHeat(2.f);
+	R.SpawnSquad(1, 0);
 	AEnforcerBolt* Bolt = nullptr;
 	for (int32 i = 0; i < 15 * 60 && !Bolt; ++i)
 	{

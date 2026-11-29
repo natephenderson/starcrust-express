@@ -6,7 +6,7 @@
 #include "TrafficObject.h"
 #include "CargoCloud.h"
 #include "ScrapChunk.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "BoostGate.h"
 #include "Components/DynamicMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -577,6 +577,11 @@ void ATunnelTrack::UpdateRunWalls(float DeltaSeconds)
 	}
 }
 
+bool ATunnelTrack::IsRunOn() const
+{
+	return ActiveOrder && !ActiveOrder->IsComplete() && !RunOutcome.bFinished;
+}
+
 UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
 {
 	RunCustomer = CustomerType;
@@ -624,7 +629,6 @@ void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
 		{
 			O.HullLeft = It->GetHull();
 			MaxHull = It->GetMaxHull();
-			O.HeatPeak = It->HeatComp ? It->HeatComp->GetHeatPeak() : 0.f;
 			O.HullDamageTaken = It->GetHullDamageTaken();
 			O.PizzaCondition = It->GetPizzaCondition();
 			O.ScrapCollected = It->GetScrap();

@@ -2,6 +2,7 @@
 // No world needed: these call FRunScoring and FDriverProfile directly.
 
 #include "Round7AHelpers.h"
+using namespace RatingTest;
 
 namespace
 {

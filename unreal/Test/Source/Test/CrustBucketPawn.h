@@ -17,7 +17,7 @@ class UInputAction;
 class UInputMappingContext;
 class UStyleDriveComponent;
 class UShipLeanComponent;
-class UHeatComponent;
+class UEnforcerComponent;
 class ATrafficObject;
 
 DECLARE_MULTICAST_DELEGATE(FOnHonkRequested);
@@ -27,7 +27,7 @@ DECLARE_MULTICAST_DELEGATE(FOnLevelOutRequested);
 /** A barrel roll started. Direction: -1 left, +1 right. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnBarrelRollStarted, int32);
 
-/** The Parry button was pressed (round 7: only the binding exists so far). */
+/** The Parry button was pressed and the shield went up (a press refused by the window or the cooldown is not broadcast). */
 DECLARE_MULTICAST_DELEGATE(FOnParryRequested);
 
 /** One laser bolt (T-054). Target is the first live object hit, null when the bolt hit nothing in range. */
@@ -41,7 +41,7 @@ struct FLaserBoltEvent
 };
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnLaserBolt, const FLaserBoltEvent&);
 
-/** The laser destroyed a traffic object. bRaisesHeat: a civilian or cargo ship, an offence for the heat system. */
+/** The laser destroyed a traffic object. bRaisesHeat is a legacy name (heat is gone, nothing reads it). */
 struct FLaserKillEvent
 {
 	ETrafficType Type = ETrafficType::SmallDebris;
@@ -68,8 +68,8 @@ public:
 	float GetBoostFraction() const { return Flight.GetBoostMeter(); }
 
 	// ---- Test-facing API (no input system needed) ----
-	/** Replaces the steering/boost input the pawn flies with (what the input bindings otherwise set). */
-	void SetDebugInput(const FShipInput& In) { Input = In; }
+	/** Replaces the steering/boost input the pawn flies with (what the input bindings otherwise set). A boost that goes false to true is a press, like the real button. */
+	void SetDebugInput(const FShipInput& In);
 	/** The input the ship flies with this frame. */
 	const FShipInput& GetShipInput() const { return Input; }
 	/** A Warp jump is running: steering is ignored and the ship is carried along the tunnel. */
@@ -199,8 +199,6 @@ public:
 	UFUNCTION(Exec) void CbBrake(int32 Held);
 	/** Holds the reticle stick at (X, Y) until called again with 0 0 (screenshots). */
 	UFUNCTION(Exec) void CbReticle(float X, float Y);
-	/** Sets the heat to Value stars (0 to 3) as an offence (playtest and screenshots). */
-	UFUNCTION(Exec) void CbHeat(float Value);
 	/** Applies Amount hull damage (playtest and screenshots). */
 	UFUNCTION(Exec) void CbHurt(float Amount);
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
@@ -210,8 +208,9 @@ public:
 
 	// ---- Headless run simulation (T-061) ----
 	/** Autopilot for balance runs. Mode 0 off, 1 flies the centre line, 2 weaves around traffic, 3 weaves and hunts boost gates. Flags (add up):
-	 *  1 boost whenever it is ready, 2 laser at every destructible target on the nose, 4 laser only at targets that raise no heat, 8 fire the Warp
-	 *  when a charge is banked, 32 barrel-roll when the tractor-beam countdown has a third of the evade window left (so the roll's window is open when the beam fires), 16 quit the editor when the run ends. Logs "T061SIM ..." lines (a time stamp every 50 m and a result at the end). */
+	 *  1 boost whenever it is ready, 2 laser at every destructible target on the nose, 8 fire the Warp
+	 *  when a charge is banked, 64 parry tractor beams (the shield goes up for the last of the countdown), 16 quit the editor when the run ends. Without 64 it mashes boost in a lockdown (about 10 presses a second).
+	 *  Logs "T061SIM ..." lines (a time stamp every 50 m and a result at the end). */
 	UFUNCTION(Exec) void CbAuto(int32 Mode, int32 Flags);
 	/** Debug (T-077 screenshots): while the autopilot flies, takes a HighResShot when the ship passes this many metres along the tunnel. Flag 128 also shoots the review card 1.5 s after the run ends. */
 	UFUNCTION(Exec) void CbShotAt(float Meters);
@@ -237,13 +236,26 @@ public:
 	void NotifyTrafficSpeedLoss(float CruiseFraction);
 	/** The ship flew through a cargo cloud (it no longer gives style). */
 	void NotifyCargoCloudCollected();
-	// ---- Evade window (T-079): a barrel roll start or the Warp opens it; the tractor beam is dodged only if it is open when the beam fires ----
-	/** The evade window is open. */
-	bool IsEvading() const { return EvadeAge < EvadeWindowSec; }
-	/** Seconds until it closes; 0 when closed. */
-	float GetEvadeSecondsLeft() const { return FMath::Max(0.f, EvadeWindowSec - EvadeAge); }
-	/** Opens (or restarts) the window from now. Called when a roll starts and when the Warp fires. */
-	void OpenEvadeWindow() { EvadeAge = 0.f; }
+	// ---- Parry (round 7): Y / R raises a short shield; a tractor beam that connects while it is up is a perfect parry ----
+	/** What Y / R call: raises the shield for ParryWindowSec. False (nothing happens, no cost) while the window is up, during the cooldown after it, or once blown up. */
+	bool TryParry();
+	bool IsParryUp() const { return ParryWindowLeft > 0.f; }
+	float GetParryWindowLeftSec() const { return FMath::Max(0.f, ParryWindowLeft); }
+	/** Seconds until another press is accepted; 0 outside the cooldown. */
+	float GetParryCooldownLeftSec() const { return FMath::Max(0.f, ParryCooldownLeft); }
+	int32 GetPerfectParryCount() const { return PerfectParryCount; }
+	/** REAL seconds since the last perfect parry (1e6 before the first this run). */
+	float GetSecondsSincePerfectParry() const;
+	/** Game seconds since a parry window ended without a beam in it (1e6 before the first this run). */
+	float GetSecondsSinceParryMiss() const { return SecondsSinceParryMiss; }
+	/** The EnforcerComponent reports that a beam connected inside the window: the style reward, the bullet time, the counters. */
+	void NotifyPerfectParry();
+	/** The lockdown's damage over time: ignores the post-hit invulnerability, counts as damage taken, wrecks the ship at 0 hull. */
+	void ApplyLockdownDamage(float Amount);
+	/** TEST / console hook: the boost meter to Value (0..1); at 0 it is locked out as boosting dry is. */
+	void SetBoostFraction(float Value);
+	/** One boost press (a rising edge of the boost input): breaks the lockdown bar up. */
+	void NotifyBoostPress();
 	/** Seconds since a barrel roll was last refused for lack of boost; 1e6 before the first this run. */
 	float GetSecondsSinceNoBoost() const { return SecondsSinceNoBoost; }
 	/** A perfect dodge: the speed is raised to at least boost speed (the style drive keeps it there for its burst). */
@@ -309,10 +321,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Camera") float FOVSmoothSec = 0.12f;
 	/** Low-pass time of the speed that drives the camera lag (s). */
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraSpeedSmoothSec = 0.1f;
-	/** Length of the evade window (s), read live. */
-	UPROPERTY(EditAnywhere, Category = "Evade") float EvadeWindowSec = 0.3f;
-	/** Accessibility (UI_OPT_SLOWMO): false = a Perfect Dodge gives its reward without the time dilation. */
-	UPROPERTY(EditAnywhere, Category = "Evade") bool bSlowMoEnabled = true;
+	/** The parry shield (Design Doc: Enforcers and encounters): window, cooldown after it, the boost meter fraction a mistimed parry costs, and how long before the beam the cue shows. */
+	UPROPERTY(EditAnywhere, Category = "Parry") float ParryWindowSec = 0.2f;
+	UPROPERTY(EditAnywhere, Category = "Parry") float ParryCooldownSec = 0.4f;
+	UPROPERTY(EditAnywhere, Category = "Parry") float ParryMissBoostCost = 0.15f;
+	UPROPERTY(EditAnywhere, Category = "Parry") float ParryCueSec = 0.35f;
+	/** Accessibility (UI_OPT_SLOWMO): false = a Perfect Dodge or Perfect Parry gives its reward without the time dilation. */
+	UPROPERTY(EditAnywhere, Category = "Parry") bool bSlowMoEnabled = true;
 	/** Extra Crispy and Pepperoni Ring tunables (Design Doc), copied into the flight model at BeginPlay. */
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispySpeedFraction = 0.95f;
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float ExtraCrispyHoldSec = 2.5f;
@@ -370,8 +385,8 @@ public:
 	/** The style drive: meter, near miss and chain charging, and the banked Warp. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStyleDriveComponent> StyleDrive;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UShipLeanComponent> Lean;
-	/** Heat, the chasing Enforcers and the tractor beam capture (T-056). */
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UHeatComponent> HeatComp;
+	/** The Enforcers: encounter waves, the tractor beam, the lockdown (round 7). */
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UEnforcerComponent> EnforcerComp;
 	/** Placeholder warp trail: a long stretched mesh behind the ship, visible only while warping. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> WarpTrail;
 	/** Placeholder Extra Crispy flame trail: a long stretched mesh behind the ship, shown during the hold and shrinking through the ease. */
@@ -398,7 +413,9 @@ private:
 	TArray<float> AutoShotAtCm;
 	float AutoCardTime = 0.f;
 	bool AutoCardShot = false;
-	bool AutoRolledThisCharge = false;
+	/** Seconds the autopilot has been mashing boost in the current lockdown (its taps are spaced by this). */
+	float AutoMashTime = 0.f;
+	bool AutoMashHigh = false;
 	/** The first frames after spawn (and after a retry) the camera snaps to the ship instead of swinging in from wherever the arm was (T-061). */
 	int32 LagWarmupFrames = 0;
 	void SnapCameraLag();
@@ -417,6 +434,7 @@ private:
 	void BlowUp();
 	void SetShipVisible(bool bVisible);
 	void TickBurst(float DeltaSeconds);
+	void TickParry(float DeltaSeconds);
 	/** Greybox look of the Warp: the streak. */
 	void TickStyleFx(float DeltaSeconds);
 	void ClearStyleFx();
@@ -467,7 +485,13 @@ private:
 	float BaseCollisionRadius = 160.f;
 	int32 SeenRollCount = 0;
 	int32 SeenRefusedCount = 0;
-	float EvadeAge = 1.0e6f;
+	float ParryWindowLeft = 0.f;
+	float ParryCooldownLeft = 0.f;
+	bool bParryConnected = false;
+	int32 PerfectParryCount = 0;
+	bool bHadPerfectParry = false;
+	double LastPerfectParryReal = 0.0;
+	float SecondsSinceParryMiss = 1.0e6f;
 	float SecondsSinceNoBoost = 1.0e6f;
 	float SecondsSinceRoll = 1.0e6f;
 

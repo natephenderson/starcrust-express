@@ -252,3 +252,14 @@ if __name__ == "__main__":
     print("dropped", len(dropped))
     for d in dropped[:40]:
         print("  ", d)
+
+
+# ---- Enforcer encounters (round 7, T-093): the four waves of the Cheddar Reach Run, at 20 / 40 / 60 / 80 percent of the tunnel.
+# (fraction of the length, entry style, side, saucers, cruisers). Scripts/place_t2_encounters.py puts them in the map; the build script calls it too.
+# Never in the first 10 s (110000 cm) and the last 150 m stay clear (the roadblock's ships stand 450 m past its trigger).
+ENCOUNTERS = [
+    (0.20, "STAKEOUT", "RIGHT", 2, 0),
+    (0.40, "STATION", "LEFT", 3, 1),
+    (0.60, "ON_RAMP", "RIGHT", 2, 1),
+    (0.80, "ROADBLOCK", "RIGHT", 2, 2),
+]

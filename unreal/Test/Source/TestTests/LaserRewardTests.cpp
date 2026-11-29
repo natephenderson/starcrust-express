@@ -351,7 +351,7 @@ bool FRewCrispy::RunTest(const FString&)
 }
 
 
-AIM_TEST(FRewHeatUnchanged, "Test.LaserReward.Speed.RammingStillRaisesHeatAndCountsTheCivilianHit")
+AIM_TEST(FRewHeatUnchanged, "Test.LaserReward.Speed.RammingStillCostsTheTypesHullDamage")
 bool FRewHeatUnchanged::RunTest(const FString&)
 {
 	FAimRig R;
@@ -362,7 +362,6 @@ bool FRewHeatUnchanged::RunTest(const FString&)
 	Log.Watch(O);
 	if (!TestTrue(TEXT("The ship flew into it"), FlyToCollision(R, Log))) { return false; }
 	R.W.Tick(0.5f);
-	TestNearlyEqual(TEXT("Heat +0.5 for the ram"), R.H->GetHeat(), R.H->OffenceHeat, 0.001f);
 	TestEqual(TEXT("Hull 100 - 20"), R.P->GetHull(), R.P->GetMaxHull() - 20.f);
 	return true;
 }
@@ -528,7 +527,7 @@ bool FRewRefillRecharging::RunTest(const FString&)
 	return true;
 }
 
-AIM_TEST(FRewHeat, "Test.LaserReward.Heat.CivilianAndCargoKillsStillRaiseHeatAndOtherKillsDoNot")
+AIM_TEST(FRewHeat, "Test.LaserReward.Kills.CivilianAndCargoKillsStillCountTheCivilianKillAndOtherKillsDoNot")
 bool FRewHeat::RunTest(const FString&)
 {
 	for (const FTypeRow& Row : Rows)
@@ -541,7 +540,6 @@ bool FRewHeat::RunTest(const FString&)
 		TestTrue(TEXT("Fired"), R.FireBolts(Row.Hits));
 		TestTrue(FString::Printf(TEXT("%s destroyed"), Row.Name), O->IsDestroyed());
 		const bool bShip = Row.Type == ETrafficType::Civilian || Row.Type == ETrafficType::Cargo;
-		TestNearlyEqual(FString::Printf(TEXT("%s: heat"), Row.Name), R.H->GetHeat(), bShip ? R.H->OffenceHeat : 0.f, 0.001f);
 		TestEqual(FString::Printf(TEXT("%s: offence count"), Row.Name), R.P->GetCivilianKills(), bShip ? 1 : 0);
 	}
 	return true;

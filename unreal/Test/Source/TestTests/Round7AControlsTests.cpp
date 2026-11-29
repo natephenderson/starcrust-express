@@ -5,6 +5,7 @@
 // NOT AUTOMATED: a real controller (device detection, glyphs), the key hints in the HUD and the README.
 
 #include "Round7AHelpers.h"
+using namespace RatingTest;
 
 using namespace CtlTest;
 
