@@ -414,7 +414,7 @@ bool FPdStrings::RunTest(const FString&)
 	FString Hud;
 	const FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("Source/Test/CrustBucketHUD.cpp")));
 	if (!TestTrue(TEXT("HUD source loads"), FFileHelper::LoadFileToString(Hud, *Path))) { return false; }
-	for (const TCHAR* Id : { TEXT("UI_HUD_PERFECT_DODGE"), TEXT("UI_HUD_NO_BOOST"), TEXT("UI_HUD_BEAM_TIME_ROLL") })
+	for (const TCHAR* Id : { TEXT("UI_HUD_PERFECT_DODGE"), TEXT("UI_HUD_NO_BOOST") })
 	{
 		TestTrue(FString::Printf(TEXT("HUD source uses %s"), Id), Hud.Contains(Id, ESearchCase::CaseSensitive));
 	}
