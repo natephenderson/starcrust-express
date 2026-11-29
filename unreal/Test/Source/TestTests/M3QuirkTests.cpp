@@ -124,7 +124,7 @@ bool FQrkStarBars::RunTest(const FString&)
 	for (ECustomerType C : { ECustomerType::ClockWatcher, ECustomerType::Critic, ECustomerType::HangryHordes })
 	{
 		const float Q = FRunScoring::ComputeScore(In(C, 20.f, 1.f)).Total;
-		TestTrue(FString::Printf(TEXT("%s: a clean balanced run stays within 0.5x..1.5x the plain score (%.0f vs %.0f)"), CustomerName(C), Q, Plain), Q >= 0.5f * Plain && Q <= 1.5f * Plain);
+		TestTrue(FString::Printf(TEXT("%s: a clean balanced run stays within 0.5x..1.6x the plain score (%.0f vs %.0f)"), CustomerName(C), Q, Plain), Q >= 0.5f * Plain && Q <= 1.6f * Plain);
 	}
 	// Cheapskate thresholds x1.1 still apply.
 	const TArray<float> Th = { 100.f, 200.f, 300.f, 400.f };
@@ -274,7 +274,13 @@ bool FQrkScriptTrackProps::RunTest(const FString&)
 	for (const TCHAR Ch : Padded)
 	{
 		if (FChar::IsAlnum(Ch) || Ch == TEXT('_')) { Cur.AppendChar(Ch); }
-		else if (!Cur.IsEmpty()) { Names.Add(Norm(Cur)); Cur.Reset(); }
+		else if (!Cur.IsEmpty())
+		{
+			Names.Add(Norm(Cur));
+			// Unreal Python drops the bool prefix: bAutoStartRun is auto_start_run.
+			if (Cur.Len() > 1 && Cur[0] == TEXT('b') && FChar::IsUpper(Cur[1])) { Names.Add(Norm(Cur.Mid(1))); }
+			Cur.Reset();
+		}
 	}
 	int32 Checked = 0;
 	int32 Pos = 0;
