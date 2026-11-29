@@ -511,5 +511,18 @@ world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_wor
 gm = unreal.load_class(None, "/Script/Test.CrustBucketGameMode")
 world.get_world_settings().set_editor_property("default_game_mode", gm)
 
+# Enforcer encounters (T-093): the same four waves Scripts/place_t2_encounters.py places, so a rebuild keeps them.
+for frac, entry, side, saucers, cruisers in L.ENCOUNTERS:
+    enc = spawn(unreal.EnforcerEncounter, (0, 0, 0), label=f"Encounter_{entry}")
+    wave = unreal.EnforcerWave()
+    wave.set_editor_property("saucers", saucers)
+    wave.set_editor_property("cruisers", cruisers)
+    wave.set_editor_property("entry", getattr(unreal.EncounterEntry, entry))
+    wave.set_editor_property("side", getattr(unreal.EncounterSide, side))
+    wave.set_editor_property("spawn_delay_sec", 0.4)
+    enc.set_editor_property("distance_cm", length * frac)
+    enc.set_editor_property("wave", wave)
+    enc.snap_to_track()
+
 les.save_current_level()
 unreal.log("T2_TunnelGreybox saved")
