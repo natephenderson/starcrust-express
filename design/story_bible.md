@@ -168,7 +168,7 @@ Voices below are binding for the Script. Keep lines short (under about 90 charac
 In v2 the customers are reviewers. Each type leaves a star review, and has a quirk that changes how the score is counted (the multiplier applies to one term of the score; see Design Doc, Rating and reviews). Superseded in v2: the old tip modifiers (0.5x to 1.5x on the tip). Customers appear in several tunnels, and each has several names and looks. A failed delivery is always a one-star review, whatever the type.
 1. The Clock-Watcher (examples: Mrs. Vesna Thrum, Mr. Orlo Tick)
 - Personality: precise, stern, stopwatch in hand, dislikes excuses. Cares about time and nothing else.
-- Review quirk: time left counts double. Their review always says the exact number of seconds.
+- Review quirk: time left counts double and pizza condition half. Their review always says the exact number of seconds.
 - Voice: crisp, formal. Counts seconds out loud. "Eleven seconds early. Acceptable." "You are late. Do not explain."
 - Tunnels: Sauce Nebula Bypass, Gorgonzola Gap Interchange.
 2. The Big Spender (examples: Baron Quill Fanshaw, Lady Brisket-Vance)
@@ -178,7 +178,7 @@ In v2 the customers are reviewers. Each type leaves a star review, and has a qui
 - Tunnels: Pepperoni Rings Loop, Gorgonzola Gap Interchange.
 3. The Hangry Hordes (examples: the Blorp Triplets, Moon Base 4's Under-Fives)
 - Personality: a gang of small aliens who will cry, chant and bounce on the couch. They love anything that moves fast and anything that goes pop. Not picky.
-- Review quirk: lenient. Pizza condition is ignored (a squashed pizza is a fun pizza). Their reviews are mostly exclamation marks.
+- Review quirk: lenient. The pizza always counts as perfect (a squashed pizza is a fun pizza). Their reviews are mostly exclamation marks.
 - Voice: loud, simple, a lot of repeated words. "PIZZA! PIZZA! PIZZA!" "Again! Again!"
 - Tunnels: Cheddar Reach Run, Pepperoni Rings Loop.
 4. The Sleepy Hermit (examples: Old Gorb, Madame Snoozle)
@@ -188,12 +188,12 @@ In v2 the customers are reviewers. Each type leaves a star review, and has a qui
 - Tunnels: Cheddar Reach Run, Sauce Nebula Bypass.
 5. The Cheapskate (examples: Mr. Nix Dobbins, Penny Pinch III)
 - Personality: wants free stuff. Hopes the courier fails. Haggles, counts the toppings, takes a photo to prove it was late.
-- Review quirk: every star threshold is 10 percent harder, and the fare is the biggest for the tunnel. When the courier fails, he cheers (a funny reaction), and a five-star delivery makes him sulk.
+- Review quirk: every star threshold is 10 percent harder (the fare is the tunnel's normal fare). When the courier fails, he cheers (a funny reaction), and a five-star delivery makes him sulk.
 - Voice: whining, calculating. "Hmm, 3 pepperonis. I paid for 4." "Late? I mean ... oh, what a shame."
 - Tunnels: all.
 6. The Critic (examples: Chef Marguerite Vol, Sir Crustus Lowe)
 - Personality: a food critic trapped in the wrong chain; rates the delivery, not the pizza. Wants a smooth, tidy flight and an unsquashed pizza.
-- Review quirk: pizza condition counts double. Their reviews read like theatre reviews.
+- Review quirk: pizza condition counts double and time left half. Their reviews read like theatre reviews.
 - Voice: lofty, scathing, poetic. "A bold landing, if reckless." "I give it two stars. One for the speed."
 - Tunnels: Pepperoni Rings Loop, Gorgonzola Gap Interchange, Sauce Nebula Bypass.
 Notes for Design: the quirks above are my proposals (they use the two score terms in the Design Doc after round 7: time left and pizza condition). In the first greybox tunnel every customer uses the plain score.
