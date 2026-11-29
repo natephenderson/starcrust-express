@@ -1,4 +1,5 @@
 #include "CrustBucketPawn.h"
+#include "MetaRules.h"
 #include "TunnelTrack.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -660,6 +661,81 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	ClearLaserFx();
 	UpdateCameraAim();
 	SnapCameraLag();
+}
+
+void ACrustBucketPawn::CaptureUpgradeBase()
+{
+	UpgradeBase.TopSpeed = TopSpeed; UpgradeBase.BoostSpeed = BoostSpeed;
+	UpgradeBase.BoostDrain = BoostDrainPerSec; UpgradeBase.BoostRefill = BoostRefillPerSec;
+	UpgradeBase.TurnRate = TurnRate; UpgradeBase.VelocityLag = VelocityLagSec; UpgradeBase.BrakeDecel = BrakeDecel;
+	UpgradeBase.MaxHull = MaxHull;
+	UpgradeBase.LaserFullSeconds = LaserFullSeconds; UpgradeBase.LaserCool = LaserCoolPerSec;
+	UpgradeBase.MagnetRadius = ScrapMagnetRadiusCm; UpgradeBase.MissBehind = ScrapMissBehindCm;
+	bUpgradeBaseCaptured = true;
+}
+
+void ACrustBucketPawn::ApplyUpgradeLevels(const TArray<int32>& Levels)
+{
+	if (!bUpgradeBaseCaptured) { CaptureUpgradeBase(); }
+	if (bUpgradeApplied)
+	{
+		// A value that is not what the last apply wrote was overridden from outside (a test, a Blueprint): keep it as the base of that tunable.
+		auto Adopt = [](float Current, float Applied, float& Base) { if (!FMath::IsNearlyEqual(Current, Applied, 1.0e-4f)) { Base = Current; } };
+		Adopt(TopSpeed, UpgradeApplied.TopSpeed, UpgradeBase.TopSpeed);
+		Adopt(BoostSpeed, UpgradeApplied.BoostSpeed, UpgradeBase.BoostSpeed);
+		Adopt(BoostDrainPerSec, UpgradeApplied.BoostDrain, UpgradeBase.BoostDrain);
+		Adopt(BoostRefillPerSec, UpgradeApplied.BoostRefill, UpgradeBase.BoostRefill);
+		Adopt(TurnRate, UpgradeApplied.TurnRate, UpgradeBase.TurnRate);
+		Adopt(VelocityLagSec, UpgradeApplied.VelocityLag, UpgradeBase.VelocityLag);
+		Adopt(BrakeDecel, UpgradeApplied.BrakeDecel, UpgradeBase.BrakeDecel);
+		Adopt(MaxHull, UpgradeApplied.MaxHull, UpgradeBase.MaxHull);
+		Adopt(LaserFullSeconds, UpgradeApplied.LaserFullSeconds, UpgradeBase.LaserFullSeconds);
+		Adopt(LaserCoolPerSec, UpgradeApplied.LaserCool, UpgradeBase.LaserCool);
+		Adopt(ScrapMagnetRadiusCm, UpgradeApplied.MagnetRadius, UpgradeBase.MagnetRadius);
+		Adopt(ScrapMissBehindCm, UpgradeApplied.MissBehind, UpgradeBase.MissBehind);
+	}
+	const FMetaTuning& T = FMetaRules::GetTuning();
+	const FUpgradeBase Prev = bUpgradeApplied ? UpgradeApplied : UpgradeBase;
+	auto LevelOf = [&Levels](EUpgradeId Id)
+	{
+		const int32 Ix = static_cast<int32>(Id);
+		return Levels.IsValidIndex(Ix) ? FMath::Clamp(Levels[Ix], 0, FMetaRules::MaxUpgradeLevel) : 0;
+	};
+	const int32 Engine = LevelOf(EUpgradeId::Engine);
+	TopSpeed = Engine > 0 ? T.EngineTopSpeedBase + T.EngineTopSpeedStep * Engine : UpgradeBase.TopSpeed;
+	BoostSpeed = Engine > 0 ? TopSpeed * T.BoostSpeedPerTopSpeed : UpgradeBase.BoostSpeed;
+	const int32 Tank = LevelOf(EUpgradeId::BoostTank);
+	BoostDrainPerSec = Tank > 0 ? T.BoostDrainBase + T.BoostDrainStep * Tank : UpgradeBase.BoostDrain;
+	BoostRefillPerSec = Tank > 0 ? T.BoostRefillBase + T.BoostRefillStep * Tank : UpgradeBase.BoostRefill;
+	const int32 Steer = LevelOf(EUpgradeId::Steering);
+	TurnRate = Steer > 0 ? T.TurnRateBase + T.TurnRateStep * Steer : UpgradeBase.TurnRate;
+	VelocityLagSec = Steer > 0 ? T.VelocityLagBase + T.VelocityLagStep * Steer : UpgradeBase.VelocityLag;
+	const int32 Brakes = LevelOf(EUpgradeId::Brakes);
+	BrakeDecel = Brakes > 0 ? T.BrakeDecelBase + T.BrakeDecelStep * Brakes : UpgradeBase.BrakeDecel;
+	const int32 HullLevel = LevelOf(EUpgradeId::HullPlating);
+	MaxHull = HullLevel > 0 ? T.MaxHullBase + T.MaxHullStep * HullLevel : UpgradeBase.MaxHull;
+	const int32 Coil = LevelOf(EUpgradeId::LaserCoil);
+	LaserFullSeconds = Coil > 0 ? T.LaserFullSecondsBase + T.LaserFullSecondsStep * Coil : UpgradeBase.LaserFullSeconds;
+	LaserCoolPerSec = Coil > 0 ? T.LaserCoolBase + T.LaserCoolStep * Coil : UpgradeBase.LaserCool;
+	const int32 Magnet = LevelOf(EUpgradeId::ScrapMagnet);
+	ScrapMagnetRadiusCm = Magnet > 0 ? T.ScrapMagnetRadiusBase + T.ScrapMagnetRadiusStep * Magnet : UpgradeBase.MagnetRadius;
+	ScrapMissBehindCm = Magnet > 0 ? T.ScrapMissBehindBase + T.ScrapMissBehindStep * Magnet : UpgradeBase.MissBehind;
+	UpgradeApplied.TopSpeed = TopSpeed; UpgradeApplied.BoostSpeed = BoostSpeed;
+	UpgradeApplied.BoostDrain = BoostDrainPerSec; UpgradeApplied.BoostRefill = BoostRefillPerSec;
+	UpgradeApplied.TurnRate = TurnRate; UpgradeApplied.VelocityLag = VelocityLagSec; UpgradeApplied.BrakeDecel = BrakeDecel;
+	UpgradeApplied.MaxHull = MaxHull;
+	UpgradeApplied.LaserFullSeconds = LaserFullSeconds; UpgradeApplied.LaserCool = LaserCoolPerSec;
+	UpgradeApplied.MagnetRadius = ScrapMagnetRadiusCm; UpgradeApplied.MissBehind = ScrapMissBehindCm;
+	bUpgradeApplied = true;
+	// The flight model's copies change only where this call changed the pawn's value, so a test's own tweaks to the model (an instant-turn setup) survive level 0.
+	auto Sync = [](float NewValue, float OldValue, float& FlightValue) { if (!FMath::IsNearlyEqual(NewValue, OldValue, 1.0e-6f)) { FlightValue = NewValue; } };
+	Sync(TopSpeed, Prev.TopSpeed, Flight.TopSpeed);
+	Sync(BoostSpeed, Prev.BoostSpeed, Flight.BoostSpeed);
+	Sync(BoostDrainPerSec, Prev.BoostDrain, Flight.BoostDrainPerSec);
+	Sync(BoostRefillPerSec, Prev.BoostRefill, Flight.BoostRefillPerSec);
+	Sync(TurnRate, Prev.TurnRate, Flight.TurnRate);
+	Sync(VelocityLagSec, Prev.VelocityLag, Flight.VelocityLagSec);
+	Sync(BrakeDecel, Prev.BrakeDecel, Flight.BrakeDecel);
 }
 
 void ACrustBucketPawn::NotifyHazardHit()

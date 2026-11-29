@@ -1,4 +1,7 @@
 #include "RunScoring.h"
+#include "MetaRules.h"
+#include "ProfileStore.h"
+#include "StarcrustSaveGame.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -165,7 +168,8 @@ TArray<FName> FRunScoring::GetConditionPool(int32 Band)
 
 float FRunScoring::RatingMultiplier(float Rating)
 {
-	return 0.6f + 0.2f * (Rating - 1.f);
+	const FMetaTuning& T = FMetaRules::GetTuning();
+	return T.RatingMultMin + T.RatingMultPerStar * (FMath::Clamp(Rating, 1.f, 5.f) - 1.f);
 }
 
 float FRunScoring::TipShare(int32 Stars)
@@ -184,17 +188,29 @@ int32 FRunScoring::FareFor(ETunnelDifficulty Difficulty)
 {
 	switch (Difficulty)
 	{
-	case ETunnelDifficulty::Medium: return 200;
-	case ETunnelDifficulty::Hard: return 400;
-	default: return 100;
+	case ETunnelDifficulty::Medium: return 70;
+	case ETunnelDifficulty::Hard: return 110;
+	default: return 40;
 	}
 }
 
 FRunPay FRunScoring::ComputePay(int32 Fare, int32 Stars, float Rating)
 {
+	return ComputePay(Fare, Stars, Rating, ECustomerType::None);
+}
+
+FRunPay FRunScoring::ComputePay(int32 Fare, int32 Stars, float Rating, ECustomerType Customer)
+{
+	const FMetaTuning& T = FMetaRules::GetTuning();
 	FRunPay P;
 	P.Fare = Fare;
-	P.Tip = FMath::RoundToInt(Fare * TipShare(Stars));
+	float Tip = Fare * TipShare(Stars);
+	if (Customer == ECustomerType::BigSpender)
+	{
+		if (Stars >= 5) { Tip = FMath::RoundToInt(Tip) * T.BigSpenderTipMultiplier; }
+		else if (Stars < T.BigSpenderNoTipBelowStars) { Tip = 0.f; }
+	}
+	P.Tip = FMath::RoundToInt(Tip);
 	P.Multiplier = RatingMultiplier(Rating);
 	P.Total = FMath::RoundToInt((P.Fare + P.Tip) * P.Multiplier);
 	return P;
@@ -280,20 +296,37 @@ FDriverProfile& FDriverProfile::Get()
 
 void FDriverProfile::Reset()
 {
-	Stars = { 3, 3, 3, 3, 3 };
-	Cheddar = 0;
+	FProfileStore::ResetActive();
 }
 
 float FDriverProfile::GetRating() const
 {
-	if (Stars.Num() == 0) { return 3.f; }
-	int32 Sum = 0;
-	for (int32 S : Stars) { Sum += S; }
-	return static_cast<float>(Sum) / Stars.Num();
+	return FProfileStore::Get().GetDriverRating();
+}
+
+TArray<int32> FDriverProfile::GetReviewStars() const
+{
+	TArray<int32> Out;
+	const TArray<FReviewRecord>& Reviews = FProfileStore::Get().Reviews;
+	for (int32 i = FMath::Max(0, Reviews.Num() - FMetaRules::RatingWindow); i < Reviews.Num(); ++i) { Out.Add(Reviews[i].Stars); }
+	return Out;
 }
 
 void FDriverProfile::AddReview(int32 InStars)
 {
-	Stars.Add(FMath::Clamp(InStars, 1, 5));
-	while (Stars.Num() > MaxReviews) { Stars.RemoveAt(0); }
+	FReviewRecord R;
+	R.Stars = InStars;
+	FProfileStore::Get().AddReview(R);
+}
+
+int32 FDriverProfile::GetCheddar() const
+{
+	return FProfileStore::Get().Cheddar;
+}
+
+void FDriverProfile::AddCheddar(int32 Amount)
+{
+	UStarcrustSaveGame& P = FProfileStore::Get();
+	P.Cheddar += Amount;
+	P.TotalCheddarEarned += Amount;
 }

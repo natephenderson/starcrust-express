@@ -231,9 +231,9 @@ bool FPayTip::RunTest(const FString&)
 RATING_TEST(FPayFare, "Test.Pay.Fare.EasyMediumHard")
 bool FPayFare::RunTest(const FString&)
 {
-	TestEqual(TEXT("Easy"), FRunScoring::FareFor(ETunnelDifficulty::Easy), 100);
-	TestEqual(TEXT("Medium"), FRunScoring::FareFor(ETunnelDifficulty::Medium), 200);
-	TestEqual(TEXT("Hard"), FRunScoring::FareFor(ETunnelDifficulty::Hard), 400);
+	TestEqual(TEXT("Easy"), FRunScoring::FareFor(ETunnelDifficulty::Easy), 40);   // M3 (T-099): per-tunnel fares 40 / 70 / 110
+	TestEqual(TEXT("Medium"), FRunScoring::FareFor(ETunnelDifficulty::Medium), 70);
+	TestEqual(TEXT("Hard"), FRunScoring::FareFor(ETunnelDifficulty::Hard), 110);
 	return true;
 }
 

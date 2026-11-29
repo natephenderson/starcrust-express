@@ -1303,7 +1303,8 @@ void ACrustBucketHUD::DrawReviewCard(float S)
 		const float SY = Y + 3.f * RowH + 14.f * S;
 		DrawLabel(Data.ReviewScrapText, LX, SY, Yellow, RowScale);
 		DrawLabelRight(FString::Printf(TEXT("%d %s"), Data.ReviewScrapCheddar, *GetUIText(TEXT("UI_PAYOUT_CURRENCY"))), LR, SY, Cream, RowScale);
-		DrawLabel(GetUIText(TEXT("UI_REVIEW_SCRAP_NOTE")), LX, SY + RowH, Dim, S * 0.5f);
+		DrawLabel(GetUIText(TEXT("UI_PAYOUT_SCRAP_NOTE")), LX, SY + RowH, Dim, S * 0.5f);
+		if (bOk && O.bNewBest && T > 2.4f) { DrawLabel(GetUIText(TEXT("UI_PAYOUT_NEW_BEST")), LX, SY + 1.7f * RowH, Yellow, S * 0.8f); }
 	}
 
 	// Pay: fare + tip x the rating multiplier, counting up.

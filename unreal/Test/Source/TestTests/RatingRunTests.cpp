@@ -234,7 +234,7 @@ bool FRunOneStarDelivery::RunTest(const FString&)
 {
 	const FTunnelRunOutcome O = CleanDelivery(ThresholdsFor(1));
 	TestEqual(TEXT("1 star"), O.Stars, 1);
-	TestEqual(TEXT("Fare 100, no tip, rating 3.0 pays x1.0"), O.Payout, 100);
+	TestEqual(TEXT("Fare 40, no tip, rating 3.0 pays x1.0"), O.Payout, 40);
 	TestEqual(TEXT("Tip 0"), O.Tip, 0);
 	return true;
 }
@@ -308,11 +308,11 @@ bool FRunPayRatingBefore::RunTest(const FString&)
 	TestNearlyEqual(TEXT("Rating before"), O.RatingBefore, 4.f, 0.0001f);
 	TestNearlyEqual(TEXT("Rating after: (40 + 5) / 11"), O.RatingAfter, 45.f / 11.f, 0.001f);
 	TestNearlyEqual(TEXT("The profile holds the new rating"), FDriverProfile::Get().GetRating(), O.RatingAfter, 0.0001f);
-	TestEqual(TEXT("Medium fare 200"), O.Fare, 200);
-	TestEqual(TEXT("5 stars tips 100 percent"), O.Tip, 200);
+	TestEqual(TEXT("Medium fare 70"), O.Fare, 70);
+	TestEqual(TEXT("5 stars tips 100 percent"), O.Tip, 70);
 	TestNearlyEqual(TEXT("Multiplier from the rating before: 1.2"), O.PayMultiplier, 1.2f, 0.0001f);
-	TestEqual(TEXT("Pay = 400 x 1.2"), O.Payout, 480);
-	TestEqual(TEXT("Cheddar goes up by the pay"), FDriverProfile::Get().GetCheddar(), 480);
+	TestEqual(TEXT("Pay = 140 x 1.2"), O.Payout, 168);
+	TestEqual(TEXT("Cheddar goes up by the pay"), FDriverProfile::Get().GetCheddar(), 168);
 	return true;
 }
 
@@ -340,7 +340,7 @@ bool FRunPayOnce::RunTest(const FString&)
 RATING_TEST(FRunPayStars, "Test.Pay.Run.TipFollowsTheStarsAtFirstRating")
 bool FRunPayStars::RunTest(const FString&)
 {
-	const int32 Expect[6] = { 0, 100, 110, 130, 160, 200 };   // Easy fare 100, rating 3.0 (x1.0), tip 0 / 10 / 30 / 60 / 100 percent
+	const int32 Expect[6] = { 0, 40, 44, 52, 64, 80 };   // Easy fare 40 (M3), rating 3.0 (x1.0), tip 0 / 10 / 30 / 60 / 100 percent
 	for (int32 Stars = 1; Stars <= 5; ++Stars)
 	{
 		const FTunnelRunOutcome O = CleanDelivery(ThresholdsFor(Stars));
@@ -352,7 +352,7 @@ bool FRunPayStars::RunTest(const FString&)
 RATING_TEST(FRunPayFare, "Test.Pay.Run.FareFollowsTheTunnelDifficulty")
 bool FRunPayFare::RunTest(const FString&)
 {
-	const struct { ETunnelDifficulty D; int32 Fare; } Cases[] = { { ETunnelDifficulty::Easy, 100 }, { ETunnelDifficulty::Medium, 200 }, { ETunnelDifficulty::Hard, 400 } };
+	const struct { ETunnelDifficulty D; int32 Fare; } Cases[] = { { ETunnelDifficulty::Easy, 40 }, { ETunnelDifficulty::Medium, 70 }, { ETunnelDifficulty::Hard, 110 } };
 	for (const auto& C : Cases)
 	{
 		const FTunnelRunOutcome O = CleanDelivery(ThresholdsFor(1), ECustomerType::None, C.D);

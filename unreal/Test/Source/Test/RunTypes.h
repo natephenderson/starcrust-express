@@ -27,6 +27,10 @@ struct FTunnelRunOutcome
 	int32 Payout = 0;
 	float HullLeft = 0.f;
 	float SecondsRemaining = 0.f;
+	/** Filled on a delivery: the tunnel timer minus SecondsRemaining. The tunnel's save record keeps the smallest. */
+	float ElapsedSec = 0.f;
+	/** A delivery whose stars or time beat the saved best (set by the profile when the run is applied). */
+	bool bNewBest = false;
 
 	// ---- Score, pay and the review card (T-060). All zero / empty / None until the run ends; the score terms and pay stay 0 on a fail. ----
 	ECustomerType CustomerType = ECustomerType::None;
@@ -36,7 +40,7 @@ struct FTunnelRunOutcome
 	float ScoreTime = 0.f;
 	float ScoreCondition = 0.f;
 	float Score = 0.f;
-	/** Scrap collected this run and what it sells for (ScrapToCheddar). Not paid in M2: selling comes with the M3 Garage. Filled on a delivery and on a fail. */
+	/** Scrap collected this run and what it sells for (ScrapToCheddar). Banked into the profile's hold (sold in the Garage). Filled on a delivery and on a fail. */
 	int32 ScrapCollected = 0;
 	int32 ScrapCheddar = 0;
 	/** Payout (above) = round((Fare + Tip) x PayMultiplier). */

@@ -260,6 +260,12 @@ public:
 	FOnTunnelRunFailed OnRunFailed;
 	/** Instant retry, synchronous: ships back to the start with full hull and meter, a fresh order with the full timer, traffic and gates respawned. */
 	void RestartRun();
+	/**
+	 * The pause menu's Quit: the run ends with no review, no pay, no scrap, no save and no outcome (GetRunOutcome().bFinished stays false). IsRunOn() turns false.
+	 * Ignored when no run is on. A later StartRun / RestartRun clears the flag.
+	 */
+	void AbandonRun();
+	bool IsRunAbandoned() const { return bRunAbandoned; }
 	/** After a delivery (Enter / A on the review card): for now the same as RestartRun. Does nothing before the run ended or after a fail. */
 	void ContinueRun();
 
@@ -311,6 +317,7 @@ private:
 	int32 WallHitCount = 0;
 	float WallCooldownLeft = 0.f;
 	FTunnelRunOutcome RunOutcome;
+	bool bRunAbandoned = false;
 	int32 RunFare = 0;
 	ECustomerType RunCustomer = ECustomerType::None;
 };
