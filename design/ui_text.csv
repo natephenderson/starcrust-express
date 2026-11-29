@@ -207,6 +207,176 @@ UI_CUSTTYPE_HORDES,The Hangry Hordes
 UI_CUSTTYPE_HERMIT,The Sleepy Hermit
 UI_CUSTTYPE_CHEAP,The Cheapskate
 UI_CUSTTYPE_CRITIC,The Critic
+UI_MENU_YES,Yes
+UI_MENU_NO,No
+UI_MENU_OK,OK
+UI_MENU_CANCEL,Cancel
+UI_MENU_CONFIRM,Confirm
+UI_MENU_CONTINUE,Continue
+UI_MENU_OPTIONS,Options
+UI_MENU_CHEDDAR,Cheddar
+UI_MENU_SCRAP_HOLD,Scrap: {Scrap}
+UI_TITLE_GAME,Starcrust Express
+UI_TITLE_SLOGAN,Late Is Free.
+UI_TITLE_PRESS_ANY,Press Any Button
+UI_TITLE_CONTINUE,Continue
+UI_TITLE_NEW_GAME,New Game
+UI_TITLE_NAME_PROMPT,Courier name
+UI_TITLE_NAME_DEFAULT,Pip Calzoni
+UI_TITLE_NAME_HINT,Sign here. And here. And also here.
+UI_TITLE_ERASE_CONFIRM,Start a new game? Your saved game will be erased.
+UI_TITLE_ERASE_YES,Erase and Start
+UI_TITLE_QUIT_CONFIRM,Quit to desktop? Your game is already saved.
+UI_TITLE_CREDIT,A Peppy Plorzod's delivery. Terms apply.
+UI_MENU_ROUTE_HEADER,Mort's Route Sheet
+UI_MENU_ROUTE_DIFFICULTY,Difficulty
+UI_MENU_ROUTE_EASY,Easy
+UI_MENU_ROUTE_MEDIUM,Medium
+UI_MENU_ROUTE_HARD,Hard
+UI_MENU_ROUTE_FARE,Fare
+UI_MENU_ROUTE_BEST_STARS,Best Stars
+UI_MENU_ROUTE_BEST_TIME,Best Time
+UI_MENU_ROUTE_NO_RECORD,Not delivered yet
+UI_MENU_ROUTE_CUSTOMERS,Customers
+UI_MENU_ROUTE_PLAIN_CUSTOMERS,Walk-ins. Plain score.
+UI_MENU_ROUTE_LOCKED_NEEDS,Locked: needs {Need} total stars (you have {Have})
+UI_MENU_ROUTE_UNLOCKED_BANNER,Route Unlocked: {Tunnel}
+UI_MENU_ROUTE_SOON,Coming Soon
+UI_MENU_ROUTE_SOON_NOTE,Not open yet. The ticket booth is also not open.
+UI_MENU_ROUTE_TOTAL_STARS,Total Stars: {Have}
+UI_MENU_ROUTE_SCRAP_REMINDER,You are carrying {Scrap} scrap. The Garage buys it.
+UI_MENU_ROUTE_TO_TITLE,Back to Title
+UI_MENU_ROUTE_GARAGE,Garage
+UI_MENU_ROUTE_PROFILE,Profile
+UI_MENU_ROUTE_BEST_TIME_VALUE,{Sec} s
+UI_MENU_GARAGE_SOLD_OUT,Max Level
+UI_MENU_GARAGE_LEVEL,Level {Level} of 5
+UI_MENU_GARAGE_NEXT,Next level
+UI_MENU_GARAGE_PRICE,Price
+UI_MENU_GARAGE_STOCK,Stock
+UI_MENU_GARAGE_PREVIEW,Preview
+UI_MENU_GARAGE_CONFIRM_TITLE,Confirm Purchase
+UI_MENU_GARAGE_CONFIRM_UPGRADE,"Buy {Item}, level {Level}, for {Price} Cheddar?"
+UI_MENU_GARAGE_CONFIRM_ITEM,Buy {Item} for {Price} Cheddar?
+UI_MENU_GARAGE_CONFIRM_YES,Buy
+UI_MENU_GARAGE_NEED_MORE,Not enough Cheddar. You need {Need} more.
+UI_MENU_GARAGE_BOUGHT,Bought: {Item}
+UI_MENU_GARAGE_EQUIPPED_TOAST,Equipped: {Item}
+UI_MENU_GARAGE_NO_REFUNDS,No refunds. The sign says so.
+UI_MENU_GARAGE_GROUP_PAINT,Paint
+UI_MENU_GARAGE_GROUP_DECAL,Decals
+UI_MENU_GARAGE_GROUP_TRAIL,Trails
+UI_MENU_GARAGE_GROUP_TOPPER,Toppers
+UI_MENU_GARAGE_GROUP_LASER,Laser Colour
+UI_MENU_GARAGE_SELL_TITLE,The Scrap Chute
+UI_MENU_GARAGE_SELL_RATE,1 Cheddar per scrap. No fee.
+UI_MENU_GARAGE_SELL_VALUE,Worth {Cheddar} Cheddar
+UI_MENU_GARAGE_SELL_RESULT,Sold {Scrap} scrap for {Cheddar} Cheddar.
+UI_MENU_GARAGE_SELL_EMPTY,The hold is empty. Go and pop something.
+UI_UPGRADE_ENGINE_DESC,Faster cruise and boost speed.
+UI_UPGRADE_ENGINE_EFFECT,Top speed +{Pct} percent
+UI_UPGRADE_BOOST_DESC,A longer boost bar that refills faster.
+UI_UPGRADE_BOOST_EFFECT,Boost lasts {Sec} s from full
+UI_UPGRADE_STEERING_DESC,Sharper turns and a better grip on the drift.
+UI_UPGRADE_STEERING_EFFECT,Turn rate +{Pct} percent
+UI_UPGRADE_BRAKES_DESC,Stop sooner. Panic later.
+UI_UPGRADE_BRAKES_EFFECT,Braking +{Pct} percent
+UI_UPGRADE_HULL_DESC,More hull. A tougher ship keeps the pizza rounder.
+UI_UPGRADE_HULL_EFFECT,Max hull {Hull}
+UI_UPGRADE_LASER_COIL_DESC,The laser fires longer and cools faster.
+UI_UPGRADE_LASER_COIL_EFFECT,Fires {Sec} s before overheating
+UI_UPGRADE_LASER_COIL_MAX,Level 5: the coil runs 50 percent longer and cools 60 percent faster.
+UI_UPGRADE_SCRAP_MAGNET_DESC,Pulls scrap in from further away.
+UI_UPGRADE_SCRAP_MAGNET_EFFECT,Scrap pull radius {Meters} m
+UI_COS_STOCK_PAINT,Plorzod Orange
+UI_COS_STOCK_DECAL,No Decal
+UI_COS_STOCK_TRAIL,Standard Exhaust
+UI_COS_STOCK_TOPPER,Plorzod's Sign
+UI_COS_STOCK_LASER,Classic Red
+UI_COS_TOMATO_NAME,Tomato Red
+UI_COS_TOMATO_DESC,Solid. Saucy. Not subtle.
+UI_COS_CHEESE_NAME,Cheese Wedge
+UI_COS_CHEESE_DESC,"Yellow, with holes. The holes are real."
+UI_COS_FLAMES_NAME,Hot Flames
+UI_COS_FLAMES_DESC,Looks fast. Is not faster. Is a little warmer.
+UI_COS_GOLD_NAME,Gold Crust
+UI_COS_GOLD_DESC,"Golden brown, on purpose, for once."
+UI_COS_DRIVING_NAME,How's My Driving?
+UI_COS_DRIVING_DESC,The number rings Auto-Plorzod. Auto-Plorzod is sorry.
+UI_COS_MASCOT_NAME,Peppy Mascot
+UI_COS_MASCOT_DESC,Smiling. Sweating. Watching you.
+UI_COS_TRAIL_CHEESE_NAME,Melted Cheese
+UI_COS_TRAIL_CHEESE_DESC,Drips. Stretches. Never cools.
+UI_COS_CONFETTI_NAME,Confetti
+UI_COS_CONFETTI_DESC,Every boost is a party. Nobody cleans up.
+UI_COS_SLICE_NAME,Spinning Slice
+UI_COS_SLICE_DESC,"A pizza slice, turning slowly. Always the pointy end."
+UI_COS_NEON_NAME,Neon OPEN 24 HOURS
+UI_COS_NEON_DESC,One letter flickers. We left it that way.
+UI_COS_BASIL_NAME,Basil Green
+UI_COS_BASIL_DESC,Green bolts. They smell of basil. They do not.
+UI_COS_RAINBOW_NAME,Rainbow Zap
+UI_COS_RAINBOW_DESC,"All the colours, plus a tiny trumpet."
+UI_MENU_PROFILE_STARTER,Starter review
+UI_MENU_PROFILE_RENAME,Rename Courier
+UI_MENU_PROFILE_RECORDS,Tunnel Records
+UI_MENU_PROFILE_DELIVERIES,Deliveries
+UI_MENU_PROFILE_FAILS,Fails
+UI_MENU_PROFILE_EARNED,Total Cheddar Earned
+UI_MENU_PROFILE_NEXT_RANK,Next rank in {Need} Cheddar
+UI_MENU_PROFILE_REVIEW_LINE,"{Tunnel}: {Stars} stars, {Customer}"
+UI_MENU_PROFILE_NO_REVIEWS,No reviews yet. Deliver something.
+UI_MENU_PROFILE_HR_HAT,A message from HR: here is a paper hat.
+UI_RANK_TRAINEE,Trainee
+UI_RANK_COURIER,Courier
+UI_RANK_SENIOR,Senior Courier
+UI_RANK_SHIFT_LEAD,Shift Lead
+UI_RANK_EMPLOYEE,Employee of the Month
+UI_CUSTTYPE_NONE,Walk-in
+UI_CUSTTYPE_NONE_QUIRK,Plain score. No quirks.
+UI_CUSTTYPE_CLOCK_QUIRK,Time left counts double.
+UI_CUSTTYPE_SPENDER_QUIRK,Tip doubles at 5 stars. No tip below 4.
+UI_CUSTTYPE_HORDES_QUIRK,Pizza condition does not count.
+UI_CUSTTYPE_HERMIT_QUIRK,10 extra seconds on the timer.
+UI_CUSTTYPE_CHEAP_QUIRK,Star thresholds are 10 percent harder.
+UI_CUSTTYPE_CRITIC_QUIRK,Pizza condition counts double.
+UI_PAYOUT_BREAKDOWN,Payout Breakdown
+UI_PAYOUT_MULT_VALUE,x{Mult}
+UI_PAYOUT_SCRAP,Scrap Salvaged
+UI_PAYOUT_SCRAP_NOTE,Added to the hold. Sell it in the Garage.
+UI_PAYOUT_SCRAP_VALUE,Worth {Cheddar} Cheddar
+UI_PAYOUT_FAIL_SCRAP_NOTE,You kept the scrap. It is in the hold.
+UI_PAYOUT_WALLET,Cheddar in the wallet
+UI_PAYOUT_RATING_NOW,Driver rating is now {Rating}
+UI_PAYOUT_NEW_BEST,New Best!
+UI_PAYOUT_NEW_BEST_STARS,New best stars
+UI_PAYOUT_NEW_BEST_TIME,New best time
+UI_PAYOUT_UNLOCKED,Route Unlocked!
+UI_PAYOUT_CONTINUE,Continue
+UI_PAUSE_TITLE,Paused
+UI_PAUSE_NOTE,"The timer is stopped. Late Is Free, but not while paused."
+UI_PAUSE_RESUME,Resume
+UI_PAUSE_RETRY,Retry
+UI_PAUSE_OPTIONS,Options
+UI_PAUSE_QUIT,Quit to Route Map
+UI_PAUSE_QUIT_CONFIRM,"Quit this run? No review, no pay, no scrap."
+UI_PAUSE_QUIT_YES,Quit Run
+UI_OPT_MUSIC,Music Volume
+UI_OPT_SFX,Effects Volume
+UI_OPT_INVERT_Y,Invert Y (Aim)
+UI_OPT_REDUCE_SHAKE,Reduce Shake
+UI_OPT_REDUCE_BLUR,Reduce Blur
+UI_OPT_ON,On
+UI_OPT_OFF,Off
+UI_SAVE_SAVING,Saving...
+UI_SAVE_SAVED,Saved
+UI_SAVE_LOADED,Game Loaded
+UI_SAVE_NONE,No saved game yet.
+UI_SAVE_CORRUPT,Your save could not be read. It was backed up. Start a new game?
+UI_SAVE_NEWER,This save is from a newer version of the game. It was not loaded.
+UI_SAVE_FAILED,Could not save. We will try again after the next delivery.
+UI_SAVE_NOTE,Progress saves by itself after every delivery.
+UI_BARK_SPEAKER_WRENCH,Wrench-Wrench
 UI_TIER_BLAZING,Blazing
 UI_TIER_HOT,Hot
 UI_TIER_WARM,Warm

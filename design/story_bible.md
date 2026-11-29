@@ -72,6 +72,8 @@ Other places: Plorzod Station Prime, the old hub, is now just the junction where
 - The cooks never come out, and the same unseen kitchen seems to serve every junction at once. Nobody has asked how.
 - Junction names (seeds for the Script): Crust Junction, Mozzarella Merge, Pineapple Fork (a disputed junction), Anchovy Avenue (banned in four systems), Stuffed Crust Roundabout, Gorgonzola Gap Interchange.
 
+- Starting junctions for the M3 tunnels (Writer proposal, Director to confirm): the Cheddar Reach Run starts at Crust Junction, the Sauce Nebula Bypass at Mozzarella Merge and the Pepperoni Rings Loop at Stuffed Crust Roundabout.
+
 ### Traffic
 
 Everything below is a visible traffic type in the tunnels. See the Design Doc (Traffic and obstacles) for how each one plays.
@@ -86,7 +88,7 @@ Everything below is a visible traffic type in the tunnels. See the Design Doc (T
 - What it is: a popped ship leaves no wreckage with people in it, because every pilot is in an escape pod. What is left is "scrap": hubcaps, loose bolts, hull plating, crumbs of one-size-fits-all socks, all tidied into bright, glowing chunks. They drift after the Crust Bucket in a magnetic cloud. Plorzod's calls the ship's tidy-up beam "a customer service feature".
 - Who buys it: every junction's Plorzod's has a Scrap Chute at the back, a hatch labelled "RECYCLING (AND PIZZA)". Wrench-Wrench runs it. They pay Cheddar for scrap by the bucket (1 Cheddar each), weigh it with a spoon and never explain what it is for. The kitchen has theories. Plorzod's theory: "Scrap? That is just toppings with ambition, team!"
 - Why it is funny and kind: the scrap is always "donated" by someone who is fine and waving from a pod. Nobody is poorer for it, and the Chute thanks everybody, including the ones who got shot.
-- In play: the review card shows "Scrap salvaged" and what the Chute would pay. Selling it and buying upgrades come with the Garage in M3.
+- In play: the review card shows "Scrap salvaged" and what the Chute would pay. In M3 the scrap goes into the ship's hold when the courier delivers (a wreck keeps it too), and the courier sells it to Wrench-Wrench at the Scrap Chute in the Garage's Sell Scrap tab, 1 Cheddar each, no fee.
 
 ### Pizza condition
 
@@ -186,7 +188,7 @@ In v2 the customers are reviewers. Each type leaves a star review, and has a qui
 - Tunnels: Cheddar Reach Run, Sauce Nebula Bypass.
 5. The Cheapskate (examples: Mr. Nix Dobbins, Penny Pinch III)
 - Personality: wants free stuff. Hopes the courier fails. Haggles, counts the toppings, takes a photo to prove it was late.
-- Review quirk: every star threshold is 20 percent harder, and the fare is the biggest for the tunnel. When the courier fails, he cheers (a funny reaction), and a five-star delivery makes him sulk.
+- Review quirk: every star threshold is 10 percent harder, and the fare is the biggest for the tunnel. When the courier fails, he cheers (a funny reaction), and a five-star delivery makes him sulk.
 - Voice: whining, calculating. "Hmm, 3 pepperonis. I paid for 4." "Late? I mean ... oh, what a shame."
 - Tunnels: all.
 6. The Critic (examples: Chef Marguerite Vol, Sir Crustus Lowe)
@@ -195,6 +197,8 @@ In v2 the customers are reviewers. Each type leaves a star review, and has a qui
 - Voice: lofty, scathing, poetic. "A bold landing, if reckless." "I give it two stars. One for the speed."
 - Tunnels: Pepperoni Rings Loop, Gorgonzola Gap Interchange, Sauce Nebula Bypass.
 Notes for Design: the quirks above are my proposals (they use the two score terms in the Design Doc after round 7: time left and pizza condition). In the first greybox tunnel every customer uses the plain score.
+
+M3 note (T-095): the Cheddar Reach Run uses no customer type (plain walk-ins, the plain score). The Sauce Nebula Bypass picks one of the Clock-Watcher, Sleepy Hermit, Critic or Cheapskate per launch, and the Pepperoni Rings Loop picks one of the Big Spender, Critic, Hangry Hordes or Cheapskate. The Hordes and the Hermit are kept off the first tunnel in M3 so it can teach the plain score. See Design Doc, Progression.
 
 # Factions
 

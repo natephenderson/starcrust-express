@@ -16,6 +16,9 @@ Script v2 (warp-tunnel redesign, T-062), updated for M2 round 7 (T-089). ID fami
 - UI_xxx: UI text, grouped as UI_REVIEW_*, UI_BARK_*, UI_HUD_*, UI_ENC_* (encounter signs), UI_CTRL_* (control hints), UI_FAIL_*, UI_MENU_*, UI_ABILITY_*, UI_UPGRADE_*, UI_JUNCTION_*, UI_TUNNEL_*, UI_CUSTTYPE_*.
 Review picking rule (for the Programmer): with no customer type, pick one line from the time pool and one from the pizza pool and show both. With a customer type, pick from REV_<TYPE>_<BAND>_ by star band. Fails use REV_<TYPE>_FAIL_ for the matching kind, else REV_FAILBOOM_ or REV_FAILTIME_.
 
+M3 additions (T-095): new ID families. DSP_270 to DSP_290 and DSP_850 to DSP_890 and PLZ_100 to PLZ_120 are tunnel intros, unlocks and saving. WRN_xxx is Wrench-Wrench in the Garage. BRK_SAU, BRK_RNG, BRK_DOWN, BRK_CRU and BRK_FAST are M3 Enforcer barks, and BRK_STK, BRK_STN, BRK_RBL and BRK_RMP 040 and up are tunnel-flavoured entry barks. REV_<TYPE>_<BAND>_1xx and 2xx are customer review lines for the Sauce Nebula Bypass and the Pepperoni Rings Loop. REV_START_ are the five starter reviews. UI_TITLE_, UI_PAUSE_, UI_SAVE_, UI_COS_, UI_RANK_ and the new UI_MENU_ and UI_PAYOUT_ lines are the M3 screens.
+UI text in braces, for example {Price} or {Need}, is a value the game fills in. The names inside the braces never change. Money is always Cheddar.
+
 # Scenes
 
 ## Dispatch: level start (Auto-Plorzod)
@@ -81,6 +84,20 @@ Review picking rule (for the Programmer): with no customer type, pick one line f
 [DSP_820] AUTO-PLORZOD: Welcome to Stuffed Crust Roundabout. A Plorzod's. Again. (junction)
 [DSP_830] AUTO-PLORZOD: Welcome to the Gorgonzola Gap. Please do not sniff. (junction)
 
+## Dispatch: M3 tunnels, unlocks and saving
+
+[DSP_270] AUTO-PLORZOD: Cheddar Reach Run. Mind the gnomes. They know you. (level start, Cheddar Reach Run)
+[DSP_280] AUTO-PLORZOD: Sauce Nebula Bypass. Please do not inhale the sauce. (level start, Sauce Nebula Bypass)
+[DSP_290] AUTO-PLORZOD: Pepperoni Rings Loop. The rings are not edible. Probably. (level start, Pepperoni Rings Loop)
+[DSP_850] AUTO-PLORZOD: A new route is open. It is also a Plorzod's. (route unlocked)
+[DSP_860] AUTO-PLORZOD: Your progress has been saved. In a drawer. A safe drawer. (saved)
+[DSP_870] AUTO-PLORZOD: Upgrade installed. We did not check it. Please check it. (Garage, upgrade bought)
+[DSP_880] AUTO-PLORZOD: Scrap sold. The Chute thanks you. The Chute is a hatch. (Garage, scrap sold)
+[DSP_890] AUTO-PLORZOD: Welcome back, courier. Your pizza has been waiting. It is cold. (Continue)
+[PLZ_100] PLORZOD: A new tunnel, team! New sauce! New rings! Same Plorzod's! (route unlocked)
+[PLZ_110] PLORZOD: Spend that Cheddar, family! Spend it on the ship! Or on me! (Garage)
+[PLZ_120] PLORZOD: Employee of the Month is just a rank with a very big hat! (rank up)
+
 ## Peppy Plorzod: radio
 
 [PLZ_010] PLORZOD: Team! A new route! Think of it as a bonus free pizza opportunity! (level start)
@@ -91,6 +108,25 @@ Review picking rule (for the Programmer): with no customer type, pick one line f
 [PLZ_070] PLORZOD: Late? We prefer: deliverationally flexible! (out of time)
 [PLZ_080] PLORZOD: Scrap? That is just toppings with ambition, team! (scrap)
 [PLZ_090] PLORZOD: A squashed pizza is a pizza with character! (low pizza condition)
+
+## Wrench-Wrench: Garage
+
+Wrench-Wrench is a two-headed mechanic who explains nothing. Lines are short, and the two heads often agree out loud. Subtitles show WRENCH-WRENCH.
+
+[WRN_010] WRENCH-WRENCH: Mm. Mm-hm. (Garage open)
+[WRN_020] WRENCH-WRENCH: Parts. Paint. Scrap. Pick one. Pick two. (Garage open)
+[WRN_030] WRENCH-WRENCH: Bolted. Tightened. Do not ask what. (upgrade bought)
+[WRN_040] WRENCH-WRENCH: It does more of the thing now. Mm. (upgrade bought)
+[WRN_050] WRENCH-WRENCH: New part in. Old part in the bin. The bin is a part. (upgrade bought)
+[WRN_060] WRENCH-WRENCH: Fully tightened. No more bolts. We checked. Twice. (upgrade at max level)
+[WRN_070] WRENCH-WRENCH: Looks the same to me. Looks different to me. (cosmetic bought)
+[WRN_080] WRENCH-WRENCH: Shiny. Very shiny. Not our department. (cosmetic bought)
+[WRN_090] WRENCH-WRENCH: Not enough. Count again. We counted. Same. (not enough Cheddar)
+[WRN_100] WRENCH-WRENCH: Mm. Bring more Cheddar. Or less ship. (not enough Cheddar)
+[WRN_110] WRENCH-WRENCH: Scrap! We love scrap. Nobody knows why. (scrap sold)
+[WRN_120] WRENCH-WRENCH: Weighed it. With a spoon. A lot of spoons. (scrap sold)
+[WRN_130] WRENCH-WRENCH: Empty. We are not mad. We are... mm. (no scrap to sell)
+[WRN_140] WRENCH-WRENCH: Go pop something. Then come back. (no scrap to sell)
 
 ## Enforcer radio: wave arrival (courtesy, was heat 1)
 
@@ -167,6 +203,36 @@ Review picking rule (for the Programmer): with no customer type, pick one line f
 [BRK_HIT_040] ENFORCER UNIT 7: The beam is broken. That is a fine. (beam broken)
 [BRK_HIT_050] ENFORCER UNIT 12: Where did they go? They went there? Okay! (warp)
 
+## Enforcer radio: M3 encounters (Sauce Nebula Bypass and Pepperoni Rings Loop)
+
+[BRK_SAU_010] ENFORCER UNIT 7: Sauce Nebula. Zero visibility. Full enforcement. (Sauce Nebula Bypass, level start)
+[BRK_SAU_020] ENFORCER UNIT 12: Is that sauce? Can we taste the sauce? Unit 7? (Sauce Nebula Bypass, level start)
+[BRK_RNG_010] ENFORCER UNIT 7: Pepperoni Rings. Four posts. Please be gentle with the rocks. (Pepperoni Rings Loop, level start)
+[BRK_RNG_020] ENFORCER UNIT 7-AND-A-HALF: The rings are protected. So are we. Slightly less. (Pepperoni Rings Loop, level start)
+[BRK_STK_040] ENFORCER UNIT 7: We are a billboard. Please do not look at the billboard. (stakeout, Sauce Nebula Bypass)
+[BRK_STK_050] ENFORCER UNIT 12: I am behind a menu. A very big menu. They cannot see me. (stakeout, Sauce Nebula Bypass)
+[BRK_STK_060] ENFORCER UNIT 7-AND-A-HALF: The sauce hides us. It also hides our forms. (stakeout, Sauce Nebula Bypass)
+[BRK_STK_070] ENFORCER UNIT 12: This rock is cosy. Very cosy. Oh no, lights! (stakeout, Pepperoni Rings Loop)
+[BRK_STK_080] ENFORCER UNIT 7: We are a boulder. Boulders do not pull out. Pulling out. (stakeout, Pepperoni Rings Loop)
+[BRK_STN_050] ENFORCER UNIT 7: The windows are steamed. We are very sorry about the windows. (police station, Sauce Nebula Bypass)
+[BRK_STN_060] ENFORCER UNIT 12: The sign says SLOW DOWN. It is wet. I did not mean wet. (police station, Sauce Nebula Bypass)
+[BRK_STN_070] ENFORCER UNIT 7-AND-A-HALF: Welcome to the ring-side station. Mind the ring. (police station, Pepperoni Rings Loop)
+[BRK_STN_080] ENFORCER UNIT 12: Four saucers out and one big one! That is a lot of out! (police station, Pepperoni Rings Loop)
+[BRK_RBL_040] ENFORCER UNIT 7: Roadblock past the ring crossing. The gap is where the rocks are not. (roadblock, Pepperoni Rings Loop)
+[BRK_RBL_050] ENFORCER UNIT 12: Both cruisers, beams on! Not at each other! Not at each other! (roadblock, Pepperoni Rings Loop)
+[BRK_RBL_060] ENFORCER UNIT 7-AND-A-HALF: Two cruisers and a great deal of apology. Thread it. (roadblock, Pepperoni Rings Loop)
+[BRK_RMP_040] ENFORCER UNIT 7: Merging from the steam. We cannot see you. Please be visible. (on-ramp, Sauce Nebula Bypass)
+[BRK_RMP_050] ENFORCER UNIT 12: Merging! I am in the cloud! Where is the tunnel? There it is! (on-ramp, Sauce Nebula Bypass)
+[BRK_RMP_060] ENFORCER UNIT 7-AND-A-HALF: Two ramps. One left, one right. We apologise to both. (on-ramp, Pepperoni Rings Loop)
+[BRK_RMP_070] ENFORCER UNIT 12: Both ramps at once! It was my idea! Unit 7 said no! (on-ramp, Pepperoni Rings Loop)
+[BRK_DOWN_010] ENFORCER UNIT 7: That was the whole squad. We will fill in the forms. (wave destroyed)
+[BRK_DOWN_020] ENFORCER UNIT 12: They are all gone! Did we win? Who won? (wave destroyed)
+[BRK_DOWN_030] ENFORCER UNIT 7-AND-A-HALF: We have been shot. We have noted it. We will not mention it. (wave destroyed)
+[BRK_CRU_010] ENFORCER UNIT 7: Cruiser down. Please do not tell the other cruisers. (cruiser destroyed)
+[BRK_CRU_020] ENFORCER UNIT 12: That was my cruiser! I had a name for it! (cruiser destroyed)
+[BRK_FAST_010] ENFORCER UNIT 7: You are going very fast. More units are coming. Sorry. (speed bonus saucer)
+[BRK_FAST_020] ENFORCER UNIT 12: Reinforcements! I am a reinforcement! Hello! (speed bonus saucer)
+
 ## Review pool: time (generic customer)
 
 [REV_TIME_FAST_010] CUSTOMER: It arrived before I finished ordering. Never slow down. (time: fast)
@@ -212,78 +278,125 @@ Review picking rule (for the Programmer): with no customer type, pick one line f
 
 ## Review pool: Clock-Watcher
 
-[REV_CLK_HI_010] CLOCK-WATCHER: Early. By the clock, which is correct. Four stars. (4 to 5 stars)
+[REV_CLK_HI_010] CLOCK-WATCHER: Early. By the clock, which is correct. Commendable. (4 to 5 stars)
 [REV_CLK_HI_020] CLOCK-WATCHER: Eleven seconds early. Acceptable. Very acceptable. (4 to 5 stars)
-[REV_CLK_HI_030] CLOCK-WATCHER: Punctual. I may cry. I will not. Five stars. (4 to 5 stars)
+[REV_CLK_HI_030] CLOCK-WATCHER: Punctual. I may cry. I will not. Full marks. (4 to 5 stars)
 [REV_CLK_MID_010] CLOCK-WATCHER: On time. Barely. I am watching you. (3 stars)
 [REV_CLK_MID_020] CLOCK-WATCHER: Two seconds spare. That is a gamble. Three stars. (3 stars)
-[REV_CLK_LO_010] CLOCK-WATCHER: One second left. I counted it twice. Two stars. (1 to 2 stars)
+[REV_CLK_LO_010] CLOCK-WATCHER: One second left. I counted it twice. Barely. (1 to 2 stars)
 [REV_CLK_LO_020] CLOCK-WATCHER: You arrived. The clock disagreed. Do not explain. (1 to 2 stars)
 [REV_CLK_FAIL_010] CLOCK-WATCHER: You exploded at 0:41. Not a reason. One star. (fail, blown up)
 [REV_CLK_FAIL_030] CLOCK-WATCHER: Late. Do not explain. I have the stopwatch. (fail, out of time)
 
 ## Review pool: Big Spender
 
-[REV_SPN_HI_010] BIG SPENDER: Bravo, bravo! Do it again! Five stars! (4 to 5 stars)
+[REV_SPN_HI_010] BIG SPENDER: Bravo, bravo! Do it again! Again! (4 to 5 stars)
 [REV_SPN_HI_020] BIG SPENDER: You sailed through that tunnel like silk. Darling. (4 to 5 stars)
 [REV_SPN_HI_030] BIG SPENDER: A performance! I tipped in applause. And Cheddar. (4 to 5 stars)
 [REV_SPN_MID_010] BIG SPENDER: Competent. Dull. I wanted a sprint and a sparkle. Three stars. (3 stars)
 [REV_SPN_MID_020] BIG SPENDER: The pace was fine. The sparkle was missing. (3 stars)
 [REV_SPN_MID_030] BIG SPENDER: Prompt. Polite. I wanted a sprint. Three stars. (3 stars)
-[REV_SPN_LO_010] BIG SPENDER: Slowly. In my tunnel. I could have walked. Two stars. (1 to 2 stars)
+[REV_SPN_LO_010] BIG SPENDER: Slowly. In my tunnel. I could have walked. (1 to 2 stars)
 [REV_SPN_LO_020] BIG SPENDER: No hurry at all. I have seen more speed in a lift. (1 to 2 stars)
-[REV_SPN_LO_030] BIG SPENDER: Slow. In my tunnel. I felt every minute. Two stars. (1 to 2 stars)
-[REV_SPN_LO_040] BIG SPENDER: A dented box! I tip for speed and sparkle. Two stars. (1 to 2 stars)
+[REV_SPN_LO_030] BIG SPENDER: Slow. In my tunnel. I felt every minute. (1 to 2 stars)
+[REV_SPN_LO_040] BIG SPENDER: A dented box! I tip for speed and sparkle. (1 to 2 stars)
 [REV_SPN_FAIL_010] BIG SPENDER: A spectacular explosion. I clapped. One star. (fail, blown up)
 [REV_SPN_FAIL_030] BIG SPENDER: Late. Unforgivable. Though it was an entrance. One star. (fail, out of time)
 
 ## Review pool: Hangry Hordes
 
-[REV_HRD_HI_010] HANGRY HORDES: PIZZA! PIZZA! PIZZA! FIVE STARS!!! (4 to 5 stars)
+[REV_HRD_HI_010] HANGRY HORDES: PIZZA! PIZZA! PIZZA! ALL THE STARS!!! (4 to 5 stars)
 [REV_HRD_HI_020] HANGRY HORDES: AGAIN! AGAIN! GO POP THE SHIPS AGAIN! (4 to 5 stars)
 [REV_HRD_HI_030] HANGRY HORDES: BEST DAY! BEST DAY! BEST DAY! (4 to 5 stars)
 [REV_HRD_MID_010] HANGRY HORDES: Pizza is here! Three stars! One for each of us! (3 stars)
 [REV_HRD_MID_020] HANGRY HORDES: Yum! Where is the pop? Three stars! (3 stars)
-[REV_HRD_LO_010] HANGRY HORDES: Too slow! TOO SLOW! TWO STARS! (1 to 2 stars)
-[REV_HRD_LO_020] HANGRY HORDES: No pop. No fast. No fun. Two stars. Sniff. (1 to 2 stars)
+[REV_HRD_LO_010] HANGRY HORDES: Too slow! TOO SLOW! SO SLOW! (1 to 2 stars)
+[REV_HRD_LO_020] HANGRY HORDES: No pop. No fast. No fun. Sniff. (1 to 2 stars)
 [REV_HRD_FAIL_010] HANGRY HORDES: BOOM! BOOM! AGAIN! One star! (fail, blown up)
 [REV_HRD_FAIL_030] HANGRY HORDES: WAAAAAH! PIZZA! WAAAAAH! One star! (fail, out of time)
 
 ## Review pool: Sleepy Hermit
 
-[REV_HRM_HI_010] SLEEPY HERMIT: Oh, is it Tuesday? Lovely. Five stars, dear. (4 to 5 stars)
+[REV_HRM_HI_010] SLEEPY HERMIT: Oh, is it Tuesday? Lovely. Thank you, dear. (4 to 5 stars)
 [REV_HRM_HI_020] SLEEPY HERMIT: Thank you, dear. Take a mint. Take two. (4 to 5 stars)
 [REV_HRM_HI_030] SLEEPY HERMIT: I do not remember ordering. I remember loving it. (4 to 5 stars)
 [REV_HRM_MID_010] SLEEPY HERMIT: Hm? Oh, hello. Three stars. Nice flying. (3 stars)
 [REV_HRM_MID_020] SLEEPY HERMIT: Nice and quiet. I only woke up a bit. (3 stars)
-[REV_HRM_LO_010] SLEEPY HERMIT: Oh my. So loud. Two stars. Thank you anyway. (1 to 2 stars)
+[REV_HRM_LO_010] SLEEPY HERMIT: Oh my. So loud. Thank you anyway. (1 to 2 stars)
 [REV_HRM_LO_020] SLEEPY HERMIT: A bit of a bump, dear. Lovely pizza, though. (1 to 2 stars)
 [REV_HRM_FAIL_010] SLEEPY HERMIT: Oh dear, you went pop. One star. The system makes me. (fail, blown up)
 [REV_HRM_FAIL_030] SLEEPY HERMIT: You are late? I only just woke. One star. Thank you. (fail, out of time)
 
 ## Review pool: Cheapskate
 
-[REV_CHP_HI_010] CHEAPSKATE: Ugh. Five stars. Do not tell anyone I said that. (4 to 5 stars)
-[REV_CHP_HI_020] CHEAPSKATE: Four stars. I am sulking. It was good. (4 to 5 stars)
-[REV_CHP_HI_030] CHEAPSKATE: It was perfect. I hate that. Still four stars. (4 to 5 stars)
+[REV_CHP_HI_010] CHEAPSKATE: Ugh. Excellent. Do not tell anyone I said that. (4 to 5 stars)
+[REV_CHP_HI_020] CHEAPSKATE: I am sulking. It was good. (4 to 5 stars)
+[REV_CHP_HI_030] CHEAPSKATE: It was perfect. I hate that. Still sulking. (4 to 5 stars)
 [REV_CHP_MID_010] CHEAPSKATE: Hmm. Three pepperonis. I paid for four. Three stars. (3 stars)
 [REV_CHP_MID_020] CHEAPSKATE: On time, so no free pizza. Three stars. Disappointed. (3 stars)
-[REV_CHP_LO_010] CHEAPSKATE: A scratch on the box! I want a discount. Two stars. (1 to 2 stars)
-[REV_CHP_LO_020] CHEAPSKATE: I counted the cheese. It is short. One star. (1 to 2 stars)
+[REV_CHP_LO_010] CHEAPSKATE: A scratch on the box! I want a discount. (1 to 2 stars)
+[REV_CHP_LO_020] CHEAPSKATE: I counted the cheese. It is short. (1 to 2 stars)
 [REV_CHP_FAIL_010] CHEAPSKATE: Oh no. What a shame. Free pizza? Hooray! One star. (fail, blown up)
 [REV_CHP_FAIL_030] CHEAPSKATE: Late! Free! I have photos! One star, with joy. (fail, out of time)
 
 ## Review pool: Critic
 
-[REV_CRT_HI_010] CRITIC: A bold landing, if reckless. Four stars. Bravo. (4 to 5 stars)
-[REV_CRT_HI_020] CRITIC: Poetry in pepperoni. The courier danced. Five stars. (4 to 5 stars)
-[REV_CRT_HI_030] CRITIC: A taut, tidy flight. The pizza was a footnote. Five. (4 to 5 stars)
+[REV_CRT_HI_010] CRITIC: A bold landing, if reckless. Bravo. (4 to 5 stars)
+[REV_CRT_HI_020] CRITIC: Poetry in pepperoni. The courier danced. (4 to 5 stars)
+[REV_CRT_HI_030] CRITIC: A taut, tidy flight. The pizza was a footnote. Bravo. (4 to 5 stars)
 [REV_CRT_MID_010] CRITIC: Competent. Safe. Forgettable, like the pizza. Three stars. (3 stars)
 [REV_CRT_MID_020] CRITIC: The first act soared. The third act dented. Three stars. (3 stars)
-[REV_CRT_LO_010] CRITIC: I give it two stars. One for the speed. (1 to 2 stars)
-[REV_CRT_LO_020] CRITIC: A sloppy, scattershot flight. The hull wept. Two stars. (1 to 2 stars)
+[REV_CRT_LO_010] CRITIC: I give it a pass for the speed. Only the speed. (1 to 2 stars)
+[REV_CRT_LO_020] CRITIC: A sloppy, scattershot flight. The hull wept. (1 to 2 stars)
 [REV_CRT_FAIL_010] CRITIC: A short run. A loud ending. One star. Do not clap. (fail, blown up)
 [REV_CRT_FAIL_030] CRITIC: Never arrived. A tragedy in one minute. One star. (fail, out of time)
+
+## Review pool: M3 tunnel customers
+
+The M3 tunnels pick a customer type per launch. These lines add tunnel flavour to the type pools. The hundreds digit of the number says where a line fits: 1xx is the Sauce Nebula Bypass and 2xx is the Pepperoni Rings Loop. Programmer note: by default every line with a type's band prefix is in one pool. Filtering by the hundreds digit (so a Sauce line is not read in the Rings) is a nice-to-have, not required. These HI lines never state a star count, so they fit both 4 and 5 stars, and these LO lines fit both 1 and 2 stars.
+
+[REV_CLK_HI_110] CLOCK-WATCHER: Early, through the steam. My stopwatch fogged. I trust it. (4 to 5 stars, Sauce Nebula Bypass)
+[REV_CLK_HI_120] CLOCK-WATCHER: Fast through the nebula. I checked the stopwatch twice. Good. (4 to 5 stars, Sauce Nebula Bypass)
+[REV_CLK_MID_110] CLOCK-WATCHER: Three seconds spare. The steam fogged my watch. Three stars. (3 stars, Sauce Nebula Bypass)
+[REV_CLK_LO_110] CLOCK-WATCHER: The sauce slowed you. The sauce is not an excuse. (1 to 2 stars, Sauce Nebula Bypass)
+[REV_HRM_HI_110] SLEEPY HERMIT: Oh, the warm red cloud. I dozed. Lovely pizza, dear. (4 to 5 stars, Sauce Nebula Bypass)
+[REV_HRM_HI_120] SLEEPY HERMIT: The steam made me sleepy. You were gentle. Take three mints. (4 to 5 stars, Sauce Nebula Bypass)
+[REV_HRM_MID_110] SLEEPY HERMIT: Hm? The pizza is warm. So is the cloud. Three stars. (3 stars, Sauce Nebula Bypass)
+[REV_HRM_LO_110] SLEEPY HERMIT: Oh my, the cloud was loud tonight. Thank you, dear. (1 to 2 stars, Sauce Nebula Bypass)
+[REV_CRT_HI_110] CRITIC: The bypass, a red crescendo, and a flawless landing. Bravo. (4 to 5 stars, Sauce Nebula Bypass)
+[REV_CRT_HI_120] CRITIC: Steam, speed, a cheerful pepperoni. A triumph in sauce. (4 to 5 stars, Sauce Nebula Bypass)
+[REV_CRT_MID_110] CRITIC: A muddled middle in the mist. The ending redeemed it. Three stars. (3 stars, Sauce Nebula Bypass)
+[REV_CRT_LO_110] CRITIC: Lost in the sauce. The pizza was lost with it. (1 to 2 stars, Sauce Nebula Bypass)
+[REV_CHP_HI_110] CHEAPSKATE: The nebula was free scenery. The pizza was not. I am sulking. (4 to 5 stars, Sauce Nebula Bypass)
+[REV_CHP_HI_120] CHEAPSKATE: Ugh. Warm, in a cloud. Do not tell the cloud I said so. (4 to 5 stars, Sauce Nebula Bypass)
+[REV_CHP_MID_110] CHEAPSKATE: Three stars. The sauce storm was extra. I did not order extra. (3 stars, Sauce Nebula Bypass)
+[REV_CHP_LO_110] CHEAPSKATE: Steam on the box! Wet cardboard! I want a discount. (1 to 2 stars, Sauce Nebula Bypass)
+[REV_SPN_HI_210] BIG SPENDER: A ring-side finale! Bravo, bravo, darling! (4 to 5 stars, Pepperoni Rings Loop)
+[REV_SPN_HI_220] BIG SPENDER: You coiled the giant like a cat. Magnificent. (4 to 5 stars, Pepperoni Rings Loop)
+[REV_SPN_MID_210] BIG SPENDER: Round and round, and no sparkle. Three stars. (3 stars, Pepperoni Rings Loop)
+[REV_SPN_LO_210] BIG SPENDER: I have seen faster moons. Do not tip yourself. (1 to 2 stars, Pepperoni Rings Loop)
+[REV_CRT_HI_210] CRITIC: A spiral of speed round a giant. Bold. Rounded. Bravo. (4 to 5 stars, Pepperoni Rings Loop)
+[REV_CRT_HI_220] CRITIC: The ring crossing was pure theatre. The pizza, a cameo. (4 to 5 stars, Pepperoni Rings Loop)
+[REV_CRT_MID_210] CRITIC: Round and round. A fine loop, not a fine pizza. Three stars. (3 stars, Pepperoni Rings Loop)
+[REV_CRT_LO_210] CRITIC: Orbiting without direction. The pizza tumbled. (1 to 2 stars, Pepperoni Rings Loop)
+[REV_HRD_HI_210] HANGRY HORDES: ROUND AND ROUND! POP! POP! POP! BEST DAY! (4 to 5 stars, Pepperoni Rings Loop)
+[REV_HRD_HI_220] HANGRY HORDES: RINGS! RINGS! PIZZA RINGS! AGAIN! AGAIN! (4 to 5 stars, Pepperoni Rings Loop)
+[REV_HRD_MID_210] HANGRY HORDES: Yum! Round! Three stars! One for each moon! (3 stars, Pepperoni Rings Loop)
+[REV_HRD_LO_210] HANGRY HORDES: Too slow! The moon is faster! TOO SLOW! (1 to 2 stars, Pepperoni Rings Loop)
+[REV_CHP_HI_210] CHEAPSKATE: Ring debris on the box. Free decoration. I am sulking. (4 to 5 stars, Pepperoni Rings Loop)
+[REV_CHP_HI_220] CHEAPSKATE: Fast, round and warm. I hate it. Take your stars. (4 to 5 stars, Pepperoni Rings Loop)
+[REV_CHP_MID_210] CHEAPSKATE: Three stars. I paid for a loop. I got a big loop. (3 stars, Pepperoni Rings Loop)
+[REV_CHP_LO_210] CHEAPSKATE: A ring-shaped dent! I want money back. (1 to 2 stars, Pepperoni Rings Loop)
+
+## Review pool: starting placeholder reviews
+
+The five 3-star reviews every new save starts with (they make the first rating 3.0, and they drop out of the last-20 window as real reviews arrive). They show on the Profile as "Starter review".
+
+[REV_START_010] CUSTOMER: Pizza. It came. I ate it. Three stars. (starter review, 3 stars)
+[REV_START_020] CUSTOMER: The courier was fine. The pizza was fine. Fine. (starter review, 3 stars)
+[REV_START_030] CUSTOMER: Plorzod's. As expected. Three stars. (starter review, 3 stars)
+[REV_START_040] CUSTOMER: Arrived. Warm-ish. Round-ish. Three stars. (starter review, 3 stars)
+[REV_START_050] CUSTOMER: Elite, by Plorzod's standards. Three stars. (starter review, 3 stars)
 
 ## Review pool: fails, blown up
 
@@ -311,6 +424,15 @@ Review picking rule (for the Programmer): with no customer type, pick one line f
 [MRT_020] MORT: Four tunnels. All of them tunnels. (route map open)
 [MRT_030] MORT: Your rating is up. I do not care. Well done. (rating up)
 [MRT_040] MORT: Another route. I will log it. The log is also full. (route selected)
+
+[MRT_050] MORT: A new tunnel. I have added it to the sheet. The sheet is still full. (route unlocked)
+[MRT_060] MORT: That one is locked. I did not lock it. It was locked when I got here. (locked tunnel selected)
+[MRT_070] MORT: Gorgonzola Gap is not open. The ticket booth is also not open. (Coming Soon card)
+[MRT_080] MORT: New courier? Sign here. And here. And also here. (first launch)
+[MRT_090] MORT: Welcome back. You are on the sheet. You were always on the sheet. (Continue)
+[MRT_100] MORT: You are carrying scrap. The Garage buys scrap. I do not. (scrap in the hold)
+[MRT_110] MORT: The Garage is that way. Wrench-Wrench is in it. Probably. (Garage button)
+[MRT_120] MORT: Your rating is on the Profile. It is a number. Numbers are fine. (Profile button)
 
 # UI Text
 
@@ -581,6 +703,219 @@ Review picking rule (for the Programmer): with no customer type, pick one line f
 [UI_CUSTTYPE_HERMIT] The Sleepy Hermit
 [UI_CUSTTYPE_CHEAP] The Cheapskate
 [UI_CUSTTYPE_CRITIC] The Critic
+
+## Menus: M3 notes
+
+Text in braces, such as {Price}, is filled in by the game. Do not change the names inside the braces. Money is always called Cheddar. Existing IDs that M3 does not use stay for history: UI_MENU_GARAGE_WARDROBE and UI_UPGRADE_STYLE_CAP are deferred (stretch), not deleted.
+
+## Menus: shared buttons
+
+[UI_MENU_YES] Yes
+[UI_MENU_NO] No
+[UI_MENU_OK] OK
+[UI_MENU_CANCEL] Cancel
+[UI_MENU_CONFIRM] Confirm
+[UI_MENU_CONTINUE] Continue
+[UI_MENU_OPTIONS] Options
+[UI_MENU_CHEDDAR] Cheddar
+[UI_MENU_SCRAP_HOLD] Scrap: {Scrap}
+
+## Menus: Title
+
+[UI_TITLE_GAME] Starcrust Express
+[UI_TITLE_SLOGAN] Late Is Free.
+[UI_TITLE_PRESS_ANY] Press Any Button
+[UI_TITLE_CONTINUE] Continue
+[UI_TITLE_NEW_GAME] New Game
+[UI_TITLE_NAME_PROMPT] Courier name
+[UI_TITLE_NAME_DEFAULT] Pip Calzoni
+[UI_TITLE_NAME_HINT] Sign here. And here. And also here.
+[UI_TITLE_ERASE_CONFIRM] Start a new game? Your saved game will be erased.
+[UI_TITLE_ERASE_YES] Erase and Start
+[UI_TITLE_QUIT_CONFIRM] Quit to desktop? Your game is already saved.
+[UI_TITLE_CREDIT] A Peppy Plorzod's delivery. Terms apply.
+
+## Menus: Route map (M3)
+
+[UI_MENU_ROUTE_HEADER] Mort's Route Sheet
+[UI_MENU_ROUTE_DIFFICULTY] Difficulty
+[UI_MENU_ROUTE_EASY] Easy
+[UI_MENU_ROUTE_MEDIUM] Medium
+[UI_MENU_ROUTE_HARD] Hard
+[UI_MENU_ROUTE_FARE] Fare
+[UI_MENU_ROUTE_BEST_STARS] Best Stars
+[UI_MENU_ROUTE_BEST_TIME] Best Time
+[UI_MENU_ROUTE_NO_RECORD] Not delivered yet
+[UI_MENU_ROUTE_CUSTOMERS] Customers
+[UI_MENU_ROUTE_PLAIN_CUSTOMERS] Walk-ins. Plain score.
+[UI_MENU_ROUTE_LOCKED_NEEDS] Locked: needs {Need} total stars (you have {Have})
+[UI_MENU_ROUTE_UNLOCKED_BANNER] Route Unlocked: {Tunnel}
+[UI_MENU_ROUTE_SOON] Coming Soon
+[UI_MENU_ROUTE_SOON_NOTE] Not open yet. The ticket booth is also not open.
+[UI_MENU_ROUTE_TOTAL_STARS] Total Stars: {Have}
+[UI_MENU_ROUTE_SCRAP_REMINDER] You are carrying {Scrap} scrap. The Garage buys it.
+[UI_MENU_ROUTE_TO_TITLE] Back to Title
+[UI_MENU_ROUTE_GARAGE] Garage
+[UI_MENU_ROUTE_PROFILE] Profile
+[UI_MENU_ROUTE_BEST_TIME_VALUE] {Sec} s
+
+## Menus: Garage (M3)
+
+[UI_MENU_GARAGE_SOLD_OUT] Max Level
+[UI_MENU_GARAGE_LEVEL] Level {Level} of 5
+[UI_MENU_GARAGE_NEXT] Next level
+[UI_MENU_GARAGE_PRICE] Price
+[UI_MENU_GARAGE_STOCK] Stock
+[UI_MENU_GARAGE_PREVIEW] Preview
+[UI_MENU_GARAGE_CONFIRM_TITLE] Confirm Purchase
+[UI_MENU_GARAGE_CONFIRM_UPGRADE] Buy {Item}, level {Level}, for {Price} Cheddar?
+[UI_MENU_GARAGE_CONFIRM_ITEM] Buy {Item} for {Price} Cheddar?
+[UI_MENU_GARAGE_CONFIRM_YES] Buy
+[UI_MENU_GARAGE_NEED_MORE] Not enough Cheddar. You need {Need} more.
+[UI_MENU_GARAGE_BOUGHT] Bought: {Item}
+[UI_MENU_GARAGE_EQUIPPED_TOAST] Equipped: {Item}
+[UI_MENU_GARAGE_NO_REFUNDS] No refunds. The sign says so.
+[UI_MENU_GARAGE_GROUP_PAINT] Paint
+[UI_MENU_GARAGE_GROUP_DECAL] Decals
+[UI_MENU_GARAGE_GROUP_TRAIL] Trails
+[UI_MENU_GARAGE_GROUP_TOPPER] Toppers
+[UI_MENU_GARAGE_GROUP_LASER] Laser Colour
+[UI_MENU_GARAGE_SELL_TITLE] The Scrap Chute
+[UI_MENU_GARAGE_SELL_RATE] 1 Cheddar per scrap. No fee.
+[UI_MENU_GARAGE_SELL_VALUE] Worth {Cheddar} Cheddar
+[UI_MENU_GARAGE_SELL_RESULT] Sold {Scrap} scrap for {Cheddar} Cheddar.
+[UI_MENU_GARAGE_SELL_EMPTY] The hold is empty. Go and pop something.
+
+## Garage: upgrade names, descriptions and effect lines
+
+[UI_UPGRADE_ENGINE_DESC] Faster cruise and boost speed.
+[UI_UPGRADE_ENGINE_EFFECT] Top speed +{Pct} percent
+[UI_UPGRADE_BOOST_DESC] A longer boost bar that refills faster.
+[UI_UPGRADE_BOOST_EFFECT] Boost lasts {Sec} s from full
+[UI_UPGRADE_STEERING_DESC] Sharper turns and a better grip on the drift.
+[UI_UPGRADE_STEERING_EFFECT] Turn rate +{Pct} percent
+[UI_UPGRADE_BRAKES_DESC] Stop sooner. Panic later.
+[UI_UPGRADE_BRAKES_EFFECT] Braking +{Pct} percent
+[UI_UPGRADE_HULL_DESC] More hull. A tougher ship keeps the pizza rounder.
+[UI_UPGRADE_HULL_EFFECT] Max hull {Hull}
+[UI_UPGRADE_LASER_COIL_DESC] The laser fires longer and cools faster.
+[UI_UPGRADE_LASER_COIL_EFFECT] Fires {Sec} s before overheating
+[UI_UPGRADE_LASER_COIL_MAX] Level 5: the coil runs 50 percent longer and cools 60 percent faster.
+[UI_UPGRADE_SCRAP_MAGNET_DESC] Pulls scrap in from further away.
+[UI_UPGRADE_SCRAP_MAGNET_EFFECT] Scrap pull radius {Meters} m
+
+## Garage: cosmetics
+
+[UI_COS_STOCK_PAINT] Plorzod Orange
+[UI_COS_STOCK_DECAL] No Decal
+[UI_COS_STOCK_TRAIL] Standard Exhaust
+[UI_COS_STOCK_TOPPER] Plorzod's Sign
+[UI_COS_STOCK_LASER] Classic Red
+[UI_COS_TOMATO_NAME] Tomato Red
+[UI_COS_TOMATO_DESC] Solid. Saucy. Not subtle.
+[UI_COS_CHEESE_NAME] Cheese Wedge
+[UI_COS_CHEESE_DESC] Yellow, with holes. The holes are real.
+[UI_COS_FLAMES_NAME] Hot Flames
+[UI_COS_FLAMES_DESC] Looks fast. Is not faster. Is a little warmer.
+[UI_COS_GOLD_NAME] Gold Crust
+[UI_COS_GOLD_DESC] Golden brown, on purpose, for once.
+[UI_COS_DRIVING_NAME] How's My Driving?
+[UI_COS_DRIVING_DESC] The number rings Auto-Plorzod. Auto-Plorzod is sorry.
+[UI_COS_MASCOT_NAME] Peppy Mascot
+[UI_COS_MASCOT_DESC] Smiling. Sweating. Watching you.
+[UI_COS_TRAIL_CHEESE_NAME] Melted Cheese
+[UI_COS_TRAIL_CHEESE_DESC] Drips. Stretches. Never cools.
+[UI_COS_CONFETTI_NAME] Confetti
+[UI_COS_CONFETTI_DESC] Every boost is a party. Nobody cleans up.
+[UI_COS_SLICE_NAME] Spinning Slice
+[UI_COS_SLICE_DESC] A pizza slice, turning slowly. Always the pointy end.
+[UI_COS_NEON_NAME] Neon OPEN 24 HOURS
+[UI_COS_NEON_DESC] One letter flickers. We left it that way.
+[UI_COS_BASIL_NAME] Basil Green
+[UI_COS_BASIL_DESC] Green bolts. They smell of basil. They do not.
+[UI_COS_RAINBOW_NAME] Rainbow Zap
+[UI_COS_RAINBOW_DESC] All the colours, plus a tiny trumpet.
+
+## Menus: Profile (M3)
+
+[UI_MENU_PROFILE_STARTER] Starter review
+[UI_MENU_PROFILE_RENAME] Rename Courier
+[UI_MENU_PROFILE_RECORDS] Tunnel Records
+[UI_MENU_PROFILE_DELIVERIES] Deliveries
+[UI_MENU_PROFILE_FAILS] Fails
+[UI_MENU_PROFILE_EARNED] Total Cheddar Earned
+[UI_MENU_PROFILE_NEXT_RANK] Next rank in {Need} Cheddar
+[UI_MENU_PROFILE_REVIEW_LINE] {Tunnel}: {Stars} stars, {Customer}
+[UI_MENU_PROFILE_NO_REVIEWS] No reviews yet. Deliver something.
+[UI_MENU_PROFILE_HR_HAT] A message from HR: here is a paper hat.
+[UI_RANK_TRAINEE] Trainee
+[UI_RANK_COURIER] Courier
+[UI_RANK_SENIOR] Senior Courier
+[UI_RANK_SHIFT_LEAD] Shift Lead
+[UI_RANK_EMPLOYEE] Employee of the Month
+
+## Customer types: order card quirks (M3)
+
+[UI_CUSTTYPE_NONE] Walk-in
+[UI_CUSTTYPE_NONE_QUIRK] Plain score. No quirks.
+[UI_CUSTTYPE_CLOCK_QUIRK] Time left counts double.
+[UI_CUSTTYPE_SPENDER_QUIRK] Tip doubles at 5 stars. No tip below 4.
+[UI_CUSTTYPE_HORDES_QUIRK] Pizza condition does not count.
+[UI_CUSTTYPE_HERMIT_QUIRK] 10 extra seconds on the timer.
+[UI_CUSTTYPE_CHEAP_QUIRK] Star thresholds are 10 percent harder.
+[UI_CUSTTYPE_CRITIC_QUIRK] Pizza condition counts double.
+
+## Payout breakdown (M3)
+
+[UI_PAYOUT_BREAKDOWN] Payout Breakdown
+[UI_PAYOUT_MULT_VALUE] x{Mult}
+[UI_PAYOUT_SCRAP] Scrap Salvaged
+[UI_PAYOUT_SCRAP_NOTE] Added to the hold. Sell it in the Garage.
+[UI_PAYOUT_SCRAP_VALUE] Worth {Cheddar} Cheddar
+[UI_PAYOUT_FAIL_SCRAP_NOTE] You kept the scrap. It is in the hold.
+[UI_PAYOUT_WALLET] Cheddar in the wallet
+[UI_PAYOUT_RATING_NOW] Driver rating is now {Rating}
+[UI_PAYOUT_NEW_BEST] New Best!
+[UI_PAYOUT_NEW_BEST_STARS] New best stars
+[UI_PAYOUT_NEW_BEST_TIME] New best time
+[UI_PAYOUT_UNLOCKED] Route Unlocked!
+[UI_PAYOUT_CONTINUE] Continue
+
+## Pause menu
+
+[UI_PAUSE_TITLE] Paused
+[UI_PAUSE_NOTE] The timer is stopped. Late Is Free, but not while paused.
+[UI_PAUSE_RESUME] Resume
+[UI_PAUSE_RETRY] Retry
+[UI_PAUSE_OPTIONS] Options
+[UI_PAUSE_QUIT] Quit to Route Map
+[UI_PAUSE_QUIT_CONFIRM] Quit this run? No review, no pay, no scrap.
+[UI_PAUSE_QUIT_YES] Quit Run
+
+## Options
+
+[UI_OPT_MUSIC] Music Volume
+[UI_OPT_SFX] Effects Volume
+[UI_OPT_INVERT_Y] Invert Y (Aim)
+[UI_OPT_REDUCE_SHAKE] Reduce Shake
+[UI_OPT_REDUCE_BLUR] Reduce Blur
+[UI_OPT_ON] On
+[UI_OPT_OFF] Off
+
+## Save and load messages
+
+[UI_SAVE_SAVING] Saving...
+[UI_SAVE_SAVED] Saved
+[UI_SAVE_LOADED] Game Loaded
+[UI_SAVE_NONE] No saved game yet.
+[UI_SAVE_CORRUPT] Your save could not be read. It was backed up. Start a new game?
+[UI_SAVE_NEWER] This save is from a newer version of the game. It was not loaded.
+[UI_SAVE_FAILED] Could not save. We will try again after the next delivery.
+[UI_SAVE_NOTE] Progress saves by itself after every delivery.
+
+## HUD: radio subtitle speakers (M3)
+
+[UI_BARK_SPEAKER_WRENCH] Wrench-Wrench
 
 # Retired (v1)
 

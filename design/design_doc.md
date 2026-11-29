@@ -66,10 +66,10 @@ One level (about 1 to 1.5 minutes after the T-069 speed doubling, TUNE):
 - Fly: race down the tunnel through traffic, debris and asteroids. Weave, boost through gates, or shoot a way clear. Timer, pizza condition, scrap and the style meter are on screen.
 - Handle trouble: crashes cost hull, which is the pizza's condition. Enforcer ambushes wait at set points in the tunnel and cannot be skipped: blast them for scrap, parry their tractor beams, or break free if one locks you down. A full style meter banks a Warp.
 - Deliver: reach the customer's exit ramp. A short drop-in animation hands over the box and stops the timer.
-- Review: the customer leaves a 1 to 5 star review with a line of text. Time left and pizza condition set the score, the score sets the stars, stars set the tip, and the driver rating sets the pay multiplier. Cheddar is paid. The scrap you salvaged is shown and logged (selling it comes with the M3 Garage).
+- Review: the customer leaves a 1 to 5 star review with a line of text. Time left and pizza condition set the score, the score sets the stars, stars set the tip, and the driver rating sets the pay multiplier. Cheddar is paid. The scrap you salvaged goes into the ship's hold, and the Garage buys it (M3).
 - Fail: wrecked (hull gone) or out of time. The customer leaves a funny 1-star review and the player retries at once (one button).
 Between levels (menu screens):
-- Spend Cheddar in the Garage (upgrades, cosmetics, and scrap sold from M3), read the Profile (driver rating and reviews), and pick the next tunnel on the Route map.
+- Spend Cheddar in the Garage (upgrades, cosmetics, and scrap sold, see Currency and the Garage), read the Profile (driver rating and reviews), and pick the next tunnel on the Route map.
 ```
 Route map > Launch at junction > Weave or blast > Deliver > Review > Pay > Garage > Route map
                                       \> Fail (hull, time) > Instant retry
@@ -263,7 +263,7 @@ Traffic is authored per tunnel, flows along the lanes and reacts to nothing but 
   - Without a lock the laser does not aim for the player: bolts fly where the reticle points, so lining up still takes steering.
 - Kills refill the boost meter (Nate, T-069 playtest, Director numbers, TUNE): debris +4 percent, medium asteroid +6 percent, civilian ship +8 percent, cargo ship +12 percent. Guns blazing buys speed and scrap. The only prices are time and hull (Pillar 2).
 - Cargo cloud: a cargo kill still spills a cloud of silly cargo, which stays as a comic and as something to dodge. It no longer charges the style meter (round 7: only near misses, perfect dodges and perfect parries do). The 15 scrap from the kill is the reward.
-- Laser upgrades (Garage): more cooling, and one extra point of damage at level 5 (Writer proposal, TUNE).
+- Laser upgrades (Garage): slower overheat and faster cooling only. The laser's damage never changes (Director, T-095).
 
 ### Scrap
 
@@ -271,7 +271,7 @@ Round 7, Nate (T-069 build 6 playtest): "destroying things drops scraps that can
 - Drops: every destroyed ship or Enforcer drops scrap. Civilian ship 5, cargo ship 15 (its cargo cloud stays), Enforcer saucer 25, Enforcer cruiser 60, medium asteroid and debris 1 each. Large asteroids and star cruisers cannot be destroyed and drop nothing.
 - Pickup: scrap pops out as glowing chunks. They fly to the ship once it is within ScrapMagnetRadiusCm = 2500 cm. Chunks that fall more than ScrapMissBehindCm = 3000 cm behind the ship are lost. A direct kill with the ship close enough collects almost everything. Kills far ahead are collected as the ship flies through them.
 - HUD: a scrap counter with a pop on each pickup (see HUD).
-- Review card: "Scrap salvaged: N" and its sale value. ScrapToCheddar = 1 Cheddar per scrap. Selling and upgrades come with the M3 Garage. For M2 the total is shown and logged per run and is not saved. Saving comes with Cheddar in M3.
+- Review card: "Scrap salvaged: N" and its sale value. ScrapToCheddar = 1 Cheddar per scrap. In M3 the scrap is banked into the ship's hold on delivery and saved, and sold in the Garage (Sell Scrap tab) at 1 Cheddar each; a failed run keeps its scrap too (Pillar 2: blasting always pays, see Payout and driver rating (M3)). In M2 the total was only shown and logged per run.
 - No penalties: destroying anything never lowers the score, rating or review.
 - Unchanged: laser kill boost refills (debris +4, medium asteroid +6, civilian ship +8, cargo ship +12 percent) and collision speed loss (ships 50 percent, debris 75 percent).
 - Scale check (Writer estimate): destroying every Enforcer in the Cheddar Reach Run layout (see Levels) is about 465 scrap (50 + 135 + 110 + 170), plus the speed-bonus saucers and traffic. At 1 Cheddar each that is the size of a Medium fare, so blasting is a real second income and not a rounding error.
@@ -358,15 +358,15 @@ Round 7 (Nate, T-069 build 6 playtest: "The only things that should affect your 
 - Score = TimeLeftSec x TimePointsPerSec (6) + PizzaCondition x ConditionPoints (300). PizzaCondition is 1 minus (hull damage taken this run divided by max hull), clamped to 0..1 (see Hull and fail states). Style, heat, civilians and kills are not in the score. Example: 15 s left with a clean pizza is 90 + 300 = 390. The same run at 50 percent damage is 90 + 150 = 240.
 - Stars: each tunnel has score thresholds for 1 to 5 stars. All thresholds are TUNE and are calibrated with the autopilot (CbAuto), and the Programmer reports the measured scores and the thresholds chosen. Calibration targets: a clean, average cruise run (about 15 s left, no damage) is 3 stars; the same with 50 percent damage is 2 stars; the best line with boost and gates, under 10 percent damage, is 5 stars.
 - A failed run (out of time or wrecked) stays 0 stars on the results screen (not delivered). The customer's 1-star review is still added to the driver rating, as before.
-- Customer types are reviewers with quirks. Each type applies a multiplier to one score term (see Story Bible, Recurring customer types). Writer proposal (TUNE), reworked for the two remaining score terms: the Clock-Watcher doubles time left, the Critic doubles pizza condition, the Hangry Hordes ignore pizza condition, the Sleepy Hermit gets 10 extra seconds, the Cheapskate makes every star threshold 20 percent harder, and the Big Spender doubles the tip at 5 stars and gives none below 4 (pay only, the score is plain). In the M2 greybox the customer is none (neutral) and every run uses the plain score.
-- Review card: stars, the time left, the pizza condition, "Scrap salvaged: N" with its sale value (1 Cheddar per scrap, selling opens in the M3 Garage), two comment lines and 1 to 3 tags.
+- Customer types are reviewers with quirks. Each type applies a multiplier to one score term (see Story Bible, Recurring customer types). Writer proposal (TUNE), reworked for the two remaining score terms: the Clock-Watcher doubles time left, the Critic doubles pizza condition, the Hangry Hordes ignore pizza condition, the Sleepy Hermit gets 10 extra seconds, the Cheapskate makes every star threshold 10 percent harder, and the Big Spender doubles the tip at 5 stars and gives none below 4 (pay only, the score is plain). In the M2 greybox the customer is none (neutral) and every run uses the plain score.
+- Review card: stars, the time left, the pizza condition, "Scrap salvaged: N" with its sale value (1 Cheddar per scrap, banked in the hold and sold in the M3 Garage), two comment lines and 1 to 3 tags.
 - Review comments are picked by time and pizza condition only (round 7). One line comes from the time pool (fast, ok, slow) and one from the pizza pool (pristine, dinged, smashed). Cut-offs are TUNE: fast means at least FastTimeFraction of the timer left, slow means under JustInTimeSeconds left; pristine is 0.85 or more, dinged is 0.40 to 0.85, smashed is under 0.40. Comedy angles: a soggy, smashed or "folded in half" pizza when the condition is low (the pepperoni is in the box lid), and praise for speed. Kills, style, heat and civilians never change a review. The text comes from the Script pools (REV_TIME_ and REV_PZ_).
 - Tags (1 to 3): Fast, Just in time, Perfect pie, Clean flying, Dented box, Soggy, Folded in half, Still warm, or on a fail Exploded and Late. The tag rules follow the same time and condition cut-offs.
 - The driver rating is the average of the last 20 reviews (stars, including fails). It starts at 3.0 with 5 placeholder reviews (Writer proposal, TUNE). It shows on the Profile screen with the review history, best and worst reviews and the rating trend.
-- Pay: Pay = base fare x rating multiplier. The multiplier runs from 0.6x at a rating of 1.0 to 1.4x at 5.0, in a straight line: 0.6 + 0.2 x (rating - 1) (the plan gives the end points).
-- Fare: Easy 100, Medium 200, Hard 400 Cheddar (the old fares, TUNE).
+- Pay: Pay = round((fare + tip) x rating multiplier), plus scrap sold separately. The multiplier runs from 0.6x at a rating of 1.0 to 1.4x at 5.0, in a straight line: 0.6 + 0.2 x (rating - 1) (the plan gives the end points). The M3 formula, fares and a worked example are in Payout and driver rating (M3).
+- Fare: the M2 fares were Easy 100, Medium 200, Hard 400. For M3 each tunnel has its own small fare, Cheddar Reach Run 40, Sauce Nebula Bypass 70, Pepperoni Rings Loop 110 (TUNE, see Payout and driver rating (M3)).
 - Tip: the stars also set a tip, as a share of fare (the old tip curve reused, Writer proposal): 5 stars 100 percent, 4 stars 60, 3 stars 30, 2 stars 10, 1 star 0. The rating multiplier applies to fare plus tip.
-- The payout screen counts the fare and tip up, then shows the multiplier. Scrap is not paid out in M2.
+- The payout screen counts the fare and tip up, then shows the multiplier, the total and the scrap salvaged (see Payout and driver rating (M3)).
 
 ### Boost, Extra Crispy and Boost gates
 
@@ -419,34 +419,211 @@ Review and fail screens:
 
 ### Currency and the Garage
 
-- Currency: Cheddar. Earned from fare and tip, and from selling scrap (M3, 1 Cheddar per scrap). One currency only (no premium currency, no real-money store).
-- Where it is spent: the Garage, a menu screen with 3 tabs: Upgrades, Paint and Parts (cosmetics) and Wardrobe (courier cosmetics), plus a Sell Scrap button (M3). The Style abilities tab is gone, because the Warp is the only ability and it is earned, not bought. It is a menu, not a flyable hub (open question 5).
-- Other menu screens: the Profile (driver rating, review history) and the Route map (junctions and tunnels, see Levels).
-- Prices are first-pass. A new player earns about 300 to 500 Cheddar over the first three tunnels (Writer proposal, TUNE). Upgrades are mid-priced, cosmetics span cheap to prestige.
-Ship upgrades (5 levels each, cost 150, 300, 600, 1,200, 2,400 Cheddar, TUNE):
-- Engine: cruise top speed (+6 percent per level).
-- Boost tank: boost duration and refill rate.
-- Steering: turn rate and drift grip.
-- Brakes: stronger Brake.
-- Hull plating: +10 maximum hull per level (Writer proposal).
-- Laser coil: slower overheat, faster cooling.
-- Scrap magnet (Writer proposal, replaces the Heat sink): a bigger scrap pull radius, starting from ScrapMagnetRadiusCm 2500.
-- Style capacitor (Writer proposal, Director to confirm): each style gain is a little bigger per level, so the Warp banks sooner.
-Style abilities: the Warp is the only one, earned by the style meter and not bought. Blink and Crust Shield were removed in round 7. More abilities after launch are a stretch goal.
-Cosmetics (no stats; bought with Cheddar; they show on the ship in the Garage, in flight and on the review card):
-- Paint: colours and patterns (solid, stripes, flames, cheese-wedge, burnt-crust).
-- Decals: stickers on the hull (fake sponsors, mascot faces, "How's My Driving?").
-- Trails: the engine and boost trail (sparks, melted cheese, rainbow, confetti, pepperoni).
-- Toppers: the rooftop sign (shapes and animated signs).
-- Laser colours: the bolt colour and sound (Writer proposal).
-- Courier wardrobe (stretch): suit, visor, headset, hat.
-Prices: 100 to 600 Cheddar for common, 1,000 to 3,000 for prestige items. Each purchase shows a preview on the ship.
+M3 doc pass (T-095). Everything below is first-pass and marked TUNE where it is a number. Items for the Director or Nate are marked "Director to confirm".
+
+- Currency: Cheddar. Earned from fare and tip, and from selling scrap (1 Cheddar per scrap). One currency only (no premium currency, no real-money store). The pay maths is in Payout and driver rating (M3) below.
+- Where it is spent: the Garage, a menu screen with 3 tabs in M3: Upgrades, Paint and Parts (cosmetics) and Sell Scrap. There is no abilities tab, because the Warp is the only ability and it is earned, not bought. The Wardrobe (courier cosmetics) and the Style capacitor upgrade are deferred past M3 (stretch). The Garage is a menu, not a flyable hub (open question 5). The mechanic who runs it is Wrench-Wrench (see Story Bible).
+- Other menu screens: the Profile (driver rating, review history), the Route map (junctions and tunnels, see Levels) and Options. The flow between all of them is in Screens and flow (M3).
+- Prices are first-pass. A new player earns about 300 to 500 Cheddar over the first three tunnels (TUNE), enough for one level 1 upgrade (150) and a cheap cosmetic (100 to 200). Every upgrade level costs 150, 300, 600, 1,200, 2,400 (TUNE). Cosmetics span cheap to prestige.
+- Total to buy everything in the M3 shop: 32,550 for all 7 upgrades at level 5 (7 x 4,650) and 5,920 for the 12 cosmetics. A slice player sees only the first two or three levels of each upgrade; the top levels are for the post-slice grind. Decision (Director, T-095): keep 150 to 2,400 for now, marked TUNE for the M5 balance pass. The slice only needs a player to afford 1 or 2 upgrades and a cosmetic.
+- The Garage never sells anything that changes the score formula directly. Upgrades make the ship better (and a tougher hull does keep the pizza in better condition, see Hull plating), and cosmetics have no stats.
+- Style abilities: the Warp is the only one, earned by the style meter and not bought. Blink and Crust Shield were removed in round 7. More abilities after launch are a stretch goal.
+- Garage screens, in detail:
+  - Upgrades tab: one row per upgrade (7 rows). Each row shows the name, 5 level pips, the current effect and the next level's effect, and the price. Buy opens a confirm (see below). A maxed upgrade shows "Max Level".
+  - Paint and Parts tab: five groups (Paint, Decals, Trails, Toppers, Laser colour). Each item shows its name, price and Owned, Equipped or Buy. Selecting an item previews it on the ship, which turns slowly on the Garage pad. Buy then Equip. One item per group is equipped at a time. The equipped set shows on the ship in flight and on the review card.
+  - Sell Scrap tab: shows the scrap in the hold and its value, with one Sell All Scrap button. The sale is 1 Cheddar per scrap, no fee. The tab shows the result ("Sold N scrap for N Cheddar") and Wrench-Wrench comments on it.
+  - Purchase confirm: a small dialog, "Buy {Item} for {Price} Cheddar?", with Buy and Cancel. A successful purchase plays a cash-register cue and the balance counts down. If the balance is too low the Buy button is greyed and the line "Not enough Cheddar. You need {Need} more." shows. Nothing is refundable (TUNE, Director to confirm).
+  - The Cheddar balance and the scrap count show at the top of every menu screen.
+- Courier wardrobe (stretch, not M3): suit, visor, headset, hat.
+
+### Garage upgrades (M3)
+
+The 7 upgrades for M3. Each has 5 levels. Level prices are the same for every upgrade (TUNE): 150, 300, 600, 1,200 and 2,400 Cheddar. Every effect below is a number on an existing tunable (the "Tunable" column), applied to the ship when a run starts from the saved upgrade levels. The base values are the current defaults. The Style capacitor is not in M3 (deferred, see Currency and the Garage). All prices are TUNE for the M5 balance pass.
+
+| Upgrade | Tunable(s) | Base | Level 1 | Level 2 | Level 3 | Level 4 | Level 5 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Engine | TopSpeed (cm/s) | 11000 | 11440 | 11880 | 12320 | 12760 | 13200 |
+| Engine | BoostSpeed (cm/s), kept at 1.5 x TopSpeed | 16500 | 17160 | 17820 | 18480 | 19140 | 19800 |
+| Boost tank | BoostDrainPerSec (lower is longer) | 0.125 | 0.1175 | 0.110 | 0.1025 | 0.095 | 0.0875 |
+| Boost tank | BoostRefillPerSec | 0.05 | 0.055 | 0.060 | 0.065 | 0.070 | 0.075 |
+| Steering | TurnRate (deg/s) | 63 | 66 | 69 | 72 | 75 | 78 |
+| Steering | VelocityLagSec (lower is more grip) | 0.30 | 0.28 | 0.26 | 0.24 | 0.22 | 0.20 |
+| Brakes | BrakeDecel (cm/s per s) | 8000 | 8800 | 9600 | 10400 | 11200 | 12000 |
+| Hull plating | MaxHull | 100 | 110 | 120 | 130 | 140 | 150 |
+| Laser coil | LaserFullSeconds (continuous fire to overheat) | 4.0 | 4.4 | 4.8 | 5.2 | 5.6 | 6.0 |
+| Laser coil | LaserCoolPerSec | 0.25 | 0.28 | 0.31 | 0.34 | 0.37 | 0.40 |
+| Scrap magnet | ScrapMagnetRadiusCm | 2500 | 3000 | 3500 | 4000 | 4500 | 5000 |
+| Scrap magnet | ScrapMissBehindCm | 3000 | 3300 | 3600 | 3900 | 4200 | 4500 |
+
+What each does in play (these are also the "next level" lines the Garage shows):
+- Engine: +4 percent top speed and boost speed per level, +20 percent at level 5 (TUNE). This replaces the earlier +6 percent per level proposal: at +6 percent, level 5 cruise (14300) is within 15 percent of the stock boost speed and boost stops mattering (approved by the Director, T-095). The timer still uses the tunnel's own par at 11000 cm/s, so a faster ship finishes with more time left, which is score.
+- Boost tank: at level 5 the meter lasts 11.4 s from full (it was 8 s) and refills from empty in 13.3 s (it was 20 s). The 25 percent reuse threshold, gates (+10 percent) and kill refills are unchanged.
+- Steering: +24 percent turn rate and tighter drift grip at level 5.
+- Brakes: +50 percent brake deceleration at level 5.
+- Hull plating: +10 maximum hull per level, +50 at level 5. Because pizza condition is 1 minus damage taken divided by max hull, a tougher hull keeps the pizza better for the same crash, so this one does feed the score (intended: the pizza is protected by the ship).
+- Laser coil: heat only. The laser fires 50 percent longer before it overheats at level 5, and it cools 60 percent faster. Bolt damage never changes (Director decision, T-095), so a saucer always takes 6 hits and a cruiser 12.
+- Scrap magnet: the pull radius doubles at level 5 (50 m), and chunks can fall further behind before they are lost.
+
+Calibration note (the Programmer's tunnel task reports it): star thresholds are calibrated on the stock ship. A fully upgraded ship will score higher on every tunnel (more time left from Engine, a better pizza from Hull plating). That is the point of upgrades, but the Programmer should report the autopilot score for a stock ship and a level 3 ship and a maxed ship on each tunnel, so we can see whether a maxed ship gets 5 stars on autopilot. If it does, either accept it as the power fantasy or add a rule that the 5-star threshold is set from the average of the stock and maxed best lines.
+
+### Starter cosmetics (M3)
+
+The starter cosmetics for M3: 12 items, no stats (TUNE on every price). The default look of each group is free and always owned: Plorzod Orange paint, no decal, the standard exhaust trail, the stock Plorzod's topper and the red laser. Cheap items are within reach after the first three tunnels. Prestige items cost 900 or more.
+
+| Group | Item | Price | Notes |
+| --- | --- | --- | --- |
+| Paint | Tomato Red | 100 | Solid paint. The cheapest item, the exit-test buy. |
+| Paint | Cheese Wedge | 200 | Yellow with cheese-wedge cut-outs. |
+| Paint | Hot Flames | 450 | Orange and red flames along the hull. |
+| Paint | Gold Crust | 1,500 | Prestige. Shiny gold with a burnt-crust rim. |
+| Decal | How's My Driving? | 120 | A bumper sticker with a phone number that rings Auto-Plorzod. |
+| Decal | Peppy Mascot | 250 | Peppy Plorzod's face on the door, always smiling, always sweating. |
+| Trail | Melted Cheese | 300 | The exhaust and boost trail drips yellow. |
+| Trail | Confetti | 600 | A party-popper trail. Lovably terrible. |
+| Topper | Spinning Slice | 350 | A slowly turning pizza slice on the roof sign. |
+| Topper | Neon OPEN 24 HOURS | 900 | Prestige. A buzzing neon sign. One letter flickers. |
+| Laser colour | Basil Green | 150 | Green bolts. Same sound. |
+| Laser colour | Rainbow Zap | 1,000 | Prestige. Bolts cycle through colours and make a tiny trumpet sound. |
+
+Total: 5,920 Cheddar. No item is hidden, timed or random (no loot boxes).
+- Equip rules: one item per group is equipped at a time. A new item is equipped on purchase unless the player cancels. The equipped set is saved and shown on the ship in flight, on the Garage pad and on the review card.
+- Ranks give a free item at each rank later (Progression). In M3 ranks are titles only.
+- Cut order if short on art time: the two toppers first, then the decals, then the laser colours. Paint and trails alone satisfy the exit test.
+
+### Payout and driver rating (M3)
+
+How a delivery turns into Cheddar in M3. This replaces the M2 fare table (Easy 100, Medium 200, Hard 400) and the "scrap is not paid out" note. Every number is TUNE and a tunable.
+
+#### The formula
+
+- Pay = round((Fare + Tip) x RatingMultiplier). Scrap is separate (below).
+- Fare: set per tunnel (TUNE): Cheddar Reach Run 40, Sauce Nebula Bypass 70, Pepperoni Rings Loop 110. Difficulty (Easy, Medium, Hard) still sets the par time and the timer, but the fare is now a plain per-tunnel number, tuned small so the star tip, the rating and scrap all matter.
+- Tip = round(Fare x TipShare). TipShare by stars: 5 stars 100 percent, 4 stars 60, 3 stars 30, 2 stars 10, 1 star 0 (unchanged from round 7).
+- RatingMultiplier = 0.6 + 0.2 x (DriverRating - 1), from 0.6 at a rating of 1.0 to 1.4 at 5.0, and 1.0 at 3.0 (unchanged). The multiplier uses the rating from before this run, so a review never changes its own pay (Writer proposal, Director to confirm). It affects the next delivery.
+- Scrap: each chunk collected is 1 Cheddar (ScrapToCheddar = 1). The rating multiplier does not apply to scrap, and the star tip does not either. Scrap is the "any means necessary" income and rewards blasting.
+- A failed run (wrecked or out of time) pays no fare and no tip, but it keeps the scrap collected before the fail (Director decision, Pillar 2: blasting always pays). The scrap goes into the hold and the Fail screen shows it. Its 1-star review is still added to the driver rating. Quitting from the pause menu is not a fail: no review, no pay, no scrap, nothing saved from that run (the run is abandoned).
+- Customer quirks that touch pay: the Big Spender doubles the tip at 5 stars and pays no tip below 4 stars (applied to the tip before the rating multiplier). The Cheapskate does not change pay, but his star thresholds are 10 percent harder. See Tunnel briefs (M3) for which customers appear where.
+
+#### Banked scrap (Director decision, T-095)
+
+Decision (Director, T-095): scrap is banked. Collected scrap goes into the ship's hold on delivery and is saved. The player sells it with one button in the Garage (Sell Scrap tab, 1 Cheddar each, no fee). The Route map and every menu header show "Scrap in the hold: N". Reasons: the plan has a Sell Scrap tab, banked scrap keeps a choice open later (a cargo hold limit, a price that moves, scrap as a crafting input), and the Garage is where Cheddar is spent, so it is the natural place to cash in. The cost is one extra button press. The alternative is to auto-sell on the payout screen (no tab, fewer taps, and the "new player earns 300 to 500" total is simply paid at the end of each run). The Director chose banking, so the Sell Scrap tab stays.
+- Scrap from a failed run is kept: the pod ejects with the hold. Scrap from a run abandoned through the pause menu is not.
+- The hold has no limit in M3.
+
+#### Worked example
+
+Cheddar Reach Run, fare 40, a clean 4-star delivery, driver rating 3.4 before the run, 85 scrap collected:
+- Tip: 40 x 60 percent = 24.
+- Fare plus tip: 40 + 24 = 64.
+- Multiplier: 0.6 + 0.2 x (3.4 - 1) = 1.08.
+- Pay: round(64 x 1.08) = round(69.12) = 69 Cheddar.
+- Scrap: 85 chunks go into the hold, worth 85 Cheddar when sold.
+- Total value of the run: 69 + 85 = 154 Cheddar.
+
+#### New player, first three tunnels (the 300 to 500 target)
+
+A new player starts at rating 3.0 (multiplier 1.0), plays each tunnel once and blasts about half of the Enforcers. The rating moves a little after each review (see below):
+
+| Tunnel | Stars | Fare | Tip | Rating before | Multiplier | Pay | Scrap sold | Run total |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cheddar Reach Run | 3 | 40 | 12 | 3.0 | 1.00 | 52 | 40 | 92 |
+| Sauce Nebula Bypass | 3 | 70 | 21 | 3.0 | 1.00 | 91 | 60 | 151 |
+| Pepperoni Rings Loop | 2 | 110 | 11 | 3.0 | 1.00 | 121 | 80 | 201 |
+| Total | | | | | | 264 | 180 | 444 |
+
+- A rough first try (2 stars everywhere, about 20 scrap each): about 290 Cheddar.
+- A strong first try (4, 4 and 3 stars, about 100 scrap each): about 630 Cheddar.
+- A new player typically lands near 440, inside the 300 to 500 target (TUNE). That buys a level 1 upgrade (150) and a cheap cosmetic (100 to 200), which is the M3 exit test, with a little to spare. A level 2 upgrade (300) takes about one more full pass.
+- An expert with 5 stars and about 200 scrap per tunnel earns about 1,000 per pass. That is fine: the top upgrade prices are meant to take many passes.
+
+#### Driver rating
+
+- The driver rating is the rolling average of the stars of the last 20 reviews (RatingWindow = 20, TUNE). Failed runs count as 1 star. A review leaves the window when 20 newer reviews exist.
+- It starts at 3.0, because the save starts with 5 placeholder 3-star reviews (TUNE). The placeholders are in the window and drop out as real reviews arrive, so early reviews move the rating more: with 5 placeholders, each new review is 1/6 of the average at first, falling to 1/20.
+- Example: the rating after five 5-star reviews in a row is (5 x 3 + 5 x 5) / 10 = 4.0, a 1.2x multiplier. After three 5-stars: (15 + 15) / 8 = 3.75, a 1.15x multiplier. A fail (1 star) at 3.0 with 5 placeholders: (15 + 1) / 6 = 2.67, a 0.93x multiplier.
+- The rating is shown to one decimal. The multiplier is computed from the unrounded rating and clamped to 1.0 to 5.0.
+- The rating changes pay only. It never locks a tunnel (the M3 unlock rules use stars, see Progression).
+- Window size (Director to confirm): 20 is the existing number. Over a three-tunnel slice it moves slowly once the placeholders are gone, because a single 5-star review changes it by only 0.1. A window of 10 would feel more responsive. I kept 20 so the Story Bible and the tests stay as they are.
+
+#### Payout screen (order of reveal)
+
+The review card shows first (stars, time left, pizza condition, comments, tags). Continue leads to the Delivery Report, which counts up: Fare, Tip, then the Driver Rating Bonus (the multiplier), then Total, then "Scrap salvaged: N" with the note that it went into the hold, then "Rating Up" or "Rating Down" with the new rating, and "New Best!" if the stars or the time beat the saved best. Continue leads to the Route map. If a tunnel unlocked, the Route map opens on it with a "New!" tag and Mort says so. A fail skips the payout and shows the Fail screen (Retry, Route Map) with the 1-star review and the scrap it kept.
+
+#### Tunables for the Programmer
+
+FareCheddarReach = 40, FareSauceNebula = 70, FareRingsLoop = 110, TipShare[5 to 1] = 1.0, 0.6, 0.3, 0.1, 0, RatingWindow = 20, RatingStart = 3.0, RatingStartPlaceholders = 5, RatingMultMin = 0.6, RatingMultMax = 1.4, ScrapToCheddar = 1.
+
+### Screens and flow (M3)
+
+The M3 menu screens and how the player moves between them. Menus are UMG screens (Programmer, through MCP). No screen is a flyable place. Every screen works with a gamepad (D-pad and A / B) and with keyboard and mouse.
+
+```
+Title > Route map > Order card > Countdown > Tunnel > Review card > Payout > Route map
+Route map > Garage > Route map        Route map > Profile > Route map        Title > Options > Title
+Tunnel > Pause > Resume | Retry | Options | Quit to Route map
+Tunnel > Fail screen > Retry (instant) | Route map
+```
+
+Screens:
+- Title: the game title "Starcrust Express" over the Crust Junction forecourt, with Peppy's sign flickering. Buttons: Continue (only when a save exists, loads it and opens the Route map), Start Game (no save: asks for the courier name, default Pip Calzoni, then opens the Route map), New Game (replaces Start Game when a save exists; asks to confirm because it erases the save), Options and Quit. The first launch ever goes Title, name, Route map with Cheddar Reach Run marked "New!".
+- Route map: the screen is run by Mort the counter clerk (Story Bible). A header shows the courier name and rank, the Cheddar balance, the scrap in the hold, and the driver rating. The map shows the three tunnels as cards linked to their junctions (Crust Junction, Mozzarella Merge, Stuffed Crust Roundabout, see Story Bible), each with its name, one-line description, difficulty, fare, best stars (five star pips), best time and a "New!" tag if never delivered. A locked card shows its unlock rule. A fourth card, Gorgonzola Gap Interchange, sits on the map as "Coming Soon" and cannot be opened (Director to confirm; drop it if it reads as unfinished). Buttons: Garage, Profile, Options, Back to Title. A scrap reminder shows when the hold is not empty.
+- Order card (existing): customer, pizza, destination, route, fare, time limit, Launch. The customer name and type show here, and the type's quirk in one line, so the player knows what they are flying for.
+- Countdown and tunnel: the flight, as today. The junction start, the Auto-Plorzod countdown and the launch are unchanged.
+- Review card, then Payout: see Payout and driver rating (M3). A delivery always shows both, in that order, and then returns to the Route map. A fail shows the Fail screen (Blown Up or Out of Time, the 1-star review, Retry or Route Map) and not the payout.
+- Garage: three tabs (Upgrades, Paint and Parts, Sell Scrap). Back returns to the Route map. Details in Currency and the Garage.
+- Profile: the courier name (rename allowed), rank, the driver rating ("Courier Excellence Index") with its trend, the Recent Reviews list (last 20, stars, customer, comment and tags), the Best and Worst reviews, per-tunnel bests (best stars, best time) and the total Cheddar earned. A "Top Rated*" badge shows at a rating of 4.5 or more (TUNE), and a free paper hat message shows below 2.0 (Story Bible, Customer reviews and the driver rating).
+- Pause menu (Start / Esc during a tunnel run): freezes the game, including the timer. Buttons: Resume, Retry (restarts the run at once, same as Back or Backspace), Options and Quit to Route map. Quit asks for a confirm: the run is abandoned with no review, no pay and no scrap. There is no Quit Game in the pause menu; Quit lives on the Title.
+- Options: Music Volume and Effects Volume (sliders), Invert Y (aim), Reticle Nudge, Bullet Time, Reduce Shake and Reduce Blur (Hold to Break Free joins in M5). All of them are saved in the save file (see Save game). The same screen opens from the Title, the Route map and the pause menu.
+- Messages: a short toast at the top of the screen says "Saved" when an autosave finishes and "Game Loaded" after Continue. If the save file cannot be read the Title offers to start a new game and keeps the bad file as a backup (see Save game).
+
+Rules:
+- Back (B / Esc) always steps back one screen. Nothing on a menu screen is timed.
+- The Garage and Profile are reachable only from the Route map, not from the pause menu (the pause menu is for the run). Director to confirm.
+- Retry stays instant (under 3 seconds, TUNE): Retry from the Fail screen, the pause menu or Back / Backspace restarts at the junction with no loading screen.
+
+### Save game (M3)
+
+What the game remembers between sessions. One save slot per install (TUNE; more slots are not needed for the slice). The save is one file written by the game (Unreal SaveGame). It has a version number so later builds can read it.
+
+What the save holds:
+- Courier: the name (default Pip Calzoni), the rank (derived) and the total Cheddar ever earned (used for the rank).
+- Wallet: the Cheddar balance and the scrap in the hold (scrap is banked until sold, see Payout and driver rating).
+- Tunnels, one record each (Cheddar Reach Run, Sauce Nebula Bypass, Pepperoni Rings Loop): whether it is unlocked, the best stars, the best score, the best time (the fastest delivered run, in seconds), the number of deliveries and the number of fails.
+- Reviews: the history of reviews, newest last. Each entry has the tunnel, the customer, the stars, the time left, the pizza condition, the comment line IDs and the tag IDs. The last 20 set the rating. Older reviews are kept for the Profile list (up to 100, then the oldest drop off, TUNE). It also holds the 5 starting placeholder reviews and the best and worst review ever.
+- Driver rating: stored with the history and recomputed from it on load, so it can never drift from the reviews.
+- Garage: the level of each of the 7 upgrades (0 to 5), the cosmetics owned and the cosmetic equipped in each of the 5 groups.
+- Settings: music and effects volume, Invert Y, Reticle Nudge, Bullet Time, Reduce Shake and Reduce Blur (Hold to Break Free in M5).
+- Small flags: first-time hints shown, and the save version.
+
+When it saves (autosave, no Save button):
+- After each delivery, as soon as the payout is applied and before the Continue button, so quitting at the payout screen loses nothing.
+- After each fail, because the 1-star review counts toward the rating. The Fail screen saves in the background and Retry never waits for it.
+- After every Garage action (a purchase, an equip, a scrap sale) and when an Options value changes.
+- Not saved: a run in progress. Quitting a tunnel from the pause menu, or closing the game mid-run, throws that run away (no review, no pay, no scrap). The save is as it was after the last delivery or fail. A fail saves the scrap it kept.
+- The game shows a short "Saved" toast and a small disk icon when a write happens.
+
+Load and errors:
+- Continue loads the save and opens the Route map. A save that cannot be read is renamed to a backup file, the Title says so ("Your save could not be read. It was backed up. Start a new game?"), and nothing is deleted.
+- A save from a newer game version is not loaded (it tells the player) so it is not damaged by an older build.
+- The save is written to a temporary file first and swapped in when finished, so a crash in the middle of a save cannot break the old one.
+- A stable "slot 0" save path is used (Saved/SaveGames), so QA can read and write saves in tests.
 
 ### Progression
 
-- Tunnels unlock on the Route map with a total of stars and a driver rating (TUNE). Writer proposal: the second tunnel needs 3 stars total, and later tunnels need a driver rating of 3.0, 3.5 and so on.
-- Ranks (Trainee, Courier, Senior Courier, Shift Lead, Employee of the Month) are cosmetic titles tied to total Cheddar earned, with a small free item at each rank.
-- Driver rating changes pay only. It never locks the player out of replaying a tunnel.
+How the player moves through the three M3 tunnels. Numbers are TUNE. Writer proposal, Director to confirm.
+
+- Route map unlock rules (stars only, no rating gate in M3). "Total stars" is the sum of the best stars on each tunnel (a tunnel's best is 0 until delivered, 1 to 5 after). A fail gives 0.
+  - Cheddar Reach Run: open from the start.
+  - Sauce Nebula Bypass: unlocks at 2 total stars (one delivered run at 2 stars or more on the Cheddar Reach Run).
+  - Pepperoni Rings Loop: unlocks at 6 total stars (for example 3 and 3). A player who earns 2 and 2 has 4 and has to improve a tunnel first, which is a gentle push to learn the lanes and gates.
+  - Gorgonzola Gap Interchange: not in M3 (shown as "Coming Soon", see Screens and flow).
+  - A locked card reads "Locked: needs {Need} total stars (you have {Have})". Once a tunnel unlocks, it stays unlocked (the flag is saved), even if the player is later below the total.
+  - Any unlocked tunnel can be replayed as often as the player likes. The best stars, best score and best time are kept per tunnel and only ever go up.
+- Why stars and not the driver rating: a rating gate would punish a player who fails often (a fail is a 1-star review) by locking them out of the tunnels that would let them earn it back. The driver rating changes pay only. Rating gates can return in M4 for the later tunnels (the old proposal was 3.0, then 3.5).
+- Customers by tunnel: the Cheddar Reach Run uses no customer type (the plain score and the generic time and pizza review pools), because it teaches the base rules. The Sauce Nebula Bypass and the Pepperoni Rings Loop pick one customer type per launch from the roster in the Tunnel briefs, equal chances (TUNE). The order card shows the type and its quirk before the player launches, so the quirk is a choice of risk and not a surprise. Retry keeps the same customer. Director to confirm; the fallback is "no customer types in M3" and the new type review pools wait for M4.
+- Ranks are cosmetic titles tied to total Cheddar ever earned (pay and scrap sold, not spent): Trainee from the start, Courier at 300, Senior Courier at 1,000, Shift Lead at 2,500 and Employee of the Month at 6,000 (TUNE). The rank shows on the Route map header and the Profile. The small free item per rank (Story Bible, Rank ceremonies) is stretch in M3, not required.
+- The driver rating changes pay only. It never locks the player out of replaying a tunnel.
+- First session: a new player should reach the Route map, deliver Cheddar Reach Run, unlock Sauce Nebula Bypass, buy something in the Garage and be on the third tunnel within 20 to 30 minutes (TUNE). That is the M3 exit test (see Milestones).
 
 ### Retired in v2
 
@@ -481,9 +658,9 @@ Retired in round 7 (T-089):
 
 The game is a network of warp tunnels linked at junctions. A Peppy Plorzod's sits at every junction (see Story Bible). Each level is one tunnel from a junction to a customer's exit ramp. There is no flyable hub. Between levels the player uses menu screens: the Route map (junctions linked to tunnels, with the best star count on each), the Garage and the Profile.
 
-### Tunnels (proposed, for M3)
+### Tunnels (M3)
 
-Names reuse the v1 zones as the places the tunnels pass through. Detail in the Story Bible. Writer proposal, Director to confirm.
+Names reuse the v1 zones as the places the tunnels pass through. Detail in the Story Bible. The M3 slice is tunnels 1 to 3, with layout briefs in Tunnel briefs (M3) and unlock rules in Progression. Writer proposal, Director to confirm.
 1. Cheddar Reach Run (starter): a wide, gentle tunnel through an asteroid-belt suburb. Light traffic, few avoid-only objects. Teaches the laser, scrap, gates and the four Enforcer encounters.
 2. Sauce Nebula Bypass: a winding tunnel through a red gas cloud. Heavier traffic and the first star cruisers. Teaches the style drive.
 3. Pepperoni Rings Loop: a tunnel that coils around a ringed gas giant, with ring debris outside the shell. Many gate chains. Teaches Enforcer pressure.
@@ -514,6 +691,70 @@ Names reuse the v1 zones as the places the tunnels pass through. Detail in the S
 | About 80 | Roadblock | 2 cruisers and 2 saucers |
 
 - Every tunnel needs a clear "best line" that rewards boost gates and near misses, and a visibly "lazy line" that is safe and slow.
+
+### Tunnel briefs (M3)
+
+Layout briefs for the three M3 tunnels, written to the Level design rules above. All numbers are TUNE. Greybox first (Programmer), authored in the same way as the Cheddar Reach Run: a spline, traffic and gate placements, EnforcerEncounter markers and star thresholds calibrated with the autopilot. Lengths use cruise speed 11000 cm/s (110 m/s), par from the difficulty (Easy 53 s, Medium 68 s, Hard 83 s) and timer = par + 15 s. Percentages are of the tunnel's length along the spline. Writer proposal, Director to confirm.
+
+| | Cheddar Reach Run | Sauce Nebula Bypass | Pepperoni Rings Loop |
+| --- | --- | --- | --- |
+| Junction (start) | Crust Junction | Mozzarella Merge | Stuffed Crust Roundabout |
+| Difficulty, fare | Easy, 40 | Medium, 70 | Hard, 110 |
+| Par, timer, length | 53 s, 68 s, about 5.8 km | 68 s, 83 s, about 7.5 km | 83 s, 98 s, about 9.1 km |
+| Width | 150 m wide, 100 m at the narrowest | 150 m, 100 m at the pinches | 150 m, 100 m at the ring-shadow pinches |
+| Traffic density | 1 to 2 ships per 100 m | about 3 per 100 m | about 4 to 5 per 100 m |
+| Avoid-only | few large asteroids | star cruisers (first appearance) | ring boulders and a few star cruisers |
+| Gate chains | as built | 3 chains, 16 gates | 5 chains, 26 gates |
+| Enforcer encounters | 4 (as built) | 3 | 4, bigger waves |
+| Customers | none (plain score) | Clock-Watcher, Sleepy Hermit, Critic, Cheapskate | Big Spender, Critic, Hangry Hordes, Cheapskate |
+| Teaches | laser, scrap, gates, the four encounters | near misses, the Warp, the first cruiser beam | Enforcer pressure, parry, long gate chains |
+
+The Cheddar Reach Run is kept as built (T2_TunnelGreybox, encounters at about 20, 40, 60 and 80 percent, see the table above). M3 only retunes its fare and star thresholds. The two new tunnels are specified below.
+
+#### Sauce Nebula Bypass (tunnel 2, Medium)
+
+- Shape: a winding tube through a red gas cloud, in four long S-bends with two gentle dips. Every bend is readable 3 seconds ahead (about 330 m at cruise). It is the first tunnel where the player must steer the line, not just hold it.
+- Traffic: about 3 ships per 100 m on average (about 200 destructible: civilians, cargo, debris and medium asteroids, plus about 10 star cruisers and 4 to 6 large asteroids as avoid-only walls). Opening 1 to 2 per 100 m, middle 3 to 4, finale 3. Star cruisers are the new obstacle. They block up to 3 of the 5 lanes, are striped, and leave a gap along the shell or in the middle that rewards a close pass.
+- The style lesson: three "near-miss alleys" (at about 20, 45 and 70 percent), each a pair of star cruisers or a lane of crossing civilians with a one-ship-wide gap. Threading an alley is worth several near misses and one perfect dodge. A player who threads all three can bank one Warp by about two thirds of the tunnel (a full meter, TUNE). The Warp then helps with the encounter at 78 percent.
+- Gate chains (3, spaced 330 to 500 m, each gate offset by a lane or a height): about 12 percent (5 gates, a soft chain to teach), about 40 percent (5 gates, through the first cruiser wall), about 68 percent (6 gates, the longest, through the second near-miss alley). Gates also float in the off lanes in the finale. One chain at least every 30 seconds of flying.
+- Encounters (entry styles from the Enforcer encounters section; a wave ends in 25 s at most, and at least 25 percent of the tunnel, about 19 s at cruise, separates two waves):
+
+| Where (percent of the tunnel) | Entry style | Wave |
+| --- | --- | --- |
+| About 22 | Stakeout, behind a floating-restaurant billboard | 2 saucers |
+| About 50 | On-ramp merge, a side tube out of the gas | 3 saucers |
+| About 78 | Police station, steamed-up windows | 2 saucers and 1 cruiser |
+
+  The total scrap on offer from the Enforcers is about 235 (50 + 75 + 110), plus 25 for each speed-bonus saucer. This is the player's first cruiser beam, so it comes last, with the Warp banked.
+- Outside landmarks (the galaxy shows through the shell): thick red steam and glowing gas all along; floating restaurants with neon signs drifting past at about 15 percent; a "sauce storm" that pulses the whole view red at about 40 to 55 percent; another tunnel crossing overhead at about 70 percent; and the customer's floating nightclub ahead of the exit bay.
+- Pacing: Opening (0 to 20 percent): calm, a clear first 10 seconds, the first gate chain, a single star cruiser at about 17 percent (after the first 10 seconds) to teach what they are. Middle (20 to 80 percent): busy, the alleys, two chains and two encounters. Finale (80 to 100 percent): a gauntlet (the police station, then a cargo convoy to blast), then a clear run to the drop ring. The last 150 m is clear.
+- Customer: each launch picks one of the roster at random (see Progression) and shows it on the order card. Clock-Watcher (time left counts double), Sleepy Hermit (10 extra seconds), Critic (pizza condition counts double) and Cheapskate (thresholds 10 percent harder, see Rating and reviews).
+
+#### Pepperoni Rings Loop (tunnel 3, Hard)
+
+- Shape: the tube coils around a ringed gas giant in about two and a half turns, banked into long sweeping arcs, and dives through the ring plane at about 45 percent. Bends are wide and readable 3 seconds ahead. Two ring-shadow pinches at about 30 and 62 percent narrow the tube to its 100 m minimum and darken it for a second.
+- Traffic: about 4 to 5 ships per 100 m (about 380 destructible, plus about 6 star cruisers and 10 to 12 striped "ring boulders", the large asteroids, as avoid-only). Opening 2 to 3 per 100 m, middle 5, finale 4. The ring-plane crossing (about 42 to 50 percent) is a field of spinning pepperoni rocks (medium asteroids, destructible, 1 scrap each plus the boulders) across all 5 lanes with a clear line down one lane.
+- Gate chains (5, so there is one every 20 seconds or less, spaced 330 to 500 m, always offset): about 10 percent (5 gates), about 28 percent (6 gates, through the first pinch), about 50 percent (6 gates, through the ring crossing), about 68 percent (5 gates), about 88 percent (4 gates, the finale sprint to the drop ring). 26 gates in total. A player who chains them all stays Extra Crispy for most of the run. Every chain can be cut short by a roll, a boost or a missed offset, so the chain is a skill test and not a free ride.
+- Encounters (this is the tunnel that teaches Enforcer pressure: the waves are bigger and the third and fourth bring cruiser beams):
+
+| Where (percent of the tunnel) | Entry style | Wave |
+| --- | --- | --- |
+| About 15 | Stakeout, in an alcove in a ring boulder | 3 saucers |
+| About 37 | Police station | 4 saucers and 1 cruiser |
+| About 59 | Roadblock, across the lanes after the ring crossing | 2 cruisers and 3 saucers |
+| About 81 | On-ramp merge, a double ramp from both sides | 3 saucers and 1 cruiser |
+
+  About 565 scrap on offer from the Enforcers (75 + 160 + 195 + 135), plus 25 per speed-bonus saucer. Four cruisers means up to four beams to parry, break free from, or shoot down first. Each wave is still beatable by blasting, threading, or a Warp.
+- Outside landmarks: the gas giant's banded clouds fill the view and turn as the tunnel coils; ring debris and tumbling ice outside the shell all the way; a moon passes at about 25 percent and its shadow darkens the first pinch; the ring plane glitters as the ship crosses it at about 45 percent; a second moon and its shadow at about 65 percent; and the ring-side resort ahead of the exit bay.
+- Pacing: Opening (0 to 20 percent): a clear first 10 seconds, the first chain, the stakeout. Middle (20 to 80 percent): the pinches, the ring crossing, two cruiser waves and three chains. Finale (80 to 100 percent): the on-ramp merge, then the last gate chain and a clear run to the drop ring (the last 150 m clear).
+- Customer: Big Spender (a 5-star tip is doubled, no tip below 4 stars), Critic, Hangry Hordes (pizza condition is ignored) and Cheapskate. Each launch picks one at random (see Progression) and shows it on the order card.
+
+#### All three tunnels
+
+- Greybox test (Level design rules): fly each three ways, weave only, blast only and the best line. The best line must be fastest, blast-only should be 10 to 20 percent faster than weave-only and earn the most scrap with a more damaged pizza. The Programmer reports the measured autopilot scores and chooses the star thresholds.
+- Each type in the customer roster must be able to reach 5 stars in its tunnel, so the Programmer checks every customer type. Decision (Director, T-095): the Cheapskate's thresholds are 10 percent harder, so a 5-star threshold of about 435 becomes about 480. The Programmer checks that the best line of each tunnel can still reach it (the Cheddar Reach Run best line scored about 472, so that tunnel would need a slightly better line, but it has no customer type in M3).
+- Every tunnel needs a clear best line that rewards boost gates and near misses, and a lazy line that is safe and slow.
+- Cut order if behind (also in the M3 plan): the outside views for tunnel 3 first. The encounter count in tunnel 3 can drop from 4 to 3 before any tunnel is cut.
 
 ### Scope note
 
@@ -555,7 +796,7 @@ Goal: prove that flying the ship is fun and that speed-for-tips works.
 - One small greybox test zone, one delivery with timer, tip meter and payout, and one power-up (Warp Drive).
 - Result: the movement feels good (Nate, T-042 playtest), but the open zone felt slow and empty ("nothing happening"). This led to the v2 redesign. The M1 movement work (boost, Extra Crispy, barrel roll, lean, chase camera, Level out) carries over.
 
-### M2 Tunnel prototype (greybox, about 4 to 5 weeks)
+### M2 Tunnel prototype (greybox, done)
 
 Goal: one greybox tunnel that proves the loop is fun. Each code task gets a QA test task first. Exit: a Windows build of the tunnel for Nate's playtest.
 1. Tunnel builder: a spline-based tube mesh (transparent greybox shell, galaxy skybox outside), wall collision, start junction, customer exit. It includes the flight-in-tube decision (open question 1).
@@ -635,13 +876,36 @@ Nate's build 6 playtest (T-069): "Movement feels good for now, I think we can co
 9. Autopilot (CbAuto): fights through or ignores the encounters, mashes boost in a lockdown, and has an option to parry beams so the star calibration and smoke runs work.
 10. Playtest build 7: package a Windows build with an updated README (controls, scrap, pizza condition and the rating, Enforcer encounters, lockdown and escape, parry, style meter and Warp, and a "What's new in build 7" section). The Director publishes it as m2-build7. Nate plays it before M2 sign-off.
 
+Result (M2 done): Nate signed M2 off on playtest build 7 (m2-build7) on 2026-11-29. One greybox tunnel, the Cheddar Reach Run, proves the loop: traffic, laser, scrap, the four Enforcer encounters, tractor lockdown and parry, the Warp, pizza condition and the star review. It finished ahead of the 2027-01-17 date. Movement was called done in the T-069 build 6 playtest, and the systems are tuned in the Systems section. The meta layer (save, Cheddar, Garage, Route map, tunnels 2 and 3) moves to M3.
+
 ### M3 Vertical slice
 
-- Screens: the Profile with rating history and reviews, the Garage with cosmetics and abilities, and a Route map (junctions to tunnels).
-- Content: 3 tunnels.
-- Art: the first art pass on the tunnel, traffic and Enforcers, the HUD art pass, and the 3D rebuild of Pip.
-- Audio: placeholder music and SFX.
-- Save game and Cheddar.
+Goal: a short, complete version of the game, playable from start to finish. The player starts at the title screen, picks a tunnel on the Route map, flies it (first art pass, placeholder audio), gets a customer review and earns Cheddar (fare, tip and scrap sold). They spend it in the Garage and see their history on the Profile. Progress is saved. There are three tunnels.
+
+Proposed due date: 2027-02-28 (the M2 date was 2027-01-17 and M2 finished early). Director and Nate to confirm the scope and the date (T-094 plan).
+
+Garage in M3 (Nate's old line was "cosmetics and abilities"): abilities are gone because the Warp is earned, so the Garage is three tabs: Upgrades (7 upgrades, 5 levels each), Paint and Parts (12 cosmetics) and Sell Scrap. The Wardrobe and the Style capacitor upgrade are deferred past M3 (stretch). Details in Systems, Currency and the Garage.
+
+Tracks, in order:
+1. Design (Writer, T-095, this doc pass): the screens and the flow (Screens and flow (M3)), the save (Save game (M3)), the pay formula and the driver rating (Payout and driver rating (M3)), the 7 upgrades and 12 cosmetics with prices, the layout briefs for tunnels 2 and 3 (Levels, Tunnel briefs (M3)), the unlock rules (Progression), UI text for every new screen, customer-type review pools and Enforcer barks (Script).
+2. Meta systems (QA tests first, then Programmer):
+   - Save game, Cheddar and Profile data: the wallet, the scrap in the hold, best stars and best time per tunnel, the review history, the driver rating, owned upgrades and cosmetics, settings. Autosave after each delivery and fail.
+   - Payout: fare plus a tip from stars, times the rating multiplier, plus scrap at 1 Cheddar each. M2's per-run scrap count becomes saved scrap.
+   - Upgrades applied in flight: Engine, Boost tank, Steering, Brakes, Hull plating, Laser coil, Scrap magnet, 5 levels each.
+3. Menus (Programmer, UMG through MCP): title screen, Route map (3 tunnels, best stars, unlock rules), Garage (Upgrades, Paint and Parts with a preview on the ship, Sell Scrap), Profile, pause menu with retry and quit, Options, and a review card that flows into the payout, then the Route map.
+4. Content: tunnels 2 and 3 (Programmer, greybox first): Sauce Nebula Bypass and Pepperoni Rings Loop, authored with encounters placed and star thresholds calibrated with the autopilot (see Tunnel briefs (M3)). The Cheddar Reach Run is kept and retuned if needed (fare 40, new thresholds).
+5. Art pass (Concept Artist, then Artist, then Programmer imports):
+   - Concept (new key locations): the Peppy Plorzod's junction start, the customer exit bay, the encounter set pieces (police station, wall alcove or billboard, on-ramp side tube, roadblock) and the outside views for tunnels 2 and 3.
+   - 3D: the tunnel kit (shell, rails, lane markings), traffic (civilian, cargo, star cruiser), the Enforcer saucer and cruiser, the boost gate, the scrap chunk, the encounter set pieces, the junction and exit, and the Crust Bucket and Pip in game.
+   - HUD art pass: timer, pizza condition, boost, style meter, scrap counter, beam and parry cues.
+6. Audio (Composer, Nate approves each cue by ear): a placeholder flight loop with an Enforcer intensity layer, a menu loop, win stings by stars, a fail sting, and placeholder SFX for the key moments in the Audio Direction (laser, hits, scrap chime, siren, beam tick and hum, parry crack, Warp, gate, exit).
+7. Exit: a Windows build (m3-build1) and a milestone report.
+
+Exit test: a new player goes from the title screen through all three tunnels, buys an upgrade and a cosmetic, quits, and the save loads back (Continue shows the same Cheddar, upgrades, cosmetics, best stars and rating).
+
+Cut order if behind (Director to confirm): 1. the outside views for tunnel 3, 2. the HUD art pass, 3. the 3D Pip in the cockpit. After that: the toppers and decals, then one encounter in tunnel 3.
+
+Out of M3: the Gorgonzola Gap Interchange, the Wardrobe, the Style capacitor, rank rewards, real music and SFX, and more than one save slot.
 
 ### M4 Content complete (outline)
 
