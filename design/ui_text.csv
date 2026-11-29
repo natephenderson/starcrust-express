@@ -256,13 +256,9 @@ UI_HUD_HEAT_3,Big Problem
 UI_HUD_BEAM_TIME_ROLL,Roll... NOW!
 UI_HUD_BEAM_DODGED,Beam Dodged!
 UI_HUD_ENFORCER_DOWN,Enforcer Down! Heat Up!
-UI_HUD_CARGO_CLOUD,Cargo Cloud! Style Up
+UI_HUD_CARGO_CLOUD,Cargo Cloud! Scrap Spill
 UI_HUD_GATE_STYLE,Boost Gate!
 UI_HUD_BARREL_ROLL_STYLE,Roll Through!
-UI_ABILITY_BLINK_NAME,Blink
-UI_ABILITY_BLINK_DESC,"Pop through anything. Aim, then go."
-UI_ABILITY_CRUST_SHIELD_NAME,Crust Shield
-UI_ABILITY_CRUST_SHIELD_DESC,"Crusty, fast and unbreakable for a few seconds."
 UI_FAIL_TITLE_CAPTURED,Captured
 UI_FAIL_SUB_CAPTURED,Your ticket is in the post. Sorry about the paperwork.
 UI_FAIL_RETRY_HINT,Press R or A to retry
