@@ -267,23 +267,29 @@ bool FM3UpgradesDoNotStack::RunTest(const FString&)
 M3_TEST(FM3LaserDamageNeverChanges, "Test.Garage.Effects.TheLaserCoilNeverChangesBoltDamage")
 bool FM3LaserDamageNeverChanges::RunTest(const FString&)
 {
-	// Director decision (T-095): a saucer takes 6 hits and a cruiser 12 at every coil level. Fired for real with a maxed coil.
-	EnfTest::FEnfRig R;
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.P->ApplyUpgradeLevels(OnlyLevel(EUpgradeId::LaserCoil, 5));
-	AEnforcerShip* Saucer = R.Station(EEnforcerKind::Patrol, 5000.f, 1500.f, 0.f);
-	if (!TestNotNull(TEXT("Saucer"), Saucer)) { return false; }
-	TestTrue(TEXT("Fired 5 bolts"), R.FireBolts(5));
-	TestFalse(TEXT("The saucer survives 5 bolts with a maxed coil"), Saucer->IsDestroyed());
-	TestEqual(TEXT("5 hits taken: each bolt is one hit"), Saucer->GetLaserHitsTaken(), 5);
-	R.Run(0.3f);
-	TestTrue(TEXT("Fired the 6th"), R.FireBolts(1));
-	R.Run(0.1f);
-	TestTrue(TEXT("The 6th bolt destroys it"), Saucer->IsDestroyed());
-	AEnforcerShip* Cruiser = R.Station(EEnforcerKind::Cruiser, 7000.f, -2500.f, 0.f);
-	if (!TestNotNull(TEXT("Cruiser"), Cruiser)) { return false; }
-	TestEqual(TEXT("A cruiser is still 12 hits"), Cruiser->GetToughness(), 12);
-	TestEqual(TEXT("and a saucer 6"), Saucer->GetToughness(), 6);
+	// Director decision (T-095): a saucer takes 6 hits and a cruiser 12 at every coil level. Fired for real at level 0 and level 5, at a centred target (as EnforcerDestroyTests does),
+	// so the bolts hit without needing the reticle lock.
+	const struct { EEnforcerKind Kind; int32 Hits; const TCHAR* Name; } Cases[] = { { EEnforcerKind::Patrol, 6, TEXT("saucer") }, { EEnforcerKind::Cruiser, 12, TEXT("cruiser") } };
+	for (int32 Level : { 0, 5 })
+	{
+		for (const auto& C : Cases)
+		{
+			const FString N = FString::Printf(TEXT("Coil %d, %s"), Level, C.Name);
+			EnfTest::FEnfRig R;
+			if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+			R.P->ApplyUpgradeLevels(OnlyLevel(EUpgradeId::LaserCoil, Level));
+			AEnforcerShip* E = R.Station(C.Kind);
+			if (!TestNotNull(*(N + TEXT(": ship")), E)) { return false; }
+			TestEqual(*(N + TEXT(": toughness")), E->GetToughness(), C.Hits);
+			TestTrue(*(N + TEXT(": fired the first bolts")), R.FireBolts(C.Hits - 1));
+			TestFalse(*(N + TEXT(": survives one bolt short")), E->IsDestroyed());
+			TestEqual(*(N + TEXT(": each bolt is one hit")), E->GetLaserHitsTaken(), C.Hits - 1);
+			R.Run(0.3f);
+			TestTrue(*(N + TEXT(": fired the last bolt")), R.FireBolts(1));
+			R.Run(0.1f);
+			TestTrue(*(N + TEXT(": destroyed by the last bolt")), E->IsDestroyed());
+		}
+	}
 	return true;
 }
 
