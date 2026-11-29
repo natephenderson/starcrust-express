@@ -6,6 +6,7 @@
 #include "TrafficTypes.h"
 #include "RunTypes.h"
 #include "RunScoring.h"
+#include "TunnelRegistry.h"
 #include "TunnelTrack.generated.h"
 
 class UDeliveryOrder;
@@ -175,6 +176,8 @@ public:
 	// ---- Rating and reviews (T-060, Design Doc: Rating and reviews) ----
 	/** The reviewer of this run (read when StartRun / RestartRun begins it). */
 	UPROPERTY(EditAnywhere, Category = "Rating") ECustomerType CustomerType = ECustomerType::None;
+	/** M3: the customer of each LAUNCH is rolled from the roster of this tunnel (see FTunnelRegistry) instead of using CustomerType. False = CustomerType is the customer. */
+	UPROPERTY(EditAnywhere, Category = "Rating") bool bPickCustomerFromRoster = false;
 	/** Sets the fare: Easy 100, Medium 200, Hard 400. */
 	UPROPERTY(EditAnywhere, Category = "Rating") ETunnelDifficulty Difficulty = ETunnelDifficulty::Easy;
 	/** The scores needed for 2, 3, 4 and 5 stars (ascending). Per tunnel; see docs in work/T-060/handoff.md for how the defaults were chosen. */
@@ -239,6 +242,14 @@ public:
 	int32 GetWallHitCount() const { return WallHitCount; }
 	FOnTunnelWallHit OnWallHit;
 	ATunnelDropRing* GetDropRing() const { return DropRing; }
+	/** The order card's pick for the NEXT launch: with bPickCustomerFromRoster and a roster, a random roster type (remembered as the pending pick); otherwise CustomerType. */
+	ECustomerType RollCustomer();
+	/** The pending pick when there is one, else CustomerType. */
+	ECustomerType GetOrderCustomer() const;
+	/** The customer of the run in progress or the last run. */
+	ECustomerType GetRunCustomer() const { return RunCustomer; }
+	/** What the order card shows before launch. */
+	FOrderCardInfo GetOrderCard() const;
 	/** Starts the delivery order with the tunnel's timer (par + grace, plus the Hermit's extra seconds). */
 	UDeliveryOrder* StartRun(int32 Fare);
 	/** As above with the fare of the tunnel's Difficulty. */
@@ -320,4 +331,9 @@ private:
 	bool bRunAbandoned = false;
 	int32 RunFare = 0;
 	ECustomerType RunCustomer = ECustomerType::None;
+	/** The roll the order card made for the next launch (consumed by StartRun). */
+	ECustomerType PendingCustomer = ECustomerType::None;
+	bool bHasPendingCustomer = false;
+	/** Set by RestartRun so its StartRun keeps the run's customer (Retry does not re-roll). */
+	bool bKeepRunCustomer = false;
 };

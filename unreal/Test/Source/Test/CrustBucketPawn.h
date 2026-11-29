@@ -209,6 +209,8 @@ public:
 	UFUNCTION(Exec) void CbReticle(float X, float Y);
 	/** Applies Amount hull damage (playtest and screenshots). */
 	UFUNCTION(Exec) void CbHurt(float Amount);
+	/** Debug (T-102 calibration): every Garage upgrade of the active profile to this level (0..5), applied to the ship at once with a full hull. */
+	UFUNCTION(Exec) void CbUpgrades(int32 Level);
 	/** Teleports to a world position (metres), keeping heading. Screenshot helper. */
 	UFUNCTION(Exec) void CbTeleport(float XMeters, float YMeters, float ZMeters);
 	/** Moves onto the tunnel's centre line DistanceMeters from the start, facing down the tunnel (playtest and screenshots). */

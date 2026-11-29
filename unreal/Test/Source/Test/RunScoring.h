@@ -17,7 +17,7 @@ struct TEST_API FRunScoreTuning
 	/** Cheddar one scrap sells for (shown on the review card; selling comes with the M3 Garage). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float ScrapToCheddar = 1.f;
 	/** Cheapskate: every star threshold x this. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CheapskateThresholdScale = 1.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CheapskateThresholdScale = 1.1f;
 	/** Sleepy Hermit: extra seconds on the tunnel timer. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float HermitExtraSeconds = 10.f;
 	/** Tag Fast: seconds left >= this x the run's timer. */
