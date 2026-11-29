@@ -5,6 +5,7 @@
 // NOT AUTOMATED: whether the comments are funny and match the bands, the pizza-themed damage cues on the HUD, the calibrated star thresholds (the Programmer reports the measured scores).
 
 #include "Round7AHelpers.h"
+using namespace RatingTest;
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"

@@ -243,7 +243,7 @@ namespace R7A
 
 	// ------------------------------------------------------------ a delivered run with a ship that can be damaged on purpose
 	/** Starts the run, ticks 1 s, applies the damage (a list), ticks Rest seconds and delivers. Returns the outcome. */
-	inline FTunnelRunOutcome DeliverAfter(FRunRig& R, float DamageTaken, float RestSec = 1.f)
+	inline FTunnelRunOutcome DeliverAfter(RatingTest::FRunRig& R, float DamageTaken, float RestSec = 1.f)
 	{
 		R.Start();
 		R.W.Tick(1.f);

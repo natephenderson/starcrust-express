@@ -3,6 +3,7 @@
 // NOT AUTOMATED: the glow, the pop and the pull look, the pickup sound, how fast the chunks fly (only "collected before the ship is 3000 cm past" is pinned), the selling and upgrades (M3).
 
 #include "Round7AHelpers.h"
+using namespace RatingTest;
 
 using namespace R7A;
 

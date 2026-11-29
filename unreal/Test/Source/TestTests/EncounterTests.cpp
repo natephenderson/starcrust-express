@@ -582,7 +582,7 @@ bool FEncMap::RunTest(const FString&)
 	for (TActorIterator<AEnforcerEncounter> It(World); It; ++It) { Es.Add(*It); }
 	if (!TestNotNull(TEXT("The track"), T)) { return false; }
 	if (!TestEqual(TEXT("Exactly four encounters"), Es.Num(), 4)) { return false; }
-	Es.Sort([](const AEnforcerEncounter* A, const AEnforcerEncounter* B) { return A->DistanceCm < B->DistanceCm; });
+	Es.Sort([](const AEnforcerEncounter& A, const AEnforcerEncounter& B) { return A.DistanceCm < B.DistanceCm; });
 	const float Len = T->GetLengthCm();
 	struct FRow { float Frac; EEncounterEntry Entry; int32 Saucers; int32 Cruisers; const TCHAR* Name; };
 	const FRow Rows[4] = {

@@ -145,4 +145,3 @@ namespace RatingTest
 		}
 	};
 }
-using namespace RatingTest;
