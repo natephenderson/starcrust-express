@@ -1,4 +1,7 @@
 #include "TunnelTrack.h"
+#include "ProfileStore.h"
+#include "StarcrustSaveGame.h"
+#include "MetaRules.h"
 #include "CrustBucketPawn.h"
 #include "DeliveryOrder.h"
 #include "StyleDriveComponent.h"
@@ -534,7 +537,7 @@ void ATunnelTrack::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	WallCooldownLeft = FMath::Max(0.f, WallCooldownLeft - DeltaSeconds);
-	if (ActiveOrder && !ActiveOrder->IsComplete() && !RunOutcome.bFinished)
+	if (ActiveOrder && !ActiveOrder->IsComplete() && !RunOutcome.bFinished && !bRunAbandoned)
 	{
 		ActiveOrder->Tick(DeltaSeconds);
 		if (ActiveOrder->GetRemaining() <= 0.f)
@@ -579,7 +582,7 @@ void ATunnelTrack::UpdateRunWalls(float DeltaSeconds)
 
 bool ATunnelTrack::IsRunOn() const
 {
-	return ActiveOrder && !ActiveOrder->IsComplete() && !RunOutcome.bFinished;
+	return ActiveOrder && !ActiveOrder->IsComplete() && !RunOutcome.bFinished && !bRunAbandoned;
 }
 
 UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
@@ -590,9 +593,26 @@ UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
 	ActiveOrder->Start(Fare, GetTimerSeconds() + Extra);
 	RunFare = Fare;
 	RunOutcome = FTunnelRunOutcome();
+	bRunAbandoned = false;
 	LastPayout = FDeliveryPayout();
 	if (DropRing) { DropRing->ResetDelivered(); }
+	// The saved Garage levels reach the ship here, with a full hull (retry included). Changes to the profile mid-run wait for the next start.
+	if (UWorld* World = GetWorld())
+	{
+		const TArray<int32>& Levels = FProfileStore::Get().UpgradeLevels;
+		for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
+		{
+			It->ApplyUpgradeLevels(Levels);
+			It->RestoreFullHull();
+		}
+	}
 	return ActiveOrder;
+}
+
+void ATunnelTrack::AbandonRun()
+{
+	if (!IsRunOn()) { return; }
+	bRunAbandoned = true;
 }
 
 UDeliveryOrder* ATunnelTrack::StartRun()
@@ -602,7 +622,7 @@ UDeliveryOrder* ATunnelTrack::StartRun()
 
 void ATunnelTrack::NotifyRingCrossed()
 {
-	if (ActiveOrder && !ActiveOrder->IsComplete())
+	if (ActiveOrder && !ActiveOrder->IsComplete() && !bRunAbandoned)
 	{
 		LastPayout = ActiveOrder->Complete();
 		if (!RunOutcome.bFinished)
@@ -637,8 +657,8 @@ void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
 	}
 	O.ScrapCheddar = FRunScoring::ScrapToCheddar(O.ScrapCollected, ScoreTuning);
 
-	FDriverProfile& Profile = FDriverProfile::Get();
-	O.RatingBefore = Profile.GetRating();
+	UStarcrustSaveGame& Profile = FProfileStore::Get();
+	O.RatingBefore = Profile.GetDriverRating();
 	if (bDelivered)
 	{
 		FRunScoreInput In;
@@ -649,8 +669,9 @@ void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
 		O.ScoreTime = T.Time; O.ScoreCondition = T.Condition; O.Score = T.Total;
 		O.Stars = FRunScoring::ComputeStars(T.Total, StarThresholds, RunCustomer, ScoreTuning);
 		// The pay uses the rating from before this review: the tip already rewards this run's stars, the multiplier rewards the history.
-		const FRunPay Pay = FRunScoring::ComputePay(RunFare, O.Stars, O.RatingBefore);
+		const FRunPay Pay = FRunScoring::ComputePay(RunFare, O.Stars, O.RatingBefore, RunCustomer);
 		O.Fare = Pay.Fare; O.Tip = Pay.Tip; O.PayMultiplier = Pay.Multiplier; O.Payout = Pay.Total;
+			O.ElapsedSec = FMath::Max(0.f, (ActiveOrder ? ActiveOrder->GetTimerSec() : 0.f) - O.SecondsRemaining);
 	}
 	else
 	{
@@ -673,7 +694,7 @@ void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
 	O.CommentId = Pool.Num() > 0 ? Pool[FMath::RandRange(0, Pool.Num() - 1)] : FName();
 	O.CommentText = FRunScoring::GetCommentText(O.CommentId);
 	// One log line per finished run: shows in packaged builds too, so a missing dialogue.csv (empty comment) is easy to spot.
-	UE_LOG(LogTemp, Display, TEXT("Run finished: delivered=%d stars=%d score=%.1f time=%.1f condition=%.2f scrap=%d (%d Cheddar, not paid yet) comment=%s '%s'"),
+	UE_LOG(LogTemp, Display, TEXT("Run finished: delivered=%d stars=%d score=%.1f time=%.1f condition=%.2f scrap=%d (%d Cheddar when sold) comment=%s '%s'"),
 		bDelivered ? 1 : 0, O.Stars, O.Score, O.SecondsRemaining, O.PizzaCondition, O.ScrapCollected, O.ScrapCheddar, *O.CommentId.ToString(), *O.CommentText);
 	FRunTagInput TagIn;
 	TagIn.FailReason = O.FailReason;
@@ -683,15 +704,16 @@ void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
 	TagIn.PizzaCondition = O.PizzaCondition;
 	O.Tags = FRunScoring::PickTags(TagIn, ScoreTuning);
 
-	Profile.AddReview(O.Stars);
-	Profile.AddCheddar(O.Payout);
-	O.RatingAfter = Profile.GetRating();
+	// One call puts the run into the profile: pay, banked scrap, the review (a fail counts 1 star), the tunnel record and unlocks. Then it autosaves.
+	O.bNewBest = Profile.ApplyRunOutcome(FMetaRules::TunnelFor(Difficulty), O).bNewBest;
+	O.RatingAfter = Profile.GetDriverRating();
 	RunOutcome = O;
+	FProfileStore::SaveActive();
 }
 
 void ATunnelTrack::FailRun(ERunFailReason Reason)
 {
-	if (Reason == ERunFailReason::None || RunOutcome.bFinished || !ActiveOrder || ActiveOrder->IsComplete())
+	if (Reason == ERunFailReason::None || RunOutcome.bFinished || bRunAbandoned || !ActiveOrder || ActiveOrder->IsComplete())
 	{
 		return;
 	}

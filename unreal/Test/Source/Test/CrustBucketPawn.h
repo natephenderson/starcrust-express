@@ -121,6 +121,14 @@ public:
 	ERunFailReason GetFailReason() const;
 	/** Puts the ship back as at a fresh spawn at Start: full hull and meter, nothing running. Called by ATunnelTrack::RestartRun. */
 	void ResetForRetry(const FTransform& Start);
+	/**
+	 * Garage upgrades (Design Doc: Garage upgrades (M3)). Levels = NumUpgrades entries (0..5, clamped; missing ones count as 0), indexed by EUpgradeId.
+	 * Sets the pawn tunables and the flight model's copies absolutely (never stacking). Level 0 restores the BASE: the value the pawn had at BeginPlay.
+	 * Levels 1..5 use the FMetaTuning table. Hull plating sets MaxHull; the current hull is not touched.
+	 */
+	void ApplyUpgradeLevels(const TArray<int32>& Levels);
+	/** Hull = MaxHull (the start of every run). */
+	void RestoreFullHull() { Hull = MaxHull; }
 	/** The retry button (Backspace / Back): restarts the tunnel in this world. Does nothing without one. */
 	void RequestRetry();
 	/** Continue (Enter / A): after a delivery, goes on (for now the same as a retry). Does nothing mid-run or after a fail. */
@@ -477,6 +485,18 @@ private:
 	float SecondsSinceSpeedLoss = 1.0e6f;
 	float SecondsSinceScrapPickup = 1.0e6f;
 	int32 Scrap = 0;
+	/** The tunables the Garage upgrades change, as the pawn had them at BeginPlay (level 0). */
+	struct FUpgradeBase
+	{
+		float TopSpeed = 0.f, BoostSpeed = 0.f, BoostDrain = 0.f, BoostRefill = 0.f, TurnRate = 0.f, VelocityLag = 0.f, BrakeDecel = 0.f;
+		float MaxHull = 0.f, LaserFullSeconds = 0.f, LaserCool = 0.f, MagnetRadius = 0.f, MissBehind = 0.f;
+	};
+	FUpgradeBase UpgradeBase;
+	/** What the last ApplyUpgradeLevels wrote: a tunable that differs from it was changed from outside, and that value becomes the new level 0. */
+	FUpgradeBase UpgradeApplied;
+	bool bUpgradeApplied = false;
+	bool bUpgradeBaseCaptured = false;
+	void CaptureUpgradeBase();
 	float HullDamageTaken = 0.f;
 	float SecondsSinceHullDamage = 1.0e6f;
 	/** One frame left of a CbThruster press. */

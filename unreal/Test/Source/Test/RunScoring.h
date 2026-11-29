@@ -81,12 +81,15 @@ struct TEST_API FRunScoring
 	static int32 ConditionBand(float PizzaCondition, const FRunScoreTuning& Tuning = FRunScoreTuning());
 	static TArray<FName> GetTimePool(int32 Band);
 	static TArray<FName> GetConditionPool(int32 Band);
-	/** 0.6 + 0.2 x (Rating - 1). */
+	/** 0.6 + 0.2 x (Clamp(Rating, 1, 5) - 1) (tunables: FMetaTuning). */
 	static float RatingMultiplier(float Rating);
 	/** 5 -> 1.0, 4 -> 0.6, 3 -> 0.3, 2 -> 0.1, 1 -> 0. */
 	static float TipShare(int32 Stars);
 	static int32 FareFor(ETunnelDifficulty Difficulty);
+	/** The customer of None. */
 	static FRunPay ComputePay(int32 Fare, int32 Stars, float Rating);
+	/** Tip = round(Fare x TipShare(Stars)); Big Spender: 5 stars doubles the tip, under 4 stars none (before the multiplier). Total = round((Fare + Tip) x multiplier). */
+	static FRunPay ComputePay(int32 Fare, int32 Stars, float Rating, ECustomerType Customer);
 	/** Comment ids for the card (dialogue.csv REV_*). Never empty. An untyped delivery's real pick is GetTimePool + GetConditionPool; here it lists both pools. */
 	static TArray<FName> GetCommentPool(ECustomerType Customer, int32 Stars, ERunFailReason FailReason);
 	/** The Line column of design/dialogue.csv; empty when the id is unknown. */
@@ -97,26 +100,22 @@ struct TEST_API FRunScoring
 	static const TCHAR* CustomerUiId(ECustomerType Customer);
 };
 
-/** The driver rating and the Cheddar total: a process-wide session singleton (no save game yet). */
+/** Thin facade over the active profile (FProfileStore::Get) so older code and tests keep compiling. */
 class TEST_API FDriverProfile
 {
 public:
 	static FDriverProfile& Get();
-	/** 5 placeholder 3-star reviews, 0 Cheddar. */
+	/** The active profile becomes a new game (5 placeholder 3-star reviews, 0 Cheddar), in memory. */
 	void Reset();
-	/** Average of the stored stars (the last 20). */
 	float GetRating() const;
-	/** Oldest first, at most 20. */
-	const TArray<int32>& GetReviewStars() const { return Stars; }
+	/** The stars of the last 20 reviews, oldest first. */
+	TArray<int32> GetReviewStars() const;
 	void AddReview(int32 InStars);
-	int32 GetCheddar() const { return Cheddar; }
-	void AddCheddar(int32 Amount) { Cheddar += Amount; }
+	int32 GetCheddar() const;
+	void AddCheddar(int32 Amount);
 
 	static constexpr int32 MaxReviews = 20;
 
 private:
-	FDriverProfile() { Reset(); }
-
-	TArray<int32> Stars;
-	int32 Cheddar = 0;
+	FDriverProfile() = default;
 };
