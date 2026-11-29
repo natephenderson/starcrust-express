@@ -289,7 +289,7 @@ namespace RollImp
 	}
 }
 
-R3_TEST(FImpPawnDistance, "Test.RollImpulse.Pawn.ARollFromCruiseMovesThePawnAboutTwentyFiveHundredCentimetresSideways")
+R3_TEST(FImpPawnDistance, "Test.RollImpulse.Pawn.ARollFromCruiseMovesThePawnAboutThirtyFiveHundredCentimetresSideways")
 bool FImpPawnDistance::RunTest(const FString&)
 {
 	for (const int32 Dir : { -1, 1 })
@@ -297,7 +297,7 @@ bool FImpPawnDistance::RunTest(const FString&)
 		FVector Rolled, Control;
 		if (!TestTrue(TEXT("The flights ran"), FlyPawn([](ACrustBucketPawn*) {}, FVector2D(static_cast<double>(Dir), 0.0), true, Rolled) && FlyPawn([](ACrustBucketPawn*) {}, FVector2D(static_cast<double>(Dir), 0.0), false, Control))) { return false; }
 		const float Side = static_cast<float>((Rolled - Control).Y) * Dir;
-		TestTrue(FString::Printf(TEXT("Dir %d: %f cm to the roll side after 4 s (2125 to 2875)"), Dir, Side), Side > 2125.f && Side < 2875.f);
+		TestTrue(FString::Printf(TEXT("Dir %d: %f cm to the roll side after 4 s (2975 to 4025, T-087)"), Dir, Side), Side > 2975.f && Side < 4025.f);
 		TestTrue(FString::Printf(TEXT("Dir %d: and nothing vertical (%f)"), Dir, static_cast<float>((Rolled - Control).Z)), FMath::Abs((Rolled - Control).Z) < 80.0);
 		TestTrue(FString::Printf(TEXT("Dir %d: and it gained forward distance from the nose part of the impulse (%f)"), Dir, static_cast<float>((Rolled - Control).X)), (Rolled - Control).X > 100.0);
 	}
