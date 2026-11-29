@@ -89,17 +89,21 @@ struct TEST_API FShipFlightModel
 	float RingHoldSec = 1.5f;
 
 	// Thruster maneuvers (Design Doc: Controls, Thruster maneuvers; T-034). All TUNE.
-	/** Barrel roll: sideways slide (cm), spin time (s), pause after it ends (s), and the hitbox scale while it spins. */
-	float BarrelRollDistance = 2500.f;
+	/** Barrel roll: spin time (s), pause after it ends (s), and the hitbox scale while it spins. */
 	float BarrelRollSec = 0.6f;
 	float BarrelRollCooldownSec = 0.6f;
 	float BarrelRollHitboxScale = 0.7f;
-	/** The slide runs along the side vector turned this many degrees toward the nose (T-082). */
+	/** The roll impulse is tilted this many degrees toward the nose (T-082). */
 	float BarrelRollForwardAngleDeg = 20.f;
-	/** Fraction of the peak slide speed handed into the main velocity when the roll ends; decays with VelocityLagSec. */
-	float RollCarryFraction = 0.35f;
-	/** Seconds the slide takes to ease in to its peak speed; it holds the peak to the end of the roll. */
-	float RollSlideEaseInSec = 0.15f;
+	/** Instant velocity change (cm/s) the roll adds to the ship's momentum on its start frame, along the roll direction (T-086). TUNE: about 2500 cm sideways once settled. */
+	float RollImpulse = 5250.f;
+	/** Time constant (s) of the sideways velocity bleeding toward the nose while the roll spins and for RollLooseSec after it. */
+	float RollGripSec = 0.55f;
+	float RollLooseSec = 0.35f;
+	/** A + stick thrusts only within this many degrees of straight up or down; any other direction rolls. */
+	float ThrustConeDeg = 20.f;
+	/** Scales the vertical (ship up) part of the roll direction. */
+	float RollVerticalScale = 1.f;
 	/** The press reads the stick as left or right past this fraction (and larger than the vertical push). */
 	float ThrusterDirectionThreshold = 0.5f;
 
@@ -110,11 +114,13 @@ struct TEST_API FShipFlightModel
 	float ThrustDrainPerSec = 0.2f;
 	/** A barrel roll takes this fraction of the whole meter when it starts; refused below it. */
 	float BarrelRollBoostCost = 0.10f;
-	/** A boost gate or ring eases the speed to BoostSpeed with a smoothstep over lerp(Min, Max, alpha) seconds: Min from cruise speed (or faster), Max from the brake drift speed (or slower). Both <= 0 is the old snap. */
-	float GateRampSecMin = 0.5f;
-	float GateRampSecMax = 0.9f;
+	/** A boost gate or ring eases the speed to BoostSpeed with an ease-in then ease-out curve over lerp(Min, Max, alpha) seconds: Min from cruise speed (or faster), Max from the brake drift speed (or slower). Both <= 0 is the old snap. */
+	float GateRampSecMin = 0.3f;
+	float GateRampSecMax = 0.45f;
 	/** Smoothing time (s) of the camera FOV (critically damped toward the speed target). <= 0 follows the target at once. */
-	float FOVSmoothSec = 0.35f;
+	float FOVSmoothSec = 0.12f;
+	/** The smoothed FOV never moves faster than this (degrees per second): no single-frame jump whatever the smoothing time. <= 0 is no cap. */
+	float FOVMaxRateDegPerSec = 80.f;
 
 	/** Crust Shield: fly at BoostSpeed whatever the input, without using or draining the boost meter and without entering Extra Crispy. */
 	bool bForceBoostSpeed = false;
@@ -148,15 +154,15 @@ struct TEST_API FShipFlightModel
 	void SetOrientation(const FQuat& NewOrientation) { Orientation = NewOrientation.GetNormalized(); VelocityDir = GetForward(); }
 	/** Unit vector the ship is moving along; lags the nose by VelocityLagSec. */
 	FVector GetVelocityDirection() const { return VelocityDir; }
-	/** GetVelocityDirection() * GetSpeed() + GetManeuverVelocity() + the decaying roll carry. */
-	FVector GetVelocity() const { return VelocityDir * static_cast<double>(Speed) + ManeuverVelocity + RollCarry; }
+	/** The ship's world velocity: GetVelocityDirection() * GetSpeed() + the roll's momentum + GetManeuverVelocity() (thrust). */
+	FVector GetVelocity() const { return VelocityDir * static_cast<double>(Speed) + RollVel + ManeuverVelocity; }
 
 	/** Elevation of the nose above the horizon in degrees (nose up positive): asin(Forward.Z). */
 	float GetPitchDeg() const;
 	/** Signed bank angle of the right wing relative to the horizon in degrees (right wing up positive). 0 when pointing straight up or down. */
 	float GetRollDeg() const;
 
-	/** Extra world velocity (cm/s) from thruster maneuvers, on top of Forward * Speed. Exactly zero when no maneuver is active. */
+	/** Extra world velocity (cm/s) from the held thrust only. Exactly zero when no thrust runs. */
 	FVector GetManeuverVelocity() const { return ManeuverVelocity; }
 	/** True during the spin only, not the cooldown. */
 	bool IsBarrelRolling() const { return bRolling; }
@@ -185,6 +191,10 @@ private:
 	FVector HorizontalRight() const;
 	void LevelOut(float Dt, bool bLevelRoll);
 	void StepVelocityDirection(float Dt);
+	void StepRollMomentum(float Dt);
+	float GripSec() const;
+	/** 0..1 progress of a gate speed ramp at time T of Duration: ease-in then ease-out. */
+	static float GateRampProgress(float T, float Duration);
 	void StepRollToLevel(float MaxDeg);
 	void DecideThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn);
 	void StepThruster(float Dt, const FShipInput& In, const FVector2D& SteerIn);
@@ -220,10 +230,11 @@ private:
 	float RollSpinDeg = 0.f;
 	FVector RollRight = FVector::RightVector;
 	FVector ManeuverVelocity = FVector::ZeroVector;
-	/** Roll slide: unit direction, peak speed, and the carry handed into the main velocity at the end of the roll. */
-	FVector RollSlideDir = FVector::RightVector;
-	float RollSlidePeak = 0.f;
-	FVector RollCarry = FVector::ZeroVector;
+	/** The roll's momentum on top of VelocityDir * Speed: the sideways part bleeds toward the nose, the forward part returns at Accel / BrakeDecel. */
+	FVector RollVel = FVector::ZeroVector;
+	/** Impulse decided this frame, added after the grip step so the press frame carries it whole. */
+	FVector PendingImpulse = FVector::ZeroVector;
+	float RollLooseLeft = 0.f;
 
 	// Held thrust state.
 	/** The press that started the current hold chose thrust up (cleared when the button is released). */

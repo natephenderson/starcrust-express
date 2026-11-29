@@ -79,6 +79,7 @@ void FShipFlightModel::Step(float Dt, const FShipInput& In)
 
 	StepThruster(Dt, In, Steer);
 	StepVelocityDirection(Dt);
+	StepRollMomentum(Dt);
 	StepFOV(Dt);
 }
 
@@ -90,8 +91,8 @@ void FShipFlightModel::StepVelocityDirection(float Dt)
 		VelocityDir = Fwd;
 		return;
 	}
-	// Exponential catch-up: the angle between velocity and nose shrinks by exp(-Dt / VelocityLagSec) each frame.
-	const double Keep = FMath::Exp(-static_cast<double>(Dt) / VelocityLagSec);
+	// Exponential catch-up: the angle between velocity and nose shrinks by exp(-Dt / grip time) each frame. The grip is loose during a roll and just after it.
+	const double Keep = FMath::Exp(-static_cast<double>(Dt) / GripSec());
 	FQuat Rot = FQuat::FindBetweenNormals(VelocityDir, Fwd);
 	Rot = FQuat::Slerp(FQuat::Identity, Rot, 1.0 - Keep);
 	VelocityDir = Rot.RotateVector(VelocityDir).GetSafeNormal();
@@ -99,6 +100,68 @@ void FShipFlightModel::StepVelocityDirection(float Dt)
 	{
 		VelocityDir = Fwd;
 	}
+}
+
+float FShipFlightModel::GripSec() const
+{
+	if (bRolling || RollLooseLeft > 0.f)
+	{
+		return FMath::Max(RollGripSec, UE_KINDA_SMALL_NUMBER);
+	}
+	return FMath::Max(VelocityLagSec, UE_KINDA_SMALL_NUMBER);
+}
+
+void FShipFlightModel::StepRollMomentum(float Dt)
+{
+	if (RollLooseLeft > 0.f && !bRolling)
+	{
+		RollLooseLeft = FMath::Max(0.f, RollLooseLeft - Dt);
+	}
+	if (!RollVel.IsNearlyZero(0.01))
+	{
+		const FVector Fwd = GetForward();
+		double FwdPart = FVector::DotProduct(RollVel, Fwd);
+		FVector Side = RollVel - Fwd * FwdPart;
+		// The sideways part bleeds toward the nose.
+		const bool bLoose = bRolling || RollLooseLeft > 0.f || VelocityLagSec <= UE_KINDA_SMALL_NUMBER;
+		const double Tau = bLoose ? FMath::Max(RollGripSec, UE_KINDA_SMALL_NUMBER) : static_cast<double>(VelocityLagSec);
+		Side *= FMath::Exp(-static_cast<double>(Dt) / Tau);
+		// The forward part returns to the target speed at the normal accel / brake rate.
+		const double Rate = static_cast<double>(FwdPart > 0.0 ? BrakeDecel : Accel) * Dt;
+		FwdPart = FwdPart > 0.0 ? FMath::Max(0.0, FwdPart - Rate) : FMath::Min(0.0, FwdPart + Rate);
+		RollVel = Side + Fwd * FwdPart;
+		if (RollVel.SizeSquared() < 1.0) { RollVel = FVector::ZeroVector; }
+	}
+	RollVel += PendingImpulse;
+	PendingImpulse = FVector::ZeroVector;
+}
+
+float FShipFlightModel::GateRampProgress(float T, float Duration)
+{
+	// Acceleration profile (tuned with the camera kick): a(t) = 0.2 + 0.8 * (t / Rise)^2.5 up to the peak at Rise (0.12 s: the ease-in, no single-frame spike), then
+	// (1 - u / L)^1.6 down to zero at the end (the ease-out), so most of the gain lands early and the camera kick builds over a few frames instead of one.
+	const double D = Duration;
+	if (D <= UE_KINDA_SMALL_NUMBER)
+	{
+		return 1.f;
+	}
+	const double C = 0.2, P = 2.5, K = 1.6;
+	const double Rise = FMath::Min(0.12, 0.4 * D);
+	const double L = D - Rise;
+	const double RiseArea = C * Rise + (1.0 - C) * Rise / (P + 1.0);
+	const double Total = RiseArea + L / (K + 1.0);
+	const double Tc = FMath::Clamp(static_cast<double>(T), 0.0, D);
+	double G;
+	if (Tc <= Rise)
+	{
+		G = C * Tc + (1.0 - C) * Rise / (P + 1.0) * FMath::Pow(Tc / Rise, P + 1.0);
+	}
+	else
+	{
+		const double U = (Tc - Rise) / L;
+		G = RiseArea + L / (K + 1.0) * (1.0 - FMath::Pow(FMath::Max(0.0, 1.0 - U), K + 1.0));
+	}
+	return static_cast<float>(FMath::Clamp(G / Total, 0.0, 1.0));
 }
 
 void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
@@ -119,7 +182,7 @@ void FShipFlightModel::StepSpeed(float Dt, const FShipInput& In)
 		{
 			GateRampTime += Dt;
 			const float S = GateRampDuration > UE_KINDA_SMALL_NUMBER ? FMath::Clamp(GateRampTime / GateRampDuration, 0.f, 1.f) : 1.f;
-			Speed = FMath::Lerp(GateRampFrom, BoostSpeed, S * S * (3.f - 2.f * S));
+			Speed = FMath::Lerp(GateRampFrom, BoostSpeed, GateRampProgress(GateRampTime, GateRampDuration));
 			if (S >= 1.f) { bGateRamping = false; Speed = BoostSpeed; }
 		}
 		else
@@ -186,11 +249,13 @@ void FShipFlightModel::DecideThruster(float Dt, const FShipInput& In, const FVec
 
 	if (bPressed && !bRolling)
 	{
-		// The dominant stick axis on the press frame picks the maneuver: X = barrel roll, Y = thrust (up or down), a neutral or weak stick = nothing.
-		const float AbsX = FMath::Abs(static_cast<float>(Steer.X));
-		const float AbsY = FMath::Abs(static_cast<float>(Steer.Y));
-		const bool bSideways = AbsX > ThrusterDirectionThreshold && AbsX > AbsY;
-		const bool bVertical = !bSideways && AbsY > AbsX && AbsY >= ThrusterDirectionThreshold;
+		// The stick on the press frame picks the maneuver: within ThrustConeDeg of straight up / down = thrust, any other direction past the dead zone = barrel roll, a weak stick = nothing.
+		const double SX = Steer.X;
+		const double SY = Steer.Y;
+		const bool bStrong = Steer.Size() >= static_cast<double>(ThrusterDirectionThreshold);
+		const double OffVertical = FMath::RadiansToDegrees(FMath::Atan2(FMath::Abs(SX), FMath::Abs(SY)));
+		const bool bVertical = bStrong && OffVertical <= static_cast<double>(ThrustConeDeg);
+		const bool bSideways = bStrong && !bVertical;
 		if (bVertical)
 		{
 			bThrustUpLatched = true;
@@ -205,8 +270,12 @@ void FShipFlightModel::DecideThruster(float Dt, const FShipInput& In, const FVec
 				RollTime = 0.f;
 				RollSpinDeg = 0.f;
 				RollRight = Orientation.GetRightVector();
+				// Stick X along the ship's right, stick Y along its up (physical up = ship up), up part scaled, normalised, then tilted toward the nose.
+				FVector P = Orientation.GetRightVector() * SX + Orientation.GetUpVector() * (SY * static_cast<double>(RollVerticalScale));
+				P = P.GetSafeNormal();
 				const double Ang = FMath::DegreesToRadians(static_cast<double>(BarrelRollForwardAngleDeg));
-				RollSlideDir = (RollRight * static_cast<double>(RollDirection) * FMath::Cos(Ang) + Orientation.GetForwardVector() * FMath::Sin(Ang)).GetSafeNormal();
+				const FVector Dir = (P * FMath::Cos(Ang) + Orientation.GetForwardVector() * FMath::Sin(Ang)).GetSafeNormal();
+				PendingImpulse = Dir * static_cast<double>(RollImpulse);
 				BoostMeter = FMath::Max(0.f, BoostMeter - BarrelRollBoostCost);
 				if (BoostMeter <= 0.f)
 				{
@@ -241,39 +310,17 @@ void FShipFlightModel::StepThruster(float Dt, const FShipInput& In, const FVecto
 
 	FVector Velocity = FVector::ZeroVector;
 
-	// The carry decays toward the nose like the velocity direction does (VelocityLagSec).
-	if (!RollCarry.IsZero())
-	{
-		RollCarry = VelocityLagSec > UE_KINDA_SMALL_NUMBER ? RollCarry * FMath::Exp(-static_cast<double>(Dt) / VelocityLagSec) : FVector::ZeroVector;
-		if (RollCarry.SizeSquared() < 1.0) { RollCarry = FVector::ZeroVector; }
-	}
-
-	// Barrel roll: a linear spin and a slide along RollSlideDir: the speed eases in (smoothstep) over RollSlideEaseInSec and then holds its peak.
+	// Barrel roll: only the spin is scripted; the movement is the impulse already in the momentum.
 	if (bRolling)
 	{
 		const float Total = FMath::Max(BarrelRollSec, UE_KINDA_SMALL_NUMBER);
-		const float E = FMath::Clamp(RollSlideEaseInSec, UE_KINDA_SMALL_NUMBER, Total);
-		const float Peak = BarrelRollDistance / (Total - 0.5f * E);
-		RollSlidePeak = Peak;
-		// Distance covered by time T: the integral of the smoothstep ramp, then the hold.
-		auto Pos = [&](float T)
-		{
-			if (T <= E)
-			{
-				const float S = T / E;
-				return Peak * E * (S * S * S - 0.5f * S * S * S * S);
-			}
-			return Peak * (T - 0.5f * E);
-		};
-		const float T0 = RollTime;
 		RollTime = FMath::Min(Total, RollTime + Dt);
-		Velocity += RollSlideDir * static_cast<double>((Pos(RollTime) - Pos(T0)) / Dt);
 		if (RollTime >= Total)
 		{
 			bRolling = false;
 			RollSpinDeg = 0.f;
 			CooldownLeft = BarrelRollCooldownSec;
-			RollCarry = RollSlideDir * static_cast<double>(RollCarryFraction * Peak);
+			RollLooseLeft = RollLooseSec;
 		}
 		else
 		{
@@ -441,8 +488,21 @@ void FShipFlightModel::StepFOV(float Dt)
 	const double E = FMath::Exp(-W * Dt);
 	const double Delta = static_cast<double>(FOVNow) - Target;
 	const double Temp = (static_cast<double>(FOVRate) + W * Delta) * Dt;
-	FOVNow = static_cast<float>(Target + (Delta + Temp) * E);
-	FOVRate = static_cast<float>((FOVRate - W * Temp) * E);
+	const double Next = Target + (Delta + Temp) * E;
+	double NextRate = (FOVRate - W * Temp) * E;
+	// Rate cap: a very short smoothing time still never moves the FOV faster than FOVMaxRateDegPerSec (no single-frame jump).
+	const double MaxStep = static_cast<double>(FOVMaxRateDegPerSec) * Dt;
+	const double Step = Next - FOVNow;
+	if (FOVMaxRateDegPerSec > 0.f && FMath::Abs(Step) > MaxStep)
+	{
+		FOVNow = static_cast<float>(FOVNow + FMath::Sign(Step) * MaxStep);
+		NextRate = FMath::Sign(Step) * static_cast<double>(FOVMaxRateDegPerSec);
+	}
+	else
+	{
+		FOVNow = static_cast<float>(Next);
+	}
+	FOVRate = static_cast<float>(NextRate);
 }
 
 float FShipFlightModel::GetCameraFOV() const

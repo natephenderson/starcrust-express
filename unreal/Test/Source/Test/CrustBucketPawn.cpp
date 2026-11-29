@@ -302,6 +302,16 @@ float ACrustBucketPawn::GetVisualLeanDeg() const
 	return Lean ? Lean->GetLeanDeg() : 0.f;
 }
 
+float ACrustBucketPawn::KickValue(float PerTenK, float MaxValue) const
+{
+	if (IsWarping()) { return 0.f; }
+	const float Raw = KickAccel * PerTenK / 10000.f;
+	return Raw >= 0.f ? FMath::Min(Raw, MaxValue) : FMath::Max(0.5f * Raw, -0.5f * MaxValue);
+}
+
+float ACrustBucketPawn::GetCameraKickCm() const { return KickValue(CamKickCmPer10k, CamKickMaxCm); }
+float ACrustBucketPawn::GetCameraKickFOV() const { return KickValue(CamKickFOVPer10k, CamKickFOVMaxDeg); }
+
 bool ACrustBucketPawn::IsWarping() const
 {
 	return StyleDrive && StyleDrive->IsWarpJumping();
@@ -532,6 +542,8 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	HazardCooldownLeft = 0.f;
 	SecondsSinceRingHit = 1.0e6f;
 	bLastRingExtended = false;
+	KickAccel = 0.f;
+	KickLastSpeed = Flight.GetSpeed();
 	SeenRollCount = Flight.GetBarrelRollCount();
 	SecondsSinceRoll = 1.0e6f;
 	DebugThrusterFrames = 0;
@@ -599,7 +611,11 @@ void ACrustBucketPawn::ApplyFlightTunables()
 	Flight.ThrustDrainPerSec = ThrustDrainPerSec;
 	Flight.BarrelRollBoostCost = BarrelRollBoostCost;
 	Flight.BarrelRollForwardAngleDeg = BarrelRollForwardAngleDeg;
-	Flight.RollCarryFraction = RollCarryFraction;
+	Flight.RollImpulse = RollImpulse;
+	Flight.RollGripSec = RollGripSec;
+	Flight.RollLooseSec = RollLooseSec;
+	Flight.ThrustConeDeg = ThrustConeDeg;
+	Flight.RollVerticalScale = RollVerticalScale;
 	Flight.GateRampSecMin = GateRampSecMin;
 	Flight.GateRampSecMax = GateRampSecMax;
 	Flight.FOVSmoothSec = FOVSmoothSec;
@@ -708,6 +724,8 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		StyleDrive->AdvanceWarp(DeltaSeconds);
 		const float Pop = FMath::Sin(StyleDrive->GetActiveProgress() * PI);
 		Camera->SetFieldOfView(Flight.GetCameraFOV() + WarpFOVPop * Pop);
+		KickAccel = 0.f;
+		KickLastSpeed = Flight.GetSpeed();
 		TickStyleFx(DeltaSeconds);
 		UpdateCameraAim();
 		return;
@@ -782,8 +800,18 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		AddActorWorldOffset(Hit.ImpactNormal * 10.0);
 	}
 
+	// Acceleration kick: the forward speed's change per second (throttle, boost, gate ramp; the roll impulse is not part of Speed), low-passed fast on the way up and slow on the way down.
+	if (DeltaSeconds > KINDA_SMALL_NUMBER)
+	{
+		const float FwdAccel = (Flight.GetSpeed() - KickLastSpeed) / DeltaSeconds;
+		const float Tau = FwdAccel > KickAccel ? CamKickRiseSec : CamKickFallSec;
+		const float K = Tau > UE_KINDA_SMALL_NUMBER ? 1.f - FMath::Exp(-DeltaSeconds / Tau) : 1.f;
+		KickAccel += (FwdAccel - KickAccel) * K;
+	}
+	KickLastSpeed = Flight.GetSpeed();
+	SpringArm->TargetArmLength = CameraArmLength + GetCameraKickCm();
 	UpdateCameraAim();
-	Camera->SetFieldOfView(Flight.GetCameraFOV());
+	Camera->SetFieldOfView(Flight.GetCameraFOV() + GetCameraKickFOV());
 	// Extra Crispy flame trail: full length through the hold, shrinking away over the ease-down.
 	{
 		const float Len = Flight.IsExtraCrispy() ? 1.f : (Flight.IsCoolingDown() ? FMath::Clamp((Flight.GetSpeed() - Flight.TopSpeed) / FMath::Max(Flight.BoostSpeed - Flight.TopSpeed, 1.f), 0.f, 1.f) : 0.f);
@@ -1047,6 +1075,8 @@ void ACrustBucketPawn::OnRoll(const FInputActionValue& Value)
 void ACrustBucketPawn::OnReticleInput(const FInputActionValue& Value)
 {
 	Input.Reticle = Value.Get<FVector2D>();
+	// Nate's pad reports the right stick Y so that pushing up moves the reticle down: flip it here (bReticleInvertY flips it back).
+	if (!bReticleInvertY) { Input.Reticle.Y = -Input.Reticle.Y; }
 	// Diagnostic for pads that report the stick differently: one line per push (stick up should log a positive Y).
 	static bool bLoggedPush = false;
 	const bool bPushed = FMath::Abs(Input.Reticle.Y) > 0.5;
@@ -1149,7 +1179,6 @@ void ACrustBucketPawn::UpdateReticle(float DeltaSeconds)
 	{
 		// A stick push of s targets s * cone in its direction. Let go and the reticle springs back to centre.
 		FVector2D Stick = Input.Reticle.ContainsNaN() ? FVector2D::ZeroVector : Input.Reticle;
-		if (bReticleInvertY) { Stick.Y = -Stick.Y; }
 		const double StickLen = Stick.Size();
 		if (StickLen > 1.0) { Stick /= StickLen; }
 		const FVector2D Target = Stick * ReticleConeDeg;
