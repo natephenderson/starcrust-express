@@ -11,7 +11,7 @@
 #include "RunTypes.h"
 #include "CrustBucketPawn.h"
 #include "CrustBucketHUD.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "StyleDriveComponent.h"
 #include "WorldTestHelpers.h"
 #include "FlightTestHelpers.h"
@@ -30,7 +30,7 @@ namespace StyleTest
 	inline FString Ui(const TCHAR* Id) { return ACrustBucketHUD::GetUIText(Id); }
 
 	/**
-	 * A tunnel with the ship at its start, cruising hands off, harmless Enforcers (no shot damage, no heat decay), a run started.
+	 * A tunnel with the ship at its start, cruising hands off, harmless, beamless Enforcers (no shot damage, no beam charge), a run started.
 	 * Straight: 9 km along +X (T-076: long enough for a beam charge and an 800 m Warp after it), so the tunnel Right is +Y and Up is +Z. Curved: a 400 m radius arc (2.5 rad, 1000 m long) turning towards +Y, then straight on.
 	 */
 	struct FStyleRig
@@ -39,7 +39,7 @@ namespace StyleTest
 		ATunnelTrack* T = nullptr;
 		ACrustBucketPawn* P = nullptr;
 		UStyleDriveComponent* S = nullptr;
-		UHeatComponent* H = nullptr;
+		UEnforcerComponent* H = nullptr;
 		float Speed = 0.f;
 
 		explicit FStyleRig(float Radius = 6000.f, bool bCurved = false)
@@ -70,11 +70,11 @@ namespace StyleTest
 			P = W.Spawn<ACrustBucketPawn>(Start.GetLocation(), Start.Rotator());
 			if (!P) { return; }
 			S = P->StyleDrive;
-			H = P->HeatComp;
+			H = P->EnforcerComp;
 			if (!S || !H) { return; }
 			FlightTest::Fly(P);
-			H->DecayDelaySec = 1.0e6f;
 			H->ShootDamage = 0.f;
+			H->BeamChargeSec = 1.0e6f;   // T-092: beamless unless a test sets BeamChargeSec itself (a Cruiser would otherwise lock the ship down)
 			T->StartRun(100);
 			W.Tick(0.5f);
 			Speed = P->GetFlightModel().GetSpeed();
@@ -146,14 +146,6 @@ namespace StyleTest
 			In.Steer = FVector2D::ZeroVector;
 			P->SetDebugInput(In);
 			return P->GetFlightModel().IsBarrelRolling();
-		}
-
-		/** T-078: heat 3, run until a Cruiser has started charging its telegraphed beam (the beam tests are in EnforcerBeamTests.cpp now; this is what the old GoToBeam became). */
-		bool GoToCharge(float Max = 30.f)
-		{
-			H->AddHeat(3.f);
-			for (int32 i = 0; i < FMath::RoundToInt(Max / Frame) && !H->IsBeamCharging() && !T->IsRunFailed(); ++i) { W.Tick(Frame); }
-			return H->IsBeamCharging();
 		}
 
 		/** The ship's forward angle to the tunnel's forward at the ship's distance, in degrees. */

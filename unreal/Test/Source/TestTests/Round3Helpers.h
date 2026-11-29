@@ -1,3 +1,6 @@
+// T-092 (round 7) NOTE: the evade window, EvadeWindowSec / IsEvading, BeamTimeRollText, GetSecondsSinceBeamDodged, BeamRechargeSec (now BeamCooldownSec) and the Captured game over are GONE and heat with them; the
+// parts of this contract about them are HISTORY. The current beam / lockdown / parry contract is Round7BHelpers.h. The FDilationGuard, AnyTractorBeamOn and the compile probes below are still used.
+//
 // T-078 (code task T-079): shared helpers and the API contract for M2 round 3 (Nate's T-069 build 2 playtest). Spec: work/T-069/m2_round3_spec.md sections 1-6.
 // Written before the code exists: the new test files do not compile until the Programmer adds the API below. Names are QA's: match them, or tell QA in a task note
 // (never weaken a check). Every number is a tunable, read live by the tests. Design Doc: Controls, Boost, Extra Crispy and gates, Tractor beam, Style drive, HUD.
@@ -46,7 +49,7 @@
 //   Input: A and Space = IA_Thruster (exclusive, name has no "Down"); X (Gamepad_FaceButton_Left) and Left Alt = an action whose name contains "ThrusterDown" (exclusive).
 //     Left Alt was free (checked in the pawn mapping). Held = FShipInput::bThrusterDown.
 //   RestartRun (ResetForRetry): closes the evade window, zeroes the thrust state (speed 0, no held thrust input), clears the no-boost timer.
-// UHeatComponent
+// UEnforcerComponent
 //   REMOVED (the tests probe these at compile time and fail if they are still there): BeamEscapeWindowSec, IsBeamEscapeWindowOpen(), GetBeamEscapeRemainingSec(), IsBeamOnPip().
 //   Kept: BeamChargeSec (3), BeamRechargeSec (6), IsBeamCharging, GetBeamChargeRemainingSec, GetBeamChargeFraction, GetChargingEnforcer, GetSecondsSinceBeamDodged, BreakTractorBeams (may
 //   stay or go: no test calls it).
@@ -94,7 +97,7 @@
 #include "FlightTestHelpers.h"
 #include "CrustBucketPawn.h"
 #include "CrustBucketHUD.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "StyleDriveComponent.h"
 #include "EnforcerShip.h"
 #include "WorldTestHelpers.h"
@@ -169,8 +172,8 @@ namespace R3
 
 	inline float Dilation(UWorld* World) { return UGameplayStatics::GetGlobalTimeDilation(World); }
 
-	/** Any Enforcer's tractor beam is on (replaces the removed UHeatComponent::IsBeamOnPip for "no beam" checks). */
-	inline bool AnyTractorBeamOn(const UHeatComponent* H)
+	/** Any Enforcer's tractor beam is on (replaces the removed UEnforcerComponent::IsBeamOnPip for "no beam" checks). */
+	inline bool AnyTractorBeamOn(const UEnforcerComponent* H)
 	{
 		for (const AEnforcerShip* E : H->GetEnforcers()) { if (E && E->IsTractorBeamOn()) { return true; } }
 		return false;

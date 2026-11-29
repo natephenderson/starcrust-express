@@ -1,4 +1,4 @@
-// T-075 (code task T-076): Enforcers can be destroyed (6 and 12 hits), the heat of bolts and kills, lock-on, no stagger, no ramming and the traffic collision rules.
+// T-075 (code task T-076): Enforcers can be destroyed (6 and 12 hits), lock-on, no stagger, no ramming and the traffic collision rules.
 // API and rules: see the header in EnforcerTestHelpers.h.
 
 #include "EnforcerTestHelpers.h"
@@ -15,15 +15,13 @@ namespace EnfTest
 		return O;
 	}
 
-	/** Fires hits-1 bolts (checks nothing died), then the killing one. Returns the heat gained over the whole thing. */
-	inline float ShootDown(FAutomationTestBase& Test, FEnfRig& R, ATrafficObject* O, int32 Hits, const TCHAR* Name)
+	/** Fires hits-1 bolts (checks nothing died), then the killing one. T-092: heat is gone, so nothing but the hits and the kill is checked. */
+	inline void ShootDown(FAutomationTestBase& Test, FEnfRig& R, ATrafficObject* O, int32 Hits, const TCHAR* Name)
 	{
-		const float Heat0 = R.H->GetHeat();
 		Test.TestTrue(TEXT("Fired the first bolts"), R.FireBolts(Hits - 1));
 		Test.TestFalse(FString::Printf(TEXT("%s survives %d bolts"), Name, Hits - 1), O->IsDestroyed());
 		Test.TestEqual(FString::Printf(TEXT("%s: hits taken"), Name), O->GetLaserHitsTaken(), Hits - 1);
 		Test.TestEqual(TEXT("No kill yet"), R.Kills.Num(), 0);
-		Test.TestNearlyEqual(TEXT("Every bolt that hit it added EnforcerHitHeat"), R.H->GetHeat(), Heat0 + (Hits - 1) * R.H->EnforcerHitHeat, 0.001f);
 		R.Run(0.3f);   // the fire rate limit passes so the last bolt is a fresh press
 		Test.TestTrue(TEXT("Fired the last bolt"), R.FireBolts(1));
 		R.Run(0.1f);
@@ -34,7 +32,6 @@ namespace EnfTest
 		{
 			Test.TestTrue(TEXT("The kill is of an Enforcer"), R.Kills[0].Type == ETrafficType::Enforcer && R.Kills[0].Object == O);
 		}
-		return R.H->GetHeat() - Heat0;
 	}
 }
 
@@ -60,7 +57,6 @@ bool FEnfDestroyData::RunTest(const FString&)
 	const FTrafficSpec S = FTrafficSpec::For(ETrafficType::Enforcer);
 	TestEqual(TEXT("The authored Enforcer row is the cruiser: 12 hits"), S.Toughness, 12);
 	TestEqual(TEXT("40 hull"), S.HullDamage, 40.f);
-	TestTrue(TEXT("Raises heat"), S.LaserRule == ETrafficLaserRule::RaisesHeat);
 	TestFalse(TEXT("No longer avoid-only: it can be shot and locked"), S.bAvoidOnly);
 	TestFalse(TEXT("Not a civilian"), S.bCivilian);
 	TestEqual(TEXT("A collision costs half the cruise speed"), S.CollisionSpeedFraction, 0.5f);
@@ -69,29 +65,27 @@ bool FEnfDestroyData::RunTest(const FString&)
 
 // ---------------------------------------------------------------- shooting them down
 
-ENF_TEST(FEnfKillPatrol, "Test.Enforcer.Destructible.APatrolSaucerDiesOnTheSixthBoltAndTheKillAddsAStar")
+ENF_TEST(FEnfKillPatrol, "Test.Enforcer.Destructible.APatrolSaucerDiesOnTheSixthBolt")
 bool FEnfKillPatrol::RunTest(const FString&)
 {
 	FEnfRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	AEnforcerShip* E = R.Station(EEnforcerKind::Patrol);
 	if (!TestNotNull(TEXT("A patrol saucer dead ahead"), E)) { return false; }
-	const float Gain = ShootDown(*this, R, E, 6, TEXT("Patrol saucer"));
-	TestNearlyEqual(TEXT("Heat: 6 bolts x 0.1 + the kill's 0.5 = 1.1"), Gain, 6.f * R.H->EnforcerHitHeat + R.H->EnforcerKillHeat, 0.001f);
+	ShootDown(*this, R, E, 6, TEXT("Patrol saucer"));
 	TestFalse(TEXT("It left the Enforcer list at once"), R.H->GetEnforcers().Contains(E));
 	TestTrue(TEXT("The enforcer-down pop started"), R.H->GetSecondsSinceEnforcerDown() < 1.f);
 	return true;
 }
 
-ENF_TEST(FEnfKillCruiser, "Test.Enforcer.Destructible.ACruiserDiesOnTheTwelfthBoltAndTheKillAddsAStar")
+ENF_TEST(FEnfKillCruiser, "Test.Enforcer.Destructible.ACruiserDiesOnTheTwelfthBolt")
 bool FEnfKillCruiser::RunTest(const FString&)
 {
 	FEnfRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	AEnforcerShip* E = R.Station(EEnforcerKind::Cruiser);
 	if (!TestNotNull(TEXT("A cruiser dead ahead"), E)) { return false; }
-	const float Gain = ShootDown(*this, R, E, 12, TEXT("Cruiser"));
-	TestNearlyEqual(TEXT("Heat: 12 bolts x 0.1 + the kill's 0.5 = 1.7"), Gain, 12.f * R.H->EnforcerHitHeat + R.H->EnforcerKillHeat, 0.001f);
+	ShootDown(*this, R, E, 12, TEXT("Cruiser"));
 	TestFalse(TEXT("It left the Enforcer list at once"), R.H->GetEnforcers().Contains(E));
 	return true;
 }
@@ -105,22 +99,8 @@ bool FEnfKillAuthored::RunTest(const FString&)
 	if (!TestNotNull(TEXT("Authored Enforcer"), O)) { return false; }
 	TestEqual(TEXT("Toughness data 12"), O->GetToughness(), 12);
 	TestFalse(TEXT("Not indestructible"), O->IsIndestructible());
-	const float Gain = ShootDown(*this, R, O, 12, TEXT("Authored Enforcer"));
-	TestNearlyEqual(TEXT("Heat: 12 bolts x 0.1 + 0.5 = 1.7"), Gain, 12.f * R.H->EnforcerHitHeat + R.H->EnforcerKillHeat, 0.001f);
+	ShootDown(*this, R, O, 12, TEXT("Authored Enforcer"));
 	TestEqual(TEXT("It was never a chaser"), R.H->GetEnforcers().Num(), 0);
-	return true;
-}
-
-ENF_TEST(FEnfKillTunable, "Test.Enforcer.Destructible.TheKillHeatIsATunable")
-bool FEnfKillTunable::RunTest(const FString&)
-{
-	FEnfRig R;
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->EnforcerKillHeat = 0.25f;
-	AEnforcerShip* E = R.Station(EEnforcerKind::Patrol);
-	if (!TestNotNull(TEXT("A patrol saucer"), E)) { return false; }
-	const float Gain = ShootDown(*this, R, E, 6, TEXT("Patrol saucer"));
-	TestNearlyEqual(TEXT("Heat: 6 x 0.1 + 0.25"), Gain, 0.85f, 0.001f);
 	return true;
 }
 
@@ -146,26 +126,18 @@ bool FEnfNoStagger::RunTest(const FString&)
 	return true;
 }
 
-ENF_TEST(FEnfReplaced, "Test.Enforcer.Destructible.AKilledChaserIsReplacedWhileHeatStaysUp")
-bool FEnfReplaced::RunTest(const FString&)
+ENF_TEST(FEnfNotReplaced, "Test.Enforcer.Destructible.AKilledEnforcerIsNotReplaced")
+bool FEnfNotReplaced::RunTest(const FString&)
 {
 	FEnfRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->ChaserCount = 1;
-	R.H->AddHeat(1.f);
-	if (!TestTrue(TEXT("The chaser arrives and holds station"), R.WaitOnStation(1, 15.f))) { return false; }
-	AEnforcerShip* E = R.H->GetEnforcers()[0];
-	const int32 Hits = E->GetToughness();
-	E->SetStationOverride(5000.f, 0.f, 0.f);   // dead ahead so the laser finds it
-	for (int32 i = 0; i < 10 * 60 && !(E->IsOnStation() && FMath::Abs(R.AheadOf(E) - 5000.f) < 400.f); ++i) { R.Run(Frame); }
-	if (!TestTrue(TEXT("It moved onto the pinned station (set up)"), E->IsOnStation())) { return false; }
-	TestTrue(TEXT("Shot down"), R.FireBolts(Hits));
+	AEnforcerShip* E = R.Station(EEnforcerKind::Patrol, 5000.f);
+	if (!TestNotNull(TEXT("A saucer dead ahead"), E)) { return false; }
+	TestTrue(TEXT("Shot down"), R.FireBolts(E->GetToughness()));
 	R.Run(0.1f);
 	TestTrue(TEXT("Destroyed (set up)"), E->IsDestroyed());
-	TestTrue(TEXT("Heat is still up (set up)"), R.H->GetHeatStars() >= 1);
-	bool bBack = false;
-	for (int32 i = 0; i < 12 * 60 && !bBack; ++i) { R.Run(Frame); bBack = R.H->GetEnforcers().Num() >= 1 && !R.H->GetEnforcers().Contains(E); }
-	TestTrue(TEXT("A new Enforcer arrived within 12 s"), bBack);
+	R.Run(15.f);
+	TestEqual(TEXT("Nothing arrives to replace it (no heat, no reinforcements: only encounters spawn Enforcers)"), R.H->GetEnforcers().Num(), 0);
 	return true;
 }
 
@@ -207,7 +179,9 @@ bool FEnfNoRam::RunTest(const FString&)
 {
 	FEnfRig R;   // harmless: no bolt damage, so any hull loss or speed loss is a ram
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.H->AddHeat(3.f);
+	R.H->SpawnEnforcer(EEnforcerKind::Patrol, R.Dist() + 30000.f);
+	R.H->SpawnEnforcer(EEnforcerKind::Cruiser, R.Dist() + 35000.f);
+	R.H->SpawnEnforcer(EEnforcerKind::Patrol, R.Dist() + 40000.f);
 	float Closest = 1.0e9f;
 	int32 MostSeen = 0;
 	for (int32 i = 0; i < 40 * 60; ++i)
@@ -217,7 +191,7 @@ bool FEnfNoRam::RunTest(const FString&)
 		for (const AEnforcerShip* E : R.H->GetEnforcers()) { Closest = FMath::Min(Closest, static_cast<float>(FVector::Dist(E->GetActorLocation(), R.P->GetActorLocation()))); }
 	}
 	TestTrue(TEXT("Enforcers were there (set up)"), MostSeen >= 1);
-	TestTrue(FString::Printf(TEXT("Over 40 s at 3 stars none came closer than the station band (closest %.0f cm)"), Closest), Closest >= R.H->StationAheadMinCm - R.H->StationToleranceCm);
+	TestTrue(FString::Printf(TEXT("Over 40 s none came closer than the station band (closest %.0f cm)"), Closest), Closest >= R.H->StationAheadMinCm - R.H->StationToleranceCm);
 	TestEqual(TEXT("No hull lost"), R.P->GetHull(), R.P->GetMaxHull());
 	TestTrue(TEXT("No speed lost"), R.P->GetSecondsSinceSpeedLoss() > 1.0e5f);
 	TestEqual(TEXT("Not captured or failed"), R.FailCount, 0);
@@ -235,7 +209,6 @@ namespace EnfTest
 		if (!Test.TestNotNull(TEXT("The Enforcer"), E)) { return false; }
 		int32 Episodes = 0;
 		E->OnPlayerCollision.AddLambda([&Episodes](const FTrafficCollisionEvent&) { ++Episodes; });
-		const float Heat0 = R.H->GetHeat();
 		const float Top = R.P->GetFlightModel().TopSpeed;
 		R.P->SetActorLocation(E->GetActorLocation());
 		for (int32 i = 0; i < 60 && Episodes == 0; ++i) { R.Run(Frame); }
@@ -245,7 +218,6 @@ namespace EnfTest
 		Test.TestTrue(FString::Printf(TEXT("Speed went to half of cruise (%.0f of %.0f)"), Speed, Top), Speed >= 0.5f * Top - 5.f && Speed <= 0.5f * Top + 300.f);
 		R.Run(1.f);
 		Test.TestEqual(TEXT("Still one episode"), Episodes, 1);
-		Test.TestEqual(TEXT("No ram heat (it is not a civilian ship)"), R.H->GetHeat(), Heat0);
 		Test.TestEqual(TEXT("Not a civilian hit"), R.P->GetCivilianKills(), 0);
 		return true;
 	}

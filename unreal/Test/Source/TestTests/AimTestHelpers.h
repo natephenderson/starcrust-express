@@ -80,7 +80,7 @@
 #include "TrafficObject.h"
 #include "CrustBucketPawn.h"
 #include "CrustBucketHUD.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "StyleDriveComponent.h"
 #include "WorldTestHelpers.h"
 #include "FlightTestHelpers.h"
@@ -97,15 +97,15 @@ namespace AimTest
 	inline float Mag(const FVector2D& V) { return static_cast<float>(V.Size()); }
 
 	/**
-	 * A straight 6 km tunnel (along +X, so the tunnel Right is +Y and Up is +Z) with the ship at its start, flying hands off at cruise, harmless Enforcers (no shot
-	 * damage, no heat decay; Enforcers no longer ram, T-076). Input is held in members (Stick, bFire, bBoost, bBrake) so a test can change one thing at a time. No run is started unless a test does.
+	 * A straight 6 km tunnel (along +X, so the tunnel Right is +Y and Up is +Z) with the ship at its start, flying hands off at cruise, harmless, beamless Enforcers (no shot
+	 * damage; Enforcers no longer ram, T-076). Input is held in members (Stick, bFire, bBoost, bBrake) so a test can change one thing at a time. No run is started unless a test does.
 	 */
 	struct FAimRig
 	{
 		FQaTestWorld W;
 		ATunnelTrack* T = nullptr;
 		ACrustBucketPawn* P = nullptr;
-		UHeatComponent* H = nullptr;
+		UEnforcerComponent* H = nullptr;
 		TArray<FLaserBoltEvent> Bolts;
 		TArray<FLaserKillEvent> Kills;
 		FVector2D Stick = FVector2D::ZeroVector;
@@ -125,10 +125,10 @@ namespace AimTest
 			const FTransform S = T->GetStartTransform();
 			P = W.Spawn<ACrustBucketPawn>(S.GetLocation(), S.Rotator());
 			if (!P) { return; }
-			H = P->HeatComp;
+			H = P->EnforcerComp;
 			if (!H) { return; }
-			H->DecayDelaySec = 1.0e6f;
 			H->ShootDamage = 0.f;
+			H->BeamChargeSec = 1.0e6f;   // T-092: beamless (a Cruiser would otherwise lock the ship down)
 			Apply();
 			P->OnLaserBolt.AddLambda([this](const FLaserBoltEvent& E) { Bolts.Add(E); });
 			P->OnLaserKill.AddLambda([this](const FLaserKillEvent& E) { Kills.Add(E); });

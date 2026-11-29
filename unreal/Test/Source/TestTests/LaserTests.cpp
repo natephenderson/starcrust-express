@@ -622,7 +622,7 @@ bool FCoilCool::RunTest(const FString&)
 
 // ---------------------------------------------------------------- the offence hook for the heat system
 
-LASER_TEST(FOffenceShips, "Test.Laser.Offence.DestroyingACivilianOrCargoShipRaisesHeat")
+LASER_TEST(FOffenceShips, "Test.Laser.Offence.DestroyingACivilianOrCargoShipCountsTheCivilianKill")
 bool FOffenceShips::RunTest(const FString&)
 {
 	for (const FToughRow& Row : { Destructible[1], Destructible[3] })
@@ -637,7 +637,6 @@ bool FOffenceShips::RunTest(const FString&)
 		R.Idle(0.3f);
 		TestTrue(TEXT("Last bolt"), R.FireBolts(1));
 		if (!TestEqual(FString::Printf(TEXT("%s: one kill event"), Row.Name), R.Kills.Num(), 1)) { return false; }
-		TestTrue(TEXT("It raises heat"), R.Kills[0].bRaisesHeat);
 		TestTrue(TEXT("It names the type and the object"), R.Kills[0].Type == Row.Type && R.Kills[0].Object == O);
 		TestEqual(TEXT("Civilian kill count"), R.P->GetCivilianKills(), 1);
 	}
@@ -655,7 +654,6 @@ bool FOffenceFree::RunTest(const FString&)
 		if (!TestNotNull(TEXT("Object"), O)) { return false; }
 		TestTrue(TEXT("Fired"), R.FireBolts(Row.Hits));
 		TestTrue(FString::Printf(TEXT("%s destroyed"), Row.Name), O->IsDestroyed());
-		for (const FLaserKillEvent& E : R.Kills) { TestFalse(FString::Printf(TEXT("%s: no heat"), Row.Name), E.bRaisesHeat); }
 		TestEqual(FString::Printf(TEXT("%s: no offence counted"), Row.Name), R.P->GetCivilianKills(), 0);
 	}
 	return true;

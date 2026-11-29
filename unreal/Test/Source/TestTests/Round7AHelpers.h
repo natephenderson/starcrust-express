@@ -131,7 +131,7 @@
 //   weights and the star thresholds feel fair (the Programmer calibrates and reports them), the style meter feel (+4 / +20 / +30, the chain, -15), the "Chain xN" readout, the Warp key labels in the HUD hints, the README.
 //   NOT decided by the spec (QA made a call, the Director may overrule): Big Spender / Critic / Hordes / Hermit quirks that read style, hull, heat or civilians are retired (tests deleted; the Clock-Watcher time x2, the Cheapskate
 //   x1.2 thresholds and the Hermit +10 s timer are kept); a fail outcome is 0 stars but the profile still logs a 1-star review; the tags STYLISH / NO_FLAIR / RECKLESS are retired.
-//   For T-092 QA: helper SpawnSaucer / SpawnCruiser below go through UHeatComponent::SpawnEnforcer. When heat goes, retarget those two functions only.
+//   T-092: heat is gone. SpawnSaucer / SpawnCruiser below go through the DIRECT spawn UEnforcerComponent::SpawnEnforcer (Round7BHelpers.h); they are not part of any wave. The rigs (FStyleRig, FAimRig) set BeamChargeSec huge, so a Cruiser spawned here never locks the ship down unless a test sets BeamChargeSec itself.
 
 #pragma once
 
@@ -175,7 +175,7 @@ namespace R7A
 	template <class T, class = void> struct THasPointsPerCivilian : std::false_type {};
 	template <class T> struct THasPointsPerCivilian<T, std::void_t<decltype(std::declval<T&>().PointsPerCivilian)>> : std::true_type {};
 
-	// ------------------------------------------------------------ enforcers (T-092 retargets these two)
+	// ------------------------------------------------------------ enforcers: the DIRECT spawn (T-092: no heat; an Enforcer exists only if a test or an encounter spawns it)
 	inline AEnforcerShip* SpawnSaucer(FStyleRig& R, float AheadCm) { return R.H->SpawnEnforcer(EEnforcerKind::Patrol, R.Dist() + AheadCm); }
 	inline AEnforcerShip* SpawnCruiser(FStyleRig& R, float AheadCm) { return R.H->SpawnEnforcer(EEnforcerKind::Cruiser, R.Dist() + AheadCm); }
 

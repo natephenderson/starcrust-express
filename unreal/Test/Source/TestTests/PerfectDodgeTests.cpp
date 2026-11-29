@@ -470,7 +470,7 @@ bool FPdRestartThrust::RunTest(const FString&)
 		float MaxThrust = 0.f;
 		for (int32 i = 0; i < 60; ++i) { R.W.Tick(Frame); MaxThrust = FMath::Max(MaxThrust, FMath::Abs(R.P->GetFlightModel().GetThrustSpeed())); }
 		TestTrue(FString::Printf(TEXT("%s: the held button was cleared by the restart, the ship does not thrust again (max thrust %f)"), bDown ? TEXT("Down") : TEXT("Up"), MaxThrust), MaxThrust < 0.5f);
-		TestFalse(TEXT("and no evade window or roll came out of it"), R.P->IsEvading());
+		TestFalse(TEXT("and no roll came out of it"), R.P->GetFlightModel().IsBarrelRolling());
 	}
 	return true;
 }

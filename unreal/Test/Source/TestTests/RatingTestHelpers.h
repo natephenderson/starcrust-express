@@ -12,7 +12,7 @@
 #include "RunScoring.h"
 #include "CrustBucketPawn.h"
 #include "CrustBucketHUD.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "StyleDriveComponent.h"
 #include "DeliveryOrder.h"
 #include "PlayerWorldHelpers.h"
