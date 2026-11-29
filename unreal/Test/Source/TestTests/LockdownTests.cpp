@@ -1,7 +1,7 @@
 // T-092 (code task T-093): the tractor beam LOCKDOWN (spec work/T-069/m2_round7_spec.md section 4; Design Doc: Enforcers and encounters, Hull and fail states, HUD). An unparried beam locks the ship: no control,
 // speed eased to cruise, the Cruiser holding 60 m ahead, 5 percent of max hull per second (ignoring the post-hit invulnerability), the rest of the wave holding fire. The ship breaks free by mashing boost
-// (0.12 per tap, 0.35 decay per second, break at 1.0) or by spending a Warp; then 1.5 s of beam immunity and a 6 s cooldown for that Cruiser. The hull reaching 0 is the normal wreck. API and rules: Round7BHelpers.h.
-// Test names: Test.Lockdown.<Area>.<Behaviour>. Number checks follow the tunables' numbers (see the NOTE FOR THE DIRECTOR on the 1.7 s sentence in Round7BHelpers.h).
+// (0.15 per tap, 0.35 decay per second, break at 1.0) or by spending a Warp; then 1.5 s of beam immunity and a 6 s cooldown for that Cruiser. The hull reaching 0 is the normal wreck. API and rules: Round7BHelpers.h.
+// Test names: Test.Lockdown.<Area>.<Behaviour>. Number checks follow the tunables' numbers (BreakPerTap is 0.15: about 1.7 s at 6 taps per second).
 
 #include "Round7BHelpers.h"
 
@@ -29,7 +29,7 @@ bool FLockDefaults::RunTest(const FString&)
 	TestEqual(TEXT("5 percent of max hull per second"), C->LockdownDamagePerSec, 0.05f);
 	TestEqual(TEXT("Speed eases to cruise over 0.5 s"), C->LockdownEaseSec, 0.5f);
 	TestEqual(TEXT("The Cruiser holds 60 m ahead"), C->LockdownHoldAheadCm, 6000.f);
-	TestEqual(TEXT("0.12 per tap"), C->BreakPerTap, 0.12f);
+	TestEqual(TEXT("0.15 per tap"), C->BreakPerTap, 0.15f);
 	TestEqual(TEXT("The bar decays 0.35 per second"), C->BreakDecayPerSec, 0.35f);
 	TestEqual(TEXT("1.5 s of beam immunity"), C->BeamImmunitySec, 1.5f);
 	TestEqual(TEXT("A 6 s beam cooldown"), C->BeamCooldownSec, 6.f);
@@ -261,9 +261,9 @@ bool FLockBarTap::RunTest(const FString&)
 	R.P->SetDebugInput(FlightTest::MakeInput(true));   // the press: a rising edge of the boost input
 	R.W.Tick(Frame);
 	R.P->SetDebugInput(FlightTest::MakeInput(false));
-	TestNearlyEqual(TEXT("One tap: 0.12"), R.H->GetBreakProgress(), R.H->BreakPerTap, 0.01f);
+	TestNearlyEqual(TEXT("One tap: 0.15"), R.H->GetBreakProgress(), R.H->BreakPerTap, 0.01f);
 	R.W.Tick(0.2f);
-	TestNearlyEqual(TEXT("0.2 s later it fell by 0.07"), R.H->GetBreakProgress(), R.H->BreakPerTap - 0.07f, 0.015f);
+	TestNearlyEqual(TEXT("0.2 s later it fell by 0.07"), R.H->GetBreakProgress(), R.H->BreakPerTap - 0.07f, 0.02f);
 	R.W.Tick(1.f);
 	TestEqual(TEXT("After a second of nothing: empty, never negative"), R.H->GetBreakProgress(), 0.f);
 	R.H->MashBoostTap();
@@ -314,7 +314,7 @@ namespace LockTest
 LOCK_TEST(FLockMashFast, "Test.Lockdown.Mash.TenTapsASecondBreakFreeAboutWhenTheNumbersSay")
 bool FLockMashFast::RunTest(const FString&)
 {
-	const float Expect = R7B::ModelBreakSec(10.f, 0.12f, 0.35f);
+	const float Expect = R7B::ModelBreakSec(10.f, 0.15f, 0.35f);
 	const float Took = MashUntilFree(*this, 10.f, 8.f);
 	TestTrue(FString::Printf(TEXT("Broke free after %.2f s (model %.2f)"), Took, Expect), Took > 0.f && FMath::Abs(Took - Expect) <= 0.3f);
 	return true;
@@ -323,19 +323,18 @@ bool FLockMashFast::RunTest(const FString&)
 LOCK_TEST(FLockMashSix, "Test.Lockdown.Mash.SixTapsASecondBreakFreeAboutWhenTheNumbersSay")
 bool FLockMashSix::RunTest(const FString&)
 {
-	const float Expect = R7B::ModelBreakSec(6.f, 0.12f, 0.35f);
+	const float Expect = R7B::ModelBreakSec(6.f, 0.15f, 0.35f);
 	const float Took = MashUntilFree(*this, 6.f, 8.f);
-	TestTrue(FString::Printf(TEXT("Broke free after %.2f s (model %.2f; the spec text says about 1.7 s, the numbers say 2.5)"), Took, Expect), Took > 0.f && FMath::Abs(Took - Expect) <= 0.35f);
+	TestTrue(FString::Printf(TEXT("Broke free after %.2f s (model %.2f, about 1.7 s)"), Took, Expect), Took > 0.f && FMath::Abs(Took - Expect) <= 0.35f);
 	return true;
 }
 
-LOCK_TEST(FLockMashSlow, "Test.Lockdown.Mash.FourTapsASecondTakeLongerAndThreeNeverBreakFree")
+LOCK_TEST(FLockMashSlow, "Test.Lockdown.Mash.FourTapsASecondTakeLongerAndTwoNeverBreakFree")
 bool FLockMashSlow::RunTest(const FString&)
 {
-	const float Expect4 = R7B::ModelBreakSec(4.f, 0.12f, 0.35f);
+	const float Expect4 = R7B::ModelBreakSec(4.f, 0.15f, 0.35f);
 	const float Took4 = MashUntilFree(*this, 4.f, 14.f);
-	TestTrue(FString::Printf(TEXT("4 taps a second: free after %.2f s (model %.2f)"), Took4, Expect4), Took4 > 0.f && FMath::Abs(Took4 - Expect4) <= 0.6f);
-	TestTrue(TEXT("3 taps a second never breaks free in 20 s"), MashUntilFree(*this, 3.f, 20.f) < 0.f);
+	TestTrue(FString::Printf(TEXT("4 taps a second: free after %.2f s (model %.2f)"), Took4, Expect4), Took4 > 0.f && FMath::Abs(Took4 - Expect4) <= 0.5f);
 	TestTrue(TEXT("2 taps a second never breaks free in 20 s"), MashUntilFree(*this, 2.f, 20.f) < 0.f);
 	return true;
 }
@@ -347,7 +346,7 @@ bool FLockMashTunables::RunTest(const FString&)
 	const float Took = MashUntilFree(*this, 4.f, 6.f, 0.25f, 0.f);
 	TestTrue(FString::Printf(TEXT("0.25 per tap, no decay: free after %.2f s"), Took), Took > 0.f && FMath::Abs(Took - R7B::ModelBreakSec(4.f, 0.25f, 0.f)) <= 0.2f);
 	// A fast decay: 10 taps a second cannot outrun 1.5 per second.
-	TestTrue(TEXT("A decay of 1.5 per second beats 10 taps a second"), MashUntilFree(*this, 10.f, 8.f, 0.12f, 1.5f) < 0.f);
+	TestTrue(TEXT("A decay of 1.5 per second beats 10 taps a second"), MashUntilFree(*this, 10.f, 8.f, 0.15f, 1.5f) < 0.f);
 	return true;
 }
 
@@ -604,7 +603,7 @@ bool FLockdownHud::RunTest(const FString&)
 		TestEqual(TEXT("MASH BOOST! is UI_HUD_MASH_BOOST"), D.MashText, Ui(TEXT("UI_HUD_MASH_BOOST")));
 		TestTrue(TEXT("The MASH row exists"), RowExists(D.MashText, TEXT("UI_HUD_MASH_BOOST")));
 		TestNearlyEqual(TEXT("The bar follows the component"), D.BreakFraction, R.H->GetBreakProgress(), 0.001f);
-		TestTrue(FString::Printf(TEXT("and shows three taps (%.2f)"), D.BreakFraction), D.BreakFraction > 0.25f && D.BreakFraction < 0.4f);
+		TestTrue(FString::Printf(TEXT("and shows three taps (%.2f)"), D.BreakFraction), D.BreakFraction > 0.35f && D.BreakFraction < 0.5f);
 		TestTrue(TEXT("No Warp banked: no 'or WARP' text"), D.OrWarpText.IsEmpty());
 	}
 	R.S->AddStyleCharge(R.S->MaxStyle);

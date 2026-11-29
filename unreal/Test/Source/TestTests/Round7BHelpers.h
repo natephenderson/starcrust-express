@@ -79,7 +79,7 @@
 //     ON-RAMP   the patrol is created beside the ship: |ahead| <= 4000, radial >= 0.5 R, side sign, not overlapping the ship (centre distance > ship radius + its radius); then it merges: IsOnStation() within 10 s.
 //
 // ---- 4a. LOCKDOWN (UEnforcerComponent, driven by the beam fire in 3b)
-//   Tunables: float LockdownDamagePerSec = 0.05 (a FRACTION of max hull per second);  float LockdownEaseSec = 0.5;  float LockdownHoldAheadCm = 6000;  float BreakPerTap = 0.12;  float BreakDecayPerSec = 0.35;
+//   Tunables: float LockdownDamagePerSec = 0.05 (a FRACTION of max hull per second);  float LockdownEaseSec = 0.5;  float LockdownHoldAheadCm = 6000;  float BreakPerTap = 0.15;  float BreakDecayPerSec = 0.35;
 //             float BeamImmunitySec = 1.5;   (BeamCooldownSec 6 above)
 //   Queries:  bool IsLockedDown() const;   float GetBreakProgress() const (0..1, the bar);   AEnforcerShip* GetLockdownShip() const (null when not locked);   float GetLockdownSeconds() const (since it began, 0 when not locked);
 //             int32 GetLockdownCount() const (this run, 0 after RestartRun);   bool IsBeamImmune() const;   float GetBeamImmunityLeftSec() const;   float GetSecondsSinceBeamBroken() const (1e6 before the first break free;
@@ -95,9 +95,8 @@
 //       Over a 2 s lockdown the hull drops 10 +-1.5 (of 100), also when the ship was hit just before (invulnerable).
 //     * THE REST OF THE WAVE HOLDS FIRE: no AEnforcerBolt is fired by any Enforcer while locked (bolts already in flight may land).
 //     * MASH: the bar += BreakPerTap per tap, falls BreakDecayPerSec per second (never below 0), BREAKS at >= 1.0. Reference model the tests use (60 Hz, decay first, then the tap): taps every 10 frames (6/s) break
-//       at about 2.5 s, every 6 frames (10/s) at about 1.1 s, every 15 frames (4/s) at about 7 s; 3/s and slower NEVER break (the bar settles below 1). A held boost is ONE tap (never breaks).
-//       NOTE FOR THE DIRECTOR: the spec says "about 6 taps per second breaks free in about 1.7 s"; with 0.12 per tap and 0.35 decay per second that is about 8 taps per second (6 taps/s = 2.5 s). The tests follow
-//       the numbers (per tap, decay, 1.0), not the sentence.
+//       at about 1.7 s, every 6 frames (10/s) at about 0.8 s, every 15 frames (4/s) at about 3.5 s; 2/s NEVER breaks (3/s takes 8.7 s). A held boost is ONE tap (never breaks).
+//       (Director decision: BreakPerTap 0.15 keeps the 1.7-1.9 s feel at 6 taps per second.)
 //     * WARP: a banked Warp fired (X, StyleDrive->FireWarp()) breaks the lockdown AND fires the Warp as normal (the charge is spent, IsWarpActive). FireWarp with no charge returns false and the lockdown stays.
 //   ON BREAK (mash or Warp): IsLockedDown false, the beam off, GetSecondsSinceBeamBroken() 0, the ship regains control, BeamImmunitySec of immunity starts (a beam that fires inside it has NO effect), the
 //     locking Cruiser's cooldown starts: GetBeamCooldownRemainingSec() = BeamCooldownSec (+-0.5), it charges again BeamCooldownSec after the break if still on station (then a new lockdown, outside immunity).
@@ -144,7 +143,7 @@
 //
 // ===================================================== NOT AUTOMATED (Director to playtest)
 //   How the four entry styles LOOK (alcoves and billboards, the station and its SLOW DOWN sign, the roadblock layout, the side tube), the tell lights and sirens, how fair the 25 s waves and the 5 s wait feel, the
-//   lockdown (strain, beam look, the 60 m hold, the 5 percent per second, whether mashing feels good and 0.12 / 0.35 are right), the parry bubble and its look, the bullet-time feel, the cue timing on reaction
+//   lockdown (strain, beam look, the 60 m hold, the 5 percent per second, whether mashing feels good and 0.15 / 0.35 are right), the parry bubble and its look, the bullet-time feel, the cue timing on reaction
 //   (0.35 s), the "PERFECT PARRY!" read, the HUD layout of the MASH bar, the Cheddar Reach Run encounter pacing, and the autopilot calibration.
 
 #pragma once
