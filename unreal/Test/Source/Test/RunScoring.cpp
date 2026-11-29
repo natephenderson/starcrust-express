@@ -103,25 +103,20 @@ namespace
 FRunScoreTerms FRunScoring::ComputeScore(const FRunScoreInput& In, const FRunScoreTuning& Tuning)
 {
 	FRunScoreTerms T;
-	T.Time = In.SecondsLeft * Tuning.PointsPerSecond;
-	T.Style = In.StyleEarned * Tuning.PointsPerStyle;
-	T.Hull = In.HullLeft * Tuning.PointsPerHull;
-	T.Heat = In.HeatStars * Tuning.PointsPerHeatStar;
-	T.Civilians = In.CiviliansHit * Tuning.PointsPerCivilian;
-	switch (In.Customer)
-	{
-	case ECustomerType::ClockWatcher: T.Time *= 2.f; break;
-	case ECustomerType::BigSpender: T.Style *= 2.f; break;
-	case ECustomerType::Critic: T.Hull *= 2.f; T.Civilians *= 2.f; break;
-	case ECustomerType::HangryHordes: T.Heat = 0.f; T.Civilians = 0.f; break;
-	case ECustomerType::SleepyHermit: T.Heat = 0.f; break;
-	default: break;
-	}
-	T.Total = T.Time + T.Style + T.Hull - T.Heat - T.Civilians;
+	T.Time = In.SecondsLeft * Tuning.TimePointsPerSec;
+	T.Condition = FMath::Clamp(In.PizzaCondition, 0.f, 1.f) * Tuning.ConditionPoints;
+	if (In.Customer == ECustomerType::ClockWatcher) { T.Time *= 2.f; }
+	T.Total = T.Time + T.Condition;
 	return T;
 }
 
-int32 FRunScoring::ComputeStars(float Score, const TArray<float>& Thresholds, ECustomerType Customer, float StyleEarned, const FRunScoreTuning& Tuning)
+float FRunScoring::PizzaCondition(float HullDamageTaken, float MaxHull)
+{
+	if (MaxHull <= 0.f) { return 1.f; }
+	return FMath::Clamp(1.f - HullDamageTaken / MaxHull, 0.f, 1.f);
+}
+
+int32 FRunScoring::ComputeStars(float Score, const TArray<float>& Thresholds, ECustomerType Customer, const FRunScoreTuning& Tuning)
 {
 	const float Scale = Customer == ECustomerType::Cheapskate ? Tuning.CheapskateThresholdScale : 1.f;
 	int32 Stars = 1;
@@ -130,12 +125,42 @@ int32 FRunScoring::ComputeStars(float Score, const TArray<float>& Thresholds, EC
 		// A hair of slack: 100 x 1.2f lands a hair above 120, and a score of exactly 120 must still earn the star.
 		if (Score + 0.001f >= Th * Scale) { ++Stars; }
 	}
-	Stars = FMath::Min(Stars, 5);
-	if (Customer == ECustomerType::BigSpender && StyleEarned <= 0.f)
-	{
-		Stars = FMath::Min(Stars, 3);
-	}
-	return Stars;
+	return FMath::Min(Stars, 5);
+}
+
+int32 FRunScoring::ScrapToCheddar(int32 Scrap, const FRunScoreTuning& Tuning)
+{
+	return FMath::RoundToInt(static_cast<float>(Scrap) * Tuning.ScrapToCheddar);
+}
+
+int32 FRunScoring::NumTimeBands() { return 3; }
+int32 FRunScoring::NumConditionBands() { return 3; }
+
+int32 FRunScoring::TimeBand(float SecondsLeft, float TimerSec, const FRunScoreTuning& Tuning)
+{
+	if (SecondsLeft >= Tuning.FastTimeFraction * TimerSec) { return 2; }
+	if (SecondsLeft < Tuning.JustInTimeSeconds) { return 0; }
+	return 1;
+}
+
+int32 FRunScoring::ConditionBand(float PizzaCondition, const FRunScoreTuning& Tuning)
+{
+	const float C = FMath::Clamp(PizzaCondition, 0.f, 1.f);
+	if (C >= Tuning.PristineCondition) { return 2; }
+	if (C >= Tuning.DingedCondition) { return 1; }
+	return 0;
+}
+
+TArray<FName> FRunScoring::GetTimePool(int32 Band)
+{
+	static const TCHAR* const Prefix[3] = { TEXT("REV_TIME_SLOW_"), TEXT("REV_TIME_OK_"), TEXT("REV_TIME_FAST_") };
+	return PoolWithPrefix(Prefix[FMath::Clamp(Band, 0, 2)]);
+}
+
+TArray<FName> FRunScoring::GetConditionPool(int32 Band)
+{
+	static const TCHAR* const Prefix[3] = { TEXT("REV_PZ_SMASHED_"), TEXT("REV_PZ_DINGED_"), TEXT("REV_PZ_PRISTINE_") };
+	return PoolWithPrefix(Prefix[FMath::Clamp(Band, 0, 2)]);
 }
 
 float FRunScoring::RatingMultiplier(float Rating)
@@ -190,7 +215,11 @@ TArray<FName> FRunScoring::GetCommentPool(ECustomerType Customer, int32 Stars, E
 	Stars = FMath::Clamp(Stars, 1, 5);
 	if (Customer == ECustomerType::None)
 	{
-		return PoolWithPrefix(FString::Printf(TEXT("REV_GEN%d_"), Stars));
+		// Round 7: no star pools. An untyped delivery picks from the time pool or the pizza condition pool (the run's bands pick which: see ATunnelTrack::FinishRun).
+		TArray<FName> All;
+		for (int32 B = 0; B < NumTimeBands(); ++B) { All.Append(GetTimePool(B)); }
+		for (int32 B = 0; B < NumConditionBands(); ++B) { All.Append(GetConditionPool(B)); }
+		return All;
 	}
 	const TCHAR* Band = Stars <= 2 ? TEXT("LO") : (Stars == 3 ? TEXT("MID") : TEXT("HI"));
 	return PoolWithPrefix(FString::Printf(TEXT("REV_%s_%s_"), TypeCode(Customer), Band));
@@ -212,10 +241,16 @@ TArray<FName> FRunScoring::PickTags(const FRunTagInput& In, const FRunScoreTunin
 	}
 	if (In.SecondsLeft < Tuning.JustInTimeSeconds) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_JUST_IN_TIME"))); }
 	if (In.SecondsLeft >= Tuning.FastTimeFraction * In.TimerSec) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_FAST"))); }
-	if (In.StyleEarned >= Tuning.StylishStyle) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_STYLISH"))); }
-	if (In.StyleEarned <= 0.f) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_NO_FLAIR"))); }
-	if (In.CiviliansHit >= 1 || In.HeatPeakStars >= 2) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_RECKLESS"))); }
-	if (In.CiviliansHit == 0 && In.HeatPeakStars == 0 && In.HullLeft >= In.MaxHull) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_CLEAN"))); }
+	// The pizza condition tags (time and condition only: no style, heat, civilian or kill tags).
+	const float C = FMath::Clamp(In.PizzaCondition, 0.f, 1.f);
+	if (C >= 0.999f) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_CLEAN"))); Tags.Add(FName(TEXT("UI_REVIEW_TAG_PRISTINE"))); }
+	else if (C >= Tuning.PristineCondition) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_TOASTY"))); }
+	else if (C >= Tuning.DingedCondition) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_DENTED"))); }
+	else
+	{
+		Tags.Add(FName(TEXT("UI_REVIEW_TAG_SOGGY")));
+		if (C < Tuning.FoldedCondition) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_FOLDED"))); }
+	}
 	if (Tags.Num() == 0) { Tags.Add(FName(TEXT("UI_REVIEW_TAG_PEPPERONI"))); }
 	if (Tags.Num() > 3) { Tags.SetNum(3); }
 	return Tags;

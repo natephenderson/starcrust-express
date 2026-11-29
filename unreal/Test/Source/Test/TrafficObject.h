@@ -55,8 +55,10 @@ public:
 	int32 GetLaserHitsTaken() const { return LaserHitsTaken; }
 	/** Destroyed by the laser: collision off, the shapes hidden, invisible to bolts, no OnPlayerCollision. The actor is removed after a short pop. */
 	bool IsDestroyed() const { return bDestroyed; }
-	/** One bolt lands. Returns true if it destroyed the object. Indestructible and already destroyed objects take nothing. */
+	/** One bolt lands. Returns true if it destroyed the object. Indestructible and already destroyed objects take nothing. A destruction spills scrap (AScrapChunk) at the wreck, and a cargo ship also its cloud. */
 	bool ApplyLaserHit();
+	/** What a destruction of this object drops in scrap (0 for the indestructible types). */
+	virtual int32 GetScrapValue() const { return Spec.ScrapValue; }
 	/** Seconds the pop stays before the actor is removed (Design Doc: debris cleans up after 3 seconds). */
 	static constexpr float PopLifeSec = 2.5f;
 

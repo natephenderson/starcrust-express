@@ -55,10 +55,6 @@ void ACrustBucketPawn::CbAuto(int32 Mode, int32 Flags)
 	{
 		Input = FShipInput();
 	}
-	else if (StyleDrive)
-	{
-		StyleDrive->SelectAbility(EStyleAbility::CrustShield);
-	}
 }
 
 void ACrustBucketPawn::CbShotAt(float Meters)
@@ -89,9 +85,9 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 			if (AutoCardTime > 1.5f && !AutoCardShot) { AutoCardShot = true; UKismetSystemLibrary::ExecuteConsoleCommand(World, TEXT("HighResShot 1920x1080"), GetWorld()->GetFirstPlayerController()); }
 			if (AutoCardTime < 3.f) { return; }
 		}
-		UE_LOG(LogTemp, Display, TEXT("T061SIM result mode=%d flags=%d delivered=%d fail=%d stars=%d score=%.1f time=%.1f left=%.2f style=%.1f hull=%.1f heatpeak=%.1f civ=%d scoreTime=%.1f scoreStyle=%.1f scoreHull=%.1f scoreHeat=%.1f scoreCiv=%.1f maxWall=%.3f at=%.0f"),
-			AutoMode, AutoFlags, Out.bDelivered ? 1 : 0, static_cast<int32>(Out.FailReason), Out.Stars, Out.Score, AutoTime, Out.SecondsRemaining, Out.StyleEarned, Out.HullLeft,
-			Out.HeatPeak, Out.CiviliansHit, Out.ScoreTime, Out.ScoreStyle, Out.ScoreHull, Out.ScoreHeat, Out.ScoreCivilians, AutoMaxWallFrac, AutoMaxWallD);
+		UE_LOG(LogTemp, Display, TEXT("T061SIM result mode=%d flags=%d delivered=%d fail=%d stars=%d score=%.1f time=%.1f left=%.2f style=%.1f hull=%.1f damage=%.1f condition=%.3f heatpeak=%.1f scoreTime=%.1f scoreCondition=%.1f scrap=%d maxWall=%.3f at=%.0f"),
+			AutoMode, AutoFlags, Out.bDelivered ? 1 : 0, static_cast<int32>(Out.FailReason), Out.Stars, Out.Score, AutoTime, Out.SecondsRemaining, StyleDrive ? StyleDrive->GetStyleEarned() : 0.f, Out.HullLeft,
+			Out.HullDamageTaken, Out.PizzaCondition, Out.HeatPeak, Out.ScoreTime, Out.ScoreCondition, Out.ScrapCollected, AutoMaxWallFrac, AutoMaxWallD);
 		const int32 Flags = AutoFlags;
 		AutoMode = 0;
 		Input = FShipInput();
@@ -244,9 +240,9 @@ void ACrustBucketPawn::TickAutopilot(float DeltaSeconds)
 		}
 		else { AutoRolledThisCharge = false; }
 	}
-	if ((AutoFlags & 8) && StyleDrive && StyleDrive->IsStyleFull() && !StyleDrive->IsAbilityActive())
+	if ((AutoFlags & 8) && StyleDrive && StyleDrive->HasWarpCharge() && !StyleDrive->IsWarpActive())
 	{
-		StyleDrive->FireSelectedAbility();
+		StyleDrive->FireWarp();
 	}
 	Input = In;
 }

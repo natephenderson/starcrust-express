@@ -2,6 +2,8 @@
 #include "TunnelTrack.h"
 #include "CrustBucketPawn.h"
 #include "HeatComponent.h"
+#include "ScrapChunk.h"
+#include "CargoCloud.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -127,8 +129,10 @@ void ATrafficObject::TickPlayerCollision()
 			OnPlayerCollision.Broadcast(E);
 			Pawn->ApplyHullDamage(Spec.HullDamage);
 			Pawn->NotifyTrafficSpeedLoss(Spec.CollisionSpeedFraction);
+			// A collision costs style (and breaks the chain), unless the ship phases through (a Warp jump).
+			if (!Pawn->IsPhasing() && Pawn->StyleDrive) { Pawn->StyleDrive->NotifyCollision(); }
 			if (Spec.bCivilian && !Pawn->IsPhasing()) { Pawn->NotifyCivilianHit(); }
-			// Ramming a civilian or cargo ship is an offence (not while Blinking or Warping, which fly through traffic).
+			// Ramming a civilian or cargo ship is an offence (not while Warping, which flies through traffic).
 			if (Spec.bCivilian && Pawn->HeatComp && !Pawn->IsPhasing())
 			{
 				Pawn->HeatComp->AddHeat(Pawn->HeatComp->OffenceHeat);
@@ -226,6 +230,12 @@ bool ATrafficObject::ApplyLaserHit()
 	SetActorEnableCollision(false);
 	StartPop();
 	SetLifeSpan(PopLifeSec);
+	// Round 7: every destruction drops scrap at the wreck; a cargo ship also spills its cloud (it no longer charges style).
+	AScrapChunk::Spill(GetWorld(), GetActorLocation(), GetScrapValue());
+	if (Type == ETrafficType::Cargo)
+	{
+		if (UWorld* W = GetWorld()) { W->SpawnActor<ACargoCloud>(ACargoCloud::StaticClass(), GetActorLocation(), FRotator::ZeroRotator); }
+	}
 	return true;
 }
 

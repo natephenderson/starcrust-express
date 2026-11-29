@@ -199,9 +199,12 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		Data.SecondsSinceSpeedLoss = Pawn->GetSecondsSinceSpeedLoss();
 		if (Data.SecondsSinceLockLost < PopSec) { Data.LockLostText = GetUIText(TEXT("UI_HUD_LOCK_LOST")); }
 		if (Pawn->GetSecondsSinceBoostRefill() < PopSec) { Data.BoostRefillText = GetUIText(TEXT("UI_HUD_BOOST_REFILL")); }
-		if (Pawn->GetSecondsSinceCargoCloud() < PopSec) { Data.CargoCloudText = GetUIText(TEXT("UI_HUD_CARGO_CLOUD")); }
 		if (Data.SecondsSinceSpeedLoss < PopSec) { Data.SpeedLostText = GetUIText(TEXT("UI_HUD_SPEED_LOST")); }
+		Data.ScrapCount = Pawn->GetScrap();
+		Data.SecondsSinceScrapPickup = Pawn->GetSecondsSinceScrapPickup();
+		Data.bScrapPop = Data.SecondsSinceScrapPickup < PopSec;
 	}
+	Data.ScrapLabel = GetUIText(TEXT("UI_HUD_SCRAP"));
 	const UDeliveryOrder* Order = InZone ? InZone->GetActiveOrder() : nullptr;
 	if (Order && !Order->IsComplete())
 	{
@@ -219,36 +222,22 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		if (const UStyleDriveComponent* Style = Pawn->StyleDrive)
 		{
 			Data.StyleFraction = Style->GetStyleFraction();
-			Data.bStyleReady = Style->IsStyleFull();
+			Data.WarpCharges = Style->GetWarpCharges();
+			Data.bWarpReady = Style->HasWarpCharge();
 			Data.StyleLabel = GetUIText(TEXT("UI_HUD_STYLE"));
-			Data.StyleStateText = GetUIText(Data.bStyleReady ? TEXT("UI_HUD_STYLE_READY") : TEXT("UI_HUD_STYLE_CHARGING"));
-			auto NameOf = [](EStyleAbility A)
+			Data.StyleStateText = GetUIText(Data.bWarpReady ? TEXT("UI_HUD_STYLE_READY") : TEXT("UI_HUD_STYLE_CHARGING"));
+			if (Style->IsWarpActive()) { Data.StyleActiveFraction = 1.f - Style->GetActiveProgress(); }
+			Data.ChainCount = Style->GetChainCount();
+			if (Data.ChainCount >= 2)
 			{
-				switch (A)
-				{
-				case EStyleAbility::Blink: return GetUIText(TEXT("UI_ABILITY_BLINK_NAME"));
-				case EStyleAbility::CrustShield: return GetUIText(TEXT("UI_ABILITY_CRUST_SHIELD_NAME"));
-				default: return GetUIText(TEXT("UI_ABILITY_WARP_NAME"));
-				}
-			};
-			Data.StyleSelectedName = NameOf(Style->GetSelectedAbility());
-			if (Style->IsAbilityActive())
-			{
-				Data.StyleActiveName = NameOf(Style->GetActiveAbility());
-				Data.StyleActiveFraction = 1.f - Style->GetActiveProgress();
+				Data.ChainText = FString::Printf(TEXT("%s x%d"), *GetUIText(TEXT("UI_HUD_CHAIN")), Data.ChainCount);
 			}
 			Data.StyleSecondsSinceEvent = Style->GetSecondsSinceEvent();
 			if (Style->GetSecondsSinceEvent() < StylePopSec && Style->GetLastEvent() != EStyleEvent::None)
 			{
-				const bool bPerfect = Style->GetLastEvent() == EStyleEvent::PerfectDodge;
-				const TCHAR* Id = Style->GetLastEvent() == EStyleEvent::Gate ? TEXT("UI_HUD_GATE_STYLE")
-					: (Style->GetLastEvent() == EStyleEvent::RollGap ? TEXT("UI_HUD_BARREL_ROLL_STYLE") : TEXT("UI_HUD_NEAR_MISS"));
+				const bool bPerfect = Style->GetLastEvent() == EStyleEvent::PerfectDodge || Style->GetLastEvent() == EStyleEvent::PerfectParry;
 				Data.StylePopText = bPerfect ? FString::Printf(TEXT("+%d"), FMath::RoundToInt(Style->GetLastEventCharge()))
-					: FString::Printf(TEXT("%s +%d"), *GetUIText(Id), FMath::RoundToInt(Style->GetLastEventCharge()));
-				if (Style->GetLastChainLength() >= 2)
-				{
-					Data.StyleChainText = FString::Printf(TEXT("%s x%d"), *GetUIText(TEXT("UI_HUD_CHAIN")), Style->GetLastChainLength());
-				}
+					: FString::Printf(TEXT("%s +%d"), *GetUIText(TEXT("UI_HUD_NEAR_MISS")), FMath::RoundToInt(Style->GetLastEventCharge()));
 			}
 		}
 		Data.BoostState = Pawn->GetBoostState();
@@ -305,6 +294,12 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		Data.HullMax = Pawn->GetMaxHull();
 		Data.HullFraction = Data.HullMax > 0.f ? FMath::Clamp(Data.HullValue / Data.HullMax, 0.f, 1.f) : 0.f;
 		Data.bHullCritical = Data.HullFraction <= 0.25f;
+		Data.PizzaCondition = Pawn->GetPizzaCondition();
+		Data.SecondsSinceHullDamage = Pawn->GetSecondsSinceHullDamage();
+		if (Data.SecondsSinceHullDamage < PopShowSec)
+		{
+			Data.PizzaDamageText = GetUIText(Data.PizzaCondition > 0.6f ? TEXT("UI_HUD_PIZZA_DMG_1") : (Data.PizzaCondition > 0.3f ? TEXT("UI_HUD_PIZZA_DMG_2") : TEXT("UI_HUD_PIZZA_DMG_3")));
+		}
 		Data.FailReason = Pawn->GetFailReason();
 		Data.bFailed = Data.FailReason != ERunFailReason::None;
 		switch (Data.FailReason)
@@ -316,7 +311,7 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		}
 		if (Data.bFailed)
 		{
-			Data.FailRetryText = GetUIText(TEXT("UI_FAIL_RETRY_HINT"));
+			Data.FailRetryText = GetUIText(TEXT("UI_FAIL_RETRY_HINT_V2"));
 		}
 		switch (Data.BoostState)
 		{
@@ -326,6 +321,8 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		default: Data.BoostLabel = GetUIText(TEXT("UI_HUD_BOOST_RECHARGING")); break;
 		}
 	}
+
+	Data.PizzaLabel = GetUIText(TEXT("UI_HUD_HULL"));
 
 	// The tunnel timer and the review card (T-060).
 	if (UWorld* World = Pawn ? Pawn->GetWorld() : GetWorld())
@@ -356,6 +353,9 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 					Data.ReviewCustomerName = GetUIText(CustId);
 				}
 				Data.ReviewComment = Out.CommentText;
+				Data.ReviewScrap = Out.ScrapCollected;
+				Data.ReviewScrapCheddar = Out.ScrapCheddar;
+				Data.ReviewScrapText = FString::Printf(TEXT("%s: %d"), *GetUIText(TEXT("UI_REVIEW_SCRAP")), Out.ScrapCollected);
 				for (const FName& Tag : Out.Tags) { Data.ReviewTags.Add(GetUIText(Tag.ToString())); }
 				if (Out.bDelivered) { Data.ReviewContinueText = GetUIText(TEXT("UI_REVIEW_CONTINUE")); }
 				Data.ReviewOutcome = Out;
@@ -585,6 +585,7 @@ void ACrustBucketHUD::DrawHUD()
 
 	DrawStylePanel(S);
 	DrawStylePop(S);
+	DrawScrapCounter(S);
 
 	DrawHullBar(S);
 	if (!Data.bFailed)
@@ -613,7 +614,7 @@ void ACrustBucketHUD::DrawHUD()
 		{
 			if (APlayerController* PC = GetOwningPlayerController())
 			{
-				if (PC->WasInputKeyJustPressed(EKeys::R))
+				if (PC->WasInputKeyJustPressed(EKeys::BackSpace) || PC->WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
 				{
 					PC->ConsoleCommand(TEXT("RestartLevel"));
 				}
@@ -630,9 +631,10 @@ void ACrustBucketHUD::DrawHullBar(float S)
 	const float PX = SW - PW - 30.f * S, PY = SH - 110.f * S;
 	const FLinearColor Fill = Data.bHullCritical ? Red : (Data.HullFraction <= 0.5f ? Yellow : Blue);
 	DrawPlate(PX, PY, PW, PH, Purple);
-	DrawLabel(Data.bHullCritical ? GetUIText(TEXT("UI_HUD_HULL_CRITICAL")) : GetUIText(TEXT("UI_HUD_HULL")), PX + 15.f * S, PY + 8.f * S,
+	DrawLabel(Data.bHullCritical ? GetUIText(TEXT("UI_HUD_HULL_CRITICAL")) : Data.PizzaLabel, PX + 15.f * S, PY + 8.f * S,
 		Data.bHullCritical ? Orange : Cream, S * 0.7f);
-	const FString Value = FString::FromInt(FMath::CeilToInt(Data.HullValue));
+	// The pizza condition as a percentage (round 7: the rating reads the hull damage taken, so this bar only goes down).
+	const FString Value = FString::Printf(TEXT("%d%%"), FMath::CeilToInt(Data.PizzaCondition * 100.f));
 	float W = 0.f, H = 0.f;
 	GetTextSize(Value, W, H, GEngine->GetLargeFont(), S * 0.7f * TextBoost);
 	DrawLabel(Value, PX + PW - 15.f * S - W, PY + 8.f * S, Cream, S * 0.7f);
@@ -640,35 +642,57 @@ void ACrustBucketHUD::DrawHullBar(float S)
 	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
 	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
 	DrawRect(Fill, BX, BY, BW * Data.HullFraction, BH);
+	// A pizza themed cue for a second after a hit.
+	if (!Data.PizzaDamageText.IsEmpty())
+	{
+		DrawLabelRight(Data.PizzaDamageText, PX + PW, PY - 38.f * S, Orange, S * 0.8f);
+	}
+}
+
+void ACrustBucketHUD::DrawScrapCounter(float S)
+{
+	// Top right: the scrap counter, popping on each pickup.
+	const float SW = Canvas->ClipX;
+	const float Pop = Data.bScrapPop ? 1.f + 0.35f * FMath::Clamp(1.f - Data.SecondsSinceScrapPickup / 0.35f, 0.f, 1.f) : 1.f;
+	const FString Text = FString::Printf(TEXT("%s: %d"), *Data.ScrapLabel, Data.ScrapCount);
+	DrawLabelRight(Text, SW - 40.f * S, 150.f * S, Data.bScrapPop ? Yellow : Cream, S * 0.8f * Pop);
+	if (Data.bScrapPop)
+	{
+		DrawLabelRight(GetUIText(TEXT("UI_HUD_SCRAP_POP")), SW - 40.f * S, 150.f * S + 36.f * S - 20.f * S * FMath::Clamp(Data.SecondsSinceScrapPickup, 0.f, 1.f), Yellow, S * 0.6f);
+	}
 }
 
 void ACrustBucketHUD::DrawStylePanel(float S)
 {
-	// Bottom left (where the Warp Charge panel was): the style meter, Ready when full, and the selected (or running) ability.
+	// Bottom left: the style meter, Ready while a Warp charge is banked, the Warp key hint and the chain.
 	const float SH = Canvas->ClipY;
 	const float PW = 360.f * S, PH = 100.f * S;
 	const float PX = 30.f * S, PY = SH - 140.f * S;
 	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-	const bool bPulse = Data.bStyleReady && FMath::Fmod(Time, 0.6f) < 0.3f;
-	const FLinearColor Fill = Data.bStyleReady ? (bPulse ? Yellow : Orange) : Blue;
+	const bool bPulse = Data.bWarpReady && FMath::Fmod(Time, 0.6f) < 0.3f;
+	const FLinearColor Fill = Data.bWarpReady ? (bPulse ? Yellow : Orange) : Blue;
 	DrawPlate(PX, PY, PW, PH, Purple);
 	DrawLabel(Data.StyleLabel, PX + 15.f * S, PY + 8.f * S, Cream, S * 0.7f);
 	float W = 0.f, H = 0.f;
 	GetTextSize(Data.StyleStateText, W, H, GEngine->GetLargeFont(), S * 0.7f * TextBoost);
-	DrawLabel(Data.StyleStateText, PX + PW - 15.f * S - W, PY + 8.f * S, Data.bStyleReady ? Yellow : Cream, S * 0.7f);
+	DrawLabel(Data.StyleStateText, PX + PW - 15.f * S - W, PY + 8.f * S, Data.bWarpReady ? Yellow : Cream, S * 0.7f);
 	const float BX = PX + 15.f * S, BY = PY + 44.f * S, BW = PW - 30.f * S, BH = 16.f * S;
 	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
 	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
 	DrawRect(Fill, BX, BY, BW * FMath::Clamp(Data.StyleFraction, 0.f, 1.f), BH);
-	// Selected ability, or the running one with its time left as a thin bar.
-	if (!Data.StyleActiveName.IsEmpty())
+	// The Warp: its key while a charge is banked, or its time left as a thin bar while it runs.
+	if (Data.StyleActiveFraction > 0.f)
 	{
-		DrawLabel(Data.StyleActiveName, PX + PW * 0.5f, PY + 68.f * S, Yellow, S * 0.7f, true);
+		DrawLabel(GetUIText(TEXT("UI_ABILITY_WARP_NAME")), PX + PW * 0.5f, PY + 68.f * S, Yellow, S * 0.7f, true);
 		DrawRect(Yellow, BX, PY + PH - 6.f * S, BW * FMath::Clamp(Data.StyleActiveFraction, 0.f, 1.f), 4.f * S);
 	}
-	else
+	else if (Data.bWarpReady)
 	{
-		DrawLabel(TEXT("< ") + Data.StyleSelectedName + TEXT(" >"), PX + PW * 0.5f, PY + 68.f * S, Data.bStyleReady ? Yellow : Cream, S * 0.7f, true);
+		DrawLabel(GetUIText(TEXT("UI_HUD_WARP_BANKED")), PX + PW * 0.5f, PY + 68.f * S, Yellow, S * 0.7f, true);
+	}
+	if (!Data.ChainText.IsEmpty())
+	{
+		DrawLabel(Data.ChainText, PX + PW * 0.5f, PY - 40.f * S, Yellow, S * 0.9f, true);
 	}
 }
 
@@ -684,9 +708,9 @@ void ACrustBucketHUD::DrawStylePop(float S)
 	const float Rise = FMath::Clamp(Data.StyleSecondsSinceEvent / StylePopSec, 0.f, 1.f) * 40.f * S;
 	const float Y = SH * 0.66f - Rise;
 	DrawLabel(Data.StylePopText, SW * 0.5f, Y, Blue, S * 1.1f, true);
-	if (!Data.StyleChainText.IsEmpty())
+	if (!Data.ChainText.IsEmpty())
 	{
-		DrawLabel(Data.StyleChainText, SW * 0.5f, Y + 36.f * S, Yellow, S * 1.0f, true);
+		DrawLabel(Data.ChainText, SW * 0.5f, Y + 36.f * S, Yellow, S * 1.0f, true);
 	}
 }
 
@@ -904,7 +928,6 @@ void ACrustBucketHUD::DrawRewardPops(float S)
 	// Short pops in a stack near the top of the screen: boost refill (blue), cargo cloud (yellow). Speed lost is red and flashes the screen edges.
 	float Y = SH * 0.22f;
 	if (!Data.BoostRefillText.IsEmpty()) { DrawLabel(Data.BoostRefillText, SW * 0.5f, Y, Blue, S * 0.9f, true); Y += 34.f * S; }
-	if (!Data.CargoCloudText.IsEmpty()) { DrawLabel(Data.CargoCloudText, SW * 0.5f, Y, Yellow, S * 0.9f, true); Y += 34.f * S; }
 	if (!Data.SpeedLostText.IsEmpty())
 	{
 		DrawLabel(Data.SpeedLostText, SW * 0.5f, Y, Red, S * 0.9f, true);
@@ -1079,7 +1102,7 @@ void ACrustBucketHUD::DrawPayoutScreen(bool bShowRestart)
 	}
 	if (bShowRestart)
 	{
-		DrawLabel(GetUIText(TEXT("UI_PAYOUT_RESTART")), SW * 0.5f, PY + PH - 90.f * S, Cream, S * 1.0f, true);
+		DrawLabel(GetUIText(TEXT("UI_PAYOUT_RESTART_V2")), SW * 0.5f, PY + PH - 90.f * S, Cream, S * 1.0f, true);
 	}
 }
 
@@ -1216,25 +1239,21 @@ void ACrustBucketHUD::DrawReviewCard(float S)
 	DrawRect(Dim, PX + PW * 0.5f - 2.f * S, Y, 4.f * S, 330.f * S);
 	if (bOk)
 	{
-		struct FRow { const TCHAR* Id; FString Detail; float Points; bool bMinus; };
-		const FRow Rows[5] = {
-			{ TEXT("UI_REVIEW_TIME_LEFT"), FString::Printf(TEXT("%.1f s"), FMath::Max(0.f, O.SecondsRemaining)), O.ScoreTime, false },
-			{ TEXT("UI_REVIEW_STYLE"), FString::FromInt(FMath::RoundToInt(O.StyleEarned)), O.ScoreStyle, false },
-			{ TEXT("UI_REVIEW_HULL_LEFT"), FString::FromInt(FMath::RoundToInt(O.HullLeft)), O.ScoreHull, false },
-			{ TEXT("UI_REVIEW_HEAT_PEAK"), FString::FromInt(O.HeatPeakStars), O.ScoreHeat, true },
-			{ TEXT("UI_REVIEW_CIVILIANS_HIT"), FString::FromInt(O.CiviliansHit), O.ScoreCivilians, true } };
-		for (int32 i = 0; i < 5; ++i)
+		struct FRow { const TCHAR* Id; FString Detail; float Points; };
+		const FRow Rows[2] = {
+			{ TEXT("UI_REVIEW_TIME_LEFT"), FString::Printf(TEXT("%.1f s"), FMath::Max(0.f, O.SecondsRemaining)), O.ScoreTime },
+			{ TEXT("UI_REVIEW_PIZZA_CONDITION"), FString::Printf(TEXT("%d%%"), FMath::RoundToInt(O.PizzaCondition * 100.f)), O.ScoreCondition } };
+		for (int32 i = 0; i < 2; ++i)
 		{
 			const float RY = Y + i * RowH;
 			DrawLabel(GetUIText(Rows[i].Id), LX, RY, Cream, RowScale);
 			if (T <= 0.2f + 0.12f * i) { continue; }
 			DrawLabelRight(Rows[i].Detail, LR - 150.f * S, RY, Blue, RowScale);
-			const FString Pts = FString::Printf(TEXT("%s%d"), Rows[i].bMinus ? TEXT("-") : TEXT("+"), FMath::RoundToInt(Rows[i].Points));
-			DrawLabelRight(Pts, LR, RY, Rows[i].bMinus && Rows[i].Points > 0.f ? Orange : Cream, RowScale);
+			DrawLabelRight(FString::Printf(TEXT("+%d"), FMath::RoundToInt(Rows[i].Points)), LR, RY, Cream, RowScale);
 		}
-		DrawRect(Cream, LX, Y + 5.f * RowH - 4.f * S, LR - LX, 3.f * S);
-		DrawLabel(GetUIText(TEXT("UI_REVIEW_SCORE")), LX, Y + 5.f * RowH + 4.f * S, Yellow, S * 0.8f);
-		DrawLabelRight(FString::FromInt(FMath::RoundToInt(O.Score)), LR, Y + 5.f * RowH + 4.f * S, Yellow, S * 0.8f);
+		DrawRect(Cream, LX, Y + 2.f * RowH - 4.f * S, LR - LX, 3.f * S);
+		DrawLabel(GetUIText(TEXT("UI_REVIEW_SCORE")), LX, Y + 2.f * RowH + 4.f * S, Yellow, S * 0.8f);
+		DrawLabelRight(FString::FromInt(FMath::RoundToInt(O.Score)), LR, Y + 2.f * RowH + 4.f * S, Yellow, S * 0.8f);
 	}
 	else
 	{
@@ -1244,6 +1263,15 @@ void ACrustBucketHUD::DrawReviewCard(float S)
 			DrawLabel(Line, LX, LY, Cream, S * 0.7f);
 			LY += 40.f * S;
 		}
+	}
+
+	// Scrap salvaged: its total and what it will sell for (selling opens at the Garage in M3).
+	if (!Data.ReviewScrapText.IsEmpty())
+	{
+		const float SY = Y + 3.f * RowH + 14.f * S;
+		DrawLabel(Data.ReviewScrapText, LX, SY, Yellow, RowScale);
+		DrawLabelRight(FString::Printf(TEXT("%d %s"), Data.ReviewScrapCheddar, *GetUIText(TEXT("UI_PAYOUT_CURRENCY"))), LR, SY, Cream, RowScale);
+		DrawLabel(GetUIText(TEXT("UI_REVIEW_SCRAP_NOTE")), LX, SY + RowH, Dim, S * 0.5f);
 	}
 
 	// Pay: fare + tip x the rating multiplier, counting up.
@@ -1294,7 +1322,7 @@ void ACrustBucketHUD::DrawReviewCard(float S)
 		DrawPlate(PX + 60.f * S, BY, 480.f * S, 62.f * S, Yellow);
 		DrawLabel(TEXT("[Enter / A]  ") + Data.ReviewContinueText, PX + 300.f * S, BY + 9.f * S, Ink, S * 0.8f, true);
 		DrawPlate(PX + PW - 540.f * S, BY, 480.f * S, 62.f * S, Blue);
-		DrawLabel(TEXT("[R / Back]  ") + GetUIText(TEXT("UI_FAIL_RETRY")), PX + PW - 300.f * S, BY + 9.f * S, Ink, S * 0.8f, true);
+		DrawLabel(TEXT("[Backspace / Back]  ") + GetUIText(TEXT("UI_FAIL_RETRY")), PX + PW - 300.f * S, BY + 9.f * S, Ink, S * 0.8f, true);
 	}
 	else
 	{

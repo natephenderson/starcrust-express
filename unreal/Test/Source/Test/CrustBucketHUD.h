@@ -64,6 +64,28 @@ struct TEST_API FCrustBucketHudData
 	float BoostFraction = 1.f;
 	FString BoostLabel;
 
+	// ---- Pizza condition (round 7: the hull bar, relabelled) ----
+	/** 1 - the hull the ship lost this run / max hull, 0..1: what the rating reads. */
+	float PizzaCondition = 1.f;
+	/** The UI_HUD_HULL text, always. */
+	FString PizzaLabel;
+	/** UI_HUD_PIZZA_DMG_1..3 for about a second after a hit (by how ruined the pizza is), else empty. */
+	FString PizzaDamageText;
+	float SecondsSinceHullDamage = 1.0e6f;
+
+	// ---- Scrap (round 7) ----
+	/** The pawn's scrap this run. */
+	int32 ScrapCount = 0;
+	/** UI_HUD_SCRAP, always. */
+	FString ScrapLabel;
+	/** True for about a second after a pickup (the counter pops). */
+	bool bScrapPop = false;
+	float SecondsSinceScrapPickup = 1.0e6f;
+	/** The review card: the outcome's scrap, its sale value, and "Scrap Salvaged: N" (UI_REVIEW_SCRAP). Empty text while no review shows. */
+	int32 ReviewScrap = 0;
+	int32 ReviewScrapCheddar = 0;
+	FString ReviewScrapText;
+
 	// ---- Hull and fail states (T-052) ----
 	float HullValue = 100.f;
 	float HullMax = 100.f;
@@ -100,9 +122,8 @@ struct TEST_API FCrustBucketHudData
 	FString LockText;
 	/** UI_HUD_LOCK_LOST for about a second after a lock breaks, else empty. */
 	FString LockLostText;
-	/** Short pops for about a second: a kill refilled the boost, a cargo cloud was collected, a collision cost speed. */
+	/** Short pops for about a second: a kill refilled the boost, a collision cost speed. */
 	FString BoostRefillText;
-	FString CargoCloudText;
 	FString SpeedLostText;
 	/** Seconds since each pop started (the draw code fades with them). */
 	float SecondsSinceSpeedLoss = 1.0e6f;
@@ -147,25 +168,23 @@ struct TEST_API FCrustBucketHudData
 	float SecondsSinceBeamDodged = 1.0e6f;
 	float SecondsSinceEnforcerDown = 1.0e6f;
 
-	// ---- Style drive (T-058) ----
+	// ---- Style drive (round 7: the meter banks one Warp charge) ----
 	/** The style meter, 0..1. */
 	float StyleFraction = 0.f;
-	/** The meter is full: an ability can be fired. */
-	bool bStyleReady = false;
+	/** A Warp charge is banked (X / F fire it). */
+	bool bWarpReady = false;
+	int32 WarpCharges = 0;
 	/** UI_HUD_STYLE. */
 	FString StyleLabel;
-	/** UI_HUD_STYLE_READY when full, else UI_HUD_STYLE_CHARGING. */
+	/** UI_HUD_STYLE_READY while a Warp is banked, else UI_HUD_STYLE_CHARGING. */
 	FString StyleStateText;
-	/** Name of the selected ability (UI_ABILITY_*_NAME). */
-	FString StyleSelectedName;
-	/** Name of the running ability, empty when none. */
-	FString StyleActiveName;
-	/** Seconds the active ability has left to run as a 0..1 fraction (1 at the start), 0 when none. */
+	/** The Warp is running: its time left as a 0..1 fraction (1 at the start), 0 when not. */
 	float StyleActiveFraction = 0.f;
-	/** Pop text for the last charge: "Near Miss! +10" (UI_HUD_NEAR_MISS, UI_HUD_GATE_STYLE or UI_HUD_BARREL_ROLL_STYLE plus the charge), empty after about a second and a half. */
+	/** Pop text for the last charge: "Near Miss! +4" or "+20" for a perfect dodge, empty after about a second and a half. */
 	FString StylePopText;
-	/** "Chain! x3" (UI_HUD_CHAIN) while the last charge was the 2nd or later link of a chain, else empty. */
-	FString StyleChainText;
+	/** Perfect dodges and parries in the live chain, and "Chain x3" (UI_HUD_CHAIN) while it is 2 or more, else empty. */
+	int32 ChainCount = 0;
+	FString ChainText;
 	/** Seconds since the last charge. */
 	float StyleSecondsSinceEvent = 1.0e6f;
 
@@ -244,6 +263,7 @@ private:
 	TArray<FString> WrapText(const FString& Text, float MaxWidth, float Scale);
 	void DrawLaserCoilBar(float S);
 	void DrawStylePanel(float S);
+	void DrawScrapCounter(float S);
 	void DrawStylePop(float S);
 	void DrawHeatPanel(float S);
 	void DrawBeamWarning(const ACrustBucketPawn* Pawn, float S);

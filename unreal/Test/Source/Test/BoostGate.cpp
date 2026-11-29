@@ -5,11 +5,8 @@
 
 void ABoostGate::OnFlownThrough(ACrustBucketPawn* Pawn)
 {
+	// Round 7: a gate gives a speed ramp (the base class) and no style.
 	Super::OnFlownThrough(Pawn);
-	if (Pawn && Pawn->StyleDrive)
-	{
-		Pawn->StyleDrive->NotifyGateFlown();
-	}
 }
 
 void ABoostGate::InitOnTrack(ATunnelTrack* Track, ETunnelLane InLane, float InDistanceCm, FVector2D InOffsetCm)

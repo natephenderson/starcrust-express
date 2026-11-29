@@ -59,6 +59,8 @@ public:
 	void InitChaser(UHeatComponent* InHeat, ATunnelTrack* InTrack, ACrustBucketPawn* InPawn, EEnforcerKind InKind, float InDistCm, int32 InSlot);
 
 	EEnforcerKind GetKind() const { return Kind; }
+	/** Saucer 25, Cruiser 60. */
+	virtual int32 GetScrapValue() const override { return Kind == EEnforcerKind::Patrol ? 25 : 60; }
 	int32 GetSlot() const { return Slot; }
 	/** True unless it is leaving. */
 	bool IsChasing() const { return !bLeaving; }
