@@ -272,7 +272,7 @@ public:
 	/** Barrel roll slide (T-082): degrees toward the nose, and the fraction of the peak slide speed carried into the main velocity at the end. */
 	UPROPERTY(EditAnywhere, Category = "Thrust") float BarrelRollForwardAngleDeg = 20.f;
 	/** Physical barrel roll (T-086): instant impulse (cm/s), loosened grip time constant and loose time, thrust cone, vertical scale. Copied into the flight model. */
-	UPROPERTY(EditAnywhere, Category = "Thrust") float RollImpulse = 5250.f;
+	UPROPERTY(EditAnywhere, Category = "Thrust") float RollImpulse = 7350.f;
 	UPROPERTY(EditAnywhere, Category = "Thrust") float RollGripSec = 0.55f;
 	UPROPERTY(EditAnywhere, Category = "Thrust") float RollLooseSec = 0.35f;
 	UPROPERTY(EditAnywhere, Category = "Thrust") float ThrustConeDeg = 20.f;

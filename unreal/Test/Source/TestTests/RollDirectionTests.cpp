@@ -65,7 +65,7 @@ bool FDirTable::RunTest(const FString&)
 		const float Right = T.DispRight(239);
 		const float Up = T.DispUp(239);
 		TestTrue(FString::Printf(TEXT("%s: the ship ended %f cm right and %f cm up, at %f degrees in the plane (stick %f)"), *C.Name, Right, Up, PlaneAngleDeg(Right, Up), PlaneAngleDeg(C.Stick.X, C.Stick.Y)), AngleDiff(PlaneAngleDeg(Right, Up), PlaneAngleDeg(C.Stick.X, C.Stick.Y)) < 5.f);
-		TestTrue(FString::Printf(TEXT("%s: about 2500 cm in that plane (%f)"), *C.Name, PlaneLength(Right, Up)), PlaneLength(Right, Up) > 2125.f && PlaneLength(Right, Up) < 2875.f);
+		TestTrue(FString::Printf(TEXT("%s: about 3500 cm in that plane (%f)"), *C.Name, PlaneLength(Right, Up)), PlaneLength(Right, Up) > 2975.f && PlaneLength(Right, Up) < 4025.f);
 		const int32 Spin = C.Stick.X > 0.0 ? 1 : -1;
 		TestEqual(FString::Printf(TEXT("%s: the spin follows the sign of the horizontal part"), *C.Name), M.GetLastBarrelRollDirection(), Spin);
 	}
@@ -78,14 +78,14 @@ bool FDirTenOClock::RunTest(const FString&)
 	const FRollRun Ten = TraceRollDefault(Clock(10.f));
 	const float Left = -Ten.DispRight(239);
 	const float Up = Ten.DispUp(239);
-	TestTrue(FString::Printf(TEXT("10 o'clock: about 2165 cm to the left (%f)"), Left), Left > 1840.f && Left < 2490.f);
-	TestTrue(FString::Printf(TEXT("10 o'clock: about 1250 cm up (%f)"), Up), Up > 1000.f && Up < 1500.f);
+	TestTrue(FString::Printf(TEXT("10 o'clock: about 3030 cm to the left (%f)"), Left), Left > 2575.f && Left < 3485.f);
+	TestTrue(FString::Printf(TEXT("10 o'clock: about 1750 cm up (%f)"), Up), Up > 1400.f && Up < 2100.f);
 	TestTrue(FString::Printf(TEXT("10 o'clock: 30 degrees above the horizontal (%f)"), PlaneAngleDeg(Left, Up)), Near(PlaneAngleDeg(Left, Up), 30.f, 4.f));
 	const FRollRun Four = TraceRollDefault(Clock(4.f));
-	TestTrue(FString::Printf(TEXT("4 o'clock: right (%f) and down (%f)"), Four.DispRight(239), Four.DispUp(239)), Four.DispRight(239) > 1840.f && Four.DispUp(239) < -1000.f);
+	TestTrue(FString::Printf(TEXT("4 o'clock: right (%f) and down (%f)"), Four.DispRight(239), Four.DispUp(239)), Four.DispRight(239) > 2575.f && Four.DispUp(239) < -1400.f);
 	TestTrue(FString::Printf(TEXT("4 o'clock: 30 degrees below the horizontal (%f)"), PlaneAngleDeg(Four.DispRight(239), Four.DispUp(239))), Near(PlaneAngleDeg(Four.DispRight(239), Four.DispUp(239)), -30.f, 4.f));
 	const FRollRun Three = TraceRollDefault(Clock(3.f));
-	TestTrue(FString::Printf(TEXT("3 o'clock: straight right as before (%f right, %f up)"), Three.DispRight(239), Three.DispUp(239)), Three.DispRight(239) > 2125.f && FMath::Abs(Three.DispUp(239)) < 60.f);
+	TestTrue(FString::Printf(TEXT("3 o'clock: straight right as before (%f right, %f up)"), Three.DispRight(239), Three.DispUp(239)), Three.DispRight(239) > 2975.f && FMath::Abs(Three.DispUp(239)) < 60.f);
 	return true;
 }
 
@@ -274,7 +274,7 @@ namespace RollDir
 		return F;
 	}
 
-	/** Checks a rolled flight against its control: the displacement is in the stick's direction in the right / up plane (Y right, Z up for a pawn spawned at the origin), about 2500 cm. */
+	/** Checks a rolled flight against its control: the displacement is in the stick's direction in the right / up plane (Y right, Z up for a pawn spawned at the origin), about 3500 cm (T-087). */
 	inline void CheckPawnRoll(FAutomationTestBase& T, const FPawnFlight& Rolled, const FPawnFlight& Control, FVector2D Stick, const FString& Label)
 	{
 		const FVector D = Rolled.End - Control.End;
@@ -284,7 +284,7 @@ namespace RollDir
 		T.TestEqual(FString::Printf(TEXT("%s: the control did not roll"), *Label), Control.Rolls, 0);
 		T.TestTrue(FString::Printf(TEXT("%s: it ended %f cm right and %f cm up (%f degrees in the plane, stick %f)"), *Label, Right, Up, PlaneAngleDeg(Right, Up), PlaneAngleDeg(static_cast<float>(Stick.X), static_cast<float>(Stick.Y))),
 			AngleDiff(PlaneAngleDeg(Right, Up), PlaneAngleDeg(static_cast<float>(Stick.X), static_cast<float>(Stick.Y))) < 8.f);
-		T.TestTrue(FString::Printf(TEXT("%s: about 2500 cm in that plane (%f)"), *Label, PlaneLength(Right, Up)), PlaneLength(Right, Up) > 1800.f && PlaneLength(Right, Up) < 3200.f);
+		T.TestTrue(FString::Printf(TEXT("%s: about 3500 cm in that plane (%f)"), *Label, PlaneLength(Right, Up)), PlaneLength(Right, Up) > 2520.f && PlaneLength(Right, Up) < 4480.f);
 		if (Stick.X != 0.0) { T.TestEqual(FString::Printf(TEXT("%s: the spin goes to the horizontal side"), *Label), Rolled.LastDir, Stick.X > 0.0 ? 1 : -1); }
 	}
 }
@@ -304,12 +304,12 @@ bool FDirPawnStick::RunTest(const FString&)
 	{
 		const FPawnFlight Ctl = FlyStick(*this, Clock(10.f), false);
 		const FPawnFlight Roll = FlyStick(*this, Clock(10.f), true);
-		TestTrue(FString::Printf(TEXT("10 o'clock ends left (%f) and above (%f)"), Roll.End.Y - Ctl.End.Y, Roll.End.Z - Ctl.End.Z), Roll.End.Y - Ctl.End.Y < -1500.0 && Roll.End.Z - Ctl.End.Z > 600.0);
+		TestTrue(FString::Printf(TEXT("10 o'clock ends left (%f) and above (%f)"), Roll.End.Y - Ctl.End.Y, Roll.End.Z - Ctl.End.Z), Roll.End.Y - Ctl.End.Y < -2100.0 && Roll.End.Z - Ctl.End.Z > 840.0);
 	}
 	{
 		const FPawnFlight Ctl = FlyStick(*this, Clock(4.f), false);
 		const FPawnFlight Roll = FlyStick(*this, Clock(4.f), true);
-		TestTrue(FString::Printf(TEXT("4 o'clock ends right (%f) and below (%f)"), Roll.End.Y - Ctl.End.Y, Roll.End.Z - Ctl.End.Z), Roll.End.Y - Ctl.End.Y > 1500.0 && Roll.End.Z - Ctl.End.Z < -600.0);
+		TestTrue(FString::Printf(TEXT("4 o'clock ends right (%f) and below (%f)"), Roll.End.Y - Ctl.End.Y, Roll.End.Z - Ctl.End.Z), Roll.End.Y - Ctl.End.Y > 2100.0 && Roll.End.Z - Ctl.End.Z < -840.0);
 	}
 	return true;
 }

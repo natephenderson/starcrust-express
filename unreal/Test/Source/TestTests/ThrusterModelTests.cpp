@@ -372,7 +372,7 @@ bool FRollIgnoredDuringRoll::RunTest(const FString&)
 		Disp += M.GetVelocity() * Dt;
 	}
 	TestEqual(TEXT("Only the first press rolled"), M.GetBarrelRollCount(), 1);
-	TestTrue(FString::Printf(TEXT("Direction stayed left (moved %f cm sideways in the first 0.6 s; a roll right on top would show here; T-085: the impulse, about 2000 cm)"), Disp.Y), Disp.Y < -1200.0);
+	TestTrue(FString::Printf(TEXT("Direction stayed left (moved %f cm sideways in the first 0.6 s; a roll right on top would show here; T-085: the impulse, about 2800 cm)"), Disp.Y), Disp.Y < -1700.0);
 	return true;
 }
 

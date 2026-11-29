@@ -1,3 +1,4 @@
+// T-087 (code task T-088, M2 round 6): the roll is about 40 percent bigger: settled ~3500 cm (+-15 percent), 2100-3500 cm in the first 0.6 s, 10 o'clock ~1750 up / 3030 left. Only the resulting distances are pinned, not RollImpulse.
 // T-085 (code task T-086): THE BARREL ROLL AS A PHYSICAL IMPULSE (M2 round 5, spec work/T-069/m2_round5_spec.md section 1). Nate: "I want the movement to feel similar to rocket league, where an air dodge
 // / barrel roll feels like it is grounded in physics... right now if the player is turning right then barrel rolls left, the direction and speed of the ship dont really change." The scripted slide
 // (round 4: 2500 cm over the roll, then a 35 percent carry) is GONE. The roll adds an instant velocity change (RollImpulse) along the roll direction to the ship's ONE momentum vector, the grip
@@ -88,7 +89,7 @@ bool FImpNoScriptedSlide::RunTest(const FString&)
 	return true;
 }
 
-R3_TEST(FImpDistance, "Test.RollImpulse.Model.AFromCruiseRollMovesTheShipAboutTwentyFiveHundredCentimetresSidewaysAndOverFifteenHundredInTheFirstSixTenths")
+R3_TEST(FImpDistance, "Test.RollImpulse.Model.AFromCruiseRollMovesTheShipAboutThirtyFiveHundredCentimetresSidewaysAndOverTwentyOneHundredInTheFirstSixTenths")
 bool FImpDistance::RunTest(const FString&)
 {
 	for (const int32 Dir : { -1, 1 })
@@ -96,8 +97,8 @@ bool FImpDistance::RunTest(const FString&)
 		const FRollRun T = TraceRollDefault(FVector2D(static_cast<double>(Dir), 0.0), 240);
 		const float At06 = T.DispSide(35, Dir);
 		const float Settled = T.DispSide(239, Dir);
-		TestTrue(FString::Printf(TEXT("Dir %d: 0.6 s after the press it has moved %f cm sideways (1500 to 2500: it still dodges)"), Dir, At06), At06 >= 1500.f && At06 <= 2500.f);
-		TestTrue(FString::Printf(TEXT("Dir %d: settled it has moved %f cm sideways (2500 +-15 percent)"), Dir, Settled), Settled >= 2125.f && Settled <= 2875.f);
+		TestTrue(FString::Printf(TEXT("Dir %d: 0.6 s after the press it has moved %f cm sideways (2100 to 3500: it still dodges)"), Dir, At06), At06 >= 2100.f && At06 <= 3500.f);
+		TestTrue(FString::Printf(TEXT("Dir %d: settled it has moved %f cm sideways (3500 +-15 percent, T-087)"), Dir, Settled), Settled >= 2975.f && Settled <= 4025.f);
 		TestTrue(FString::Printf(TEXT("Dir %d: level: nothing up or down (%f)"), Dir, T.DispUp(239)), FMath::Abs(T.DispUp(239)) < 60.f);
 		TestTrue(FString::Printf(TEXT("Dir %d: nothing is left pushing the ship at 4 s (%f cm/s)"), Dir, static_cast<float>(T.Diff[239].Size())), T.Diff[239].Size() < 60.0);
 		bool bMonotonic = true;
@@ -288,7 +289,7 @@ namespace RollImp
 	}
 }
 
-R3_TEST(FImpPawnDistance, "Test.RollImpulse.Pawn.ARollFromCruiseMovesThePawnAboutTwentyFiveHundredCentimetresSideways")
+R3_TEST(FImpPawnDistance, "Test.RollImpulse.Pawn.ARollFromCruiseMovesThePawnAboutThirtyFiveHundredCentimetresSideways")
 bool FImpPawnDistance::RunTest(const FString&)
 {
 	for (const int32 Dir : { -1, 1 })
@@ -296,7 +297,7 @@ bool FImpPawnDistance::RunTest(const FString&)
 		FVector Rolled, Control;
 		if (!TestTrue(TEXT("The flights ran"), FlyPawn([](ACrustBucketPawn*) {}, FVector2D(static_cast<double>(Dir), 0.0), true, Rolled) && FlyPawn([](ACrustBucketPawn*) {}, FVector2D(static_cast<double>(Dir), 0.0), false, Control))) { return false; }
 		const float Side = static_cast<float>((Rolled - Control).Y) * Dir;
-		TestTrue(FString::Printf(TEXT("Dir %d: %f cm to the roll side after 4 s (2125 to 2875)"), Dir, Side), Side > 2125.f && Side < 2875.f);
+		TestTrue(FString::Printf(TEXT("Dir %d: %f cm to the roll side after 4 s (2975 to 4025, T-087)"), Dir, Side), Side > 2975.f && Side < 4025.f);
 		TestTrue(FString::Printf(TEXT("Dir %d: and nothing vertical (%f)"), Dir, static_cast<float>((Rolled - Control).Z)), FMath::Abs((Rolled - Control).Z) < 80.0);
 		TestTrue(FString::Printf(TEXT("Dir %d: and it gained forward distance from the nose part of the impulse (%f)"), Dir, static_cast<float>((Rolled - Control).X)), (Rolled - Control).X > 100.0);
 	}

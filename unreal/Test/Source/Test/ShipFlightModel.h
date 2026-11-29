@@ -96,7 +96,7 @@ struct TEST_API FShipFlightModel
 	/** The roll impulse is tilted this many degrees toward the nose (T-082). */
 	float BarrelRollForwardAngleDeg = 20.f;
 	/** Instant velocity change (cm/s) the roll adds to the ship's momentum on its start frame, along the roll direction (T-086). TUNE: about 2500 cm sideways once settled. */
-	float RollImpulse = 5250.f;
+	float RollImpulse = 7350.f;
 	/** Time constant (s) of the sideways velocity bleeding toward the nose while the roll spins and for RollLooseSec after it. */
 	float RollGripSec = 0.55f;
 	float RollLooseSec = 0.35f;

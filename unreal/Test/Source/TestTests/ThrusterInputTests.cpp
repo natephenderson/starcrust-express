@@ -110,7 +110,7 @@ namespace ThrusterInput
 		const float Along = LateralAlong(D, Right0, Dir);
 		T.TestEqual(TEXT("One roll started"), Ev.Rolls, 1);
 		T.TestEqual(TEXT("In the stick's direction"), Ev.LastRollDirection, Dir);
-		T.TestTrue(FString::Printf(TEXT("T-085: moved about 2500 cm to the roll side once settled (got %f)"), Along), Along > 2000.f && Along < 3100.f);
+		T.TestTrue(FString::Printf(TEXT("T-087: moved about 3500 cm to the roll side once settled (got %f)"), Along), Along > 2800.f && Along < 4300.f);
 		T.TestTrue(FString::Printf(TEXT("No climb or dive from the roll (%f)"), D.Z), FMath::Abs(D.Z) < 150.0);
 		T.TestTrue(FString::Printf(TEXT("Heading not turned by the roll (%f deg)"), YawDeltaDeg(P, Yaw0)), YawDeltaDeg(P, Yaw0) < 6.f);
 		T.TestTrue(FString::Printf(TEXT("Ship is level again (roll %f, pitch %f)"), P->GetFlightModel().GetRollDeg(), P->GetFlightModel().GetPitchDeg()),
@@ -155,7 +155,7 @@ bool FThrInRollKeyboard::RunTest(const FString&)
 		const float Along = LateralAlong(Delta(P, Start), Right0, Dir);
 		TestEqual(FString::Printf(TEXT("Space + %s: one roll"), *Side.ToString()), Ev.Rolls, 1);
 		TestEqual(FString::Printf(TEXT("Space + %s: direction"), *Side.ToString()), Ev.LastRollDirection, Dir);
-		TestTrue(FString::Printf(TEXT("Space + %s: T-085: about 2500 cm to the roll side once settled (got %f)"), *Side.ToString(), Along), Along > 2000.f && Along < 3100.f);
+		TestTrue(FString::Printf(TEXT("Space + %s: T-087: about 3500 cm to the roll side once settled (got %f)"), *Side.ToString(), Along), Along > 2800.f && Along < 4300.f);
 		TestTrue(FString::Printf(TEXT("Space + %s: no climb (%f)"), *Side.ToString(), Delta(P, Start).Z), FMath::Abs(Delta(P, Start).Z) < 150.0);
 	}
 	return true;
@@ -289,6 +289,6 @@ bool FThrInRollDuringBoost::RunTest(const FString&)
 	W.Release(EKeys::Gamepad_FaceButton_Right);
 	Wait(W, 3.5f);
 	TestEqual(TEXT("The roll happened"), Ev.Rolls, 1);
-	TestTrue(FString::Printf(TEXT("T-085: moved about 2500 cm sideways once settled (%f)"), LateralAlong(Delta(P, Start), Right0, 1)), LateralAlong(Delta(P, Start), Right0, 1) > 2000.f);
+	TestTrue(FString::Printf(TEXT("T-087: moved about 3500 cm sideways once settled (%f)"), LateralAlong(Delta(P, Start), Right0, 1)), LateralAlong(Delta(P, Start), Right0, 1) > 2800.f);
 	return true;
 }
