@@ -104,12 +104,13 @@ bool FPizzaConditionRule::RunTest(const FString&)
 	return true;
 }
 
-RATING_TEST(FQuirkClock, "Test.Customer.Quirk.ClockWatcherDoublesTimeLeft")
+RATING_TEST(FQuirkClock, "Test.Customer.Quirk.ClockWatcherDoublesTimeLeftAndHalvesCondition")
 bool FQuirkClock::RunTest(const FString&)
 {
+	// T-103: Clock-Watcher time x2 AND condition x0.5 (was: condition unchanged). Full numbers: M3QuirkTests.cpp.
 	const FRunScoreTerms B = FRunScoring::ComputeScore(Base()), S = FRunScoring::ComputeScore(Base(ECustomerType::ClockWatcher));
 	TestNearlyEqual(TEXT("Time x2"), S.Time, B.Time * 2.f, 0.01f);
-	TestNearlyEqual(TEXT("Condition same"), S.Condition, B.Condition, 0.01f);
+	TestNearlyEqual(TEXT("Condition x0.5"), S.Condition, B.Condition * 0.5f, 0.01f);
 	TestNearlyEqual(TEXT("Total = time + condition"), S.Total, S.Time + S.Condition, 0.01f);
 	return true;
 }

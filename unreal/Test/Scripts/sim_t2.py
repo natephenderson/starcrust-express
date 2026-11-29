@@ -13,6 +13,12 @@ SLOMO = os.environ.get("SIM_SLOMO", "1")
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 MAP = os.environ.get("SIM_MAP", "/Game/Maps/T2_TunnelGreybox")
 les.load_level(MAP)
+CUST = os.environ.get("SIM_CUSTOMER", "")
+if CUST:
+    for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors():
+        if isinstance(a, unreal.TunnelTrack):
+            a.set_editor_property("pick_customer_from_roster", False)
+            a.set_editor_property("customer_type", getattr(unreal.CustomerType, CUST))
 les.editor_request_begin_play()
 st = {"t": 0.0, "i": 0, "h": None}
 STEPS = [(1.0, c) for c in PRE] + [(1.2, f"slomo {SLOMO}"), (1.3, f"CbAuto {MODE} {FLAGS}")]
