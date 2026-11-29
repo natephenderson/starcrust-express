@@ -142,6 +142,15 @@ struct TEST_API FShipFlightModel
 	void OnCollisionSpeedLoss(float CruiseFraction);
 	/** Adds to the boost meter (clamped to 1); crossing BoostReuseThreshold unlocks a locked boost. */
 	void AddBoostMeter(float Amount);
+	/** Sets the boost meter (clamped 0..1). At 0 the boost is locked out as when it runs dry; a locked boost unlocks at BoostReuseThreshold. (Parry cost, tests.) */
+	void SetBoostMeter(float Value)
+	{
+		BoostMeter = FMath::Clamp(Value, 0.f, 1.f);
+		if (BoostMeter <= 0.f) { bBoostLocked = true; }
+		else if (bBoostLocked && BoostMeter >= BoostReuseThreshold) { bBoostLocked = false; }
+	}
+	/** Sets the forward speed and ends Extra Crispy (the tractor lockdown eases the ship to cruise whatever it was doing). */
+	void ForceSpeed(float S) { EndExtraCrispy(); Speed = FMath::Max(S, 0.f); }
 
 	float GetSpeed() const { return Speed; }
 	float GetBoostMeter() const { return BoostMeter; }

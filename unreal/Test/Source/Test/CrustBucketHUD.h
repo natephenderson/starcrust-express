@@ -129,17 +129,7 @@ struct TEST_API FCrustBucketHudData
 	float SecondsSinceSpeedLoss = 1.0e6f;
 	float SecondsSinceLockLost = 1.0e6f;
 
-	// ---- Heat and the tractor beam (T-056) ----
-	/** The fractional heat, 0..3: the widget may draw partial stars. */
-	float HeatValue = 0.f;
-	/** Whole stars, 0..3. */
-	int32 HeatStars = 0;
-	/** UI_HUD_HEAT. */
-	FString HeatLabel;
-	/** UI_HUD_HEAT_1 / _2 / _3 for 1, 2, 3 whole stars; empty at 0. */
-	FString HeatStageText;
-	/** Seconds since heat last rose (the stars flash for a moment). */
-	float SecondsSinceHeatRise = 1.0e6f;
+	// ---- The tractor beam, the lockdown and the parry (rounds 3 and 7) ----
 	/** A Cruiser is counting down its tractor beam charge (T-076). */
 	bool bBeamCharging = false;
 	/** Seconds until that beam fires; 0 when none charges. */
@@ -152,21 +142,34 @@ struct TEST_API FCrustBucketHudData
 	FString BeamChargeLabel;
 	/** UI_HUD_BEAM_INCOMING while a beam charges, else empty. */
 	FString BeamWarningText;
-	/** UI_HUD_BEAM_TIME_ROLL while a beam charges and 0 < remaining <= the pawn's EvadeWindowSec (the moment to roll), else empty. */
-	FString BeamTimeRollText;
+	/** UI_HUD_BEAM_TIME_PARRY while a beam charges and 0 < remaining <= the pawn's ParryCueSec (the moment to parry), else empty. */
+	FString BeamTimeParryText;
 	/** UI_HUD_NO_BOOST for about a second after a barrel roll was refused for lack of boost, else empty. */
 	FString NoBoostText;
 	/** UI_HUD_PERFECT_DODGE for about a second after a Perfect Dodge, else empty. */
 	FString PerfectDodgeText;
 	float SecondsSinceNoBoost = 1.0e6f;
 	float SecondsSincePerfectDodge = 1.0e6f;
-	/** UI_HUD_BEAM_DODGED for about a second after an escape, else empty. */
-	FString BeamDodgedText;
 	/** UI_HUD_ENFORCER_DOWN for about a second after an Enforcer was shot down, else empty. */
 	FString EnforcerDownText;
-	/** Seconds since the last escape / Enforcer kill (for the pop animation). */
-	float SecondsSinceBeamDodged = 1.0e6f;
+	/** Seconds since the last Enforcer kill (for the pop animation). */
 	float SecondsSinceEnforcerDown = 1.0e6f;
+
+	/** The tractor lockdown: UI_HUD_LOCKDOWN and UI_HUD_MASH_BOOST while locked, the break free bar (0..1), and UI_HUD_OR_WARP while a Warp is banked. */
+	bool bLockdown = false;
+	FString LockdownLabel;
+	FString MashText;
+	float BreakFraction = 0.f;
+	FString OrWarpText;
+	/** UI_HUD_BEAM_SNAPPED for about a second after a break free, else empty. */
+	FString BeamSnappedText;
+	float SecondsSinceBeamBroken = 1.0e6f;
+	/** The parry shield is up; the pops for about a second after a perfect parry (UI_HUD_PERFECT_PARRY) and after a mistimed one (UI_HUD_PARRY_MISS). */
+	bool bParryUp = false;
+	FString PerfectParryText;
+	FString ParryMissText;
+	float SecondsSincePerfectParry = 1.0e6f;
+	float SecondsSinceParryMiss = 1.0e6f;
 
 	// ---- Style drive (round 7: the meter banks one Warp charge) ----
 	/** The style meter, 0..1. */
@@ -265,7 +268,8 @@ private:
 	void DrawStylePanel(float S);
 	void DrawScrapCounter(float S);
 	void DrawStylePop(float S);
-	void DrawHeatPanel(float S);
+	void DrawLockdown(const ACrustBucketPawn* Pawn, float S);
+	void DrawParryShield(const ACrustBucketPawn* Pawn, float S);
 	void DrawBeamWarning(const ACrustBucketPawn* Pawn, float S);
 	void DrawStar(float CX, float CY, float Radius, const FLinearColor& Fill);
 	void DrawCrosshair(const ACrustBucketPawn* Pawn, float S);

@@ -1,6 +1,6 @@
 #include "StyleDriveComponent.h"
 #include "CrustBucketPawn.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "TunnelTrack.h"
 #include "TrafficObject.h"
 #include "EnforcerShip.h"
@@ -117,8 +117,8 @@ bool UStyleDriveComponent::FireWarp()
 	ActiveTotal = FMath::Max(WarpJumpSec, UE_KINDA_SMALL_NUMBER);
 	SteerLockLeft = WarpSteerLockSec;
 	StartWarp();
-	// The Warp opens the evade window (the tractor beam checks it when it fires).
-	Pawn->OpenEvadeWindow();
+	// A Warp breaks a tractor lockdown (and the beam immunity starts).
+	if (Pawn->EnforcerComp) { Pawn->EnforcerComp->BreakLockdown(); }
 	OnWarpFired.Broadcast();
 	return true;
 }
@@ -247,6 +247,21 @@ void UStyleDriveComponent::StartPerfectDodge()
 	{
 		bSlowActive = true;
 		SlowStartReal = LastDodgeReal;
+		SlowTotalSec = SlowMoSec;
+		UpdateSlowMo();
+	}
+}
+
+void UStyleDriveComponent::StartPerfectParry()
+{
+	ACrustBucketPawn* Pawn = GetPawn();
+	UWorld* World = GetWorld();
+	RegisterPerfectEvent(EStyleEvent::PerfectParry, PerfectParryCharge);
+	if (World && Pawn && Pawn->bSlowMoEnabled)
+	{
+		bSlowActive = true;
+		SlowStartReal = World->GetRealTimeSeconds();
+		SlowTotalSec = ParrySlowMoSec + FMath::Max(SlowMoEaseSec, 0.f);
 		UpdateSlowMo();
 	}
 }
@@ -256,12 +271,12 @@ void UStyleDriveComponent::UpdateSlowMo()
 	UWorld* World = GetWorld();
 	if (!bSlowActive || !World) { return; }
 	const float Elapsed = static_cast<float>(World->GetRealTimeSeconds() - SlowStartReal);
-	if (Elapsed >= SlowMoSec)
+	if (Elapsed >= SlowTotalSec)
 	{
 		EndSlowMo();
 		return;
 	}
-	const float EaseStart = SlowMoSec - FMath::Max(SlowMoEaseSec, 0.f);
+	const float EaseStart = SlowTotalSec - FMath::Max(SlowMoEaseSec, 0.f);
 	float Scale = SlowMoScale;
 	if (SlowMoEaseSec > UE_KINDA_SMALL_NUMBER && Elapsed > EaseStart)
 	{

@@ -1,7 +1,6 @@
 #include "TrafficObject.h"
 #include "TunnelTrack.h"
 #include "CrustBucketPawn.h"
-#include "HeatComponent.h"
 #include "ScrapChunk.h"
 #include "CargoCloud.h"
 #include "Components/StaticMeshComponent.h"
@@ -132,11 +131,6 @@ void ATrafficObject::TickPlayerCollision()
 			// A collision costs style (and breaks the chain), unless the ship phases through (a Warp jump).
 			if (!Pawn->IsPhasing() && Pawn->StyleDrive) { Pawn->StyleDrive->NotifyCollision(); }
 			if (Spec.bCivilian && !Pawn->IsPhasing()) { Pawn->NotifyCivilianHit(); }
-			// Ramming a civilian or cargo ship is an offence (not while Warping, which flies through traffic).
-			if (Spec.bCivilian && Pawn->HeatComp && !Pawn->IsPhasing())
-			{
-				Pawn->HeatComp->AddHeat(Pawn->HeatComp->OffenceHeat);
-			}
 		}
 	}
 }

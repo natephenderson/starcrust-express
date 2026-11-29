@@ -6,7 +6,7 @@
 #include "StyleDriveComponent.h"
 #include "TunnelTrack.h"
 #include "RunScoring.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "EnforcerShip.h"
 #include "TrafficObject.h"
 #include "Engine/Canvas.h"
@@ -261,26 +261,32 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 		if (Data.bLaserOverheated) { Data.LaserOverheatedText = GetUIText(TEXT("UI_HUD_LASER_OVERHEATED")); }
 		Data.SecondsSinceLaserKill = Pawn->GetSecondsSinceLaserKill();
 		Data.bLastKillRaisedHeat = Pawn->DidLastKillRaiseHeat();
-		if (const UHeatComponent* HeatComp = Pawn->HeatComp)
+		if (const UEnforcerComponent* Enf = Pawn->EnforcerComp)
 		{
-			Data.HeatValue = HeatComp->GetHeat();
-			Data.HeatStars = HeatComp->GetHeatStars();
-			Data.SecondsSinceHeatRise = HeatComp->GetSecondsSinceOffence();
-			Data.bBeamCharging = HeatComp->IsBeamCharging();
-			Data.BeamChargeRemainingSec = HeatComp->GetBeamChargeRemainingSec();
-			Data.BeamChargeFraction = HeatComp->GetBeamChargeFraction();
-			Data.BeamChargeShip = HeatComp->GetChargingEnforcer();
-			Data.SecondsSinceBeamDodged = HeatComp->GetSecondsSinceBeamDodged();
-			Data.SecondsSinceEnforcerDown = HeatComp->GetSecondsSinceEnforcerDown();
+			Data.bBeamCharging = Enf->IsBeamCharging();
+			Data.BeamChargeRemainingSec = Enf->GetBeamChargeRemainingSec();
+			Data.BeamChargeFraction = Enf->GetBeamChargeFraction();
+			Data.BeamChargeShip = Enf->GetChargingEnforcer();
+			Data.SecondsSinceEnforcerDown = Enf->GetSecondsSinceEnforcerDown();
+			Data.SecondsSinceBeamBroken = Enf->GetSecondsSinceBeamBroken();
+			Data.bLockdown = Enf->IsLockedDown();
+			if (Data.bLockdown)
+			{
+				Data.LockdownLabel = GetUIText(TEXT("UI_HUD_LOCKDOWN"));
+				Data.MashText = GetUIText(TEXT("UI_HUD_MASH_BOOST"));
+				Data.BreakFraction = Enf->GetBreakProgress();
+				if (Pawn->StyleDrive && Pawn->StyleDrive->HasWarpCharge()) { Data.OrWarpText = GetUIText(TEXT("UI_HUD_OR_WARP")); }
+			}
+			if (Data.SecondsSinceBeamBroken < PopShowSec) { Data.BeamSnappedText = GetUIText(TEXT("UI_HUD_BEAM_SNAPPED")); }
 		}
-		Data.HeatLabel = GetUIText(TEXT("UI_HUD_HEAT"));
-		if (Data.HeatStars >= 1)
-		{
-			Data.HeatStageText = GetUIText(FString::Printf(TEXT("UI_HUD_HEAT_%d"), FMath::Min(Data.HeatStars, 3)));
-		}
+		Data.bParryUp = Pawn->IsParryUp();
+		Data.SecondsSincePerfectParry = Pawn->GetSecondsSincePerfectParry();
+		Data.SecondsSinceParryMiss = Pawn->GetSecondsSinceParryMiss();
+		if (Data.SecondsSincePerfectParry < PopShowSec) { Data.PerfectParryText = GetUIText(TEXT("UI_HUD_PERFECT_PARRY")); }
+		if (Data.SecondsSinceParryMiss < PopShowSec) { Data.ParryMissText = GetUIText(TEXT("UI_HUD_PARRY_MISS")); }
 		Data.BeamChargeLabel = GetUIText(TEXT("UI_HUD_BEAM_CHARGING"));
 		if (Data.bBeamCharging) { Data.BeamWarningText = GetUIText(TEXT("UI_HUD_BEAM_INCOMING")); }
-		if (Data.bBeamCharging && Data.BeamChargeRemainingSec > 0.f && Data.BeamChargeRemainingSec <= Pawn->EvadeWindowSec) { Data.BeamTimeRollText = GetUIText(TEXT("UI_HUD_BEAM_TIME_ROLL")); }
+		if (Data.bBeamCharging && Data.BeamChargeRemainingSec > 0.f && Data.BeamChargeRemainingSec <= Pawn->ParryCueSec) { Data.BeamTimeParryText = GetUIText(TEXT("UI_HUD_BEAM_TIME_PARRY")); }
 		Data.SecondsSinceNoBoost = Pawn->GetSecondsSinceNoBoost();
 		if (Data.SecondsSinceNoBoost < PopShowSec) { Data.NoBoostText = GetUIText(TEXT("UI_HUD_NO_BOOST")); }
 		if (Pawn->StyleDrive)
@@ -288,7 +294,6 @@ void ACrustBucketHUD::UpdateHudData(const ACrustBucketPawn* Pawn, const ADeliver
 			Data.SecondsSincePerfectDodge = Pawn->StyleDrive->GetSecondsSincePerfectDodge();
 			if (Data.SecondsSincePerfectDodge < PopShowSec) { Data.PerfectDodgeText = GetUIText(TEXT("UI_HUD_PERFECT_DODGE")); }
 		}
-		if (Data.SecondsSinceBeamDodged < PopShowSec) { Data.BeamDodgedText = GetUIText(TEXT("UI_HUD_BEAM_DODGED")); }
 		if (Data.SecondsSinceEnforcerDown < PopShowSec) { Data.EnforcerDownText = GetUIText(TEXT("UI_HUD_ENFORCER_DOWN")); }
 		Data.HullValue = Pawn->GetHull();
 		Data.HullMax = Pawn->GetMaxHull();
@@ -591,8 +596,9 @@ void ACrustBucketHUD::DrawHUD()
 	if (!Data.bFailed)
 	{
 		DrawLaserCoilBar(S);
-		DrawHeatPanel(S);
 		DrawBeamWarning(Pawn, S);
+		DrawParryShield(Pawn, S);
+		DrawLockdown(Pawn, S);
 		DrawCrosshair(Pawn, S);
 		DrawLockOn(Pawn, S);
 		DrawRewardPops(S);
@@ -749,31 +755,6 @@ void ACrustBucketHUD::DrawStar(float CX, float CY, float Radius, const FLinearCo
 	}
 }
 
-void ACrustBucketHUD::DrawHeatPanel(float S)
-{
-	// Top left: the label, three stars (partly lit from the fractional heat), the stage line. Flashes when heat rises.
-	const float PX = 30.f * S, PY = 24.f * S, PW = 360.f * S, PH = Data.HeatStageText.IsEmpty() ? 100.f * S : 142.f * S;
-	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-	const bool bFlash = Data.SecondsSinceHeatRise < 0.8f && FMath::Fmod(Time, 0.2f) < 0.1f;
-	DrawPlate(PX, PY, PW, PH, bFlash ? Red : Purple);
-	DrawLabel(Data.HeatLabel, PX + 15.f * S, PY + 8.f * S, Cream, S * 0.7f);
-	for (int32 i = 0; i < 3; ++i)
-	{
-		const float CX = PX + (80.f + i * 100.f) * S, CY = PY + 64.f * S;
-		const float Fill = FMath::Clamp(Data.HeatValue - i, 0.f, 1.f);
-		DrawStar(CX, CY, 34.f * S, FLinearColor(0.2f, 0.12f, 0.35f));
-		if (Fill > 0.f)
-		{
-			const FLinearColor Lit = Data.HeatStars >= 3 ? FLinearColor(1.f, 0.12f, 0.08f) : (Data.HeatStars >= 2 ? Orange : Yellow);
-			DrawStar(CX, CY, 34.f * S * (0.35f + 0.65f * Fill), Lit);
-		}
-	}
-	if (!Data.HeatStageText.IsEmpty())
-	{
-		DrawLabel(Data.HeatStageText, PX + 15.f * S, PY + 102.f * S, Data.HeatStars >= 2 ? Orange : Yellow, S * 0.7f);
-	}
-}
-
 void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 {
 	if (!Canvas) { return; }
@@ -812,19 +793,28 @@ void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 		DrawLabel(Warn, SW * 0.5f, SH * 0.20f, bPulse ? Yellow : Orange, S * 1.3f, true);
 	}
 
-	// The last moment of the countdown: time your roll (or ability) now.
-	if (!Data.BeamTimeRollText.IsEmpty())
+	// The last moment of the countdown: parry now.
+	if (!Data.BeamTimeParryText.IsEmpty())
 	{
 		const bool bFlash = FMath::Fmod(Time, 0.2f) < 0.1f;
 		DrawRect(FLinearColor(0.9f, 0.05f, 0.02f, bFlash ? 0.22f : 0.12f), 0.f, 0.f, SW, SH);
-		DrawLabel(Data.BeamTimeRollText, SW * 0.5f, SH * 0.30f, bFlash ? Yellow : FLinearColor::White, S * 2.0f, true);
+		DrawLabel(Data.BeamTimeParryText, SW * 0.5f, SH * 0.30f, bFlash ? Yellow : FLinearColor::White, S * 2.0f, true);
 	}
 
-	// The pops: the beam was dodged, an Enforcer is down.
-	if (!Data.BeamDodgedText.IsEmpty())
+	// The pops: the beam snapped, a parry landed or missed, an Enforcer is down.
+	if (!Data.BeamSnappedText.IsEmpty())
 	{
-		const float Pop = 1.f + 0.4f * FMath::Max(0.f, 1.f - Data.SecondsSinceBeamDodged / 0.4f);
-		DrawLabel(Data.BeamDodgedText, SW * 0.5f, SH * 0.30f, FLinearColor(0.35f, 1.f, 0.55f), S * 1.8f * Pop, true);
+		const float Pop = 1.f + 0.4f * FMath::Max(0.f, 1.f - Data.SecondsSinceBeamBroken / 0.4f);
+		DrawLabel(Data.BeamSnappedText, SW * 0.5f, SH * 0.30f, FLinearColor(0.35f, 1.f, 0.55f), S * 1.8f * Pop, true);
+	}
+	if (!Data.PerfectParryText.IsEmpty())
+	{
+		const float Pop = 1.f + 0.5f * FMath::Max(0.f, 1.f - Data.SecondsSincePerfectParry / 0.4f);
+		DrawLabel(Data.PerfectParryText, SW * 0.5f, SH * 0.24f, FLinearColor(0.4f, 0.85f, 1.f), S * 2.2f * Pop, true);
+	}
+	if (!Data.ParryMissText.IsEmpty())
+	{
+		DrawLabel(Data.ParryMissText, SW * 0.5f, SH * 0.34f, Orange, S * 1.3f, true);
 	}
 	if (!Data.PerfectDodgeText.IsEmpty())
 	{
@@ -840,6 +830,48 @@ void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 	{
 		const float Pop = 1.f + 0.5f * FMath::Max(0.f, 1.f - Data.SecondsSinceEnforcerDown / 0.4f);
 		DrawLabel(Data.EnforcerDownText, SW * 0.5f, SH * 0.40f, Orange, S * 1.6f * Pop, true);
+	}
+}
+
+void ACrustBucketHUD::DrawParryShield(const ACrustBucketPawn* Pawn, float S)
+{
+	if (!Canvas || !Pawn || !Data.bParryUp) { return; }
+	// A quick bubble round the ship: a ring of cyan segments that flashes.
+	const FVector P = Project(Pawn->GetActorLocation());
+	if (P.Z <= 0.0) { return; }
+	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	const float Radius = (150.f + 20.f * FMath::Sin(Time * 60.f)) * S;
+	constexpr int32 Segments = 36;
+	for (int32 i = 0; i < Segments; ++i)
+	{
+		const float A = (i + 0.5f) / Segments * 2.f * PI;
+		const FVector2D Pos(P.X + FMath::Cos(A) * Radius, P.Y + FMath::Sin(A) * Radius);
+		const float L = 2.f * PI * Radius / Segments * 0.9f, W = 12.f * S;
+		FCanvasTileItem Tile(FVector2D(Pos.X - L * 0.5f, Pos.Y - W * 0.5f), FVector2D(L, W), FLinearColor(0.4f, 0.9f, 1.f, 0.9f));
+		Tile.BlendMode = SE_BLEND_Translucent;
+		Tile.Rotation = FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f);
+		Tile.PivotPoint = FVector2D(0.5f, 0.5f);
+		Canvas->DrawItem(Tile);
+	}
+}
+
+void ACrustBucketHUD::DrawLockdown(const ACrustBucketPawn* Pawn, float S)
+{
+	if (!Canvas || !Data.bLockdown) { return; }
+	const float SW = Canvas->ClipX, SH = Canvas->ClipY;
+	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	const bool bPulse = FMath::Fmod(Time, 0.2f) < 0.1f;
+	DrawRect(FLinearColor(0.05f, 0.9f, 0.4f, 0.10f), 0.f, 0.f, SW, SH);
+	DrawLabel(Data.LockdownLabel, SW * 0.5f, SH * 0.16f, FLinearColor(0.35f, 1.f, 0.55f), S * 1.4f, true);
+	DrawLabel(Data.MashText, SW * 0.5f, SH * 0.25f, bPulse ? Yellow : FLinearColor::White, S * 2.4f, true);
+	// The break free bar: it fills with every press and drains when you stop.
+	const float BW = 520.f * S, BH = 38.f * S;
+	const float BX = SW * 0.5f - BW * 0.5f, BY = SH * 0.36f;
+	DrawPlate(BX, BY, BW, BH, FLinearColor(0.1f, 0.05f, 0.2f));
+	DrawRect(FMath::Lerp(Orange, FLinearColor(0.35f, 1.f, 0.55f), FMath::Clamp(Data.BreakFraction, 0.f, 1.f)), BX, BY, BW * FMath::Clamp(Data.BreakFraction, 0.f, 1.f), BH);
+	if (!Data.OrWarpText.IsEmpty())
+	{
+		DrawLabel(Data.OrWarpText, SW * 0.5f, BY + BH + 24.f * S, Cream, S * 1.2f, true);
 	}
 }
 

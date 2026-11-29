@@ -1,5 +1,5 @@
 #include "EnforcerShip.h"
-#include "HeatComponent.h"
+#include "EnforcerComponent.h"
 #include "TunnelTrack.h"
 #include "CrustBucketPawn.h"
 #include "Components/StaticMeshComponent.h"
@@ -120,12 +120,14 @@ float AEnforcerShip::StationAheadFor(int32 InSlot, float MinCm, float MaxCm)
 
 void AEnforcerShip::GetStation(float& OutAhead, float& OutRight, float& OutUp) const
 {
+	const UEnforcerComponent* Lock = Owner.Get();
+	const bool bHoldsLock = Lock && Lock->IsLockedDown() && Lock->GetLockdownShip() == this;
 	if (bOverride)
 	{
-		OutAhead = OverrideAhead; OutRight = OverrideRight; OutUp = OverrideUp;
+		OutAhead = bHoldsLock ? Lock->LockdownHoldAheadCm : OverrideAhead; OutRight = OverrideRight; OutUp = OverrideUp;
 		return;
 	}
-	const UHeatComponent* H = Heat.Get();
+	const UEnforcerComponent* H = Owner.Get();
 	OutAhead = StationAheadFor(Slot, H ? H->StationAheadMinCm : 6000.f, H ? H->StationAheadMaxCm : 9000.f);
 	const ATunnelTrack* T = TrackPtr.Get();
 	const ACrustBucketPawn* Pawn = PawnPtr.Get();
@@ -140,11 +142,16 @@ void AEnforcerShip::GetStation(float& OutAhead, float& OutRight, float& OutUp) c
 	const float Angle = FMath::DegreesToRadians(60.f + 137.5f * Slot);
 	OutRight = FMath::Cos(Angle) * Radius;
 	OutUp = FMath::Sin(Angle) * Radius;
+	if (bHoldsLock)
+	{
+		// The locking Cruiser holds a fixed distance ahead of the ship (60 m), whatever its default station was.
+		OutAhead = Lock->LockdownHoldAheadCm;
+	}
 }
 
-void AEnforcerShip::InitChaser(UHeatComponent* InHeat, ATunnelTrack* InTrack, ACrustBucketPawn* InPawn, EEnforcerKind InKind, float InDistCm, int32 InSlot)
+void AEnforcerShip::InitChaser(UEnforcerComponent* InOwner, ATunnelTrack* InTrack, ACrustBucketPawn* InPawn, EEnforcerKind InKind, float InDistCm, int32 InSlot)
 {
-	Heat = InHeat;
+	Owner = InOwner;
 	TrackPtr = InTrack;
 	PawnPtr = InPawn;
 	Kind = InKind;
@@ -267,7 +274,8 @@ float AEnforcerShip::GetAheadCm() const
 bool AEnforcerShip::IsOnStation() const
 {
 	if (bBroken || bLeaving || bDestroyed) { return false; }
-	const UHeatComponent* H = Heat.Get();
+	if (bParked) { return false; }
+	const UEnforcerComponent* H = Owner.Get();
 	float Ahead, Right, Up;
 	GetStation(Ahead, Right, Up);
 	return FMath::Abs(GetAheadCm() - Ahead) <= (H ? H->StationToleranceCm : 1000.f);
@@ -310,15 +318,15 @@ void AEnforcerShip::CancelBeamCharge()
 	ChargeLeft = 0.f;
 }
 
-void AEnforcerShip::BeginRecharge(float Seconds)
+void AEnforcerShip::BeginCooldown(float Seconds)
 {
-	RechargeLeft = Seconds;
+	CooldownLeft = Seconds;
 }
 
 void AEnforcerShip::TickBeamTimers(float DeltaSeconds)
 {
 	if (bCharging) { ChargeLeft -= DeltaSeconds; }
-	RechargeLeft = FMath::Max(0.f, RechargeLeft - DeltaSeconds);
+	CooldownLeft = FMath::Max(0.f, CooldownLeft - DeltaSeconds);
 }
 
 void AEnforcerShip::SetTractorBeam(bool bOn)
@@ -331,7 +339,43 @@ void AEnforcerShip::BeginLeaving()
 	bLeaving = true;
 	bBeamOn = false;
 	bCharging = false;
+	bParked = false;
+	bTellLights = false;
 	LeaveLeft = 3.f;
+}
+
+void AEnforcerShip::StartAt(float DistCm, float Right, float Up)
+{
+	Dist = DistCm;
+	LatX = Right;
+	LatY = Up;
+	Place(Dist, LatX, LatY);
+}
+
+void AEnforcerShip::ParkAt(float DistCm, float Right, float Up, float TellSec, bool bInRoadblock)
+{
+	bParked = true;
+	bRoadblock = bInRoadblock;
+	bTellLights = TellSec > 0.f;
+	ParkTellLeft = TellSec;
+	ParkRight = Right;
+	ParkUp = Up;
+	StartAt(DistCm, Right, Up);
+}
+
+void AEnforcerShip::Release()
+{
+	bParked = false;
+	bTellLights = false;
+	// A shot-up alcove or block ship starts its bolt timer fresh.
+	ShotLeft = FMath::Max(ShotLeft, 0.8f);
+}
+
+void AEnforcerShip::DestroyNow()
+{
+	if (bDestroyed) { return; }
+	LaserHitsTaken = FMath::Max(0, Spec.Toughness - 1);
+	ApplyLaserHit();
 }
 
 void AEnforcerShip::Tick(float DeltaSeconds)
@@ -363,14 +407,32 @@ void AEnforcerShip::TickMotion(float DeltaSeconds)
 {
 	ATunnelTrack* T = TrackPtr.Get();
 	ACrustBucketPawn* Pawn = PawnPtr.Get();
-	UHeatComponent* H = Heat.Get();
+	UEnforcerComponent* H = Owner.Get();
 	if (!T || !Pawn || !H) { return; }
 
 	const float ShipDist = T->GetClosestDistanceAlongTunnel(Pawn->GetActorLocation());
 	const float ShipSpeed = Pawn->GetFlightModel().GetSpeed();
-	const float HeatNow = H->GetHeat();
 	float TargetAhead, TargetX, TargetY;
 	GetStation(TargetAhead, TargetX, TargetY);
+
+	if (bParked)
+	{
+		// Sitting still along the tunnel (an alcove or a roadblock). A stakeout launches after its tell; a roadblock ship is released once the ship has passed it.
+		if (ParkTellLeft > 0.f)
+		{
+			ParkTellLeft -= DeltaSeconds;
+			if (ParkTellLeft <= 0.f) { Release(); }
+		}
+		else if (bRoadblock && Dist - ShipDist < -400.f)
+		{
+			Release();
+		}
+		if (bParked)
+		{
+			Place(Dist, ParkRight, ParkUp);
+			return;
+		}
+	}
 
 	float Speed = ShipSpeed;
 	if (bLeaving)
@@ -402,8 +464,8 @@ void AEnforcerShip::TickMotion(float DeltaSeconds)
 		}
 	}
 
-	// From 2 stars, on station, it shoots backwards.
-	if (!bLeaving && !bBroken && HeatNow >= 2.f - 1.0e-4f && !Pawn->IsBlownUp())
+	// On station, it shoots backwards (the whole wave holds fire during a lockdown).
+	if (!bLeaving && !bBroken && !Pawn->IsBlownUp() && !H->IsLockedDown() && !bParked)
 	{
 		ShotLeft -= DeltaSeconds;
 		if (ShotLeft <= 0.f)
@@ -423,7 +485,7 @@ void AEnforcerShip::Fire()
 {
 	ACrustBucketPawn* Pawn = PawnPtr.Get();
 	ATunnelTrack* T = TrackPtr.Get();
-	UHeatComponent* H = Heat.Get();
+	UEnforcerComponent* H = Owner.Get();
 	UWorld* World = GetWorld();
 	if (!Pawn || !T || !H || !World) { return; }
 	const FVector Start = GetActorLocation() + GetActorForwardVector() * Spec.RadiusCm;

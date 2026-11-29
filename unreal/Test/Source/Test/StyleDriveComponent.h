@@ -62,6 +62,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float SlowMoScale = 0.3f;
 	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float SlowMoSec = 0.6f;
 	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float SlowMoEaseSec = 0.15f;
+	/** A perfect parry's bullet time: SlowMoScale for this many seconds of REAL time, then it eases back over SlowMoEaseSec (back to 1.0 by 0.55 s). */
+	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float ParrySlowMoSec = 0.4f;
 	/** Real seconds from one perfect dodge to the next one that counts. */
 	UPROPERTY(EditAnywhere, Category = "PerfectDodge") float PerfectDodgeCooldownSec = 2.f;
 	UPROPERTY(EditAnywhere, Category = "StyleWarp") float WarpDistanceCm = 80000.f;
@@ -114,6 +116,8 @@ public:
 	void DebugPerfectDodge() { RegisterPerfectEvent(EStyleEvent::PerfectDodge, PerfectDodgeCharge); }
 	/** What a perfect parry does to the meter (the parry calls it). */
 	void DebugPerfectParry() { RegisterPerfectEvent(EStyleEvent::PerfectParry, PerfectParryCharge); }
+	/** A beam met the parry shield: the meter, the chain and the bullet time (honours the pawn's bSlowMoEnabled). */
+	void StartPerfectParry();
 
 	// ---- Perfect dodge queries ----
 	int32 GetPerfectDodgeCount() const { return PerfectDodgeCount; }
@@ -194,6 +198,8 @@ private:
 	float BurstLeft = 0.f;
 	bool bSlowActive = false;
 	double SlowStartReal = 0.0;
+	/** Real seconds the running bullet time lasts, the ease included. */
+	float SlowTotalSec = 0.6f;
 	TMap<TWeakObjectPtr<ATrafficObject>, FPredState> Predictions;
 	int32 LastRollCount = 0;
 	bool bLastThrustHeld = false;

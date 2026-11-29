@@ -244,6 +244,8 @@ public:
 	/** As above with the fare of the tunnel's Difficulty. */
 	UDeliveryOrder* StartRun();
 	UDeliveryOrder* GetActiveOrder() const { return ActiveOrder; }
+	/** A run was started and has not ended (no delivery, no fail yet). */
+	bool IsRunOn() const;
 	FOnTunnelDelivered OnDelivered;
 	const FDeliveryPayout& GetLastPayout() const { return LastPayout; }
 	/** Called by the drop ring when a ship flew through it. Completes the running order once. */
