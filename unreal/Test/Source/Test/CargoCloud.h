@@ -1,4 +1,4 @@
-// A cargo kill spills a cloud of goods at the wreck (T-074). Flying through it gives style once.
+// A cargo kill spills a cloud of goods at the wreck (T-074). It gives no style since round 7 (the scrap is the reward).
 
 #pragma once
 

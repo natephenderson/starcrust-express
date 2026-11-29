@@ -242,7 +242,7 @@ bool FPdSteeringClear::RunTest(const FString&)
 	TickUntilJudged(R);
 	TestEqual(TEXT("No perfect dodge"), R.S->GetPerfectDodgeCount(), 0);
 	TestTrue(TEXT("It is a plain near miss"), R.S->GetLastEvent() == EStyleEvent::NearMiss);
-	TestTrue(FString::Printf(TEXT("worth 10 (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 10.f, 0.01f));
+	TestTrue(FString::Printf(TEXT("worth 4 (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 4.f, 0.01f));
 	TestEqual(TEXT("No bullet time"), Dilation(R.W.World), 1.f);
 	return true;
 }

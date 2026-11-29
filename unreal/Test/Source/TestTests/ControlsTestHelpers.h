@@ -133,7 +133,7 @@ namespace CtlTest
 				EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right,
 				EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right, EKeys::Gamepad_LeftTrigger, EKeys::Gamepad_RightTrigger,
 				EKeys::SpaceBar, EKeys::LeftShift, EKeys::LeftControl, EKeys::LeftAlt, EKeys::Escape, EKeys::Tab,
-				EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Q, EKeys::E, EKeys::R, EKeys::F, EKeys::C, EKeys::V, EKeys::H, EKeys::B, EKeys::X,
+				EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Q, EKeys::E, EKeys::R, EKeys::BackSpace, EKeys::F, EKeys::C, EKeys::V, EKeys::H, EKeys::B, EKeys::X,
 				EKeys::RightMouseButton, EKeys::MiddleMouseButton, EKeys::LeftMouseButton };
 			for (const FKey& K : Buttons) { W.Release(K); }
 			Feed(W, FSticks());
@@ -143,7 +143,7 @@ namespace CtlTest
 	/** Counts what the pawn reports through its delegates (ASSUME names in the T-035 handoff). T-073: the camera recentre event is gone with the camera pan. */
 	struct FPawnEvents
 	{
-		/** Style abilities fired (T-057: replaces the retired UsePowerUp and Cycle counters). */
+		/** Warps fired (T-091: the Warp is the only style ability). */
 		int32 StyleFired = 0;
 		int32 Honk = 0;
 		int32 LevelOut = 0;
@@ -152,7 +152,7 @@ namespace CtlTest
 
 		explicit FPawnEvents(ACrustBucketPawn& P)
 		{
-			if (P.StyleDrive) { P.StyleDrive->OnAbilityFired.AddLambda([this](EStyleAbility) { ++StyleFired; }); }
+			if (P.StyleDrive) { P.StyleDrive->OnWarpFired.AddLambda([this]() { ++StyleFired; }); }
 			P.OnHonkRequested.AddLambda([this]() { ++Honk; });
 			P.OnLevelOutRequested.AddLambda([this]() { ++LevelOut; });
 			P.OnBarrelRollStarted.AddLambda([this](int32 Dir) { ++Rolls; LastRollDirection = Dir; });

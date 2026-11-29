@@ -1,86 +1,5 @@
-// T-057 (code task T-058): shared rig and API contract for the style drive and style ability tests.
-// Written before the code exists, so these files do not compile until the Programmer adds the API below. Names are QA's: match them, or tell QA in a
-// task note (never weaken a check). Design Doc: "Style drive and abilities", Controls table, Boost gates, Heat and enforcers (tractor beams), HUD.
-//
-// ===================================================== API (module Test)
-// NEW FILE StyleDriveComponent.h
-//   enum class EStyleAbility : uint8 { Blink = 0, CrustShield = 1, Warp = 2 };   // order = keys 1 / 2 / 3 = D-pad right order
-//   DECLARE_MULTICAST_DELEGATE_OneParam(FOnStyleAbilityFired, EStyleAbility);
-//   class TEST_API UStyleDriveComponent : public UActorComponent               // default subobject of ACrustBucketPawn, one per pawn
-//     Tunables (UPROPERTY EditAnywhere, defaults = Design Doc, read live so tests may change them after spawn):
-//       float MaxStyle = 100;  float NearMissCharge = 10;  float GateCharge = 15;  float RollGapCharge = 20;
-//       float ChainBonus = 5;  float ChainWindowSec = 2;   float NearMissDistanceCm = 300;
-//       bool  bPrototypeUnlockAllAbilities = true;   // default ON. Off: only Blink is owned.
-//       float BlinkDistanceCm = 6000;  float CrustShieldSec = 4;  float WarpDistanceCm = 80000 (T-071: was 40000);  float WarpSteerLockSec = 1;
-//     State and queries:
-//       float GetStyle() const;            // 0..MaxStyle. 0 at spawn.
-//       float GetStyleFraction() const;    // GetStyle() / MaxStyle
-//       bool  IsStyleFull() const;         // GetStyle() >= MaxStyle
-//       void  AddStyleCharge(float Amount);// test and console hook: adds Amount, clamped to 0..MaxStyle. It is NOT a charge event: no chain, no near-miss bookkeeping.
-//                                          // Amount <= 0 is ignored.
-//       EStyleAbility GetSelectedAbility() const;           // Blink at spawn
-//       bool  IsAbilityOwned(EStyleAbility A) const;        // all true with bPrototypeUnlockAllAbilities, else only Blink
-//       bool  SelectAbility(EStyleAbility A);               // false (selection unchanged) when not owned
-//       void  CycleSelection(int32 Direction);              // +1 = D-pad right (Blink -> CrustShield -> Warp -> Blink), -1 = D-pad left. Wraps, skips unowned. Never fails.
-//       bool  FireSelectedAbility();                        // what Y / F call. True if it fired. Rules below.
-//       bool  IsAbilityActive() const;                      // an ability is running (see durations below)
-//       EStyleAbility GetActiveAbility() const;             // valid only while IsAbilityActive()
-//       bool  IsSteeringLocked() const;                     // true while the Warp steering lock runs
-//       FOnStyleAbilityFired OnAbilityFired;                // broadcast once per successful fire, after the meter was drained
-//       void  ResetForRetry();                              // see RESTART
-//   ACrustBucketPawn: UPROPERTY(VisibleAnywhere) TObjectPtr<UStyleDriveComponent> StyleDrive;   // public, like HeatComp
-//     ResetForRetry (so ATunnelTrack::RestartRun) calls StyleDrive->ResetForRetry().
-//   RETIRED by this task (remove from the pawn; the tests no longer mention them): UsePowerUp(), OnUsePowerUpRequested, OnCyclePowerUpRequested, GetInventory(),
-//     UPowerUpInventoryComponent, the IA_UsePowerUp / IA_CyclePowerUp actions, and the Warp Charge HUD panel (WarpCharges, WarpSlots, UI_HUD_WARP).
-//     NOT retired by this task (M1 map tests still use them, keep them compiling): AWarpPickup, FWarpDriveModel (and the M1 map).
-//
-// ===================================================== RULES the tests pin down
-//   CHARGING (all via real world events; meter 0..100)
-//     near miss +10: the ship passes a LIVE ATrafficObject (any type; destroyed objects do not count) without touching it and the gap between the two
-//       SURFACES (centre distance - ship radius - object radius) gets to NearMissDistanceCm (3 m) or less. Once per object, however long the ship stays near it.
-//       Tested at cruise speed only (the minimum "at speed" is not specified).
-//     boost gate +15: flying through an ABoostGate.
-//     barrel roll through a gap near a hazard +20: a near-miss pass of a live object WHILE A BARREL ROLL IS RUNNING. It charges RollGapCharge INSTEAD of
-//       NearMissCharge (not both).
-//     chain: an event that lands within ChainWindowSec (2 s) of the previous event extends the chain. The n-th event of a chain (n = 1 first) charges
-//       its base value + ChainBonus * (n - 1). A gap longer than the window starts a new chain at n = 1. Examples: two near misses 10 + 15 = 25, three 10 + 15 + 20 = 45,
-//       gate then near miss 15 + 15 = 30.
-//     laser kills charge nothing. Clamped at MaxStyle.
-//   FIRING: FireSelectedAbility() needs a full meter (IsStyleFull) and no ability running. It drains the meter to 0 at once. Not full, or an ability running:
-//     false, nothing changes. Selection can change at any time.
-//   DURATIONS: Blink: instant teleport, brief invulnerability (under 1.5 s). Crust Shield: active for CrustShieldSec (4 s). Warp: active while the jump runs
-//     (jump length is the Programmer's choice, up to 3 s); IsSteeringLocked for WarpSteerLockSec (1 s) from the fire.
-//   BLINK: moves BlinkDistanceCm (60 m) in the direction of the steer input AT THE MOMENT OF FIRING: no steer = the ship's forward; steer (x, y) = the ship's
-//     Right * x + Up * y (stick right = pure sideways to the right, stick up = straight up; not forward). Passes through objects (no collision, no hull
-//     damage, no heat, even though an object sits in between). Stays inside the tube (ATunnelTrack::ClampInside). Breaks tractor beams
-//     (T-078: no longer breaks beams; a style ability opens the 0.5 s evade window, see Round3Helpers.h and EnforcerBeamTests.cpp).
-//   CRUST SHIELD: ApplyHullDamage returns false and the hull is untouched for CrustShieldSec. Speed goes to BoostSpeed without draining the boost meter. Ramming
-//     a civilian ship still raises heat (OffenceHeat). T-076: breaks a tractor beam in its escape window like the others (it did not before). Afterwards speed returns to cruise and hull damage works.
-//   WARP: the ship ends the jump WarpDistanceCm (800 m since T-071, was 400 m) ahead ALONG THE TUNNEL SPLINE (follows the curve), inside the tube, heading roughly along the tunnel
-//     (within 35 degrees). Invulnerable from the moment of firing through the jump. Steering is ignored for WarpSteerLockSec, works again afterwards.
-//     T-078: opens the 0.5 s evade window (it no longer "breaks" a beam; the beam checks the window when it fires, see EnforcerBeamTests.cpp). (A warp with under 400 m of tunnel left is unspecified and not tested.)
-//   RESTART (my choice, ATunnelTrack::RestartRun): the meter goes to 0, the running ability ends at once (no invulnerability, no shield speed, no steering lock,
-//     a half-finished Warp does not continue), the chain memory is cleared. The SELECTED ability stays (a preference, not run state).
-//   SELECTION: D-pad left / right and keys 1 / 2 / 3. Refused for a locked ability (bPrototypeUnlockAllAbilities off): selection unchanged.
-//
-// ===================================================== HUD (ACrustBucketHUD, FCrustBucketHudData, filled by UpdateHudData(Pawn, Zone))
-//   float   StyleFraction = 0;       // GetStyleFraction()
-//   bool    bStyleReady = false;     // IsStyleFull()
-//   FString StyleLabel;              // GetUIText("UI_HUD_STYLE"), always
-//   FString StyleStateText;          // GetUIText("UI_HUD_STYLE_READY") when bStyleReady, else GetUIText("UI_HUD_STYLE_CHARGING")
-//   FString StyleSelectedName;       // GetUIText of UI_ABILITY_BLINK_NAME / UI_ABILITY_CRUST_SHIELD_NAME / UI_ABILITY_WARP_NAME for GetSelectedAbility()
-//   FString StyleActiveName;         // same ids for the running ability, "" when none
-//   Removed: WarpCharges, WarpSlots (and nothing in CrustBucketHUD.* may mention UI_HUD_WARP any more).
-//
-// ===================================================== INPUT (action names are matched by a part of the name, like the other control tests)
-//   Y / Triangle and F: action containing "StyleAbility" (exclusive keys, press once, no repeat while held) -> StyleDrive->FireSelectedAbility().
-//   D-pad left / right, 1, 2, 3: an action containing "StyleSelect" (left = CycleSelection(-1), right = CycleSelection(+1), 1 / 2 / 3 = SelectAbility(Blink / CrustShield / Warp)).
-//   Honk: D-pad down and H (action containing "Honk", press once). D-pad right no longer honks.
-//   Gone: any action whose name contains "PowerUp" or "Cycle"; X, the mouse wheel and D-pad up are unbound.
-//
-// NOT AUTOMATED (Director to playtest): how the near miss, gate and roll charges feel and whether 3 m reads as a near miss on screen, the Blink / Shield / Warp
-//   look, trails, FOV pop and audio, the HUD bar and flash look, whether the numbers (10 / 15 / 20 / 5, 60 m, 4 s, 400 m) are fun, whether the chain is readable,
-//   whether a chasing Enforcer next to the ship should count as a near miss (not specified, not tested), Garage unlocks (later task), the Style capacitor upgrade.
+// T-057 (code task T-058), reworked in T-090 (code task T-091): the style rig. The style drive API and rules are now documented in Round7AHelpers.h (round 7: one Warp ability, a banked charge,
+// near miss +4 / perfect dodge +20 / perfect parry +30, the chain, -15 for a collision). Blink, Crust Shield and the ability select are gone.
 
 #pragma once
 
@@ -109,16 +28,6 @@ namespace StyleTest
 	constexpr float NearGap = 150.f;
 
 	inline FString Ui(const TCHAR* Id) { return ACrustBucketHUD::GetUIText(Id); }
-
-	inline const TCHAR* NameId(EStyleAbility A)
-	{
-		switch (A)
-		{
-		case EStyleAbility::Blink: return TEXT("UI_ABILITY_BLINK_NAME");
-		case EStyleAbility::CrustShield: return TEXT("UI_ABILITY_CRUST_SHIELD_NAME");
-		default: return TEXT("UI_ABILITY_WARP_NAME");
-		}
-	}
 
 	/**
 	 * A tunnel with the ship at its start, cruising hands off, harmless Enforcers (no shot damage, no heat decay), a run started.
@@ -209,19 +118,18 @@ namespace StyleTest
 
 		void Hands() { P->SetDebugInput(FlightTest::MakeInput()); }
 
-		/** Selects A, fills the meter and fires. Returns what FireSelectedAbility returned. */
-		bool Fire(EStyleAbility A)
+		/** Banks a Warp charge (a full meter) if there is none, then fires the Warp. Returns what FireWarp returned. */
+		bool FireWarp()
 		{
-			S->SelectAbility(A);
-			S->AddStyleCharge(S->MaxStyle);
-			return S->FireSelectedAbility();
+			if (!S->HasWarpCharge()) { S->AddStyleCharge(S->MaxStyle); }
+			return S->FireWarp();
 		}
 
 		/** Ticks until the ability stops (bounded, 5 s). Returns true if it stopped. */
 		bool WaitForAbilityEnd()
 		{
-			for (int32 i = 0; i < 300 && S->IsAbilityActive(); ++i) { W.Tick(Frame); }
-			return !S->IsAbilityActive();
+			for (int32 i = 0; i < 300 && S->IsWarpActive(); ++i) { W.Tick(Frame); }
+			return !S->IsWarpActive();
 		}
 
 		/** A barrel roll to the right through the debug input (a press of the thruster with the stick right), as the heat tests do. True while rolling. */

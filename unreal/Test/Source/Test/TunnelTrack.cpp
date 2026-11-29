@@ -5,6 +5,7 @@
 #include "PlorzodShop.h"
 #include "TrafficObject.h"
 #include "CargoCloud.h"
+#include "ScrapChunk.h"
 #include "HeatComponent.h"
 #include "BoostGate.h"
 #include "Components/DynamicMeshComponent.h"
@@ -122,7 +123,7 @@ ATunnelTrack::ATunnelTrack()
 	RootComponent = Root;
 	// Starting thresholds for 2 / 3 / 4 / 5 stars (T-060; final tuning is T-061). A clean run at cruise with no style scores about
 	// 15 s x 10 + 100 hull = 250 and lands on 3 stars; 5 stars (750) needs a fast, stylish line (see work/T-060/handoff.md).
-	StarThresholds = { 100.f, 200.f, 450.f, 750.f };
+	StarThresholds = { 100.f, 300.f, 410.f, 435.f };   // round 7, calibrated with the autopilot (work/T-091/handoff.md)
 
 	auto MakeMesh = [this](const TCHAR* Name)
 	{
@@ -624,12 +625,13 @@ void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
 			O.HullLeft = It->GetHull();
 			MaxHull = It->GetMaxHull();
 			O.HeatPeak = It->HeatComp ? It->HeatComp->GetHeatPeak() : 0.f;
-			O.StyleEarned = It->StyleDrive ? It->StyleDrive->GetStyleEarned() : 0.f;
-			O.CiviliansHit = It->GetCiviliansHit();
+			O.HullDamageTaken = It->GetHullDamageTaken();
+			O.PizzaCondition = It->GetPizzaCondition();
+			O.ScrapCollected = It->GetScrap();
 			break;
 		}
 	}
-	O.HeatPeakStars = FMath::FloorToInt(O.HeatPeak);
+	O.ScrapCheddar = FRunScoring::ScrapToCheddar(O.ScrapCollected, ScoreTuning);
 
 	FDriverProfile& Profile = FDriverProfile::Get();
 	O.RatingBefore = Profile.GetRating();
@@ -637,38 +639,44 @@ void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
 	{
 		FRunScoreInput In;
 		In.SecondsLeft = FMath::Max(0.f, O.SecondsRemaining);
-		In.StyleEarned = O.StyleEarned;
-		In.HullLeft = O.HullLeft;
-		In.HeatStars = O.HeatPeakStars;
-		In.CiviliansHit = O.CiviliansHit;
+		In.PizzaCondition = O.PizzaCondition;
 		In.Customer = RunCustomer;
 		const FRunScoreTerms T = FRunScoring::ComputeScore(In, ScoreTuning);
-		O.ScoreTime = T.Time; O.ScoreStyle = T.Style; O.ScoreHull = T.Hull; O.ScoreHeat = T.Heat; O.ScoreCivilians = T.Civilians; O.Score = T.Total;
-		O.Stars = FRunScoring::ComputeStars(T.Total, StarThresholds, RunCustomer, O.StyleEarned, ScoreTuning);
+		O.ScoreTime = T.Time; O.ScoreCondition = T.Condition; O.Score = T.Total;
+		O.Stars = FRunScoring::ComputeStars(T.Total, StarThresholds, RunCustomer, ScoreTuning);
 		// The pay uses the rating from before this review: the tip already rewards this run's stars, the multiplier rewards the history.
 		const FRunPay Pay = FRunScoring::ComputePay(RunFare, O.Stars, O.RatingBefore);
 		O.Fare = Pay.Fare; O.Tip = Pay.Tip; O.PayMultiplier = Pay.Multiplier; O.Payout = Pay.Total;
 	}
 	else
 	{
-		O.Stars = 1;
+		// Not delivered: 0 stars on the card. The customer's 1-star review still reaches the driver rating (below).
+		O.Stars = 0;
 	}
 
-	const TArray<FName> Pool = FRunScoring::GetCommentPool(RunCustomer, O.Stars, O.FailReason);
+	const float TimerSec = ActiveOrder ? ActiveOrder->GetTimerSec() : 0.f;
+	TArray<FName> Pool;
+	if (!bDelivered || RunCustomer != ECustomerType::None)
+	{
+		Pool = FRunScoring::GetCommentPool(RunCustomer, O.Stars, O.FailReason);
+	}
+	else
+	{
+		// An untyped delivery: one line from the time pool and the pizza condition pool, by the run's bands (time and condition only).
+		Pool = FRunScoring::GetTimePool(FRunScoring::TimeBand(O.SecondsRemaining, TimerSec, ScoreTuning));
+		Pool.Append(FRunScoring::GetConditionPool(FRunScoring::ConditionBand(O.PizzaCondition, ScoreTuning)));
+	}
 	O.CommentId = Pool.Num() > 0 ? Pool[FMath::RandRange(0, Pool.Num() - 1)] : FName();
 	O.CommentText = FRunScoring::GetCommentText(O.CommentId);
 	// One log line per finished run: shows in packaged builds too, so a missing dialogue.csv (empty comment) is easy to spot.
-	UE_LOG(LogTemp, Display, TEXT("Run finished: delivered=%d stars=%d score=%.1f comment=%s '%s'"), bDelivered ? 1 : 0, O.Stars, O.Score, *O.CommentId.ToString(), *O.CommentText);
+	UE_LOG(LogTemp, Display, TEXT("Run finished: delivered=%d stars=%d score=%.1f time=%.1f condition=%.2f scrap=%d (%d Cheddar, not paid yet) comment=%s '%s'"),
+		bDelivered ? 1 : 0, O.Stars, O.Score, O.SecondsRemaining, O.PizzaCondition, O.ScrapCollected, O.ScrapCheddar, *O.CommentId.ToString(), *O.CommentText);
 	FRunTagInput TagIn;
 	TagIn.FailReason = O.FailReason;
 	TagIn.bDelivered = bDelivered;
 	TagIn.SecondsLeft = O.SecondsRemaining;
-	TagIn.TimerSec = ActiveOrder ? ActiveOrder->GetTimerSec() : 0.f;
-	TagIn.StyleEarned = O.StyleEarned;
-	TagIn.HullLeft = O.HullLeft;
-	TagIn.MaxHull = MaxHull;
-	TagIn.HeatPeakStars = O.HeatPeakStars;
-	TagIn.CiviliansHit = O.CiviliansHit;
+	TagIn.TimerSec = TimerSec;
+	TagIn.PizzaCondition = O.PizzaCondition;
 	O.Tags = FRunScoring::PickTags(TagIn, ScoreTuning);
 
 	Profile.AddReview(O.Stars);
@@ -709,6 +717,10 @@ void ATunnelTrack::RestartRun()
 		It->ResetForRetry(Start);
 	}
 	for (TActorIterator<ACargoCloud> It(World); It; ++It)
+	{
+		It->Destroy();
+	}
+	for (TActorIterator<AScrapChunk> It(World); It; ++It)
 	{
 		It->Destroy();
 	}

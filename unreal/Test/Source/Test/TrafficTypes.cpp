@@ -26,5 +26,15 @@ FTrafficSpec FTrafficSpec::For(ETrafficType Type)
 	case ETrafficType::Enforcer:       S.KillBoostRefill = 0.15f; break;
 	default: break;
 	}
+	// Scrap a kill drops (spec round 7 section 1). The Enforcer row is the Cruiser; the saucer is 25 (AEnforcerShip::GetScrapValue).
+	switch (Type)
+	{
+	case ETrafficType::SmallDebris:    S.ScrapValue = 1; break;
+	case ETrafficType::MediumAsteroid: S.ScrapValue = 1; break;
+	case ETrafficType::Civilian:       S.ScrapValue = 5; break;
+	case ETrafficType::Cargo:          S.ScrapValue = 15; break;
+	case ETrafficType::Enforcer:       S.ScrapValue = 60; break;
+	default: break;
+	}
 	return S;
 }

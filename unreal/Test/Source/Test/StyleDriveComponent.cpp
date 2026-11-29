@@ -33,154 +33,99 @@ ATunnelTrack* UStyleDriveComponent::GetTrack()
 	return Track.Get();
 }
 
+float UStyleDriveComponent::Now() const
+{
+	return GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+}
+
 // ------------------------------------------------------------------------------------------------ meter
+
+void UStyleDriveComponent::ApplyGain(float Amount)
+{
+	if (!(Amount > 0.f))
+	{
+		return;
+	}
+	StyleEarned += Amount;
+	if (WarpCharges < MaxWarpCharges)
+	{
+		Style += Amount;
+		if (Style >= MaxStyle)
+		{
+			// A full meter banks one Warp charge and starts over; the overflow is dropped.
+			++WarpCharges;
+			Style = 0.f;
+		}
+	}
+	else
+	{
+		// A charge is banked (at the cap): the meter keeps filling but stops at full.
+		Style = FMath::Min(Style + Amount, MaxStyle);
+	}
+}
 
 void UStyleDriveComponent::AddStyleCharge(float Amount)
 {
-	if (Amount > 0.f)
-	{
-		const float Before = Style;
-		Style = FMath::Clamp(Style + Amount, 0.f, MaxStyle);
-		StyleEarned += Style - Before;
-	}
+	ApplyGain(Amount);
 }
 
 void UStyleDriveComponent::SetStyle(float Value)
 {
-	Style = FMath::Clamp(Value, 0.f, MaxStyle);
+	Style = FMath::Clamp(Value, 0.f, FMath::Max(0.f, MaxStyle - 1.f));
 }
 
-void UStyleDriveComponent::Charge(EStyleEvent Event, float Base)
+int32 UStyleDriveComponent::GetChainCount() const
 {
-	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-	if (bHasLastEvent && Now - LastEventTime <= ChainWindowSec)
-	{
-		++ChainLength;
-	}
-	else
-	{
-		ChainLength = 1;
-	}
-	bHasLastEvent = true;
-	LastEventTime = Now;
-	const float Amount = Base + ChainBonus * static_cast<float>(ChainLength - 1);
-	AddStyleCharge(Amount);
+	return (bHasLastPerfect && Now() - LastPerfectTime <= StyleChainWindowSec) ? ChainLength : 0;
+}
+
+void UStyleDriveComponent::RegisterPerfectEvent(EStyleEvent Event, float Base)
+{
+	const int32 Steps = GetChainCount();
+	const float Multiplier = FMath::Min(1.f + StyleChainStepBonus * static_cast<float>(Steps), StyleChainMaxMultiplier);
+	const float Amount = Base * Multiplier;
+	ChainLength = Steps + 1;
+	bHasLastPerfect = true;
+	LastPerfectTime = Now();
 	LastEvent = Event;
 	LastEventCharge = Amount;
 	SinceEvent = 0.f;
+	ApplyGain(Amount);
 }
 
-void UStyleDriveComponent::NotifyGateFlown()
+void UStyleDriveComponent::NotifyCollision()
 {
-	Charge(EStyleEvent::Gate, GateCharge);
+	Style = FMath::Max(0.f, Style - CollisionStylePenalty);
+	// The chain is broken.
+	bHasLastPerfect = false;
+	ChainLength = 0;
 }
 
-// ------------------------------------------------------------------------------------------------ selection
+// ------------------------------------------------------------------------------------------------ the Warp
 
-bool UStyleDriveComponent::IsAbilityOwned(EStyleAbility Ability) const
+bool UStyleDriveComponent::FireWarp()
 {
-	return bPrototypeUnlockAllAbilities || Ability == EStyleAbility::Blink;
-}
-
-bool UStyleDriveComponent::SelectAbility(EStyleAbility Ability)
-{
-	if (!IsAbilityOwned(Ability))
+	ACrustBucketPawn* Pawn = GetPawn();
+	if (!Pawn || Pawn->IsBlownUp() || WarpCharges <= 0 || bActive)
 	{
 		return false;
 	}
-	Selected = Ability;
-	return true;
-}
-
-void UStyleDriveComponent::CycleSelection(int32 Direction)
-{
-	const int32 Step = Direction < 0 ? -1 : 1;
-	int32 Index = static_cast<int32>(Selected);
-	for (int32 i = 0; i < 3; ++i)
-	{
-		Index = (Index + Step + 3) % 3;
-		if (IsAbilityOwned(static_cast<EStyleAbility>(Index)))
-		{
-			Selected = static_cast<EStyleAbility>(Index);
-			return;
-		}
-	}
-}
-
-// ------------------------------------------------------------------------------------------------ abilities
-
-bool UStyleDriveComponent::FireSelectedAbility()
-{
-	ACrustBucketPawn* Pawn = GetPawn();
-	if (!Pawn || Pawn->IsBlownUp() || !IsStyleFull() || bActive || !IsAbilityOwned(Selected))
-	{
-		return false;
-	}
-	Style = 0.f;
-	StartAbility(Selected);
-	OnAbilityFired.Broadcast(Selected);
-	return true;
-}
-
-void UStyleDriveComponent::StartAbility(EStyleAbility Ability)
-{
-	ACrustBucketPawn* Pawn = GetPawn();
+	--WarpCharges;
 	bActive = true;
-	ActiveAbility = Ability;
 	SinceFire = 0.f;
 	Passing.Reset();   // nothing being passed counts across a jump
-	switch (Ability)
-	{
-	case EStyleAbility::Blink:
-		ActiveTotal = ActiveLeft = FMath::Max(BlinkInvulnSec, UE_KINDA_SMALL_NUMBER);
-		DoBlink();
-		break;
-	case EStyleAbility::CrustShield:
-		ActiveTotal = ActiveLeft = FMath::Max(CrustShieldSec, UE_KINDA_SMALL_NUMBER);
-		break;
-	default:
-		ActiveTotal = FMath::Max(WarpJumpSec, UE_KINDA_SMALL_NUMBER);
-		ActiveLeft = ActiveTotal;
-		SteerLockLeft = WarpSteerLockSec;
-		StartWarp();
-		break;
-	}
-	// Every style ability opens the evade window (the tractor beam checks it when it fires).
-	if (Pawn)
-	{
-		Pawn->OpenEvadeWindow();
-	}
+	ActiveTotal = FMath::Max(WarpJumpSec, UE_KINDA_SMALL_NUMBER);
+	SteerLockLeft = WarpSteerLockSec;
+	StartWarp();
+	// The Warp opens the evade window (the tractor beam checks it when it fires).
+	Pawn->OpenEvadeWindow();
+	OnWarpFired.Broadcast();
+	return true;
 }
 
-void UStyleDriveComponent::EndAbility()
+void UStyleDriveComponent::EndWarp()
 {
 	bActive = false;
-	ActiveLeft = 0.f;
-}
-
-void UStyleDriveComponent::DoBlink()
-{
-	ACrustBucketPawn* Pawn = GetPawn();
-	if (!Pawn)
-	{
-		return;
-	}
-	const FQuat Q = Pawn->GetFlightModel().GetOrientation();
-	FVector2D Stick = Pawn->GetShipInput().Steer;
-	if (Stick.ContainsNaN()) { Stick = FVector2D::ZeroVector; }
-	// The stick at the moment of firing: right is pure sideways, up is straight up; no stick is the nose direction.
-	FVector Dir = Q.GetForwardVector();
-	if (Stick.Size() > 0.2)
-	{
-		Dir = (Q.GetRightVector() * Stick.X + Q.GetUpVector() * Stick.Y).GetSafeNormal();
-	}
-	BlinkFrom = Pawn->GetActorLocation();
-	FVector To = BlinkFrom + Dir * BlinkDistanceCm;
-	if (const ATunnelTrack* T = GetTrack())
-	{
-		To = T->ClampInside(To, Pawn->GetShipRadius());
-	}
-	Pawn->StyleMoveShip(To, Q, false);
 }
 
 void UStyleDriveComponent::StartWarp()
@@ -188,7 +133,7 @@ void UStyleDriveComponent::StartWarp()
 	ACrustBucketPawn* Pawn = GetPawn();
 	if (!Pawn)
 	{
-		EndAbility();
+		EndWarp();
 		return;
 	}
 	WarpElapsed = 0.f;
@@ -236,28 +181,25 @@ void UStyleDriveComponent::AdvanceWarp(float DeltaSeconds)
 	Pawn->StyleMoveShip(Location, Orientation, true);
 	if (T >= 1.f)
 	{
-		EndAbility();
+		EndWarp();
 	}
 }
 
 float UStyleDriveComponent::GetActiveProgress() const
 {
 	if (!bActive) { return 0.f; }
-	if (ActiveAbility == EStyleAbility::Warp)
-	{
-		return FMath::Clamp(WarpElapsed / ActiveTotal, 0.f, 1.f);
-	}
-	return FMath::Clamp(1.f - ActiveLeft / ActiveTotal, 0.f, 1.f);
+	return FMath::Clamp(WarpElapsed / ActiveTotal, 0.f, 1.f);
 }
 
 void UStyleDriveComponent::ResetForRetry()
 {
 	Style = 0.f;
 	StyleEarned = 0.f;
-	EndAbility();
+	WarpCharges = 0;
+	EndWarp();
 	SteerLockLeft = 0.f;
 	SinceFire = 1.0e6f;
-	bHasLastEvent = false;
+	bHasLastPerfect = false;
 	ChainLength = 0;
 	LastEvent = EStyleEvent::None;
 	LastEventCharge = 0.f;
@@ -292,7 +234,7 @@ void UStyleDriveComponent::StartPerfectDodge()
 {
 	ACrustBucketPawn* Pawn = GetPawn();
 	UWorld* World = GetWorld();
-	Charge(EStyleEvent::PerfectDodge, PerfectDodgeCharge);
+	RegisterPerfectEvent(EStyleEvent::PerfectDodge, PerfectDodgeCharge);
 	++PerfectDodgeCount;
 	bHadDodge = true;
 	LastDodgeReal = World ? World->GetRealTimeSeconds() : 0.0;
@@ -370,14 +312,6 @@ void UStyleDriveComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 			UpdateSlowMo();
 		}
 	}
-	if (bActive && ActiveAbility != EStyleAbility::Warp)
-	{
-		ActiveLeft -= DeltaTime;
-		if (ActiveLeft <= 0.f)
-		{
-			EndAbility();
-		}
-	}
 	TickNearMisses();
 }
 
@@ -401,7 +335,6 @@ void UStyleDriveComponent::TickNearMisses()
 	const FVector ShipLoc = Pawn->GetActorLocation();
 	const FVector Fwd = Pawn->GetFlightModel().GetForward();
 	const float ShipRadius = Pawn->GetShipRadius();
-	const bool bRolling = Pawn->GetFlightModel().IsBarrelRolling();
 	// A roll or thrust that STARTS this tick arms every object that was predicted on the last tick (UpdatePredictions).
 	const FShipFlightModel& Flight = Pawn->GetFlightModel();
 	bool bManeuverStart = false;
@@ -453,7 +386,6 @@ void UStyleDriveComponent::TickNearMisses()
 		}
 		State->MinGap = FMath::Min(State->MinGap, Gap);
 		if (Gap <= 0.f) { State->bTouched = true; }
-		if (Gap <= NearMissDistanceCm && bRolling) { State->bRolled = true; }
 		if (Along < 0.f || Gap > NearMissDistanceCm)
 		{
 			const FPassState Done = *State;
@@ -461,7 +393,11 @@ void UStyleDriveComponent::TickNearMisses()
 			Judged.Add(Key);
 			if (!Done.bTouched && Done.MinGap <= NearMissDistanceCm)
 			{
-				Charge(Done.bRolled ? EStyleEvent::RollGap : EStyleEvent::NearMiss, Done.bRolled ? RollGapCharge : NearMissCharge);
+				// A near miss is a flat gain: no chain step, and it neither refreshes nor breaks the chain.
+				LastEvent = EStyleEvent::NearMiss;
+				LastEventCharge = NearMissCharge;
+				SinceEvent = 0.f;
+				ApplyGain(NearMissCharge);
 			}
 		}
 	}

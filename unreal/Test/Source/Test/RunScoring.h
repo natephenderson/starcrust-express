@@ -11,11 +11,11 @@ struct TEST_API FRunScoreTuning
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerSecond = 10.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerStyle = 1.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerHull = 1.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerHeatStar = 50.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PointsPerCivilian = 25.f;
+	/** Round 7: score = SecondsLeft x TimePointsPerSec + PizzaCondition x ConditionPoints, and nothing else. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float TimePointsPerSec = 6.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float ConditionPoints = 300.f;
+	/** Cheddar one scrap sells for (shown on the review card; selling comes with the M3 Garage). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float ScrapToCheddar = 1.f;
 	/** Cheapskate: every star threshold x this. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float CheapskateThresholdScale = 1.2f;
 	/** Sleepy Hermit: extra seconds on the tunnel timer. */
@@ -24,28 +24,26 @@ struct TEST_API FRunScoreTuning
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FastTimeFraction = 0.5f;
 	/** Tag Just in time: seconds left < this. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) float JustInTimeSeconds = 5.f;
-	/** Tag Stylish: style earned >= this (one full meter). */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite) float StylishStyle = 100.f;
+	/** Pizza condition bands for the review lines and tags (TUNE): at or above Pristine, at or above Dinged, else smashed. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float PristineCondition = 0.85f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float DingedCondition = 0.40f;
+	/** Below this the tags say folded in half. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float FoldedCondition = 0.15f;
 };
 
 struct TEST_API FRunScoreInput
 {
 	float SecondsLeft = 0.f;
-	float StyleEarned = 0.f;
-	float HullLeft = 0.f;
-	int32 HeatStars = 0;
-	int32 CiviliansHit = 0;
+	/** 0..1 (clamped). */
+	float PizzaCondition = 1.f;
 	ECustomerType Customer = ECustomerType::None;
 };
 
-/** Time, Style, Hull add; Heat and Civilians are subtracted and stored as positive numbers. Each is after the customer quirk. */
+/** Time and Condition add. Each is after the customer quirk. */
 struct TEST_API FRunScoreTerms
 {
 	float Time = 0.f;
-	float Style = 0.f;
-	float Hull = 0.f;
-	float Heat = 0.f;
-	float Civilians = 0.f;
+	float Condition = 0.f;
 	float Total = 0.f;
 };
 
@@ -63,27 +61,33 @@ struct TEST_API FRunTagInput
 	bool bDelivered = false;
 	float SecondsLeft = 0.f;
 	float TimerSec = 0.f;
-	float StyleEarned = 0.f;
-	float HullLeft = 0.f;
-	float MaxHull = 100.f;
-	int32 HeatPeakStars = 0;
-	int32 CiviliansHit = 0;
+	float PizzaCondition = 1.f;
 };
 
 /** Pure rules: score, stars, pay, review comments and tags (T-060). */
 struct TEST_API FRunScoring
 {
 	static FRunScoreTerms ComputeScore(const FRunScoreInput& In, const FRunScoreTuning& Tuning = FRunScoreTuning());
-	/** Thresholds = the scores needed for 2, 3, 4 and 5 stars (ascending). A score at a threshold earns it. Cheapskate scales every threshold;
-	 *  a Big Spender with no style earned is capped at 3 stars. */
-	static int32 ComputeStars(float Score, const TArray<float>& Thresholds, ECustomerType Customer, float StyleEarned, const FRunScoreTuning& Tuning = FRunScoreTuning());
+	/** 1 - taken / max, clamped to 0..1. A max hull of 0 or less gives 1. */
+	static float PizzaCondition(float HullDamageTaken, float MaxHull);
+	/** Thresholds = the scores needed for 2, 3, 4 and 5 stars (ascending). A score at a threshold earns it. Cheapskate scales every threshold. A delivery is 1 to 5 stars. */
+	static int32 ComputeStars(float Score, const TArray<float>& Thresholds, ECustomerType Customer, const FRunScoreTuning& Tuning = FRunScoreTuning());
+	/** Cheddar the scrap sells for: RoundToInt(Scrap x ScrapToCheddar). */
+	static int32 ScrapToCheddar(int32 Scrap, const FRunScoreTuning& Tuning = FRunScoreTuning());
+	/** Review lines for an untyped customer (time and pizza condition only). Band 0 is the worst. */
+	static int32 NumTimeBands();
+	static int32 NumConditionBands();
+	static int32 TimeBand(float SecondsLeft, float TimerSec, const FRunScoreTuning& Tuning = FRunScoreTuning());
+	static int32 ConditionBand(float PizzaCondition, const FRunScoreTuning& Tuning = FRunScoreTuning());
+	static TArray<FName> GetTimePool(int32 Band);
+	static TArray<FName> GetConditionPool(int32 Band);
 	/** 0.6 + 0.2 x (Rating - 1). */
 	static float RatingMultiplier(float Rating);
 	/** 5 -> 1.0, 4 -> 0.6, 3 -> 0.3, 2 -> 0.1, 1 -> 0. */
 	static float TipShare(int32 Stars);
 	static int32 FareFor(ETunnelDifficulty Difficulty);
 	static FRunPay ComputePay(int32 Fare, int32 Stars, float Rating);
-	/** Comment ids for the card (dialogue.csv REV_*). Never empty. */
+	/** Comment ids for the card (dialogue.csv REV_*). Never empty. An untyped delivery's real pick is GetTimePool + GetConditionPool; here it lists both pools. */
 	static TArray<FName> GetCommentPool(ECustomerType Customer, int32 Stars, ERunFailReason FailReason);
 	/** The Line column of design/dialogue.csv; empty when the id is unknown. */
 	static FString GetCommentText(FName Id);

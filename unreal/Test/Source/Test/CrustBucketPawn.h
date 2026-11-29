@@ -27,6 +27,9 @@ DECLARE_MULTICAST_DELEGATE(FOnLevelOutRequested);
 /** A barrel roll started. Direction: -1 left, +1 right. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnBarrelRollStarted, int32);
 
+/** The Parry button was pressed (round 7: only the binding exists so far). */
+DECLARE_MULTICAST_DELEGATE(FOnParryRequested);
+
 /** One laser bolt (T-054). Target is the first live object hit, null when the bolt hit nothing in range. */
 struct FLaserBoltEvent
 {
@@ -67,13 +70,13 @@ public:
 	// ---- Test-facing API (no input system needed) ----
 	/** Replaces the steering/boost input the pawn flies with (what the input bindings otherwise set). */
 	void SetDebugInput(const FShipInput& In) { Input = In; }
-	/** The input the ship flies with this frame (the stick at the moment of a Blink is read from it). */
+	/** The input the ship flies with this frame. */
 	const FShipInput& GetShipInput() const { return Input; }
 	/** A Warp jump is running: steering is ignored and the ship is carried along the tunnel. */
 	bool IsWarping() const;
-	/** Flying through traffic without a collision (Blink window, Warp jump): no hull damage, no ram heat. */
+	/** Flying through traffic without a collision (the Warp jump): no hull damage, no ram heat, no style loss. */
 	bool IsPhasing() const;
-	/** Style abilities (Blink, Warp) move the ship: no sweep. NewOrientation is applied when bSetOrientation. */
+	/** The Warp moves the ship: no sweep. NewOrientation is applied when bSetOrientation. */
 	void StyleMoveShip(const FVector& NewLocation, const FQuat& NewOrientation, bool bSetOrientation);
 	/** True while the Extra Crispy hold is active (not during the ease-down). */
 	bool IsExtraCrispy() const { return Flight.IsExtraCrispy(); }
@@ -103,6 +106,12 @@ public:
 	float GetMaxHull() const { return MaxHull; }
 	/** The one entry point for every damage source. False (hull untouched) while invulnerable or warping, for Amount <= 0 and once blown up. */
 	bool ApplyHullDamage(float Amount);
+	/** Round 7: the hull the ship LOST this run (the damage that actually landed; the hit that wrecks it counts what was left). 0 at the start, cleared by ResetForRetry. */
+	float GetHullDamageTaken() const { return HullDamageTaken; }
+	/** 1 - GetHullDamageTaken() / GetMaxHull(), clamped to 0..1: the pizza condition the rating reads. */
+	float GetPizzaCondition() const;
+	/** Seconds since the hull last took damage; 1e6 before the first hit this run (the HUD cue). */
+	float GetSecondsSinceHullDamage() const { return SecondsSinceHullDamage; }
 	bool IsInvulnerable() const { return InvulnLeft > 0.f; }
 	float GetInvulnerabilitySecondsLeft() const { return InvulnLeft; }
 	/** False once blown up: input is ignored until a retry. */
@@ -112,13 +121,25 @@ public:
 	ERunFailReason GetFailReason() const;
 	/** Puts the ship back as at a fresh spawn at Start: full hull and meter, nothing running. Called by ATunnelTrack::RestartRun. */
 	void ResetForRetry(const FTransform& Start);
-	/** The retry button (R / Back): restarts the tunnel in this world. Does nothing without one. */
+	/** The retry button (Backspace / Back): restarts the tunnel in this world. Does nothing without one. */
 	void RequestRetry();
 	/** Continue (Enter / A): after a delivery, goes on (for now the same as a retry). Does nothing mid-run or after a fail. */
 	void RequestContinue();
 	/** Seconds the ship stays invulnerable after a hit. */
 	UPROPERTY(EditAnywhere, Category = "Hull") float InvulnerabilitySec = 1.f;
 	UPROPERTY(EditAnywhere, Category = "Hull") float MaxHull = 100.f;
+
+	// ---- Scrap (round 7): chunks pop out of every wreck; the ship's magnet pulls them in ----
+	/** A chunk within this distance (cm, centre to centre) flies to the ship. TUNE. */
+	UPROPERTY(EditAnywhere, Category = "ScrapDrops") float ScrapMagnetRadiusCm = 2500.f;
+	/** A chunk more than this far behind the ship (along the tunnel) is lost. TUNE. */
+	UPROPERTY(EditAnywhere, Category = "ScrapDrops") float ScrapMissBehindCm = 3000.f;
+	/** Scrap collected this run. */
+	int32 GetScrap() const { return Scrap; }
+	/** REAL game seconds since the last chunk was collected; 1e6 before the first (the HUD pop). */
+	float GetSecondsSinceScrapPickup() const { return SecondsSinceScrapPickup; }
+	/** A chunk reached the ship. */
+	void NotifyScrapCollected(int32 Value);
 
 	// ---- Laser (T-054): hold fire, hitscan along the nose, laser coil overheat ----
 	/** Bolts per second while fire is held. */
@@ -135,9 +156,9 @@ public:
 	float GetLaserCoil() const { return LaserCoil; }
 	/** Locked out: the coil hit full and has not cooled to the resume level yet. */
 	bool IsLaserOverheated() const { return bLaserOverheated; }
-	/** Civilian and cargo ships destroyed by the laser this run (the offence count). */
+	/** Civilian and cargo ships destroyed by the laser this run (the offence count the heat reads). */
 	int32 GetCivilianKills() const { return CivilianKills; }
-	/** Civilian and cargo ships hit or destroyed this run (T-060: the score reads it; debris, asteroids and Enforcers do not count). */
+	/** Civilian and cargo ships hit or destroyed this run. Not part of the score any more (round 7). */
 	int32 GetCiviliansHit() const { return CiviliansHit; }
 	/** Called by a traffic object on a civilian collision episode (not while phasing) and by the laser on a civilian kill. */
 	void NotifyCivilianHit() { ++CiviliansHit; }
@@ -158,9 +179,7 @@ public:
 	UFUNCTION(Exec) void CbStyle(float Value);
 	/** Spawns a debris object AheadMeters in front, with the ship stepped 1.5 m (surface to surface) aside of its line: a near miss (screenshots and playtests). */
 	UFUNCTION(Exec) void CbSpawnNearMiss(float AheadMeters);
-	/** Selects the style ability by number (0 Blink, 1 Crust Shield, 2 Warp). */
-	UFUNCTION(Exec) void CbStyleSelect(int32 Ability);
-	/** Fills the meter and fires the selected style ability (playtest and screenshots). */
+	/** Banks a Warp charge if there is none and fires the Warp (playtest and screenshots). */
 	UFUNCTION(Exec) void CbStyleFire();
 	/** Advances the active order's timer by Seconds without moving. */
 	UFUNCTION(Exec) void CbSkipTime(float Seconds);
@@ -191,8 +210,8 @@ public:
 
 	// ---- Headless run simulation (T-061) ----
 	/** Autopilot for balance runs. Mode 0 off, 1 flies the centre line, 2 weaves around traffic, 3 weaves and hunts boost gates. Flags (add up):
-	 *  1 boost whenever it is ready, 2 laser at every destructible target on the nose, 4 laser only at targets that raise no heat, 8 fire the style ability
-	 *  when the meter is full, 32 barrel-roll when the tractor-beam countdown has a third of the evade window left (so the roll's window is open when the beam fires), 16 quit the editor when the run ends. Logs "T061SIM ..." lines (a time stamp every 50 m and a result at the end). */
+	 *  1 boost whenever it is ready, 2 laser at every destructible target on the nose, 4 laser only at targets that raise no heat, 8 fire the Warp
+	 *  when a charge is banked, 32 barrel-roll when the tractor-beam countdown has a third of the evade window left (so the roll's window is open when the beam fires), 16 quit the editor when the run ends. Logs "T061SIM ..." lines (a time stamp every 50 m and a result at the end). */
 	UFUNCTION(Exec) void CbAuto(int32 Mode, int32 Flags);
 	/** Debug (T-077 screenshots): while the autopilot flies, takes a HighResShot when the ship passes this many metres along the tunnel. Flag 128 also shoots the review card 1.5 s after the run ends. */
 	UFUNCTION(Exec) void CbShotAt(float Meters);
@@ -214,16 +233,16 @@ public:
 	float GetSecondsSinceBoostRefill() const { return SecondsSinceBoostRefill; }
 	float GetSecondsSinceCargoCloud() const { return SecondsSinceCargoCloud; }
 	float GetSecondsSinceSpeedLoss() const { return SecondsSinceSpeedLoss; }
-	/** A traffic collision happened: speed drops to CruiseFraction of cruise (not while phasing or under the Crust Shield). */
+	/** A traffic collision happened: speed drops to CruiseFraction of cruise (not while phasing). */
 	void NotifyTrafficSpeedLoss(float CruiseFraction);
-	/** The ship flew through a cargo cloud. */
+	/** The ship flew through a cargo cloud (it no longer gives style). */
 	void NotifyCargoCloudCollected();
-	// ---- Evade window (T-079): a barrel roll start or any style ability opens it; the tractor beam is dodged only if it is open when the beam fires ----
+	// ---- Evade window (T-079): a barrel roll start or the Warp opens it; the tractor beam is dodged only if it is open when the beam fires ----
 	/** The evade window is open. */
 	bool IsEvading() const { return EvadeAge < EvadeWindowSec; }
 	/** Seconds until it closes; 0 when closed. */
 	float GetEvadeSecondsLeft() const { return FMath::Max(0.f, EvadeWindowSec - EvadeAge); }
-	/** Opens (or restarts) the window from now. Called when a roll starts and when a style ability fires. */
+	/** Opens (or restarts) the window from now. Called when a roll starts and when the Warp fires. */
 	void OpenEvadeWindow() { EvadeAge = 0.f; }
 	/** Seconds since a barrel roll was last refused for lack of boost; 1e6 before the first this run. */
 	float GetSecondsSinceNoBoost() const { return SecondsSinceNoBoost; }
@@ -244,6 +263,8 @@ public:
 	FOnPauseRequested OnPauseRequested;
 	FOnLevelOutRequested OnLevelOutRequested;
 	FOnBarrelRollStarted OnBarrelRollStarted;
+	/** The Parry button (Y / R) was pressed. The input is wired; what the parry does comes in the next task. */
+	FOnParryRequested OnParryRequested;
 
 	/** Tunables, copied into the flight model at BeginPlay. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float TopSpeed = 11000.f;
@@ -346,7 +367,7 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> PilotMesh;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> SpringArm;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> Camera;
-	/** The style drive: meter, near miss and chain charging, and the Blink, Crust Shield and Warp abilities (T-058). */
+	/** The style drive: meter, near miss and chain charging, and the banked Warp. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStyleDriveComponent> StyleDrive;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UShipLeanComponent> Lean;
 	/** Heat, the chasing Enforcers and the tractor beam capture (T-056). */
@@ -357,8 +378,6 @@ public:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> CrispyTrail;
 	/** Placeholder barrel roll streak: a stretched cube trailing on the side the ship came from, visible during the roll. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> RollStreak;
-	/** Placeholder Crust Shield bubble: a glass sphere around the ship while the shield runs. */
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ShieldBubble;
 	/** FOV added at the middle of a warp (FOV pop). */
 	UPROPERTY(EditAnywhere, Category = "Warp") float WarpFOVPop = 25.f;
 
@@ -398,9 +417,8 @@ private:
 	void BlowUp();
 	void SetShipVisible(bool bVisible);
 	void TickBurst(float DeltaSeconds);
-	/** Greybox look of the style abilities: Blink flash and trail, shield bubble, warp streak. */
+	/** Greybox look of the Warp: the streak. */
 	void TickStyleFx(float DeltaSeconds);
-	void SpawnBlinkFx();
 	void ClearStyleFx();
 	void ClearBurst();
 	void OnSteer(const FInputActionValue& Value);
@@ -439,6 +457,10 @@ private:
 	float SecondsSinceBoostRefill = 1.0e6f;
 	float SecondsSinceCargoCloud = 1.0e6f;
 	float SecondsSinceSpeedLoss = 1.0e6f;
+	float SecondsSinceScrapPickup = 1.0e6f;
+	int32 Scrap = 0;
+	float HullDamageTaken = 0.f;
+	float SecondsSinceHullDamage = 1.0e6f;
 	/** One frame left of a CbThruster press. */
 	int32 DebugThrusterFrames = 0;
 	FVector2D MousePanPending = FVector2D::ZeroVector;
@@ -484,17 +506,6 @@ private:
 		float Life = 0.2f;
 	};
 	TArray<FLaserFx> LaserFx;
-	/** The Blink flash and trail in world space. */
-	struct FBlinkFx
-	{
-		TWeakObjectPtr<UStaticMeshComponent> Comp;
-		float Age = 0.f;
-		float Life = 0.4f;
-		FVector Scale0 = FVector::OneVector;
-		FVector Scale1 = FVector::OneVector;
-	};
-	TArray<FBlinkFx> BlinkFx;
-	bool bBlinkFxSeen = false;
 	float SeenSinceFire = 1.0e6f;
 
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> MappingContext;
@@ -504,14 +515,10 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> BrakeAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SharpTurnLeftAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SharpTurnRightAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleAbilityAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> WarpAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ParryAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LevelOutAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ThrusterAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectLeftAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectRightAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectBlinkAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectShieldAction;
-	UPROPERTY(Transient) TObjectPtr<UInputAction> StyleSelectWarpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ReticleAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> LookBackAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> HonkAction;

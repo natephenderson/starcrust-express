@@ -75,7 +75,7 @@
 //     A Cruiser that IsOnStation and is within TractorRangeCm and not recharging starts a charge of BeamChargeSec. Patrols never charge. One charge per Cruiser.
 //     At 0 the beam fires: IsBeamOnPip, the escape window opens for BeamEscapeWindowSec. If the window runs out without an escape: FailRun(Captured) on that frame, once.
 //     ESCAPE: any of these in the window frees Pip: a barrel roll that starts (the pawn calls BreakTractorBeams), Blink, Warp, Crust Shield (all through BreakTractorBeams), or
-//     DEFINED "already active when it fires": a barrel roll still running, or any style ability still active (IsAbilityActive), at the moment the beam fires, escapes at once.
+//     DEFINED "already active when it fires": a barrel roll still running, or the Warp still active (IsWarpActive), at the moment the beam fires, escapes at once.
 //     An escape: window closed, no capture, GetSecondsSinceBeamDodged reset, the Cruiser recharges BeamRechargeSec (from the escape) and then charges again from full.
 //     NO CHARGE while heat is under 3 whole stars (a charge in progress is cancelled when heat falls below 3 stars), DEFINED: a Cruiser that loses station (Warp) cancels its charge
 //     (a fresh full charge starts after it is back on station), destroying the Cruiser cancels the charge and the beam.
@@ -301,24 +301,17 @@ namespace EnfTest
 			return P->GetFlightModel().IsBarrelRolling();
 		}
 
-		/** T-078: waits until the charge has Remaining seconds or less left, then fires the style ability (see Style()). True if it fired. */
-		bool StyleWhenRemaining(float Remaining, EStyleAbility A)
+		/** T-078: waits until the charge has Remaining seconds or less left, then fires the Warp (see Style()). True if it fired. */
+		bool StyleWhenRemaining(float Remaining)
 		{
-			return WaitForRemaining(Remaining) && Style(A);
+			return WaitForRemaining(Remaining) && Style();
 		}
 
-		/** Selects A, fills the meter and fires. Blink goes sideways (steer right) so it never lands on the Cruiser ahead. */
-		bool Style(EStyleAbility A)
+		/** T-091: banks a Warp charge (a full meter) and fires the Warp, the only style ability left. */
+		bool Style()
 		{
-			S->SelectAbility(A);
 			S->AddStyleCharge(S->MaxStyle);
-			if (A == EStyleAbility::Blink)
-			{
-				FShipInput In = FlightTest::MakeInput();
-				In.Steer = FVector2D(1.0, 0.0);
-				P->SetDebugInput(In);
-			}
-			const bool bFired = S->FireSelectedAbility();
+			const bool bFired = S->FireWarp();
 			P->SetDebugInput(FlightTest::MakeInput());
 			return bFired;
 		}

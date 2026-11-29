@@ -51,13 +51,15 @@ struct TEST_API FTrafficSpec
 	UPROPERTY(BlueprintReadOnly) ETrafficLaserRule LaserRule = ETrafficLaserRule::Free;
 	/** Red-and-white striped: the player must steer around it. */
 	UPROPERTY(BlueprintReadOnly) bool bAvoidOnly = false;
-	/** Civilian and cargo ships: hitting one is a civilian hit. */
+	/** Civilian and cargo ships (still raise heat when rammed or shot until the heat removal). */
 	UPROPERTY(BlueprintReadOnly) bool bCivilian = false;
 	UPROPERTY(BlueprintReadOnly) float RadiusCm = 200.f;
 	/** Fraction of cruise speed a collision drops the ship to (T-074): 0.5, debris 0.75. */
 	UPROPERTY(BlueprintReadOnly) float CollisionSpeedFraction = 0.5f;
 	/** Boost meter a laser kill gives, as a fraction of the full meter (T-074). 0 = none. */
 	UPROPERTY(BlueprintReadOnly) float KillBoostRefill = 0.f;
+	/** Scrap a destruction drops (round 7). 0 = nothing (indestructible types). */
+	UPROPERTY(BlueprintReadOnly) int32 ScrapValue = 0;
 
 	bool IsIndestructible() const { return Toughness <= 0; }
 	static FTrafficSpec For(ETrafficType Type);

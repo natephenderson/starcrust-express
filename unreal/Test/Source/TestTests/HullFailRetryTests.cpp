@@ -503,7 +503,7 @@ bool FCapturedReason::RunTest(const FString&)
 
 // ---------------------------------------------------------------- the 1-star outcome
 
-HULL_TEST(FOutcomeOneStar, "Test.Fail.Outcome.EveryFailIsOneStarAndPaysNothing")
+HULL_TEST(FOutcomeOneStar, "Test.Fail.Outcome.EveryFailIsZeroStarsAndPaysNothing")
 bool FOutcomeOneStar::RunTest(const FString&)
 {
 	const ERunFailReason Reasons[3] = { ERunFailReason::BlownUp, ERunFailReason::OutOfTime, ERunFailReason::Captured };
@@ -525,10 +525,10 @@ bool FOutcomeOneStar::RunTest(const FString&)
 		TestTrue(*(N + TEXT(": finished and failed")), O.bFinished && O.bFailed);
 		TestFalse(*(N + TEXT(": not delivered")), O.bDelivered);
 		TestTrue(*(N + TEXT(": reason recorded")), O.FailReason == Reason);
-		TestEqual(*(N + TEXT(": one star")), O.Stars, 1);
+		TestEqual(*(N + TEXT(": zero stars, not delivered (round 7)")), O.Stars, 0);
 		TestEqual(*(N + TEXT(": a fail pays nothing")), O.Payout, 0);
 		TestEqual(*(N + TEXT(": hull left recorded")), O.HullLeft, P->GetHull());
-		TestEqual(*(N + TEXT(": the event carried one star")), Log.Last.Stars, 1);
+		TestEqual(*(N + TEXT(": the event carried zero stars")), Log.Last.Stars, 0);
 	}
 	return true;
 }
@@ -654,7 +654,7 @@ namespace HullTest
 		}
 	}
 
-	inline const FKey& RetryKey(int32 I) { return I == 0 ? EKeys::R : EKeys::Gamepad_Special_Left; }
+	inline const FKey& RetryKey(int32 I) { return I == 0 ? EKeys::BackSpace : EKeys::Gamepad_Special_Left; }
 }
 
 HULL_TEST(FRetryResets, "Test.Retry.MidRunRestartResetsShipTimerMeterTrafficAndGates")
@@ -805,9 +805,9 @@ bool FRetryInputAfterFail::RunTest(const FString&)
 	W.Tick(1.f);
 	Hit(W, P, 40.f); Hit(W, P, 40.f); Hit(W, P, 20.f);
 	if (!TestTrue(TEXT("Blown up"), P->IsBlownUp())) { return false; }
-	W.Press(EKeys::R);
+	W.Press(EKeys::BackSpace);
 	W.Tick(2.f / 60.f);
-	W.Release(EKeys::R);
+	W.Release(EKeys::BackSpace);
 	W.Tick(2.f / 60.f);
 	TestEqual(TEXT("Hull 100"), P->GetHull(), 100.f);
 	TestTrue(TEXT("Controllable, not blown up"), P->IsControllable() && !P->IsBlownUp());
@@ -824,9 +824,9 @@ bool FRetryNoTunnel::RunTest(const FString&)
 	ACrustBucketPawn* P = W.SpawnAndPossess<ACrustBucketPawn>();
 	if (!TestNotNull(TEXT("Pawn"), P)) { return false; }
 	P->ApplyHullDamage(20.f);
-	W.Press(EKeys::R);
+	W.Press(EKeys::BackSpace);
 	W.Tick(3.f / 60.f);
-	W.Release(EKeys::R);
+	W.Release(EKeys::BackSpace);
 	W.Tick(3.f / 60.f);
 	TestEqual(TEXT("Hull unchanged"), P->GetHull(), 80.f);
 	return true;

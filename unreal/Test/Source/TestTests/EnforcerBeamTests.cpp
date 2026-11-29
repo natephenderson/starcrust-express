@@ -224,33 +224,7 @@ bool FBeamDodgeRoll::RunTest(const FString&)
 	return true;
 }
 
-ENF_TEST(FBeamDodgeBlink, "Test.Beam.Evade.ABlinkJustBeforeTheBeamFiresDodgesIt")
-bool FBeamDodgeBlink::RunTest(const FString&)
-{
-	FEnfRig R(true, false);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-	if (!TestTrue(TEXT("A Blink with 0.2 s left (set up)"), R.StyleWhenRemaining(0.2f, EStyleAbility::Blink))) { return false; }
-	const FFireOutcome O = ResolveFire(R);
-	TestTrue(TEXT("The beam fired"), O.bFired);
-	TestFalse(TEXT("Not captured"), O.bCaptured);
-	TestTrue(TEXT("Dodged"), O.bDodged);
-	return true;
-}
 
-ENF_TEST(FBeamDodgeShield, "Test.Beam.Evade.ACrustShieldJustBeforeTheBeamFiresDodgesIt")
-bool FBeamDodgeShield::RunTest(const FString&)
-{
-	FEnfRig R(true, false);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-	if (!TestTrue(TEXT("A Crust Shield with 0.2 s left (set up)"), R.StyleWhenRemaining(0.2f, EStyleAbility::CrustShield))) { return false; }
-	const FFireOutcome O = ResolveFire(R);
-	TestTrue(TEXT("The beam fired"), O.bFired);
-	TestFalse(TEXT("Not captured"), O.bCaptured);
-	TestTrue(TEXT("Dodged"), O.bDodged);
-	return true;
-}
 
 ENF_TEST(FBeamTooEarlyRoll, "Test.Beam.Evade.ARollThatStartedMoreThanThreeTenthsOfASecondBeforeTheFireIsTooEarlyEvenIfItIsStillSpinning")
 bool FBeamTooEarlyRoll::RunTest(const FString&)
@@ -274,19 +248,6 @@ bool FBeamTooEarlyRoll::RunTest(const FString&)
 	return true;
 }
 
-ENF_TEST(FBeamTooEarlyShield, "Test.Beam.Evade.ACrustShieldStillRunningButOlderThanThreeTenthsOfASecondDoesNotCount")
-bool FBeamTooEarlyShield::RunTest(const FString&)
-{
-	FEnfRig R(true, false);
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
-	if (!TestTrue(TEXT("A Crust Shield with 2 s left (set up)"), R.StyleWhenRemaining(2.f, EStyleAbility::CrustShield))) { return false; }
-	R.Run(1.f);
-	TestTrue(TEXT("The shield is still up and the beam still charging (set up)"), R.S->IsAbilityActive() && R.H->IsBeamCharging());
-	TestFalse(TEXT("but its evade window is closed (set up)"), R.P->IsEvading());
-	TestTrue(TEXT("Captured when the beam fires"), R.CapturedWithin(1.5f));
-	return true;
-}
 
 ENF_TEST(FBeamTooEarlyOldRoll, "Test.Beam.Evade.ARollEarlyInTheCountdownIsNoInsuranceAndDoesNotCancelTheCharge")
 bool FBeamTooEarlyOldRoll::RunTest(const FString&)
@@ -418,7 +379,7 @@ bool FBeamCancelWarp::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	if (!TestTrue(TEXT("A charge starts"), R.GoToCharge())) { return false; }
 	if (!TestTrue(TEXT("Two seconds left (set up)"), R.WaitForRemaining(2.f))) { return false; }
-	TestTrue(TEXT("Warp fires (set up)"), R.Style(EStyleAbility::Warp));
+	TestTrue(TEXT("Warp fires (set up)"), R.Style());
 	R.Run(0.2f);
 	TestFalse(TEXT("The Cruiser lost station, so its charge is cancelled"), R.H->IsBeamCharging());
 	float Resumed = -1.f;

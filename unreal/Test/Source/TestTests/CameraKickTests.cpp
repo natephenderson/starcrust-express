@@ -190,7 +190,7 @@ bool FKickWarp::RunTest(const FString&)
 	R.P->NotifyPepperoniRingHit();
 	for (int32 i = 0; i < 6; ++i) { R.W.Tick(Dt); }
 	if (!TestTrue(FString::Printf(TEXT("Set up: the ring from cruise pushes the camera (%f cm)"), R.P->GetCameraKickCm()), R.P->GetCameraKickCm() > 100.f)) { return false; }
-	if (!TestTrue(TEXT("Set up: the Warp fired"), R.Fire(EStyleAbility::Warp))) { return false; }
+	if (!TestTrue(TEXT("Set up: the Warp fired"), R.FireWarp())) { return false; }
 	int32 WarpFrames = 0;
 	float MaxCm = 0.f, MaxFov = 0.f;
 	for (int32 i = 0; i < 60 && R.P->IsWarping(); ++i)

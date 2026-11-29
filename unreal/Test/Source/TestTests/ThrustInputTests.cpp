@@ -82,7 +82,7 @@ bool FThrustMapUp::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FThrustMapXAndAltFree, "Test.Thrust.Map.XIsFreeAndLeftAltIsUnboundAndNoThrusterDownActionIsMapped")
+CONTROLS_TEST(FThrustMapXAndAltFree, "Test.Thrust.Map.XIsNotAThrusterKeyAndLeftAltIsUnboundAndNoThrusterDownActionIsMapped")
 bool FThrustMapXAndAltFree::RunTest(const FString&)
 {
 	FQaPlayerWorld W;
@@ -92,7 +92,8 @@ bool FThrustMapXAndAltFree::RunTest(const FString&)
 	{
 		const TArray<FString> Names = ActionNamesForKey(W.GetEnhancedInput(), K);
 		TestFalse(FString::Printf(TEXT("%s is not a thruster action (got: %s)"), *K.ToString(), *Join(Names)), AnyNameContains(Names, TEXT("Thruster")));
-		TestEqual(FString::Printf(TEXT("%s maps to nothing (got: %s)"), *K.ToString(), *Join(Names)), Names.Num(), 0);
+		// T-091: X is the Warp now (see Test.Round7A.Controls.*); Left Alt stays unbound.
+		if (K == EKeys::LeftAlt) { TestEqual(FString::Printf(TEXT("%s maps to nothing (got: %s)"), *K.ToString(), *Join(Names)), Names.Num(), 0); }
 	}
 	bool bDown = false;
 	for (const FEnhancedActionKeyMapping& M : W.GetEnhancedInput()->GetEnhancedActionMappingsView())
@@ -178,7 +179,7 @@ bool FThrustInNeutral::RunTest(const FString&)
 	return true;
 }
 
-CONTROLS_TEST(FThrustInXAndAltDoNothing, "Test.Thrust.Input.XAndLeftAltDoNothingNow")
+CONTROLS_TEST(FThrustInXAndAltDoNothing, "Test.Thrust.Input.XAndLeftAltAddNothingToTheThrustAndTheShipsHeight")
 bool FThrustInXAndAltDoNothing::RunTest(const FString&)
 {
 	for (const FKey& K : { FKey(EKeys::Gamepad_FaceButton_Left), FKey(EKeys::LeftAlt) })

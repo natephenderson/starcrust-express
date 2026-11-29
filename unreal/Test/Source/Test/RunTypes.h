@@ -21,7 +21,7 @@ struct FTunnelRunOutcome
 	/** Flew through the drop ring before the timer ran out. */
 	bool bDelivered = false;
 	ERunFailReason FailReason = ERunFailReason::None;
-	/** 1 when failed (a fail is always 1 star). A delivery's stars come from the score (T-060). */
+	/** 0 when failed (not delivered). A delivery is 1 to 5 stars, from the score (T-060). */
 	int32 Stars = 0;
 	/** 0 when failed. */
 	int32 Payout = 0;
@@ -32,17 +32,15 @@ struct FTunnelRunOutcome
 
 	// ---- Score, pay and the review card (T-060). All zero / empty / None until the run ends; the score terms and pay stay 0 on a fail. ----
 	ECustomerType CustomerType = ECustomerType::None;
-	/** Run totals at the end: the style charged (not the meter), civilian and cargo ships hit or destroyed, floor(HeatPeak). */
-	float StyleEarned = 0.f;
-	int32 CiviliansHit = 0;
-	int32 HeatPeakStars = 0;
-	/** The score terms after the customer quirk. Heat and Civilians are positive numbers that were subtracted. */
+	/** Round 7: the pizza condition at the end (1 - hull damage taken / max hull), the hull the ship lost this run, and the score terms (zero on a fail). */
+	float PizzaCondition = 1.f;
+	float HullDamageTaken = 0.f;
 	float ScoreTime = 0.f;
-	float ScoreStyle = 0.f;
-	float ScoreHull = 0.f;
-	float ScoreHeat = 0.f;
-	float ScoreCivilians = 0.f;
+	float ScoreCondition = 0.f;
 	float Score = 0.f;
+	/** Scrap collected this run and what it sells for (ScrapToCheddar). Not paid in M2: selling comes with the M3 Garage. Filled on a delivery and on a fail. */
+	int32 ScrapCollected = 0;
+	int32 ScrapCheddar = 0;
 	/** Payout (above) = round((Fare + Tip) x PayMultiplier). */
 	int32 Fare = 0;
 	int32 Tip = 0;

@@ -66,7 +66,6 @@ bool FHighOctaneStyleDefaults::RunTest(const FString&)
 	const UStyleDriveComponent* S = GetDefault<UStyleDriveComponent>();
 	TestEqual(TEXT("Warp 800 m (about the same 7 s of flight as 400 m at the old cruise)"), S->WarpDistanceCm, 80000.f);
 	TestEqual(TEXT("Near miss distance stays 3 m"), S->NearMissDistanceCm, 300.f);
-	TestEqual(TEXT("Blink stays 60 m"), S->BlinkDistanceCm, 6000.f);
 	TestNearlyEqual(TEXT("The new warp is about 7 s of cruise"), S->WarpDistanceCm / FShipFlightModel().TopSpeed, 7.27f, 0.1f);
 	return true;
 }
