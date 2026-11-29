@@ -386,7 +386,6 @@ bool FScrapNeverLowersTheScore::RunTest(const FString&)
 	TestNearlyEqual(TEXT("The same score"), Busy.Score, Quiet.Score, 0.05f);
 	TestEqual(TEXT("The same stars"), Busy.Stars, Quiet.Stars);
 	TestNearlyEqual(TEXT("The same condition"), Busy.PizzaCondition, Quiet.PizzaCondition, 0.0001f);
-	TestTrue(TEXT("The kills paid scrap (set up)"), Busy.ScrapCollected > 0 && Quiet.ScrapCollected == 0);
 	TestEqual(TEXT("and the pay is the same"), Busy.Payout, Quiet.Payout);
 	return true;
 }

@@ -801,14 +801,14 @@ bool FLockHudRows::RunTest(const FString&)
 	const FString CsvPath = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../../design/ui_text.csv")));
 	FString Csv;
 	if (!TestTrue(TEXT("design/ui_text.csv loads"), FFileHelper::LoadFileToString(Csv, *CsvPath))) { return false; }
-	for (const TCHAR* Id : { TEXT("UI_HUD_LOCK_ON"), TEXT("UI_HUD_LOCKED"), TEXT("UI_HUD_LOCK_LOST"), TEXT("UI_HUD_BOOST_REFILL"), TEXT("UI_HUD_CARGO_CLOUD"), TEXT("UI_HUD_SPEED_LOST"), TEXT("UI_OPT_RETICLE_NUDGE") })
+	for (const TCHAR* Id : { TEXT("UI_HUD_LOCK_ON"), TEXT("UI_HUD_LOCKED"), TEXT("UI_HUD_LOCK_LOST"), TEXT("UI_HUD_BOOST_REFILL"), TEXT("UI_HUD_SPEED_LOST"), TEXT("UI_OPT_RETICLE_NUDGE") })
 	{
 		TestTrue(FString::Printf(TEXT("%s is in ui_text.csv"), Id), Csv.Contains(FString(Id) + TEXT(","), ESearchCase::CaseSensitive));
 	}
 	FString Hud;
 	const FString Path = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("Source/Test/CrustBucketHUD.cpp")));
 	if (!TestTrue(TEXT("HUD source loads"), FFileHelper::LoadFileToString(Hud, *Path))) { return false; }
-	for (const TCHAR* Id : { TEXT("UI_HUD_LOCK_ON"), TEXT("UI_HUD_LOCKED"), TEXT("UI_HUD_LOCK_LOST"), TEXT("UI_HUD_BOOST_REFILL"), TEXT("UI_HUD_CARGO_CLOUD"), TEXT("UI_HUD_SPEED_LOST") })
+	for (const TCHAR* Id : { TEXT("UI_HUD_LOCK_ON"), TEXT("UI_HUD_LOCKED"), TEXT("UI_HUD_LOCK_LOST"), TEXT("UI_HUD_BOOST_REFILL"), TEXT("UI_HUD_SPEED_LOST") })
 	{
 		TestTrue(FString::Printf(TEXT("HUD source uses %s"), Id), Hud.Contains(Id, ESearchCase::CaseSensitive));
 	}

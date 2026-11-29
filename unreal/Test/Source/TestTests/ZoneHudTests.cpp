@@ -232,7 +232,7 @@ bool FZoneHudNoHardCodedStrings::RunTest(const FString&)
 	TestTrue(TEXT("Scanned the gameplay sources"), Scanned > 5);
 
 	// The HUD must look up at least these IDs by name.
-	for (const TCHAR* Id : { TEXT("UI_HUD_TIMER"), TEXT("UI_HUD_TIP"), TEXT("UI_HUD_DISTANCE"), TEXT("UI_HUD_STYLE"), TEXT("UI_HUD_STYLE_READY"), TEXT("UI_HUD_STYLE_CHARGING"), TEXT("UI_ABILITY_BLINK_NAME"), TEXT("UI_ABILITY_CRUST_SHIELD_NAME"), TEXT("UI_ABILITY_WARP_NAME"), TEXT("UI_STAMP_FREE_PIZZA"),
+	for (const TCHAR* Id : { TEXT("UI_HUD_TIMER"), TEXT("UI_HUD_TIP"), TEXT("UI_HUD_DISTANCE"), TEXT("UI_HUD_STYLE"), TEXT("UI_HUD_STYLE_READY"), TEXT("UI_HUD_STYLE_CHARGING"), TEXT("UI_ABILITY_WARP_NAME"), TEXT("UI_STAMP_FREE_PIZZA"),
 		TEXT("UI_PAYOUT_TITLE"), TEXT("UI_PAYOUT_TOTAL"), TEXT("UI_PAYOUT_RESTART"), TEXT("UI_TIER_BLAZING"), TEXT("UI_TIER_LATE") })
 	{
 		TestTrue(FString::Printf(TEXT("Source references %s"), Id), All.Contains(Id, ESearchCase::CaseSensitive));

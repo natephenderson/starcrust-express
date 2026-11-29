@@ -503,7 +503,7 @@ bool FCapturedReason::RunTest(const FString&)
 
 // ---------------------------------------------------------------- the 1-star outcome
 
-HULL_TEST(FOutcomeOneStar, "Test.Fail.Outcome.EveryFailIsOneStarAndPaysNothing")
+HULL_TEST(FOutcomeOneStar, "Test.Fail.Outcome.EveryFailIsZeroStarsAndPaysNothing")
 bool FOutcomeOneStar::RunTest(const FString&)
 {
 	const ERunFailReason Reasons[3] = { ERunFailReason::BlownUp, ERunFailReason::OutOfTime, ERunFailReason::Captured };
@@ -525,10 +525,10 @@ bool FOutcomeOneStar::RunTest(const FString&)
 		TestTrue(*(N + TEXT(": finished and failed")), O.bFinished && O.bFailed);
 		TestFalse(*(N + TEXT(": not delivered")), O.bDelivered);
 		TestTrue(*(N + TEXT(": reason recorded")), O.FailReason == Reason);
-		TestEqual(*(N + TEXT(": one star")), O.Stars, 1);
+		TestEqual(*(N + TEXT(": zero stars, not delivered (round 7)")), O.Stars, 0);
 		TestEqual(*(N + TEXT(": a fail pays nothing")), O.Payout, 0);
 		TestEqual(*(N + TEXT(": hull left recorded")), O.HullLeft, P->GetHull());
-		TestEqual(*(N + TEXT(": the event carried one star")), Log.Last.Stars, 1);
+		TestEqual(*(N + TEXT(": the event carried zero stars")), Log.Last.Stars, 0);
 	}
 	return true;
 }
