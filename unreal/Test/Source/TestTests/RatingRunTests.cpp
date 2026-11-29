@@ -1,7 +1,7 @@
 // T-059 (code task T-060): the rating system wired into a run: outcome terms, stars, fails, customers, driver rating, pay, review card data, HUD timer and
 // review card, continue / retry, restart. API contract: RatingTestHelpers.h. Delivery is simulated with ATunnelTrack::NotifyRingCrossed(), as the drop ring does.
 
-#include "RatingTestHelpers.h"
+#include "Round7AHelpers.h"
 #include "EngineUtils.h"
 
 namespace
@@ -38,26 +38,24 @@ namespace
 
 // ---------------------------------------------------------------- score in the outcome
 
-RATING_TEST(FRunTerms, "Test.Score.Run.DeliveryExposesEachTermForTheReviewCard")
+RATING_TEST(FRunTerms, "Test.Score.Run.DeliveryExposesTimeAndConditionTermsForTheReviewCard")
 bool FRunTerms::RunTest(const FString&)
 {
 	FRunRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.Start();
-	const FTunnelRunOutcome O = R.PlayStandardRun();
+	R.PlaceAt(ETrafficType::Civilian, 16000.f);
+	R.W.Tick(4.f);
+	R.W.Tick(0.3f);
+	const FTunnelRunOutcome O = R.Deliver();
 	TestTrue(TEXT("Delivered"), O.bFinished && O.bDelivered && !O.bFailed);
-	TestEqual(TEXT("One civilian hit (the rammed ship)"), O.CiviliansHit, 1);
-	TestNearlyEqual(TEXT("Style earned is the total charged (130), not the meter (30)"), O.StyleEarned, 130.f, 0.01f);
-	TestNearlyEqual(TEXT("The meter is only 30"), R.P->StyleDrive->GetStyle(), 30.f, 0.01f);
-	TestEqual(TEXT("Heat peak is 2 stars"), O.HeatPeakStars, 2);
-	TestTrue(TEXT("The hull took the civilian hit"), O.HullLeft < 100.f && O.HullLeft > 0.f);
+	TestTrue(TEXT("The hull took the civilian hit (set up)"), O.HullLeft < 100.f && O.HullLeft > 0.f);
 	TestTrue(TEXT("Seconds left is positive and below the timer"), O.SecondsRemaining > 0.f && O.SecondsRemaining < R.T->GetTimerSeconds());
-	TestNearlyEqual(TEXT("Time term = 10 x seconds left"), O.ScoreTime, 10.f * O.SecondsRemaining, 0.05f);
-	TestNearlyEqual(TEXT("Style term = 130"), O.ScoreStyle, 130.f, 0.01f);
-	TestNearlyEqual(TEXT("Hull term = hull left"), O.ScoreHull, O.HullLeft, 0.01f);
-	TestNearlyEqual(TEXT("Heat term = 100"), O.ScoreHeat, 100.f, 0.01f);
-	TestNearlyEqual(TEXT("Civilian term = 25"), O.ScoreCivilians, 25.f, 0.01f);
-	TestNearlyEqual(TEXT("Score is the sum"), O.Score, O.ScoreTime + O.ScoreStyle + O.ScoreHull - O.ScoreHeat - O.ScoreCivilians, 0.05f);
+	TestNearlyEqual(TEXT("Hull damage taken is what the hull lost"), O.HullDamageTaken, R.P->GetMaxHull() - O.HullLeft, 0.01f);
+	TestNearlyEqual(TEXT("Pizza condition = 1 - damage / max hull"), O.PizzaCondition, 1.f - O.HullDamageTaken / R.P->GetMaxHull(), 0.0001f);
+	TestNearlyEqual(TEXT("Time term = 6 x seconds left"), O.ScoreTime, 6.f * O.SecondsRemaining, 0.05f);
+	TestNearlyEqual(TEXT("Condition term = 300 x condition"), O.ScoreCondition, 300.f * O.PizzaCondition, 0.05f);
+	TestNearlyEqual(TEXT("Score is the sum and nothing else"), O.Score, O.ScoreTime + O.ScoreCondition, 0.05f);
 	TestTrue(TEXT("Customer recorded"), O.CustomerType == ECustomerType::None);
 	return true;
 }
@@ -67,93 +65,102 @@ bool FRunWeightsLive::RunTest(const FString&)
 {
 	FRunRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.T->ScoreTuning.PointsPerSecond = 20.f;
+	R.T->ScoreTuning.TimePointsPerSec = 20.f;
+	R.T->ScoreTuning.ConditionPoints = 100.f;
 	R.Start();
 	R.W.Tick(1.f);
-	const FTunnelRunOutcome O = R.Deliver();
-	TestNearlyEqual(TEXT("20 per second"), O.ScoreTime, 20.f * O.SecondsRemaining, 0.05f);
-	return true;
-}
-
-RATING_TEST(FRunCivilians, "Test.Score.Run.CivilianAndCargoHitsAndLaserKillsCountDebrisDoesNot")
-bool FRunCivilians::RunTest(const FString&)
-{
-	{
-		FRunRig R;
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		R.Start();
-		R.PlaceAt(ETrafficType::SmallDebris, 16000.f);
-		R.PlaceAt(ETrafficType::MediumAsteroid, 20000.f);
-		R.W.Tick(5.f);
-		TestEqual(TEXT("Debris and asteroids are not civilians"), R.Deliver().CiviliansHit, 0);
-	}
-	{
-		FRunRig R;
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		R.Start();
-		R.PlaceAt(ETrafficType::Cargo, 16000.f);
-		R.W.Tick(5.f);
-		TestEqual(TEXT("A cargo ship counts"), R.Deliver().CiviliansHit, 1);
-	}
-	{
-		FRunRig R;
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		R.Start();
-		R.PlaceAt(ETrafficType::Civilian, 14000.f);   // centre lane: the ship flies straight down the centre line
-		R.PlaceAt(ETrafficType::Cargo, 30000.f);
-		R.W.Tick(8.f);
-		const FTunnelRunOutcome O = R.Deliver();
-		TestEqual(TEXT("Two ships hit"), O.CiviliansHit, 2);
-		TestNearlyEqual(TEXT("-50"), O.ScoreCivilians, 50.f, 0.01f);
-	}
-	{
-		FRunRig R;
-		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		R.Start();
-		ATrafficObject* O = R.PlaceAt(ETrafficType::Civilian, 12000.f);
-		FShipInput In = FlightTest::MakeInput();
-		In.bLaser = true;
-		R.P->SetDebugInput(In);
-		R.W.Tick(1.f);
-		R.P->SetDebugInput(FlightTest::MakeInput());
-		if (!TestTrue(TEXT("The laser destroyed it (set up)"), O && O->IsDestroyed())) { return false; }
-		R.W.Tick(1.f);
-		TestEqual(TEXT("A civilian destroyed by the laser counts once"), R.Deliver().CiviliansHit, 1);
-	}
-	return true;
-}
-
-RATING_TEST(FRunHeatPeak, "Test.Score.Run.HeatCountsThePeakNotTheCurrentLevel")
-bool FRunHeatPeak::RunTest(const FString&)
-{
-	FRunRig R;
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	R.Start();
-	R.W.Tick(0.5f);
-	R.P->HeatComp->SetHeat(2.5f);
-	R.P->HeatComp->SetHeat(0.f);
+	R.P->ApplyHullDamage(40.f);
 	R.W.Tick(0.2f);
 	const FTunnelRunOutcome O = R.Deliver();
-	TestEqual(TEXT("Peak 2.5 is 2 whole stars"), O.HeatPeakStars, 2);
-	TestNearlyEqual(TEXT("-100"), O.ScoreHeat, 100.f, 0.01f);
+	TestNearlyEqual(TEXT("20 per second"), O.ScoreTime, 20.f * O.SecondsRemaining, 0.05f);
+	TestNearlyEqual(TEXT("100 for a perfect pizza, 0.6 of it left"), O.ScoreCondition, 60.f, 0.05f);
 	return true;
 }
 
-RATING_TEST(FStyleEarned, "Test.Score.StyleEarned.IsTheTotalChargedThisRun")
-bool FStyleEarned::RunTest(const FString&)
+RATING_TEST(FRunDamageIsTheOnlyConditionInput, "Test.Score.Run.PizzaConditionFollowsTheHullDamageTakenThisRun")
+bool FRunDamageIsTheOnlyConditionInput::RunTest(const FString&)
 {
-	FRunRig R;
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	UStyleDriveComponent* S = R.P->StyleDrive;
-	TestNearlyEqual(TEXT("0 at the start"), S->GetStyleEarned(), 0.f, 0.001f);
-	S->AddStyleCharge(60.f);
-	TestNearlyEqual(TEXT("60"), S->GetStyleEarned(), 60.f, 0.001f);
-	S->AddStyleCharge(40.f);
-	TestTrue(TEXT("Fired"), S->FireSelectedAbility());
-	TestNearlyEqual(TEXT("Meter drained"), S->GetStyle(), 0.f, 0.001f);
-	TestNearlyEqual(TEXT("Earned stays 100"), S->GetStyleEarned(), 100.f, 0.001f);
-	S->AddStyleCharge(30.f);
-	TestNearlyEqual(TEXT("130"), S->GetStyleEarned(), 130.f, 0.001f);
+	{
+		FRunRig R;
+		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+		TestNearlyEqual(TEXT("A fresh ship: condition 1"), R.P->GetPizzaCondition(), 1.f, 0.0001f);
+		TestNearlyEqual(TEXT("and no damage taken"), R.P->GetHullDamageTaken(), 0.f, 0.0001f);
+		TestTrue(TEXT("25 damage applies (set up)"), R.P->ApplyHullDamage(25.f));
+		TestNearlyEqual(TEXT("Damage taken 25"), R.P->GetHullDamageTaken(), 25.f, 0.001f);
+		TestNearlyEqual(TEXT("Condition 0.75"), R.P->GetPizzaCondition(), 0.75f, 0.0001f);
+		TestFalse(TEXT("A second hit inside the invulnerability window is refused (set up)"), R.P->ApplyHullDamage(25.f));
+		TestNearlyEqual(TEXT("A refused hit costs nothing: still 25"), R.P->GetHullDamageTaken(), 25.f, 0.001f);
+		R.W.Tick(1.5f);
+		TestTrue(TEXT("Past the window another 25 applies"), R.P->ApplyHullDamage(25.f));
+		TestNearlyEqual(TEXT("Condition 0.5"), R.P->GetPizzaCondition(), 0.5f, 0.0001f);
+		R.W.Tick(1.5f);
+		TestTrue(TEXT("and a killing blow applies (set up)"), R.P->ApplyHullDamage(500.f));
+		TestNearlyEqual(TEXT("Only what the hull had left counts: 100 taken"), R.P->GetHullDamageTaken(), 100.f, 0.001f);
+		TestNearlyEqual(TEXT("Condition 0, never below"), R.P->GetPizzaCondition(), 0.f, 0.0001f);
+	}
+	{
+		FRunRig R;
+		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+		R.Start();
+		R.W.Tick(1.f);
+		TestTrue(TEXT("30 damage (set up)"), R.P->ApplyHullDamage(30.f));
+		R.T->RestartRun();
+		TestNearlyEqual(TEXT("A restart clears the damage taken"), R.P->GetHullDamageTaken(), 0.f, 0.0001f);
+		TestNearlyEqual(TEXT("and the condition is 1 again"), R.P->GetPizzaCondition(), 1.f, 0.0001f);
+	}
+	return true;
+}
+
+RATING_TEST(FRunScoreIsTheFormula, "Test.Score.Run.TheOutcomeScoreIsExactlyTimeLeftTimesSixPlusConditionTimesThreeHundred")
+bool FRunScoreIsTheFormula::RunTest(const FString&)
+{
+	for (const float Damage : { 0.f, 10.f, 50.f, 90.f })
+	{
+		FRunRig R;
+		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+		const FTunnelRunOutcome O = R7A::DeliverAfter(R, Damage);
+		const FString N = FString::Printf(TEXT("Damage %.0f"), Damage);
+		TestTrue(*(N + TEXT(": delivered")), O.bDelivered);
+		TestNearlyEqual(*(N + TEXT(": condition")), O.PizzaCondition, 1.f - Damage / 100.f, 0.0001f);
+		TestNearlyEqual(*(N + TEXT(": score = 6 x left + 300 x condition")), O.Score, O.SecondsRemaining * 6.f + O.PizzaCondition * 300.f, 0.1f);
+	}
+	return true;
+}
+
+RATING_TEST(FRunScoreIgnoresStyleKillsAndCivilians, "Test.Score.Run.StyleKillsAndCivilianShipsDoNotMoveTheScore")
+bool FRunScoreIgnoresStyleKillsAndCivilians::RunTest(const FString&)
+{
+	// Two identical runs (the same ticks, the same damage); the second one earns style, destroys a civilian, a cargo ship and debris with the laser call, and bags Warp charges.
+	auto Play = [](bool bBusy)
+	{
+		FRunRig R;
+		FTunnelRunOutcome Out;
+		if (!R.Valid()) { return Out; }
+		R.Start();
+		ATrafficObject* Civ = R.PlaceAt(ETrafficType::Civilian, 40000.f);
+		ATrafficObject* Cargo = R.PlaceAt(ETrafficType::Cargo, 50000.f, ETunnelLane::Left);
+		ATrafficObject* Debris = R.PlaceAt(ETrafficType::SmallDebris, 60000.f, ETunnelLane::Right);
+		R.W.Tick(1.f);
+		if (bBusy)
+		{
+			R.P->StyleDrive->DebugPerfectDodge();
+			R.P->StyleDrive->DebugPerfectParry();
+			R.P->StyleDrive->AddStyleCharge(100.f);
+			R7A::Kill(Civ);
+			R7A::Kill(Cargo);
+			R7A::Kill(Debris);
+		}
+		R.W.Tick(1.f);
+		R.P->ApplyHullDamage(20.f);
+		R.W.Tick(1.f);
+		return R.Deliver();
+	};
+	const FTunnelRunOutcome Quiet = Play(false), Busy = Play(true);
+	if (!TestTrue(TEXT("Both delivered (set up)"), Quiet.bDelivered && Busy.bDelivered)) { return false; }
+	TestNearlyEqual(TEXT("The same time left (set up)"), Busy.SecondsRemaining, Quiet.SecondsRemaining, 0.05f);
+	TestNearlyEqual(TEXT("The same condition"), Busy.PizzaCondition, Quiet.PizzaCondition, 0.0001f);
+	TestNearlyEqual(TEXT("The same score: kills and style neither add nor cost anything"), Busy.Score, Quiet.Score, 0.05f);
+	TestEqual(TEXT("The same stars"), Busy.Stars, Quiet.Stars);
 	return true;
 }
 
@@ -174,10 +181,10 @@ bool FRunStarsFromThresholds::RunTest(const FString&)
 RATING_TEST(FRunCheapskateThresholds, "Test.Stars.Run.CheapskateNeedsTwentyPercentMore")
 bool FRunCheapskateThresholds::RunTest(const FString&)
 {
-	// A clean run after 1 s scores about 10 x (timer - 1) + 100. The top threshold sits 10 below that (5 stars for anyone), x1.2 puts it far above.
+	// A clean run after 1 s scores about 6 x (timer - 1) + 300. The top threshold sits 6 below that (5 stars for anyone), x1.2 puts it far above.
 	FRunRig Probe;
 	if (!TestTrue(TEXT("Rig"), Probe.Valid())) { return false; }
-	const float Top = 10.f * (Probe.T->GetTimerSeconds() - 2.f) + 100.f;
+	const float Top = 6.f * (Probe.T->GetTimerSeconds() - 2.f) + 300.f;
 	const TArray<float> Th = { 10.f, 20.f, 30.f, Top };
 	const FTunnelRunOutcome Plain = CleanDelivery(Th);
 	if (!TestTrue(TEXT("The plain customer reaches the top threshold (set up)"), Plain.Score >= Top)) { return false; }
@@ -188,7 +195,7 @@ bool FRunCheapskateThresholds::RunTest(const FString&)
 	return true;
 }
 
-RATING_TEST(FRunFails, "Test.Stars.Run.AFailIsOneStarWithNoScorePayoutOrTipForEveryCustomer")
+RATING_TEST(FRunFails, "Test.Stars.Run.AFailIsZeroStarsWithNoScorePayoutOrTipForEveryCustomer")
 bool FRunFails::RunTest(const FString&)
 {
 	for (ECustomerType C : AllCustomers())
@@ -204,7 +211,8 @@ bool FRunFails::RunTest(const FString&)
 			const FTunnelRunOutcome& O = R.T->GetRunOutcome();
 			const FString N = FString::Printf(TEXT("%s, reason %d"), CustomerName(C), (int32)Reason);
 			TestTrue(*(N + TEXT(": failed")), O.bFailed && !O.bDelivered);
-			TestEqual(*(N + TEXT(": 1 star")), O.Stars, 1);
+			TestEqual(*(N + TEXT(": 0 stars, not delivered")), O.Stars, 0);
+			TestNearlyEqual(*(N + TEXT(": no score")), O.Score, 0.f, 0.001f);
 			TestEqual(*(N + TEXT(": no payout")), O.Payout, 0);
 			TestEqual(*(N + TEXT(": no fare")), O.Fare, 0);
 			TestEqual(*(N + TEXT(": no tip")), O.Tip, 0);
@@ -213,7 +221,7 @@ bool FRunFails::RunTest(const FString&)
 			TestEqual(*(N + TEXT(": six reviews")), FDriverProfile::Get().GetReviewStars().Num(), 6);
 			// A later delivery changes nothing.
 			R.T->NotifyRingCrossed();
-			TestEqual(*(N + TEXT(": still 1 star")), R.T->GetRunOutcome().Stars, 1);
+			TestEqual(*(N + TEXT(": still 0 stars")), R.T->GetRunOutcome().Stars, 0);
 			TestEqual(*(N + TEXT(": still six reviews")), FDriverProfile::Get().GetReviewStars().Num(), 6);
 		}
 	}
@@ -242,13 +250,10 @@ bool FRunQuirks::RunTest(const FString&)
 		if (!TestTrue(*(N + TEXT(": delivered")), O.bDelivered)) { continue; }
 		TestTrue(*(N + TEXT(": customer on the outcome")), O.CustomerType == C);
 		FRunScoreInput In;
-		In.SecondsLeft = O.SecondsRemaining; In.StyleEarned = O.StyleEarned; In.HullLeft = O.HullLeft; In.HeatStars = O.HeatPeakStars; In.CiviliansHit = O.CiviliansHit; In.Customer = C;
+		In.SecondsLeft = O.SecondsRemaining; In.PizzaCondition = O.PizzaCondition; In.Customer = C;
 		const FRunScoreTerms E = FRunScoring::ComputeScore(In);
 		TestNearlyEqual(*(N + TEXT(": time term")), O.ScoreTime, E.Time, 0.05f);
-		TestNearlyEqual(*(N + TEXT(": style term")), O.ScoreStyle, E.Style, 0.05f);
-		TestNearlyEqual(*(N + TEXT(": hull term")), O.ScoreHull, E.Hull, 0.05f);
-		TestNearlyEqual(*(N + TEXT(": heat term")), O.ScoreHeat, E.Heat, 0.05f);
-		TestNearlyEqual(*(N + TEXT(": civilian term")), O.ScoreCivilians, E.Civilians, 0.05f);
+		TestNearlyEqual(*(N + TEXT(": condition term")), O.ScoreCondition, E.Condition, 0.05f);
 		TestNearlyEqual(*(N + TEXT(": score")), O.Score, E.Total, 0.1f);
 	}
 	return true;
@@ -390,16 +395,25 @@ bool FRunCard::RunTest(const FString&)
 			if (Mode == 1) { R.T->FailRun(ERunFailReason::OutOfTime); } else { R.Deliver(); }
 			const FTunnelRunOutcome& O = R.T->GetRunOutcome();
 			const FString N = FString::Printf(TEXT("%s, %s"), CustomerName(C), Mode ? TEXT("fail") : TEXT("delivery"));
-			const int32 WantStars = Mode ? 1 : (C == ECustomerType::BigSpender ? 3 : 4);   // the Big Spender caps a no-style run at 3
+			const int32 WantStars = Mode ? 0 : 4;   // a fail is 0 stars (T-091)
 			TestEqual(*(N + TEXT(": stars")), O.Stars, WantStars);
-			TestTrue(*(N + TEXT(": comment is from the pool")), FRunScoring::GetCommentPool(C, O.Stars, Mode ? ERunFailReason::OutOfTime : ERunFailReason::None).Contains(O.CommentId));
+			if (Mode == 1 || C != ECustomerType::None)
+			{
+				TestTrue(*(N + TEXT(": comment is from the pool")), FRunScoring::GetCommentPool(C, Mode ? 1 : O.Stars, Mode ? ERunFailReason::OutOfTime : ERunFailReason::None).Contains(O.CommentId));
+			}
+			else
+			{
+				const float Timer = R.T->GetActiveOrder()->GetTimerSec();
+				const TArray<FName> TimePool = FRunScoring::GetTimePool(FRunScoring::TimeBand(O.SecondsRemaining, Timer));
+				const TArray<FName> CondPool = FRunScoring::GetConditionPool(FRunScoring::ConditionBand(O.PizzaCondition));
+				TestTrue(*(N + TEXT(": the generic comment is from the time or the condition pool")), TimePool.Contains(O.CommentId) || CondPool.Contains(O.CommentId));
+			}
 			TestEqual(*(N + TEXT(": comment text")), O.CommentText, FRunScoring::GetCommentText(O.CommentId));
 			TestFalse(*(N + TEXT(": comment text not empty")), O.CommentText.IsEmpty());
 			TestTrue(*(N + TEXT(": 1 to 3 tags")), O.Tags.Num() >= 1 && O.Tags.Num() <= 3);
 			FRunTagInput In;
 			In.bDelivered = !Mode; In.FailReason = Mode ? ERunFailReason::OutOfTime : ERunFailReason::None;
-			In.SecondsLeft = O.SecondsRemaining; In.TimerSec = R.T->GetActiveOrder()->GetTimerSec(); In.StyleEarned = O.StyleEarned;
-			In.HullLeft = O.HullLeft; In.MaxHull = R.P->GetMaxHull(); In.HeatPeakStars = O.HeatPeakStars; In.CiviliansHit = O.CiviliansHit;
+			In.SecondsLeft = O.SecondsRemaining; In.TimerSec = R.T->GetActiveOrder()->GetTimerSec(); In.PizzaCondition = O.PizzaCondition;
 			const TArray<FName> Want = FRunScoring::PickTags(In);
 			TestTrue(*FString::Printf(TEXT("%s: tags [%s] follow the rules [%s]"), *N, *Join(O.Tags), *Join(Want)), SameSet(O.Tags, Want));
 		}
@@ -410,22 +424,26 @@ bool FRunCard::RunTest(const FString&)
 RATING_TEST(FRunCardTagsShowWhatHappened, "Test.Review.Run.TagsReflectTheRun")
 bool FRunCardTagsShowWhatHappened::RunTest(const FString&)
 {
+	FTunnelRunOutcome Dented, Untouched;
 	{
-		const FTunnelRunOutcome O = StandardOutcome(ECustomerType::None);
-		TestTrue(TEXT("Rammed a ship and had heat 2: Reckless"), O.Tags.Contains(FName("UI_REVIEW_TAG_RECKLESS")));
-		TestFalse(TEXT("Not Clean"), O.Tags.Contains(FName("UI_REVIEW_TAG_CLEAN")));
-		TestTrue(TEXT("130 style: Stylish"), O.Tags.Contains(FName("UI_REVIEW_TAG_STYLISH")));
+		FRunRig R;
+		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+		R.Start();
+		R.W.Tick(1.f);
+		R.P->ApplyHullDamage(80.f);
+		R.W.Tick(0.2f);
+		Dented = R.Deliver();
 	}
 	{
 		FRunRig R;
 		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 		R.Start();
 		R.W.Tick(1.f);
-		const FTunnelRunOutcome O = R.Deliver();
-		TestTrue(TEXT("Untouched, no style: Clean"), O.Tags.Contains(FName("UI_REVIEW_TAG_CLEAN")));
-		TestTrue(TEXT("No style: No flair"), O.Tags.Contains(FName("UI_REVIEW_TAG_NO_FLAIR")));
-		TestTrue(TEXT("Nearly all the time left: Fast"), O.Tags.Contains(FName("UI_REVIEW_TAG_FAST")));
+		R.W.Tick(0.2f);
+		Untouched = R.Deliver();
+		TestTrue(TEXT("Nearly all the time left: Fast"), Untouched.Tags.Contains(FName("UI_REVIEW_TAG_FAST")));
 	}
+	TestFalse(TEXT("A dented run and an untouched one at the same time get different tags"), SameSet(Dented.Tags, Untouched.Tags));
 	{
 		FRunRig R;
 		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
@@ -448,23 +466,17 @@ bool FRestartResetsTerms::RunTest(const FString&)
 	R.Start();
 	R.PlaceAt(ETrafficType::Civilian, 16000.f);
 	R.W.Tick(4.f);
-	R.P->HeatComp->SetHeat(2.f);
+	TestTrue(TEXT("The ship took damage (set up)"), R.P->GetHullDamageTaken() > 0.f);
 	R.P->StyleDrive->AddStyleCharge(100.f);
-	R.P->StyleDrive->FireSelectedAbility();
 	R.W.Tick(0.2f);
 	R.T->RestartRun();
 	TestNearlyEqual(TEXT("Style earned 0"), R.P->StyleDrive->GetStyleEarned(), 0.f, 0.001f);
-	TestNearlyEqual(TEXT("Heat peak 0"), R.P->HeatComp->GetHeatPeak(), 0.f, 0.001f);
 	TestFalse(TEXT("Outcome cleared"), R.T->GetRunOutcome().bFinished);
 	R.W.Tick(1.f);
 	const FTunnelRunOutcome O = R.Deliver();
-	TestEqual(TEXT("No civilian hits carried over"), O.CiviliansHit, 0);
-	TestNearlyEqual(TEXT("No style carried over"), O.StyleEarned, 0.f, 0.001f);
-	TestEqual(TEXT("No heat carried over"), O.HeatPeakStars, 0);
+	TestNearlyEqual(TEXT("No damage carried over: the pizza is untouched"), O.PizzaCondition, 1.f, 0.0001f);
 	TestNearlyEqual(TEXT("Hull back to full"), O.HullLeft, 100.f, 0.01f);
-	TestNearlyEqual(TEXT("Style term 0"), O.ScoreStyle, 0.f, 0.001f);
-	TestNearlyEqual(TEXT("Civilian term 0"), O.ScoreCivilians, 0.f, 0.001f);
-	TestNearlyEqual(TEXT("Heat term 0"), O.ScoreHeat, 0.f, 0.001f);
+	TestNearlyEqual(TEXT("Condition term 300"), O.ScoreCondition, 300.f, 0.01f);
 	return true;
 }
 
@@ -474,13 +486,12 @@ bool FRestartCancelsWarp::RunTest(const FString&)
 	FRunRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	R.Start();
-	R.P->StyleDrive->SelectAbility(EStyleAbility::Warp);
 	R.P->StyleDrive->AddStyleCharge(100.f);
-	if (!TestTrue(TEXT("Warp fired"), R.P->StyleDrive->FireSelectedAbility())) { return false; }
+	if (!TestTrue(TEXT("Warp fired"), R.P->StyleDrive->FireWarp())) { return false; }
 	R.W.Tick(0.2f);
-	TestTrue(TEXT("The warp runs (set up)"), R.P->StyleDrive->IsAbilityActive());
+	TestTrue(TEXT("The warp runs (set up)"), R.P->StyleDrive->IsWarpActive());
 	R.T->RestartRun();
-	TestFalse(TEXT("The warp ended at once"), R.P->StyleDrive->IsAbilityActive());
+	TestFalse(TEXT("The warp ended at once"), R.P->StyleDrive->IsWarpActive());
 	TestFalse(TEXT("Steering is not locked"), R.P->StyleDrive->IsSteeringLocked());
 	TestFalse(TEXT("The ship is not invulnerable"), R.P->StyleDrive->GrantsInvulnerability());
 	TestNearlyEqual(TEXT("Earned style reset"), R.P->StyleDrive->GetStyleEarned(), 0.f, 0.001f);
@@ -615,7 +626,7 @@ bool FHudReviewDelivered::RunTest(const FString&)
 	return true;
 }
 
-RATING_TEST(FHudReviewFail, "Test.Hud.Review.ShowsAOneStarCardOnAFailWithoutContinue")
+RATING_TEST(FHudReviewFail, "Test.Hud.Review.ShowsAZeroStarCardOnAFailWithoutContinue")
 bool FHudReviewFail::RunTest(const FString&)
 {
 	FRunRig R;
@@ -628,7 +639,7 @@ bool FHudReviewFail::RunTest(const FString&)
 	Hud->UpdateHudData(R.P, nullptr);
 	const FCrustBucketHudData& D = Hud->GetHudData();
 	TestTrue(TEXT("Card shown"), D.bReviewShown);
-	TestEqual(TEXT("1 star"), D.ReviewStars, 1);
+	TestEqual(TEXT("0 stars, not delivered"), D.ReviewStars, 0);
 	TestEqual(TEXT("Pays 0"), D.ReviewPayout, 0);
 	TestFalse(TEXT("A comment"), D.ReviewComment.IsEmpty());
 	TestTrue(TEXT("No Continue on a fail"), D.ReviewContinueText.IsEmpty());
@@ -644,7 +655,7 @@ bool FHudReviewFail::RunTest(const FString&)
 namespace
 {
 	const FKey& ContinueKey(int32 I) { return I == 0 ? EKeys::Enter : EKeys::Gamepad_FaceButton_Bottom; }
-	const FKey& RetryKey2(int32 I) { return I == 0 ? EKeys::R : EKeys::Gamepad_Special_Left; }
+	const FKey& RetryKey2(int32 I) { return I == 0 ? EKeys::BackSpace : EKeys::Gamepad_Special_Left; }
 	void Tap(FRunRig& R, const FKey& K)
 	{
 		R.W.Press(K);
@@ -703,14 +714,14 @@ bool FContinueKeys::RunTest(const FString&)
 	return true;
 }
 
-RATING_TEST(FRetryAfterDelivery, "Test.Review.Retry.RAndBackRestartAfterADelivery")
+RATING_TEST(FRetryAfterDelivery, "Test.Review.Retry.BackspaceAndBackRestartAfterADelivery")
 bool FRetryAfterDelivery::RunTest(const FString&)
 {
 	for (int32 K = 0; K < 2; ++K)
 	{
 		FRunRig R;
 		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-		const FString N = K == 0 ? TEXT("R") : TEXT("Back");
+		const FString N = K == 0 ? TEXT("Backspace") : TEXT("Back");
 		R.Start();
 		R.W.Tick(2.f);
 		R.Deliver();

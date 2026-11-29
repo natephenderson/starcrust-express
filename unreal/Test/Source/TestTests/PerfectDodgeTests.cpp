@@ -1,4 +1,4 @@
-// T-078 (code task T-079): PERFECT DODGE (spec work/T-069/m2_round3_spec.md section 6): +40 style as a chain event (replacing the near miss / roll gap charge), a speed burst (boost speed for 1 s of game
+// T-078 (code task T-079): PERFECT DODGE (spec work/T-069/m2_round3_spec.md section 6): +20 style (T-091: was +40; replacing the near miss charge; it is a chain event with the round 7 chain rules, see Round7AHelpers.h), a speed burst (boost speed for 1 s of game
 // time, no drain), bullet time (global time dilation 0.3 for 0.6 s of REAL time, easing back over the last 0.15 s), a 2 s real-time cooldown, a HUD pop. bSlowMoEnabled off: the reward without the slow motion.
 // T-081 (code task T-082, M2 round 4, spec section 2): the TRIGGER changed. It is no longer "within 150 cm while rolling or thrusting (or 0.2 s after)": every frame the game PREDICTS a collision within
 // PerfectDodgeLookaheadSec (0.3 s) from the ship's position and real velocity, and a roll start or thrust start after a threat was predicted (and before its contact), followed by a pass WITHOUT contact, is the
@@ -19,15 +19,14 @@ bool FPdDefaults::RunTest(const FString&)
 {
 	const UStyleDriveComponent* C = GetDefault<UStyleDriveComponent>();
 	TestEqual(TEXT("T-081: the prediction looks 0.3 s ahead"), C->PerfectDodgeLookaheadSec, 0.3f);
-	TestEqual(TEXT("+40 style"), C->PerfectDodgeCharge, 40.f);
+	TestEqual(TEXT("+20 style (T-091: was 40)"), C->PerfectDodgeCharge, 20.f);
 	TestEqual(TEXT("1.0 s speed burst"), C->PerfectDodgeSpeedSec, 1.f);
 	TestEqual(TEXT("Time dilation 0.3"), C->SlowMoScale, 0.3f);
 	TestEqual(TEXT("for 0.6 s of real time"), C->SlowMoSec, 0.6f);
 	TestEqual(TEXT("easing back over the last 0.15 s"), C->SlowMoEaseSec, 0.15f);
 	TestEqual(TEXT("2 s cooldown"), C->PerfectDodgeCooldownSec, 2.f);
 	TestEqual(TEXT("The near miss stays at 300 cm"), C->NearMissDistanceCm, 300.f);
-	TestEqual(TEXT("A near miss is still +10"), C->NearMissCharge, 10.f);
-	TestEqual(TEXT("A roll gap is still +20"), C->RollGapCharge, 20.f);
+	TestEqual(TEXT("A near miss is +4 (T-091: was 10)"), C->NearMissCharge, 4.f);
 	TestTrue(TEXT("The Bullet Time option is on by default"), GetDefault<ACrustBucketPawn>()->bSlowMoEnabled);
 	FStyleRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
@@ -41,7 +40,7 @@ bool FPdDefaults::RunTest(const FString&)
 
 // ---------------------------------------------------------------- the trigger (the full rules are in PerfectDodgePredictionTests.cpp)
 
-R3_TEST(FPdRoll, "Test.PerfectDodge.Trigger.ABarrelRollStartedAfterAThreatWasPredictedThatClearsItIsAPerfectDodgeWorthExactlyForty")
+R3_TEST(FPdRoll, "Test.PerfectDodge.Trigger.ABarrelRollStartedAfterAThreatWasPredictedThatClearsItIsAPerfectDodgeWorthExactlyTwenty")
 bool FPdRoll::RunTest(const FString&)
 {
 	FStyleRig R;
@@ -49,10 +48,10 @@ bool FPdRoll::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	DodgeByRoll(R);
 	TestEqual(TEXT("One perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
-	TestTrue(FString::Printf(TEXT("+40 style, replacing the near miss and the roll gap (not 50, not 60) (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 40.f, 0.01f));
+	TestTrue(FString::Printf(TEXT("+20 style, replacing the near miss (not 24) (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 20.f, 0.01f));
 	TestTrue(TEXT("The event is a PerfectDodge"), R.S->GetLastEvent() == EStyleEvent::PerfectDodge);
-	TestTrue(FString::Printf(TEXT("worth 40 (%f)"), R.S->GetLastEventCharge()), FMath::IsNearlyEqual(R.S->GetLastEventCharge(), 40.f, 0.01f));
-	TestEqual(TEXT("A chain of one"), R.S->GetLastChainLength(), 1);
+	TestTrue(FString::Printf(TEXT("worth 20 (%f)"), R.S->GetLastEventCharge()), FMath::IsNearlyEqual(R.S->GetLastEventCharge(), 20.f, 0.01f));
+	TestEqual(TEXT("A chain of one"), R.S->GetChainCount(), 1);
 	TestEqual(TEXT("No contact: the hull is untouched"), R.P->GetHull(), R.P->GetMaxHull());
 	TestTrue(TEXT("The timer was reset"), R.S->GetSecondsSincePerfectDodge() < 0.2f);
 	return true;
@@ -68,7 +67,7 @@ bool FPdThrustUpAndDown::RunTest(const FString&)
 		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 		DodgeByThrust(R, bDown);
 		TestEqual(FString::Printf(TEXT("%s: one perfect dodge"), bDown ? TEXT("Down") : TEXT("Up")), R.S->GetPerfectDodgeCount(), 1);
-		TestTrue(FString::Printf(TEXT("%s: +40 style (%f)"), bDown ? TEXT("Down") : TEXT("Up"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 40.f, 0.01f));
+		TestTrue(FString::Printf(TEXT("%s: +20 style (%f)"), bDown ? TEXT("Down") : TEXT("Up"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 20.f, 0.01f));
 		TestTrue(TEXT("The event is a PerfectDodge"), R.S->GetLastEvent() == EStyleEvent::PerfectDodge);
 		TestEqual(TEXT("No contact"), R.P->GetHull(), R.P->GetMaxHull());
 	}
@@ -84,7 +83,7 @@ bool FPdNoManeuver::RunTest(const FString&)
 	PlaceBeside(R, 30.f);
 	TickUntilJudged(R);
 	TestEqual(TEXT("No perfect dodge"), R.S->GetPerfectDodgeCount(), 0);
-	TestTrue(FString::Printf(TEXT("+10, the old near miss (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 10.f, 0.01f));
+	TestTrue(FString::Printf(TEXT("+4, the near miss (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 4.f, 0.01f));
 	TestTrue(TEXT("a NearMiss event"), R.S->GetLastEvent() == EStyleEvent::NearMiss);
 	R.W.Tick(1.f);
 	TestEqual(TEXT("No bullet time"), Dilation(R.W.World), 1.f);
@@ -140,31 +139,31 @@ bool FPdOncePerObject::RunTest(const FString&)
 	if (!TestEqual(TEXT("A perfect dodge (set up)"), R.S->GetPerfectDodgeCount(), 1)) { return false; }
 	R.W.Tick(3.0f);   // the thrust is let go; the ship flies on, the object is far behind
 	TestEqual(TEXT("One perfect dodge, however long it takes afterwards"), R.S->GetPerfectDodgeCount(), 1);
-	TestTrue(FString::Printf(TEXT("+40 once (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 40.f, 0.01f));
+	TestTrue(FString::Printf(TEXT("+20 once (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 20.f, 0.01f));
 	return true;
 }
 
 // ---------------------------------------------------------------- chain
 
-R3_TEST(FPdChainAfterNearMiss, "Test.PerfectDodge.Chain.ADodgeAfterANearMissIsTheSecondLinkFortyPlusFive")
+R3_TEST(FPdChainAfterNearMiss, "Test.PerfectDodge.Chain.ANearMissBeforeADodgeIsNeutralTheDodgeIsTheFirstLinkAtTwenty")
 bool FPdChainAfterNearMiss::RunTest(const FString&)
 {
 	FStyleRig R;
 	FDilationGuard Guard(R.W.World);
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	PlaceBeside(R, 100.f);   // a plain near miss, +10 (no roll or thrust)
+	PlaceBeside(R, 100.f);   // a plain near miss, +4 (no roll or thrust)
 	TickUntilJudged(R);
-	if (!TestTrue(FString::Printf(TEXT("A plain near miss first (%f, set up)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 10.f, 0.01f))) { return false; }
+	if (!TestTrue(FString::Printf(TEXT("A plain near miss first (%f, set up)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 4.f, 0.01f))) { return false; }
 	Frames(R, 6);
-	DodgeByRoll(R);   // 0.7 s later: well inside the 2 s chain window
+	DodgeByRoll(R);
 	TestEqual(TEXT("A perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
-	TestEqual(TEXT("The second link of the chain"), R.S->GetLastChainLength(), 2);
-	TestTrue(FString::Printf(TEXT("40 + 5 = 45 for it (%f)"), R.S->GetLastEventCharge()), FMath::IsNearlyEqual(R.S->GetLastEventCharge(), 45.f, 0.01f));
-	TestTrue(FString::Printf(TEXT("55 in all (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 55.f, 0.01f));
+	TestEqual(TEXT("A near miss is not a chain step: the dodge is the first link"), R.S->GetChainCount(), 1);
+	TestTrue(FString::Printf(TEXT("a plain 20 for it, no multiplier (%f)"), R.S->GetLastEventCharge()), FMath::IsNearlyEqual(R.S->GetLastEventCharge(), 20.f, 0.01f));
+	TestTrue(FString::Printf(TEXT("24 in all (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 24.f, 0.01f));
 	return true;
 }
 
-R3_TEST(FPdChainBeforeNearMiss, "Test.PerfectDodge.Chain.ANearMissAfterADodgeIsTheSecondLinkTenPlusFive")
+R3_TEST(FPdChainBeforeNearMiss, "Test.PerfectDodge.Chain.ANearMissAfterADodgeIsNeutralAndKeepsTheChainAtOne")
 bool FPdChainBeforeNearMiss::RunTest(const FString&)
 {
 	FStyleRig R;
@@ -177,9 +176,9 @@ bool FPdChainBeforeNearMiss::RunTest(const FString&)
 	TickUntilJudged(R, 60);
 	TestEqual(TEXT("Still one perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
 	TestTrue(TEXT("The second event is a plain near miss"), R.S->GetLastEvent() == EStyleEvent::NearMiss);
-	TestEqual(TEXT("The second link"), R.S->GetLastChainLength(), 2);
-	TestTrue(FString::Printf(TEXT("10 + 5 for it (%f)"), R.S->GetLastEventCharge()), FMath::IsNearlyEqual(R.S->GetLastEventCharge(), 15.f, 0.01f));
-	TestTrue(FString::Printf(TEXT("55 in all (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 55.f, 0.01f));
+	TestEqual(TEXT("It is not a chain step: the chain is still one dodge"), R.S->GetChainCount(), 1);
+	TestTrue(FString::Printf(TEXT("a plain 4 for it (%f)"), R.S->GetLastEventCharge()), FMath::IsNearlyEqual(R.S->GetLastEventCharge(), 4.f, 0.01f));
+	TestTrue(FString::Printf(TEXT("24 in all (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 24.f, 0.01f));
 	return true;
 }
 
@@ -323,7 +322,7 @@ bool FPdSlowMoOff::RunTest(const FString&)
 	R.P->bSlowMoEnabled = false;
 	DodgeByRoll(R);
 	TestEqual(TEXT("A perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
-	TestTrue(FString::Printf(TEXT("+40 style (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 40.f, 0.01f));
+	TestTrue(FString::Printf(TEXT("+20 style (%f)"), R.S->GetStyle()), FMath::IsNearlyEqual(R.S->GetStyle(), 20.f, 0.01f));
 	Frames(R, 2);
 	TestTrue(TEXT("the speed burst (set up)"), R.S->IsPerfectDodgeBurstActive() && R.P->GetFlightModel().GetSpeed() >= R.P->BoostSpeed * 0.99f);
 	float MinD = 2.f, MaxD = 0.f;
@@ -351,7 +350,7 @@ bool FPdCooldown::RunTest(const FString&)
 	DodgeByThrust(R, true);
 	TestEqual(TEXT("Inside the cooldown: no second perfect dodge"), R.S->GetPerfectDodgeCount(), 1);
 	TestTrue(TEXT("whatever else it was (nothing, a near miss), it is not a perfect dodge event"), R.S->GetLastEvent() != EStyleEvent::PerfectDodge || R.S->GetStyleEarned() == Style1);
-	TestTrue(FString::Printf(TEXT("and it earned no 40 (%f -> %f)"), Style1, R.S->GetStyleEarned()), R.S->GetStyleEarned() - Style1 < 39.f);
+	TestTrue(FString::Printf(TEXT("and it earned no 20 (%f -> %f)"), Style1, R.S->GetStyleEarned()), R.S->GetStyleEarned() - Style1 < 19.f);
 	TestEqual(TEXT("and no new bullet time"), Dilation(R.W.World), 1.f);
 	// 3 s of real time after the first: ready again.
 	R.W.Tick(1.3f);

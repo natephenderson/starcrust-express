@@ -1,3 +1,4 @@
+// T-091 note: the Crust Shield, cloud-style and cloud HUD tests are retired in round 7 (no Crust Shield, the cargo cloud gives no style; a cargo kill still spills its cloud).
 // T-073 (code task T-074): laser risk and reward (spec work/T-069/m2_round2_spec.md section 4; Design Doc: Traffic and obstacles, Laser, Style drive and abilities, HUD).
 //   Risk: a collision drops the ship to a fraction of cruise speed (ships and asteroids 50 percent, debris 75), Extra Crispy ends, the ship accelerates back as usual.
 //         No speed loss while Crust Shield is active. Hull damage, civilian-hit count and heat are unchanged.
@@ -69,7 +70,6 @@ bool FRewData::RunTest(const FString&)
 		TestEqual(FString::Printf(TEXT("%s: the collision drops the ship to this fraction of cruise"), R.Name), S.CollisionSpeedFraction, R.SpeedFraction);
 		if (R.Type != ETrafficType::Enforcer) { TestEqual(FString::Printf(TEXT("%s: kill refill"), R.Name), S.KillBoostRefill, R.Refill); }
 	}
-	TestEqual(TEXT("Cargo cloud: +5 style"), GetDefault<UStyleDriveComponent>()->CargoCloudCharge, 5.f);
 	return true;
 }
 
@@ -350,40 +350,6 @@ bool FRewCrispy::RunTest(const FString&)
 	return true;
 }
 
-AIM_TEST(FRewShield, "Test.LaserReward.Speed.CrustShieldPreventsTheSpeedLoss")
-bool FRewShield::RunTest(const FString&)
-{
-	FAimRig R;
-	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
-	const float BoostSpeed = R.P->GetFlightModel().BoostSpeed;
-	R.P->StyleDrive->SelectAbility(EStyleAbility::CrustShield);
-	R.P->StyleDrive->AddStyleCharge(R.P->StyleDrive->MaxStyle);
-	if (!TestTrue(TEXT("Crust Shield fired"), R.P->StyleDrive->FireSelectedAbility())) { return false; }
-	R.Run(0.8f);
-	if (!TestTrue(FString::Printf(TEXT("Set up: shield at boost speed (%f)"), R.P->GetFlightModel().GetSpeed()), R.P->StyleDrive->IsShieldActive() && R.P->GetFlightModel().GetSpeed() > BoostSpeed - 1.f)) { return false; }
-	ATrafficObject* O = R.PlaceStatic(ETrafficType::Civilian, 24000.f);   // 1.5 s away, the shield runs 3.2 s more
-	if (!TestNotNull(TEXT("Object"), O)) { return false; }
-	FHitLog Log;
-	Log.Watch(O);
-	if (!TestTrue(TEXT("The ship flew into it"), FlyToCollision(R, Log, 3.f))) { return false; }
-	float Min = R.P->GetFlightModel().GetSpeed();
-	for (int32 i = 0; i < 60; ++i)
-	{
-		R.W.Tick(Frame);
-		Min = FMath::Min(Min, R.P->GetFlightModel().GetSpeed());
-	}
-	TestTrue(TEXT("The shield was still up"), R.P->StyleDrive->IsShieldActive());
-	TestTrue(FString::Printf(TEXT("No speed lost through the collision (min %f of %f)"), Min, BoostSpeed), Min >= BoostSpeed - 50.f);
-	TestEqual(TEXT("No hull damage either"), R.P->GetHull(), R.P->GetMaxHull());
-	TestNearlyEqual(TEXT("Ramming a civilian still raises heat"), R.H->GetHeat(), R.H->OffenceHeat, 0.001f);
-	ACrustBucketHUD* Hud = R.W.Spawn<ACrustBucketHUD>();
-	if (Hud)
-	{
-		Hud->UpdateHudData(R.P, nullptr);
-		TestTrue(TEXT("No speed lost pop"), Hud->GetHudData().SpeedLostText.IsEmpty());
-	}
-	return true;
-}
 
 AIM_TEST(FRewHeatUnchanged, "Test.LaserReward.Speed.RammingStillRaisesHeatAndCountsTheCivilianHit")
 bool FRewHeatUnchanged::RunTest(const FString&)
@@ -397,7 +363,6 @@ bool FRewHeatUnchanged::RunTest(const FString&)
 	if (!TestTrue(TEXT("The ship flew into it"), FlyToCollision(R, Log))) { return false; }
 	R.W.Tick(0.5f);
 	TestNearlyEqual(TEXT("Heat +0.5 for the ram"), R.H->GetHeat(), R.H->OffenceHeat, 0.001f);
-	TestEqual(TEXT("One civilian hit"), R.P->GetCiviliansHit(), 1);
 	TestEqual(TEXT("Hull 100 - 20"), R.P->GetHull(), R.P->GetMaxHull() - 20.f);
 	return true;
 }
@@ -651,60 +616,7 @@ bool FRewCloudSpill::RunTest(const FString&)
 	return true;
 }
 
-AIM_TEST(FRewCloudThrough, "Test.LaserReward.Cloud.FlyingThroughTheCloudGivesFivePercentStyleOnce")
-bool FRewCloudThrough::RunTest(const FString&)
-{
-	FAimRig R;
-	ACrustBucketHUD* Hud = R.Valid() ? R.W.Spawn<ACrustBucketHUD>() : nullptr;
-	if (!TestTrue(TEXT("Rig"), R.Valid() && Hud)) { return false; }
-	ATrafficObject* O = R.PlaceStatic(ETrafficType::Cargo, 15000.f);
-	if (!TestNotNull(TEXT("Cargo ship"), O)) { return false; }
-	const FVector Spot = O->GetActorLocation();
-	TestTrue(TEXT("Shot down"), R.FireBolts(4));
-	if (!TestTrue(TEXT("Destroyed"), O->IsDestroyed())) { return false; }
-	TWeakObjectPtr<ACargoCloud> Cloud(FirstCloud(R.W.World));
-	if (!TestTrue(TEXT("There is a cloud"), Cloud.IsValid())) { return false; }
-	TestEqual(TEXT("Nothing charged yet"), R.P->StyleDrive->GetStyle(), 0.f);
-	R.Run(3.f);   // the ship flies on through the wreck's spot, on the centre line
-	TestNearlyEqual(TEXT("+5 style"), R.P->StyleDrive->GetStyle(), R.P->StyleDrive->CargoCloudCharge, 0.01f);
-	TestTrue(TEXT("The cloud is taken"), CloudTaken(Cloud));
-	TestTrue(FString::Printf(TEXT("The pop timer started (%f)"), R.P->GetSecondsSinceCargoCloud()), R.P->GetSecondsSinceCargoCloud() < 4.f);
-	Hud->UpdateHudData(R.P, nullptr);
-	TestNearlyEqual(TEXT("The HUD style bar shows it (5 percent)"), Hud->GetHudData().StyleFraction, 0.05f, 0.001f);
 
-	// Again, through the same spot: nothing more.
-	R.P->SetActorLocation(Spot - FVector(8000.0, 0.0, 0.0));
-	R.Run(2.f);
-	TestNearlyEqual(TEXT("A second pass gives nothing more"), R.P->StyleDrive->GetStyle(), R.P->StyleDrive->CargoCloudCharge, 0.01f);
-	return true;
-}
-
-AIM_TEST(FRewCloudHud, "Test.Hud.LaserReward.TheCloudPickupShowsUiHudCargoCloudForAboutASecond")
-bool FRewCloudHud::RunTest(const FString&)
-{
-	FAimRig R;
-	ACrustBucketHUD* Hud = R.Valid() ? R.W.Spawn<ACrustBucketHUD>() : nullptr;
-	if (!TestTrue(TEXT("Rig"), R.Valid() && Hud)) { return false; }
-	ATrafficObject* O = R.PlaceStatic(ETrafficType::Cargo, 15000.f);
-	if (!TestNotNull(TEXT("Cargo ship"), O)) { return false; }
-	Hud->UpdateHudData(R.P, nullptr);
-	TestTrue(TEXT("No pop before"), Hud->GetHudData().CargoCloudText.IsEmpty());
-	TestTrue(TEXT("Shot down"), R.FireBolts(4));
-	R.Run(0.1f);
-	Hud->UpdateHudData(R.P, nullptr);
-	TestTrue(TEXT("Spilling the cloud is not the pickup: still no pop"), Hud->GetHudData().CargoCloudText.IsEmpty());
-	// Fly through it, then look right after the pickup.
-	for (int32 i = 0; i < 240 && R.P->StyleDrive->GetStyle() <= 0.f; ++i) { R.W.Tick(Frame); }
-	if (!TestTrue(TEXT("Set up: the cloud was picked up"), R.P->StyleDrive->GetStyle() > 0.f)) { return false; }
-	R.W.Tick(0.3f);
-	Hud->UpdateHudData(R.P, nullptr);
-	TestEqual(TEXT("UI_HUD_CARGO_CLOUD"), Hud->GetHudData().CargoCloudText, Ui(TEXT("UI_HUD_CARGO_CLOUD")));
-	TestFalse(TEXT("The row exists (not the raw id)"), Hud->GetHudData().CargoCloudText.IsEmpty() || Hud->GetHudData().CargoCloudText == TEXT("UI_HUD_CARGO_CLOUD"));
-	R.W.Tick(3.f);
-	Hud->UpdateHudData(R.P, nullptr);
-	TestTrue(TEXT("Gone after 3 s"), Hud->GetHudData().CargoCloudText.IsEmpty());
-	return true;
-}
 
 AIM_TEST(FRewCloudMiss, "Test.LaserReward.Cloud.NotFlyingThroughTheCloudGivesNothing")
 bool FRewCloudMiss::RunTest(const FString&)

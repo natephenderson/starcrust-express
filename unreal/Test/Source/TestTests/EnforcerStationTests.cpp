@@ -223,7 +223,7 @@ namespace EnfTest
 		if (!Test.TestTrue(TEXT("On station"), R.WaitOnStation(R.H->ChaserCount, 15.f))) { return false; }
 		R.Run(1.f);
 		const float Hull = R.P->GetHull();
-		if (!Test.TestTrue(TEXT("The Warp fires"), R.Style(EStyleAbility::Warp))) { return false; }
+		if (!Test.TestTrue(TEXT("The Warp fires"), R.Style())) { return false; }
 		R.W.Tick(Frame * 3.f);
 		for (const AEnforcerShip* E : R.H->GetEnforcers()) { Test.TestFalse(TEXT("A Warp breaks station-keeping at once"), E->IsOnStation()); }
 		bool bInside = true;

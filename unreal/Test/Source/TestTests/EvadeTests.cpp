@@ -57,21 +57,21 @@ bool FEvadeRoll::RunTest(const FString&)
 	return true;
 }
 
-R3_TEST(FEvadeStyle, "Test.Evade.Pawn.EveryStyleAbilityOpensAThreeTenthsWindowFromTheFire")
+R3_TEST(FEvadeStyle, "Test.Evade.Pawn.TheWarpOpensAThreeTenthsWindowFromTheFire")
 bool FEvadeStyle::RunTest(const FString&)
 {
-	for (const EStyleAbility A : { EStyleAbility::Blink, EStyleAbility::CrustShield, EStyleAbility::Warp })
+	for (const int32 A : { 2 })   // T-091: the Warp is the only style ability left
 	{
 		FStyleRig R;
 		if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 		TestFalse(TEXT("Closed before the fire (set up)"), R.P->IsEvading());
-		if (!TestTrue(TEXT("The ability fired (set up)"), R.Fire(A))) { return false; }
+		if (!TestTrue(TEXT("The ability fired (set up)"), R.FireWarp())) { return false; }
 		R.W.Tick(Frame);
 		TestTrue(FString::Printf(TEXT("Ability %d: open at once"), static_cast<int32>(A)), R.P->IsEvading());
 		R.W.Tick(0.2f);
 		TestTrue(FString::Printf(TEXT("Ability %d: open at 0.2 s"), static_cast<int32>(A)), R.P->IsEvading());
 		R.W.Tick(0.15f);
-		TestTrue(FString::Printf(TEXT("Ability %d: still running at 0.37 s (set up)"), static_cast<int32>(A)), R.S->IsAbilityActive());
+		TestTrue(FString::Printf(TEXT("Ability %d: still running at 0.37 s (set up)"), static_cast<int32>(A)), R.S->IsWarpActive());
 		TestFalse(FString::Printf(TEXT("Ability %d: but the window is closed (0.3 s from the fire)"), static_cast<int32>(A)), R.P->IsEvading());
 	}
 	return true;
@@ -121,13 +121,13 @@ bool FEvadeRestarts::RunTest(const FString&)
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
 	TestTrue(TEXT("Roll (set up)"), RollNow(R));
 	R.W.Tick(0.2f);
-	TestTrue(TEXT("A Blink 0.2 s in"), R.Fire(EStyleAbility::Blink));
-	R.W.Tick(0.2f);   // 0.4 s after the roll, 0.2 s after the Blink
-	TestTrue(TEXT("The Blink's window is open at 0.4 s after the roll (the roll's own window closed at 0.3 s)"), R.P->IsEvading());
-	R.W.Tick(0.15f);   // 0.35 s after the Blink
-	TestFalse(TEXT("and closed 0.35 s after the Blink"), R.P->IsEvading());
-	// A roll again after the cooldown.
-	R.W.Tick(1.f);
+	TestTrue(TEXT("A Warp 0.2 s in"), R.FireWarp());
+	R.W.Tick(0.2f);   // 0.4 s after the roll, 0.2 s after the Warp
+	TestTrue(TEXT("The Warp's window is open at 0.4 s after the roll (the roll's own window closed at 0.3 s)"), R.P->IsEvading());
+	R.W.Tick(0.15f);   // 0.35 s after the Warp
+	TestFalse(TEXT("and closed 0.35 s after the Warp"), R.P->IsEvading());
+	// A roll again after the cooldown (the Warp's steering lock is over by then).
+	R.W.Tick(2.5f);
 	TestTrue(TEXT("A second roll (set up)"), RollNow(R));
 	TestTrue(TEXT("opens it again"), R.P->IsEvading());
 	return true;
@@ -201,7 +201,7 @@ bool FEvadeRestartRun::RunTest(const FString&)
 	R.W.Tick(0.2f);
 	TestFalse(TEXT("and it does not come back"), R.P->IsEvading());
 	// An ability's window dies with the restart too.
-	TestTrue(TEXT("A Blink (set up)"), R.Fire(EStyleAbility::Blink));
+	TestTrue(TEXT("A Warp (set up)"), R.FireWarp());
 	R.W.Tick(0.1f);
 	TestTrue(TEXT("Evading (set up)"), R.P->IsEvading());
 	R.T->RestartRun();
