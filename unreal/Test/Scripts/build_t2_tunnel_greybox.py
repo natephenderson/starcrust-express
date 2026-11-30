@@ -394,28 +394,7 @@ def spawn(cls, loc=(0, 0, 0), rot=(0, 0, 0), label=None):
 # Galaxy: the T-120 sky dome is placed by m3_dress.dress() (T-121) at the end of the build.
 sphere = unreal.load_asset("/Engine/BasicShapes/Sphere")
 
-# Planets and nebulae outside the shell (decoration only, no collision), at a distance so they read through the transparent tube.
-moon_mats = [PLANETS[0], PLANETS[1]]
-neb_mat = PLANETS[2]
-decor = [(1, 14000, 0), (-1, 22000, 1), (1, 9000, 0), (-1, 30000, 1), (1, 12000, 0), (-1, 18000, 0), (1, 26000, 1), (-1, 10000, 0)]
-for k, (side, radius, kind) in enumerate(decor):
-    i = (k * 8 + 5) % len(pts)
-    p = pts[i]
-    q = pts[min(i + 1, len(pts) - 1)]
-    ang = math.atan2(q[1] - p[1], q[0] - p[0]) + side * math.pi / 2
-    dist = 45000.0 + radius
-    while True:   # keep clear of every part of the tunnel (radius 75 m at most) plus a margin
-        pos = (p[0] + math.cos(ang) * dist, p[1] + math.sin(ang) * dist, p[2] + side * 15000)
-        if min(math.dist(pos, c) for c in pts) > radius + 7500 + 25000:
-            break
-        dist += 10000.0
-    a = spawn(unreal.StaticMeshActor, pos, label=f"Decor_{k}")
-    a.static_mesh_component.set_static_mesh(sphere)
-    a.set_actor_scale3d(unreal.Vector(radius / 50.0, radius / 50.0, radius / 50.0))
-    a.static_mesh_component.set_material(0, neb_mat if kind else moon_mats[k % 2])
-    a.static_mesh_component.set_collision_profile_name("NoCollision")
-    a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-    a.static_mesh_component.set_cast_shadow(False)
+# (T-126: the M2 Decor_* pink planets and nebula spheres are gone: the T-125 Plorzod landmark is the only thing outside the shell.)
 
 # The tunnel.
 track = spawn(unreal.TunnelTrack, (0, 0, 0), label="Tunnel")

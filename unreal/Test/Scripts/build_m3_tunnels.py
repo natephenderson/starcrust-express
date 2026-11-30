@@ -68,7 +68,7 @@ def translucent_instance(name, hex_colour, opacity):
     MEL.set_material_instance_parent(mi, translucent_base())
     MEL.set_material_instance_vector_parameter_value(mi, "Color", hexcol(hex_colour))
     MEL.set_material_instance_scalar_parameter_value(mi, "Opacity", opacity)
-    EAL.save_asset(path)
+    m3_dress.save_asset(path)
     return mi
 
 
@@ -213,81 +213,13 @@ def sauce_landmarks(pts, spec):
     cz = sum(p[2] for p in pts) / len(pts)
     ext = max(math.dist((cx, cy, cz), p) for p in pts)
     haze = translucent_instance("MI_M3_SauceHaze", "#E02A1C", 0.16)
-    puff = translucent_instance("MI_M3_SaucePuff", "#FF6A2B", 0.5)
     shape("RedGasHaze", (cx, cy, cz), ext + 30000.0, haze)
-    for k in range(14):
-        i = (k * 5 + 3) % len(pts)
-        p, q = pts[i], pts[min(i + 1, len(pts) - 1)]
-        ang = math.atan2(q[1] - p[1], q[0] - p[0]) + (1 if k % 2 == 0 else -1) * math.pi / 2
-        radius = 9000.0 + 3000.0 * (k % 4)
-        dist = 8000.0 + radius
-        while True:
-            pos = (p[0] + math.cos(ang) * dist, p[1] + math.sin(ang) * dist, p[2] + (4000.0 if k % 3 else -4000.0))
-            if min(math.dist(pos, c) for c in pts) > radius + 7500.0 + 3000.0:
-                break
-            dist += 3000.0
-        shape(f"GasPuff_{k}", pos, radius, puff)
-    # The customer's floating nightclub ahead of the exit bay: a placeholder shape.
-    end, prev = pts[-1], pts[-2]
-    fx, fy = end[0] - prev[0], end[1] - prev[1]
-    fl = math.hypot(fx, fy) or 1.0
-    shape("Nightclub", (end[0] + fx / fl * 40000.0, end[1] + fy / fl * 40000.0, end[2] + 4000.0), 6000.0, unreal.load_asset(f"{ZDIR}/MI_T2_Nebula"))
+    # (T-126: the orange puffs and the nightclub sphere are gone: m3_dress places the final SM_Landmark_RedGas clouds and the exit bay.)
 
 
 def rings_landmarks(pts, spec):
-    """A ringed gas giant on the coil axis with a translucent ring disc and ring debris outside the shell, two moons, the resort ahead of the exit."""
-    n = len(pts)
-    plane_z = pts[int(0.45 * (n - 1))][2]
-    body = pts[12:82]
-    centres = []   # centre of curvature of each coil span: the average is the axis the tunnel coils round
-    for i in range(12, 82):
-        h = math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0])
-        h2 = math.atan2(pts[i + 2][1] - pts[i + 1][1], pts[i + 2][0] - pts[i + 1][0])
-        dh = (h2 - h + math.pi) % (2.0 * math.pi) - math.pi
-        r = 10000.0 / dh
-        centres.append((pts[i][0] - math.sin(h) * r, pts[i][1] + math.cos(h) * r))
-    cx = sum(c[0] for c in centres) / len(centres)
-    cy = sum(c[1] for c in centres) / len(centres)
-    rad = [math.hypot(p[0] - cx, p[1] - cy) for p in body]
-    tube = 7500.0
-    giant_r = max(8000.0, min(30000.0, min(rad) - tube - 8000.0))
-    unreal.log(f"M3 rings: coil axis ({cx:.0f}, {cy:.0f}), nearest path {min(rad):.0f} cm, giant radius {giant_r:.0f} cm")
-    cream = unreal.load_asset(f"{ZDIR}/MI_T2_PlanetCream")
-    teal = unreal.load_asset(f"{ZDIR}/MI_T2_PlanetTeal")
-    shape("GasGiant", (cx, cy, plane_z), giant_r, cream)
-    ring_out = max(rad) + 16000.0
-    ring_in = giant_r * 1.5
-    shape("RingDisc", (cx, cy, plane_z), ring_out, translucent_instance("MI_M3_RingDisc", "#F2C77A", 0.14), flat=6.0)
-    import random
-    rng = random.Random(7)
-    placed = 0
-    for _ in range(600):
-        if placed >= 90:
-            break
-        a = rng.uniform(0.0, 2.0 * math.pi)
-        r = rng.uniform(ring_in, ring_out)
-        pos = (cx + math.cos(a) * r, cy + math.sin(a) * r, plane_z + rng.uniform(-900.0, 900.0))
-        size = rng.uniform(500.0, 2200.0)
-        if min(math.dist(pos, c) for c in pts) < tube + size + 2500.0:
-            continue
-        shape(f"RingDebris_{placed}", pos, size, cream if placed % 3 else teal)
-        placed += 1
-    for k, (u, side) in enumerate([(0.25, 1), (0.65, -1)]):   # two moons (and their shadows would darken the pinches)
-        i = int(u * (n - 1))
-        p, q = pts[i], pts[i + 1]
-        ang = math.atan2(q[1] - p[1], q[0] - p[0]) + side * math.pi / 2
-        radius = 7000.0
-        dist = 20000.0
-        while True:
-            pos = (p[0] + math.cos(ang) * dist, p[1] + math.sin(ang) * dist, p[2] + 6000.0)
-            if min(math.dist(pos, c) for c in pts) > radius + tube + 6000.0 and math.hypot(pos[0] - cx, pos[1] - cy) > giant_r * 1.5 + radius:
-                break
-            dist += 4000.0
-        shape(f"Moon_{k}", pos, radius, teal if k else cream)
-    end, prev = pts[-1], pts[-2]
-    fx, fy = end[0] - prev[0], end[1] - prev[1]
-    fl = math.hypot(fx, fy) or 1.0
-    shape("Resort", (end[0] + fx / fl * 40000.0, end[1] + fy / fl * 40000.0, end[2] + 4000.0), 6000.0, unreal.load_asset(f"{ZDIR}/MI_T2_Nebula"))
+    """T-126: nothing here any more: the placeholder giant, ring disc, debris, moons and resort are replaced by SM_Landmark_RingedGiant (m3_dress.dress)."""
+    return None
 
 
 # ------------------------------------------------------------------ build
