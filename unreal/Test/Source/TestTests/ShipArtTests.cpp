@@ -1,3 +1,4 @@
+// T-118: the folder is now /Game/Art/M3 (T-117 meshes re-imported there; same checks).
 // T-018: Crust Bucket art import on the pawn (written before T-017). Tests named Test.ShipArt.*.
 // The four meshes must exist under /Game/Art/CrustBucket/ and be wired into ACrustBucketPawn's mesh components:
 //   SaucerMesh = SM_CrustBucket_Hull, DomeMesh = SM_CrustBucket_Dome, TopperMesh = SM_CrustBucket_Topper, PilotMesh = SM_Pip_Seated.
@@ -20,7 +21,7 @@ namespace ShipArt
 	const TCHAR* const Topper = TEXT("SM_CrustBucket_Topper");
 	const TCHAR* const Pilot = TEXT("SM_Pip_Seated");
 
-	inline FString AssetPath(const TCHAR* Name) { return FString::Printf(TEXT("/Game/Art/CrustBucket/%s.%s"), Name, Name); }
+	inline FString AssetPath(const TCHAR* Name) { return FString::Printf(TEXT("/Game/Art/M3/%s.%s"), Name, Name); }
 
 	// The expected full object path means an asset in the wrong folder fails here.
 	inline void CheckMesh(FAutomationTestBase& T, const TCHAR* Label, UStaticMeshComponent* Comp, const TCHAR* ExpectedName)
@@ -50,7 +51,7 @@ bool FShipArtAssetsExist::RunTest(const FString&)
 	for (const TCHAR* Name : { Hull, Dome, Topper, Pilot })
 	{
 		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *AssetPath(Name));
-		TestNotNull(FString::Printf(TEXT("%s loads from /Game/Art/CrustBucket/"), Name), Mesh);
+		TestNotNull(FString::Printf(TEXT("%s loads from /Game/Art/M3/"), Name), Mesh);
 	}
 	return true;
 }
