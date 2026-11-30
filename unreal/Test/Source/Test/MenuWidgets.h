@@ -30,7 +30,10 @@ class TEST_API UMenuSlider : public USlider
 	GENERATED_BODY()
 public:
 	TFunction<void(float)> OnChanged;
+	/** Called when the drag ends (mouse or pad capture end): the Options screen saves here. */
+	TFunction<void()> OnCommit;
 	UFUNCTION() void Changed(float V) { if (OnChanged) { OnChanged(V); } }
+	UFUNCTION() void Released() { if (OnCommit) { OnCommit(); } }
 };
 
 /** A text box that remembers what was typed and can submit on Enter. */
@@ -60,6 +63,8 @@ struct FMenuNode
 	float Value = 0.f;
 	TFunction<void()> Action;
 	TFunction<void(float)> OnValue;
+	/** Slider: the drag ended. */
+	TFunction<void()> OnCommit;
 	/** Input: submit on Enter. */
 	TFunction<void()> OnEnter;
 };
@@ -98,6 +103,8 @@ protected:
 	virtual bool IsBackKey(const FKey& Key) const;
 	virtual float ColumnWidth() const { return 1100.f; }
 	virtual bool CentreVertically() const { return false; }
+	/** Space above the column on a top-aligned screen (the Saved toast sits below the wallet header band). */
+	virtual float TopPadding() const { return 32.f; }
 
 	/** The wallet header every menu screen shows. */
 	void AddHeader(TArray<FMenuNode>& Out) const;
@@ -134,7 +141,7 @@ UCLASS() class TEST_API UMenuTitleWidget : public UMenuScreenWidget { GENERATED_
 UCLASS() class TEST_API UMenuNamePromptWidget : public UMenuScreenWidget { GENERATED_BODY() protected: virtual void Compose(TArray<FMenuNode>& Out) override; virtual float ColumnWidth() const override { return 700.f; } virtual bool CentreVertically() const override { return true; } };
 UCLASS() class TEST_API UMenuRouteMapWidget : public UMenuScreenWidget { GENERATED_BODY() protected: virtual void Compose(TArray<FMenuNode>& Out) override; };
 UCLASS() class TEST_API UMenuOrderCardWidget : public UMenuScreenWidget { GENERATED_BODY() protected: virtual void Compose(TArray<FMenuNode>& Out) override; virtual float ColumnWidth() const override { return 800.f; } virtual bool CentreVertically() const override { return true; } };
-UCLASS() class TEST_API UMenuGarageWidget : public UMenuScreenWidget { GENERATED_BODY() protected: virtual void Compose(TArray<FMenuNode>& Out) override; };
+UCLASS() class TEST_API UMenuGarageWidget : public UMenuScreenWidget { GENERATED_BODY() protected: virtual void Compose(TArray<FMenuNode>& Out) override; virtual float ColumnWidth() const override { return 1300.f; } };
 UCLASS() class TEST_API UMenuProfileWidget : public UMenuScreenWidget { GENERATED_BODY() protected: virtual void Compose(TArray<FMenuNode>& Out) override; };
 UCLASS() class TEST_API UMenuPauseWidget : public UMenuScreenWidget { GENERATED_BODY() protected: virtual bool IsBackKey(const FKey& Key) const override; virtual void Compose(TArray<FMenuNode>& Out) override; virtual float ColumnWidth() const override { return 600.f; } virtual bool CentreVertically() const override { return true; } };
 UCLASS() class TEST_API UMenuOptionsWidget : public UMenuScreenWidget { GENERATED_BODY() protected: virtual void Compose(TArray<FMenuNode>& Out) override; virtual float ColumnWidth() const override { return 800.f; } virtual bool CentreVertically() const override { return true; } };
@@ -181,6 +188,7 @@ protected:
 	virtual bool HandleBack() override { return false; }
 	virtual float ColumnWidth() const override { return 600.f; }
 	virtual bool CentreVertically() const override { return bBig; }
+	virtual float TopPadding() const override { return 110.f; }
 private:
 	FString Message;
 	bool bBig = false;

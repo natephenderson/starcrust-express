@@ -222,7 +222,12 @@ public:
 
 	// ---- Options
 	float GetOption(EMenuOption O) const;
-	bool SetOption(EMenuOption O, float Value);
+	/** bCommit = false (a slider drag): applied in memory at once, nothing is written; CommitOption (the release) writes once. */
+	bool SetOption(EMenuOption O, float Value, bool bCommit = true);
+	/** Options screen only. Saves once (one Saved toast) when a value was staged with bCommit = false; nothing pending saves nothing. */
+	bool CommitOption(EMenuOption O);
+	/** Bullet Time, Reticle Nudge and Invert Y onto the pawn (run start and whenever the options change). */
+	static void ApplySettingsToPawn(class ACrustBucketPawn& Pawn, const FStarcrustSettings& S);
 
 private:
 	struct FSaveSync;
@@ -251,6 +256,7 @@ private:
 	bool bWantsQuit = false;
 	bool bPaused = false;
 	int32 LastSaveCount = 0;
+	bool bOptionPending = false;
 
 	FOrderCardInfo Card;
 	int32 RouteFocus = 0;
