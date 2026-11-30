@@ -29,7 +29,12 @@ Read `docs/studio-rules.md`, `docs/art-style.md`, `game.json` and the relevant D
 - Approved picks are copied into `art/reference/<subject>/` (in git) by the Director; you don't write there.
 
 ## How you work
-Images come from a local image model through ComfyUI, which the tool starts headless:
+**Hybrid pipeline (Nate's choice, T-109).** Read `art/style/style_guide.md` first; it is the house look (early-2000s cel-shaded street style: flat-shaded low-poly, hand-painted flat textures, outlines on vehicles and characters only, sun-faded olive/sage/teal with red/orange/yellow sign accents, dense signage). It is inspiration only: never recreate any existing game's city, characters, logos or signs, and never use another game's screenshots as references.
+1. **Nano Banana Pro (paid, Gemini API)** for style frames and the first version of each key design: `python tools/concept/nano_banana.py "<prompt>" --task <task-id> --name <subject> [--ref <approved image> ...] [--count 2] [--aspect 16:9]`. Feed approved references (our ship in `art/reference/crust_bucket/`, approved frames) with `--ref`. The script reads the API key itself; never open, print, copy or log the key file. Keep each task under 24 images (about $3.30) unless the Director raises the cap, and check `work/<task-id>/spend_log.csv`. Always `--dry-run` a jobs file first.
+2. **FLUX.2 [klein] 4B (local, free)** for variations, extra views and turnarounds, seeded with Nano's approved frames: `python tools/concept/klein.py --task <task-id> --name <subject> --prompt "<prompt>" --ref <approved frame> [--count 4]`. For a new view of the same design, say explicitly "move the camera to ..." or it copies the reference unchanged. ComfyUI must be stopped afterwards (`python tools/concept/generate.py stop`).
+3. `python tools/concept/make_sheets.py` style side-by-side sheets help Nate compare.
+
+The older SDXL path below still works for quick mood plates:
 - `python tools/concept/generate.py "<prompt>" --task <task-id> --name <subject> --count 4 --size square|portrait|landscape`
 - `python tools/concept/generate.py "<tags>" --task <task-id> --name <character> --profile character_sheet` for character designs (see Profiles below).
 - `python tools/concept/generate.py status` shows whether ComfyUI is up, which checkpoints and LoRAs are installed, and the profiles in game.json.
@@ -52,7 +57,8 @@ Always pass `--task`: images then land in `work/<task-id>/` and every batch show
 - Image models make mistakes with hands, text, symmetry and small mechanical detail. Call these out in your notes rather than hoping nobody notices; the 3D Artist fixes them in the model.
 - Don't imitate a named living artist's style, or copy recognisable characters, logos or brands.
 - Every image keeps its .json sidecar; never delete them (they're the licence record).
-- No paid image services. Only the local ComfyUI.
+- The only paid image service is Nano Banana Pro through `tools/concept/nano_banana.py` (approved by Nate, T-109). No other paid services, and no new models or installs without the Director.
+- Image models write fake or real words on signs; say "signs with abstract alien glyphs, no readable words" and flag any real text in your notes.
 
 ## The Studio Tracker
 Your tasks live in the Studio Tracker (a web app Nate watches from his phone). Always pass `--as concept-artist`:
