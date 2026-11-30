@@ -10,8 +10,10 @@
 //   to use one StaticMeshActor per sign, or instanced components.
 //   1. SKY: exactly ONE placement of SM_Sky_Dome (one actor). It encloses the tunnel: every sampled centre-line point is inside the dome's sphere (radius = mesh bounds sphere x largest scale).
 //      SHELL: SM_Tunnel_Shell is placed; the placements cover >= kShellCoverage of the spline (kShellSliceCm per placement, the 30 m slice).
-//   2. SIGNS: placements of the 10 sign meshes, the 3 billboards and the kiosk (SignKit()): at least kMinSignsPer100m per 100 m of spline length, in total; spread out: each tenth of the spline has at least
-//      kMinTenthShare of that density; at least kMinKitMeshes distinct kit meshes; at least kMinBillboardsPer1000m billboards per 1000 m of spline (and at least 1); every placement sits along the wall:
+//   2. SIGNS (T-127 rewrite after the Director saw T-121's screenshots: too dense, some on the ceiling and upside down): placements of the 10 sign meshes, the 3 billboards and the kiosk (SignKit()):
+//      between kMinSignsPer100m and kMaxSignsPer100m per 100 m of spline length, in total; BARE GAPS: at least kMinBareGaps stretches of >= kBareGapCm with no sign at all (clusters, not an even spread);
+//      SIDE WALLS ONLY: the elevation of every sign centre round the tube (atan2(up, |right|) in the tunnel frame, 0 = the horizon of the wall beside the lanes) is within +-kSignBandDeg, every
+//      corner of its box within +-(kSignBandDeg + kSignBandSlackDeg); never upside down: the mesh's up axis has a tunnel-Up component >= kMinUprightDot; at least kMinKitMeshes distinct kit meshes; at least kMinBillboardsPer1000m billboards per 1000 m of spline (and at least 1); every placement sits along the wall:
 //      its centre is within kSignMaxRadiusR x the tube radius of the centre line.
 //   3. NO BLOCKING: no sign / billboard / kiosk box (the mesh bounds box through the instance transform, 8 corners) intersects the FLIGHT CORRIDOR, sampled along the spline every kSampleStepCm.
 //      Corridor cross-section at a distance = the box spanned by the five lane centres (ATunnelTrack::GetLanePosition) grown by
@@ -46,10 +48,18 @@ namespace M3Dress
 	using namespace M3Art;
 
 	// ------------------------------------------------------------------ TUNABLE CONSTANTS (the Programmer may tune these ONLY with a task note to QA)
-	/** Minimum sign-kit placements (signs + billboards + kiosk) per 100 m of spline length. Frame 1 is dense; this is about one every 20 m. */
-	constexpr double kMinSignsPer100m = 5.0;
-	/** Each tenth of the spline must carry at least this share of kMinSignsPer100m (no bare stretches). */
-	constexpr double kMinTenthShare = 0.5;
+	/** Sign-kit placements (signs + billboards + kiosk) per 100 m of spline length, in total over the tunnel. T-127: was min 5.0 (T-122) with no max; the Director found it too dense. */
+	constexpr double kMinSignsPer100m = 4.0;
+	constexpr double kMaxSignsPer100m = 8.0;
+	/** Bare gaps (T-127; replaces kMinTenthShare = 0.5, the old "no bare stretch in any tenth" rule): at least this many stretches of kBareGapCm along the spline with no sign centre in them. */
+	constexpr int32 kMinBareGaps = 2;
+	constexpr double kBareGapCm = 6000.0;
+	/** Side walls only (T-127): sign centres within +-this many degrees of the horizon (above or below) as seen from the centre line; the ceiling and the deck are outside the band. */
+	constexpr double kSignBandDeg = 45.0;
+	/** A sign's box corners may poke this much further than the band (a tall sign on the band edge). */
+	constexpr double kSignBandSlackDeg = 15.0;
+	/** Upright: the sign's own up axis dotted with the tunnel Up must be at least this (0.5 = within 60 degrees; upside down is negative). */
+	constexpr double kMinUprightDot = 0.5;
 	/** Distinct sign-kit meshes per tunnel. */
 	constexpr int32 kMinKitMeshes = 3;
 	/** Billboards (SM_Billboard_*) per 1000 m of spline, and never fewer than 1 in a tunnel. */
@@ -107,6 +117,7 @@ namespace M3Dress
 		FVector Corners[8];
 		const UStaticMeshComponent* Comp = nullptr;
 		const AActor* Owner = nullptr;
+		FTransform Xf;   // the placement's world transform (component or instance)
 	};
 
 	inline void AddPlacement(TArray<FPlacement>& Out, const UStaticMeshComponent* C, const FTransform& X)
@@ -115,6 +126,7 @@ namespace M3Dress
 		P.Mesh = C->GetStaticMesh()->GetName();
 		P.Comp = C;
 		P.Owner = C->GetOwner();
+		P.Xf = X;
 		const FBox B = C->GetStaticMesh()->GetBounds().GetBox();
 		for (int32 i = 0; i < 8; ++i)
 		{
