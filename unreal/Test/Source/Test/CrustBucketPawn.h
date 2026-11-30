@@ -203,6 +203,8 @@ public:
 	UFUNCTION(Exec) void CbSteer(float X, float Y);
 	/** Holds Boost (1) or releases it (0) until the real input changes it (screenshots and playtests). */
 	UFUNCTION(Exec) void CbBoost(int32 Held);
+	/** Raises the parry shield like the Parry button (screenshots and playtests). */
+	UFUNCTION(Exec) void CbParry();
 	/** Holds Brake (1) or releases it (0) until the real input changes it (screenshots and playtests). */
 	UFUNCTION(Exec) void CbBrake(int32 Held);
 	/** Holds the reticle stick at (X, Y) until called again with 0 0 (screenshots). */

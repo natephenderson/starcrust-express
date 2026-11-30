@@ -1,4 +1,6 @@
 #include "CrustBucketPawn.h"
+#include "Containers/Ticker.h"
+#include "Engine/Engine.h"
 #include "StarcrustAudio.h"
 #include "MenuFlowSubsystem.h"
 #include "MetaRules.h"
@@ -275,6 +277,11 @@ void ACrustBucketPawn::CbSteer(float X, float Y)
 void ACrustBucketPawn::CbBoost(int32 Held)
 {
 	Input.bBoost = Held != 0;
+}
+
+void ACrustBucketPawn::CbParry()
+{
+	TryParry();
 }
 
 void ACrustBucketPawn::CbBrake(int32 Held)

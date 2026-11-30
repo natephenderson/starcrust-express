@@ -31,6 +31,9 @@ KIT_R = 6000.0             # SM_Tunnel_Shell reference radius
 MOUNT = 0.975              # sign mount radius as a share of the tube radius
 CULL_END_CM = 90000.0
 BILLBOARDS = ["SM_Billboard_Plorzod_A", "SM_Billboard_Plorzod_B", "SM_Billboard_Plorzod_C"]
+# T-132: sign colourways (art/reference/signs/frameB_even_mix.jpg): warm (no override) / Teal / DarkTeal / Purple, evenly mixed along the tunnel.
+COLOURWAYS = ["Warm", "Teal", "DarkTeal", "Purple"]
+SIGN_ROLES = ["Red", "RedDark", "Orange", "OrangeDark", "Yellow", "YellowDark", "Body", "BodyDark"]   # art/scripts/sign_variants.py
 WEIGHTS = [("SM_Sign_Banner_A", 2), ("SM_Sign_Banner_B", 2), ("SM_Sign_Banner_C", 2), ("SM_Sign_Shop_A", 2), ("SM_Sign_Shop_B", 2), ("SM_Sign_Shop_C", 2),
            ("SM_Sign_Star", 2), ("SM_Kiosk", 0.8)]
 
@@ -236,7 +239,7 @@ def _generate(T, kit, key, spacing, zone_list):
     rng = random.Random(SEEDS[key])
     L = T.L
     placed, out = {}, {}
-    state = {"count": 0, "mism": 0, "boards": 0, "arrows": 0}
+    state = {"count": 0, "mism": 0, "boards": 0, "arrows": 0, "seq": []}
     names = [n for n, _ in WEIGHTS]
     wts = [w for _, w in WEIGHTS]
 
@@ -247,6 +250,7 @@ def _generate(T, kit, key, spacing, zone_list):
         xform, cr, axes, rot = res
         placed.setdefault(int(d // 2500), []).append(cr)
         out.setdefault(name, []).append(xform)
+        state["seq"].append((name, len(out[name]) - 1))   # generation order = along the tunnel
         state["count"] += 1
         if length(sub(tup(rot.get_forward_vector()), axes[0])) > 0.01:
             state["mism"] += 1
@@ -286,6 +290,41 @@ def _generate(T, kit, key, spacing, zone_list):
     return out, state
 
 
+def assign_colourways(out, seq, key):
+    """Splits the placements by colourway: {(mesh name, colourway): [transforms]}. Billboards stay Warm (the pizza colours). The other signs take the colourways in
+    seeded shuffled rounds of four along the tunnel, so each is about a quarter and the mix is even with no long runs."""
+    rng = random.Random(SEEDS[key] + 7000)
+    by_cw, rnd, last = {}, [], None
+    for name, i in seq:
+        if name in BILLBOARDS:
+            cw = "Warm"
+        else:
+            if not rnd:
+                rnd = list(COLOURWAYS)
+                rng.shuffle(rnd)
+                if rnd[0] == last:   # no same colourway twice in a row across rounds
+                    rnd.append(rnd.pop(0))
+            cw = rnd.pop(0)
+            last = cw
+        by_cw.setdefault((name, cw), []).append(out[name][i])
+    counts = {c: sum(len(v) for (n, k), v in by_cw.items() if k == c and n not in BILLBOARDS) for c in COLOURWAYS}
+    unreal.log(f"M3 dress {key}: sign colourways {counts}")
+    return by_cw
+
+
+def sign_materials(mesh, colourway):
+    """Material overrides for one sign mesh and colourway: only the 8 role slots M_Sign_<Role> take MI_Sign_<Colourway>_<Role>; Warm overrides nothing."""
+    if colourway == "Warm":
+        return []
+    mats = []
+    for sm in mesh.static_materials:
+        slot = str(sm.material_slot_name)
+        role = slot[len("M_Sign_"):] if slot.startswith("M_Sign_") else ""
+        inst = unreal.load_asset(f"{M3DIR}/Materials/MI_Sign_{colourway}_{role}") if role in SIGN_ROLES else None
+        mats.append(inst)
+    return mats
+
+
 def place_signs(T, kit, key, zone_list=()):
     L = T.L
     spacing = 1000.0
@@ -300,7 +339,7 @@ def place_signs(T, kit, key, zone_list=()):
     unreal.log(f"M3 dress rejects {REJ}")
     unreal.log(f"M3 dress {key}: {state['count']} signs ({state['arrows']} arrows, {state['boards']} billboards) in {L / 100:.0f} m = {per100:.1f} per 100 m; axis mismatches {state['mism']}; "
                + ", ".join(f"{k.replace('SM_', '')}:{len(v)}" for k, v in sorted(out.items())))
-    return out
+    return assign_colourways(out, state["seq"], key)
 
 
 # ------------------------------------------------------------------ shell, sky, landmarks
@@ -447,8 +486,9 @@ def dress(track, pts, key):
     gaps = m3_place.side_tube_distances(track)   # the shell has a gap where a side tube joins
     dressing.add_mesh_instances(shell_mesh, shell_transforms(T, kit, gaps), 0.0, shell_mats)
     placements = place_signs(T, kit, key, m3_place.zones(track))
-    for name in sorted(placements):
-        dressing.add_mesh_instances(kit.get(name)[0], placements[name], CULL_END_CM, [])
+    for name, colourway in sorted(placements):
+        mesh = kit.get(name)[0]
+        dressing.add_mesh_instances(mesh, placements[(name, colourway)], CULL_END_CM, sign_materials(mesh, colourway))
     m3_place.place_all(T, kit)
     lm = {"t2": landmark_plorzod, "sauce": landmark_redgas, "rings": landmark_ringed_giant}[key](pts, kit)
     dl = track.get_closest_distance_along_tunnel(vec(lm))

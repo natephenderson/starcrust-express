@@ -6,6 +6,10 @@
 #include "StyleDriveComponent.h"
 #include "TunnelTrack.h"
 #include "MenuHost.h"
+#include "TechlineHud.h"
+#include "HudStyle.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Components/StaticMeshComponent.h"
 #include "RunScoring.h"
 #include "EnforcerComponent.h"
 #include "EnforcerShip.h"
@@ -37,7 +41,8 @@ namespace
 	const FLinearColor Yellow(0.96f, 0.60f, 0.03f);
 	const FLinearColor Red(0.58f, 0.055f, 0.02f);
 	const FLinearColor Blue(0.28f, 0.72f, 0.86f);
-	const FLinearColor Purple(0.07f, 0.02f, 0.22f);
+	/** Navy glass: the techline panel colour (HudStyle). */
+	FLinearColor PanelCol() { return HudStyle::Panel(); }
 
 	const TMap<FString, FString>& UiTable()
 	{
@@ -130,6 +135,7 @@ void ACrustBucketHUD::BeginPlay()
 void ACrustBucketHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (MenuHost) { MenuHost->Shutdown(); MenuHost = nullptr; }
+	if (Techline) { Techline->RemoveFromParent(); Techline = nullptr; }
 	if (ADeliveryDropZone* Z = Zone.Get())
 	{
 		Z->OnOrderDelivered.RemoveAll(this);
@@ -456,7 +462,7 @@ void ACrustBucketHUD::DrawLabel(const FString& Text, float X, float Y, const FLi
 
 void ACrustBucketHUD::DrawPlate(float X, float Y, float W, float H, const FLinearColor& Fill)
 {
-	DrawRect(Ink, X - 4.f, Y - 4.f, W + 8.f, H + 8.f);
+	DrawRect(HudStyle::Primary(), X - 3.f, Y - 3.f, W + 6.f, H + 6.f);
 	DrawRect(Fill, X, Y, W, H);
 }
 
@@ -485,36 +491,26 @@ void ACrustBucketHUD::DrawHUD()
 	const float NowSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 	if (Data.bReviewShown && !bReviewWasShown) { ReviewShownAtSec = NowSec; }
 	bReviewWasShown = Data.bReviewShown;
-	if (Data.bTunnelTimerActive && !Data.bHasOrder)
-	{
-		DrawTunnelTimer(S);
-	}
+	const bool bCardUp = Data.bReviewShown || bPayoutShown || Data.bFailed;
+	UpdateTechline(Pawn, bCardUp);
 
 	if (Data.bHasOrder)
 	{
 		const bool bIdle = Data.bTimerIdle;
-		const FLinearColor TimerCol = bIdle ? FLinearColor(0.55f, 0.52f, 0.60f) : (Data.bLate ? Red : Cream);
-
-		// Order card, top centre: where to go next.
+		// The pizza timer is the techline widget's Timer. This card and the tip tier sit under it (top centre, below the plate).
+		const float CardY = SH * 0.135f;
+		const float TierY = Dir ? CardY + 66.f * S : CardY;
 		if (Dir)
 		{
 			const bool bPickup = Data.OrderState == EOrderState::Called;
 			const FString Verb = bPickup ? GetUIText(TEXT("UI_ORDER_PICKUP")) : GetUIText(TEXT("UI_HUD_DELIVER"));
-			DrawPlate(SW * 0.5f - 230.f * S, 24.f * S, 460.f * S, 50.f * S, bPickup ? Orange : Yellow);
-			DrawLabel(Verb + TEXT(": ") + Data.MarkerTargetName, SW * 0.5f, 31.f * S, Ink, S * 0.8f, true);
+			DrawPlate(SW * 0.5f - 230.f * S, CardY, 460.f * S, 50.f * S, bPickup ? Orange : Yellow);
+			DrawLabel(Verb + TEXT(": ") + Data.MarkerTargetName, SW * 0.5f, CardY + 7.f * S, Ink, S * 0.8f, true);
 		}
-		const float TimerY = Dir ? 90.f * S : 24.f * S;
 
-		// Pizza timer. Before pickup it is greyed and shows the par time.
-		const int32 Secs = FMath::CeilToInt(FMath::Abs(Data.TimerRemainingSec));
-		const FString Clock = FString::Printf(TEXT("%d:%02d"), Secs / 60, Secs % 60);
+		// Tip tier.
 		const FLinearColor TierCol = TierColor(Data.Tier);
-		DrawPlate(SW * 0.5f - 150.f * S, TimerY, 300.f * S, 92.f * S, Purple);
-		DrawLabel(GetUIText(bIdle ? TEXT("UI_HUD_PAR") : TEXT("UI_HUD_TIMER")), SW * 0.5f - 135.f * S, TimerY + 6.f * S, Cream, S * 0.7f);
-		DrawLabel((Data.bLate ? FString(TEXT("-")) : FString()) + Clock, SW * 0.5f + 20.f * S, TimerY + 12.f * S, TimerCol, S * 1.3f);
-
-		// Tip tier, under the timer.
-		const float TipY = TimerY + 110.f * S;
+		const float TipY = TierY;
 		DrawPlate(SW * 0.5f - 150.f * S, TipY, 300.f * S, 56.f * S, bIdle ? FLinearColor(0.35f, 0.33f, 0.40f) : TierCol);
 		DrawLabel(GetUIText(TEXT("UI_HUD_TIP")) + TEXT(": ") + TierText(Data.Tier), SW * 0.5f, TipY + 8.f * S, Ink, S * 0.9f, true);
 		if (bIdle)
@@ -522,13 +518,14 @@ void ACrustBucketHUD::DrawHUD()
 			DrawLabel(GetUIText(TEXT("UI_HUD_TIMER_IDLE")), SW * 0.5f, TipY + 70.f * S, Cream, S * 0.6f, true);
 		}
 
-		// Distance and height, top right.
-		DrawPlate(SW - 360.f * S, 24.f * S, 330.f * S, Data.HeightText.IsEmpty() ? 56.f * S : 96.f * S, Purple);
+		// Distance and height, top right under the scrap orb.
+		const float DistY = SH * 0.235f;
+		DrawPlate(SW - 360.f * S, DistY, 330.f * S, Data.HeightText.IsEmpty() ? 56.f * S : 96.f * S, PanelCol());
 		DrawLabel(GetUIText(TEXT("UI_HUD_DISTANCE")) + FString::Printf(TEXT(": %d "), FMath::RoundToInt(Data.DistanceMeters)) + GetUIText(TEXT("UI_HUD_DISTANCE_UNIT")),
-			SW - 345.f * S, 32.f * S, Cream, S * 0.8f);
+			SW - 345.f * S, DistY + 8.f * S, Cream, S * 0.8f);
 		if (!Data.HeightText.IsEmpty())
 		{
-			DrawLabel(Data.HeightText, SW - 345.f * S, 72.f * S, Blue, S * 0.8f);
+			DrawLabel(Data.HeightText, SW - 345.f * S, DistY + 48.f * S, Blue, S * 0.8f);
 		}
 
 		FVector Target = Z ? Z->GetActorLocation() : FVector::ZeroVector;
@@ -554,7 +551,7 @@ void ACrustBucketHUD::DrawHUD()
 	if (!Data.ExtraCrispyText.IsEmpty())
 	{
 		const float BW = 300.f * S, BH = 64.f * S;
-		const float BX = SW * 0.5f - BW * 0.5f, BY = SH - 96.f * S - 140.f * S;
+		const float BX = SW * 0.5f - BW * 0.5f, BY = TechlineRectTop(EHudElement::Boost, SH * 0.88f) - 34.f * S - BH;
 		const bool bHold = Data.bExtraCrispy;
 		const float Pulse = 0.5f + 0.5f * FMath::Sin((GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) * 14.f);
 		const FLinearColor Flame = bHold ? FMath::Lerp(Orange, Yellow, Pulse) : FLinearColor(0.35f, 0.33f, 0.40f);
@@ -576,31 +573,12 @@ void ACrustBucketHUD::DrawHUD()
 		DrawLabel(Data.ManeuverNoticeText, SW * 0.5f, SH * 0.60f, Yellow, S * 1.2f, true);
 	}
 
-	// Boost meter, bottom centre: always visible.
-	{
-		const float BW = 420.f * S, BH = 30.f * S;
-		const float BX = SW * 0.5f - BW * 0.5f, BY = SH - 96.f * S;
-		FLinearColor Fill = Blue;
-		if (Data.BoostState == EBoostState::Draining) { Fill = Yellow; }
-		else if (Data.BoostState == EBoostState::Empty) { Fill = Red; }
-		else if (Data.BoostState == EBoostState::Recharging) { Fill = Orange; }
-		DrawPlate(BX, BY, BW, BH, FLinearColor(0.1f, 0.05f, 0.2f));
-		DrawRect(Fill, BX, BY, BW * FMath::Clamp(Data.BoostFraction, 0.f, 1.f), BH);
-		// The 25% mark: where boost becomes usable again after running dry.
-		DrawRect(Cream, BX + BW * 0.25f - 2.f * S, BY - 6.f * S, 4.f * S, BH + 12.f * S);
-		DrawLabel(Data.BoostLabel, SW * 0.5f, BY - 38.f * S, Data.BoostState == EBoostState::Ready || Data.BoostState == EBoostState::Draining ? Cream : Fill, S * 0.8f, true);
-	}
-
-	DrawStylePanel(S);
+	DrawTechlineExtras(S);
 	DrawStylePop(S);
-	DrawScrapCounter(S);
 
-	DrawHullBar(S);
 	if (!Data.bFailed)
 	{
-		DrawLaserCoilBar(S);
 		DrawBeamWarning(Pawn, S);
-		DrawParryShield(Pawn, S);
 		DrawLockdown(Pawn, S);
 		DrawCrosshair(Pawn, S);
 		DrawLockOn(Pawn, S);
@@ -632,79 +610,6 @@ void ACrustBucketHUD::DrawHUD()
 	}
 }
 
-void ACrustBucketHUD::DrawHullBar(float S)
-{
-	const float SW = Canvas->ClipX;
-	const float SH = Canvas->ClipY;
-	const float PW = 360.f * S, PH = 70.f * S;
-	const float PX = SW - PW - 30.f * S, PY = SH - 110.f * S;
-	const FLinearColor Fill = Data.bHullCritical ? Red : (Data.HullFraction <= 0.5f ? Yellow : Blue);
-	DrawPlate(PX, PY, PW, PH, Purple);
-	DrawLabel(Data.bHullCritical ? GetUIText(TEXT("UI_HUD_HULL_CRITICAL")) : Data.PizzaLabel, PX + 15.f * S, PY + 8.f * S,
-		Data.bHullCritical ? Orange : Cream, S * 0.7f);
-	// The pizza condition as a percentage (round 7: the rating reads the hull damage taken, so this bar only goes down).
-	const FString Value = FString::Printf(TEXT("%d%%"), FMath::CeilToInt(Data.PizzaCondition * 100.f));
-	float W = 0.f, H = 0.f;
-	GetTextSize(Value, W, H, GEngine->GetLargeFont(), S * 0.7f * TextBoost);
-	DrawLabel(Value, PX + PW - 15.f * S - W, PY + 8.f * S, Cream, S * 0.7f);
-	const float BX = PX + 15.f * S, BY = PY + 44.f * S, BW = PW - 30.f * S, BH = 16.f * S;
-	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
-	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
-	DrawRect(Fill, BX, BY, BW * Data.HullFraction, BH);
-	// A pizza themed cue for a second after a hit.
-	if (!Data.PizzaDamageText.IsEmpty())
-	{
-		DrawLabelRight(Data.PizzaDamageText, PX + PW, PY - 38.f * S, Orange, S * 0.8f);
-	}
-}
-
-void ACrustBucketHUD::DrawScrapCounter(float S)
-{
-	// Top right: the scrap counter, popping on each pickup.
-	const float SW = Canvas->ClipX;
-	const float Pop = Data.bScrapPop ? 1.f + 0.35f * FMath::Clamp(1.f - Data.SecondsSinceScrapPickup / 0.35f, 0.f, 1.f) : 1.f;
-	const FString Text = FString::Printf(TEXT("%s: %d"), *Data.ScrapLabel, Data.ScrapCount);
-	DrawLabelRight(Text, SW - 40.f * S, 150.f * S, Data.bScrapPop ? Yellow : Cream, S * 0.8f * Pop);
-	if (Data.bScrapPop)
-	{
-		DrawLabelRight(GetUIText(TEXT("UI_HUD_SCRAP_POP")), SW - 40.f * S, 150.f * S + 36.f * S - 20.f * S * FMath::Clamp(Data.SecondsSinceScrapPickup, 0.f, 1.f), Yellow, S * 0.6f);
-	}
-}
-
-void ACrustBucketHUD::DrawStylePanel(float S)
-{
-	// Bottom left: the style meter, Ready while a Warp charge is banked, the Warp key hint and the chain.
-	const float SH = Canvas->ClipY;
-	const float PW = 360.f * S, PH = 100.f * S;
-	const float PX = 30.f * S, PY = SH - 140.f * S;
-	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-	const bool bPulse = Data.bWarpReady && FMath::Fmod(Time, 0.6f) < 0.3f;
-	const FLinearColor Fill = Data.bWarpReady ? (bPulse ? Yellow : Orange) : Blue;
-	DrawPlate(PX, PY, PW, PH, Purple);
-	DrawLabel(Data.StyleLabel, PX + 15.f * S, PY + 8.f * S, Cream, S * 0.7f);
-	float W = 0.f, H = 0.f;
-	GetTextSize(Data.StyleStateText, W, H, GEngine->GetLargeFont(), S * 0.7f * TextBoost);
-	DrawLabel(Data.StyleStateText, PX + PW - 15.f * S - W, PY + 8.f * S, Data.bWarpReady ? Yellow : Cream, S * 0.7f);
-	const float BX = PX + 15.f * S, BY = PY + 44.f * S, BW = PW - 30.f * S, BH = 16.f * S;
-	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
-	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
-	DrawRect(Fill, BX, BY, BW * FMath::Clamp(Data.StyleFraction, 0.f, 1.f), BH);
-	// The Warp: its key while a charge is banked, or its time left as a thin bar while it runs.
-	if (Data.StyleActiveFraction > 0.f)
-	{
-		DrawLabel(GetUIText(TEXT("UI_ABILITY_WARP_NAME")), PX + PW * 0.5f, PY + 68.f * S, Yellow, S * 0.7f, true);
-		DrawRect(Yellow, BX, PY + PH - 6.f * S, BW * FMath::Clamp(Data.StyleActiveFraction, 0.f, 1.f), 4.f * S);
-	}
-	else if (Data.bWarpReady)
-	{
-		DrawLabel(GetUIText(TEXT("UI_HUD_WARP_BANKED")), PX + PW * 0.5f, PY + 68.f * S, Yellow, S * 0.7f, true);
-	}
-	if (!Data.ChainText.IsEmpty())
-	{
-		DrawLabel(Data.ChainText, PX + PW * 0.5f, PY - 40.f * S, Yellow, S * 0.9f, true);
-	}
-}
-
 void ACrustBucketHUD::DrawStylePop(float S)
 {
 	// A short pop near the ship (screen centre, a bit below) for the last charge, and the chain line under it. It drifts up and is gone after a moment.
@@ -723,24 +628,82 @@ void ACrustBucketHUD::DrawStylePop(float S)
 	}
 }
 
-void ACrustBucketHUD::DrawLaserCoilBar(float S)
+void ACrustBucketHUD::UpdateTechline(const ACrustBucketPawn* Pawn, bool bHide)
 {
-	const float SW = Canvas->ClipX;
-	const float SH = Canvas->ClipY;
-	const float PW = 360.f * S, PH = 70.f * S;
-	const float PX = SW - PW - 30.f * S, PY = SH - 110.f * S - PH - 14.f * S;   // above the hull bar
-	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-	const bool bBlink = Data.bLaserOverheated && FMath::Fmod(Time, 0.4f) < 0.2f;
-	FLinearColor Fill = Blue;
-	if (Data.bLaserOverheated) { Fill = bBlink ? Orange : Red; }
-	else if (Data.LaserCoilFraction >= 0.75f) { Fill = Orange; }
-	else if (Data.LaserCoilFraction >= 0.5f) { Fill = Yellow; }
-	DrawPlate(PX, PY, PW, PH, Purple);
-	DrawLabel(Data.bLaserOverheated ? Data.LaserOverheatedText : Data.LaserCoilLabel, PX + 15.f * S, PY + 8.f * S, Data.bLaserOverheated ? Orange : Cream, S * 0.7f);
-	const float BX = PX + 15.f * S, BY = PY + 44.f * S, BW = PW - 30.f * S, BH = 16.f * S;
-	DrawRect(Ink, BX - 3.f, BY - 3.f, BW + 6.f, BH + 6.f);
-	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), BX, BY, BW, BH);
-	DrawRect(Fill, BX, BY, BW * FMath::Clamp(Data.LaserCoilFraction, 0.f, 1.f), BH);
+	if (!Techline)
+	{
+		APlayerController* PC = GetOwningPlayerController();
+		if (!PC || !Pawn || !PC->IsLocalController()) { return; }
+		Techline = CreateWidget<UTechlineHudWidget>(PC);
+		if (!Techline) { return; }
+		Techline->AddToViewport(0);
+	}
+	Techline->SetVisibility(bHide ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	if (bHide || !Canvas || !Pawn) { return; }
+
+	TechlineScale = FMath::Max(0.1f, UWidgetLayoutLibrary::GetViewportScale(this));
+	const float K = 1.f / TechlineScale;
+	const FVector2D View(Canvas->ClipX * K, Canvas->ClipY * K);
+
+	// The ship's screen rect: its visible meshes' bounds boxes, projected.
+	FBox2D Ship(ForceInit);
+	TArray<UStaticMeshComponent*> Meshes;
+	Pawn->GetComponents<UStaticMeshComponent>(Meshes);
+	for (const UStaticMeshComponent* M : Meshes)
+	{
+		if (!M || !M->IsVisible() || !M->GetStaticMesh()) { continue; }
+		const FBoxSphereBounds& B = M->Bounds;
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const FVector Corner = B.Origin + FVector((i & 1) ? B.BoxExtent.X : -B.BoxExtent.X, (i & 2) ? B.BoxExtent.Y : -B.BoxExtent.Y, (i & 4) ? B.BoxExtent.Z : -B.BoxExtent.Z);
+			const FVector P = Project(Corner);
+			if (P.Z > 0.0) { Ship += FVector2D(P.X * K, P.Y * K); }
+		}
+	}
+	FVector2D Reticle = View * 0.5;
+	bool bOnTarget = false;
+	const float AimDist = Pawn->GetAimDistanceCm(&bOnTarget);
+	const FVector Aim = Project(Pawn->GetActorLocation() + Pawn->GetAimDirection() * static_cast<double>(AimDist));
+	if (Aim.Z > 0.0) { Reticle = FVector2D(Aim.X * K, Aim.Y * K); }
+	Techline->Apply(Data, View, Ship, Reticle);
+}
+
+float ACrustBucketHUD::TechlineRectTop(EHudElement Element, float Fallback) const
+{
+	if (!Techline) { return Fallback; }
+	const FBox2D R = Techline->GetElementRect(Element);
+	return R.bIsValid ? static_cast<float>(R.Min.Y) * TechlineScale : Fallback;
+}
+
+void ACrustBucketHUD::DrawTechlineExtras(float S)
+{
+	if (!Canvas || !Techline || Data.bReviewShown || bPayoutShown || Data.bFailed) { return; }
+	const float K = TechlineScale;
+	const FBox2D Style = Techline->GetElementRect(EHudElement::StyleDrive);
+	const FBox2D Laser = Techline->GetElementRect(EHudElement::LaserCoil);
+	if (Style.bIsValid)
+	{
+		const float CX = static_cast<float>(Style.Min.X + Style.Max.X) * 0.5f * K, Top = static_cast<float>(Style.Min.Y) * K, W = static_cast<float>(Style.GetSize().X) * K;
+		// The Warp: its key while a charge is banked, or its time left as a thin bar while it runs.
+		if (Data.StyleActiveFraction > 0.f)
+		{
+			DrawLabel(GetUIText(TEXT("UI_ABILITY_WARP_NAME")), CX, Top - 40.f * S, Yellow, S * 0.7f, true);
+			DrawRect(HudStyle::Primary(), CX - W * 0.5f, Top - 10.f * S, W * FMath::Clamp(Data.StyleActiveFraction, 0.f, 1.f), 5.f * S);
+		}
+		else if (Data.bWarpReady)
+		{
+			DrawLabel(GetUIText(TEXT("UI_HUD_WARP_BANKED")), CX, Top - 40.f * S, Yellow, S * 0.7f, true);
+		}
+		if (!Data.ChainText.IsEmpty())
+		{
+			DrawLabel(Data.ChainText, CX, Top - 80.f * S, Yellow, S * 0.9f, true);
+		}
+	}
+	// A pizza themed cue for a second after a hit, above the laser plate.
+	if (!Data.PizzaDamageText.IsEmpty() && Laser.bIsValid)
+	{
+		DrawLabelRight(Data.PizzaDamageText, static_cast<float>(Laser.Max.X) * K, static_cast<float>(Laser.Min.Y) * K - 38.f * S, Orange, S * 0.8f);
+	}
 }
 
 void ACrustBucketHUD::DrawStar(float CX, float CY, float Radius, const FLinearColor& Fill)
@@ -783,7 +746,7 @@ void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 			const float A = (i + 0.5f) / Segments * 2.f * PI - PI * 0.5f;
 			const FVector2D Pos(C.X + FMath::Cos(A) * Radius, C.Y + FMath::Sin(A) * Radius);
 			const float L = 2.f * PI * Radius / Segments * 0.8f, W = 14.f * S;
-			FCanvasTileItem Tile(FVector2D(Pos.X - L * 0.5f, Pos.Y - W * 0.5f), FVector2D(L, W), i < On ? Lit : FLinearColor(0.1f, 0.05f, 0.2f, 0.75f));
+			FCanvasTileItem Tile(FVector2D(Pos.X - L * 0.5f, Pos.Y - W * 0.5f), FVector2D(L, W), i < On ? Lit : PanelCol().CopyWithNewOpacity(0.75f));
 			Tile.BlendMode = SE_BLEND_Translucent;
 			Tile.Rotation = FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f);
 			Tile.PivotPoint = FVector2D(0.5f, 0.5f);
@@ -801,7 +764,7 @@ void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 	{
 		const bool bFlash = FMath::Fmod(Time, 0.2f) < 0.1f;
 		DrawRect(FLinearColor(0.9f, 0.05f, 0.02f, bFlash ? 0.22f : 0.12f), 0.f, 0.f, SW, SH);
-		DrawLabel(Data.BeamTimeParryText, SW * 0.5f, SH * 0.30f, bFlash ? Yellow : FLinearColor::White, S * 2.0f, true);
+		// The words are the techline parry cue (ring and label round the reticle); the red edge flash stays here.
 	}
 
 	// The pops: the beam snapped, a parry landed or missed, an Enforcer is down.
@@ -819,11 +782,6 @@ void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 	{
 		DrawLabel(Data.ParryMissText, SW * 0.5f, SH * 0.34f, Orange, S * 1.3f, true);
 	}
-	if (!Data.PerfectDodgeText.IsEmpty())
-	{
-		const float Pop = 1.f + 0.5f * FMath::Max(0.f, 1.f - Data.SecondsSincePerfectDodge / 0.4f);
-		DrawLabel(Data.PerfectDodgeText, SW * 0.5f, SH * 0.24f, FLinearColor(0.4f, 0.85f, 1.f), S * 2.0f * Pop, true);
-	}
 	if (!Data.NoBoostText.IsEmpty())
 	{
 		const bool bFlash = FMath::Fmod(Data.SecondsSinceNoBoost, 0.2f) < 0.1f;
@@ -833,28 +791,6 @@ void ACrustBucketHUD::DrawBeamWarning(const ACrustBucketPawn* Pawn, float S)
 	{
 		const float Pop = 1.f + 0.5f * FMath::Max(0.f, 1.f - Data.SecondsSinceEnforcerDown / 0.4f);
 		DrawLabel(Data.EnforcerDownText, SW * 0.5f, SH * 0.40f, Orange, S * 1.6f * Pop, true);
-	}
-}
-
-void ACrustBucketHUD::DrawParryShield(const ACrustBucketPawn* Pawn, float S)
-{
-	if (!Canvas || !Pawn || !Data.bParryUp) { return; }
-	// A quick bubble round the ship: a ring of cyan segments that flashes.
-	const FVector P = Project(Pawn->GetActorLocation());
-	if (P.Z <= 0.0) { return; }
-	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-	const float Radius = (150.f + 20.f * FMath::Sin(Time * 60.f)) * S;
-	constexpr int32 Segments = 36;
-	for (int32 i = 0; i < Segments; ++i)
-	{
-		const float A = (i + 0.5f) / Segments * 2.f * PI;
-		const FVector2D Pos(P.X + FMath::Cos(A) * Radius, P.Y + FMath::Sin(A) * Radius);
-		const float L = 2.f * PI * Radius / Segments * 0.9f, W = 12.f * S;
-		FCanvasTileItem Tile(FVector2D(Pos.X - L * 0.5f, Pos.Y - W * 0.5f), FVector2D(L, W), FLinearColor(0.4f, 0.9f, 1.f, 0.9f));
-		Tile.BlendMode = SE_BLEND_Translucent;
-		Tile.Rotation = FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f);
-		Tile.PivotPoint = FVector2D(0.5f, 0.5f);
-		Canvas->DrawItem(Tile);
 	}
 }
 
@@ -870,7 +806,7 @@ void ACrustBucketHUD::DrawLockdown(const ACrustBucketPawn* Pawn, float S)
 	// The break free bar: it fills with every press and drains when you stop.
 	const float BW = 520.f * S, BH = 38.f * S;
 	const float BX = SW * 0.5f - BW * 0.5f, BY = SH * 0.36f;
-	DrawPlate(BX, BY, BW, BH, FLinearColor(0.1f, 0.05f, 0.2f));
+	DrawPlate(BX, BY, BW, BH, PanelCol());
 	DrawRect(FMath::Lerp(Orange, FLinearColor(0.35f, 1.f, 0.55f), FMath::Clamp(Data.BreakFraction, 0.f, 1.f)), BX, BY, BW * FMath::Clamp(Data.BreakFraction, 0.f, 1.f), BH);
 	if (!Data.OrWarpText.IsEmpty())
 	{
@@ -963,10 +899,7 @@ void ACrustBucketHUD::DrawRewardPops(float S)
 	// Short pops in a stack near the top of the screen: boost refill (blue), cargo cloud (yellow). Speed lost is red and flashes the screen edges.
 	float Y = SH * 0.22f;
 	if (!Data.BoostRefillText.IsEmpty()) { DrawLabel(Data.BoostRefillText, SW * 0.5f, Y, Blue, S * 0.9f, true); Y += 34.f * S; }
-	if (!Data.SpeedLostText.IsEmpty())
-	{
-		DrawLabel(Data.SpeedLostText, SW * 0.5f, Y, Red, S * 0.9f, true);
-	}
+	// "Slowed Down!" is the techline toast now; only the red frame below stays here.
 	// A short jolt: a red frame round the screen that fades (a HUD flash, so it needs no camera shake and respects reduced motion).
 	const float T = Data.SecondsSinceSpeedLoss;
 	if (T < 0.4f)
@@ -988,7 +921,7 @@ void ACrustBucketHUD::DrawFailPanel(float S)
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), 0.f, 0.f, SW, SH);
 	const float PW = 900.f * S, PH = 380.f * S;
 	const float PX = SW * 0.5f - PW * 0.5f, PY = SH * 0.5f - PH * 0.5f;
-	DrawPlate(PX, PY, PW, PH, Purple);
+	DrawPlate(PX, PY, PW, PH, PanelCol());
 	DrawRect(Red, PX, PY, PW, 100.f * S);
 	DrawLabel(Data.FailTitle, SW * 0.5f, PY + 18.f * S, Cream, S * 1.8f, true);
 	DrawLabel(Data.FailSubtitle, SW * 0.5f, PY + 140.f * S, Cream, S * 0.8f, true);
@@ -1075,7 +1008,7 @@ void ACrustBucketHUD::DrawPickupBar(float CenterX, float Y)
 	const float S = FMath::Max(0.6f, Canvas->ClipY / 1080.f);
 	const float W = 150.f * S, H = 10.f * S;
 	DrawRect(Ink, CenterX - W * 0.5f - 3.f, Y - 3.f, W + 6.f, H + 6.f);
-	DrawRect(FLinearColor(0.1f, 0.05f, 0.2f), CenterX - W * 0.5f, Y, W, H);
+	DrawRect(PanelCol(), CenterX - W * 0.5f, Y, W, H);
 	DrawRect(Yellow, CenterX - W * 0.5f, Y, W * FMath::Clamp(Data.PickupBarFraction, 0.f, 1.f), H);
 	DrawLabel(GetUIText(TEXT("UI_HUD_PAR")), CenterX, Y + 14.f * S, Data.PickupBarFraction > 0.f ? Yellow : FLinearColor(0.55f, 0.52f, 0.60f), S * 0.45f, true);
 }
@@ -1104,7 +1037,7 @@ void ACrustBucketHUD::DrawPayoutScreen(bool bShowRestart)
 
 	const float PW = 760.f * S, PH = 640.f * S;
 	const float PX = SW * 0.5f - PW * 0.5f, PY = SH * 0.5f - PH * 0.5f;
-	DrawPlate(PX, PY, PW, PH, Purple);
+	DrawPlate(PX, PY, PW, PH, PanelCol());
 	DrawRect(Orange, PX, PY, PW, 96.f * S);
 	DrawLabel(GetUIText(TEXT("UI_PAYOUT_TITLE")), SW * 0.5f, PY + 18.f * S, Ink, S * 1.6f, true);
 
@@ -1175,25 +1108,6 @@ TArray<FString> ACrustBucketHUD::WrapText(const FString& Text, float MaxWidth, f
 	return Lines;
 }
 
-void ACrustBucketHUD::DrawTunnelTimer(float S)
-{
-	// Top centre, always on screen during a run. Under the low-time threshold the plate pulses red and "Hurry Up!" shows under it.
-	const float SW = Canvas->ClipX;
-	const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-	const bool bLow = Data.bTunnelTimerLow;
-	const float Pulse = 0.5f + 0.5f * FMath::Sin(Now * 10.f);
-	const int32 Secs = FMath::CeilToInt(Data.TunnelTimerSec);
-	const FString Clock = FString::Printf(TEXT("%d:%02d"), Secs / 60, Secs % 60);
-	const float PX = SW * 0.5f - 150.f * S, PY = 24.f * S;
-	DrawPlate(PX, PY, 300.f * S, 92.f * S, bLow ? FMath::Lerp(Red, Orange, Pulse) : Purple);
-	DrawLabel(Data.TunnelTimerLabel, PX + 15.f * S, PY + 6.f * S, Cream, S * 0.7f);
-	DrawLabel(Clock, SW * 0.5f + 20.f * S, PY + 12.f * S, bLow ? Yellow : Cream, S * 1.3f);
-	if (bLow)
-	{
-		DrawLabel(Data.TunnelTimerLowText, SW * 0.5f, PY + 108.f * S, Yellow, S * 0.9f, true);
-	}
-}
-
 void ACrustBucketHUD::DrawReviewCard(float S)
 {
 	const float SW = Canvas->ClipX;
@@ -1208,7 +1122,7 @@ void ACrustBucketHUD::DrawReviewCard(float S)
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), 0.f, 0.f, SW, SH);
 	const float PW = 1120.f * S, PH = 880.f * S;
 	const float PX = SW * 0.5f - PW * 0.5f, PY = SH * 0.5f - PH * 0.5f;
-	DrawPlate(PX, PY, PW, PH, Purple);
+	DrawPlate(PX, PY, PW, PH, PanelCol());
 
 	// Header: the review title (the fail panel's title replaces it on a fail).
 	DrawRect(bOk ? Orange : Red, PX, PY, PW, 84.f * S);

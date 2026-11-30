@@ -12,6 +12,8 @@ class ACrustBucketPawn;
 class ADeliveryDropZone;
 class AOrderDirector;
 class UMenuHost;
+class UTechlineHudWidget;
+enum class EHudElement : uint8;
 
 /** What the HUD marker points at. */
 enum class EHudMarkerTarget : uint8
@@ -259,18 +261,18 @@ private:
 	void DrawPickupBar(float CenterX, float Y);
 	void DrawStamp(float CenterX, float CenterY);
 	void DrawPayoutScreen(bool bShowRestart);
-	void DrawHullBar(float S);
 	void DrawFailPanel(float S);
-	void DrawTunnelTimer(float S);
 	void DrawReviewCard(float S);
 	void DrawLabelRight(const FString& Text, float RightX, float Y, const FLinearColor& Color, float Scale);
 	TArray<FString> WrapText(const FString& Text, float MaxWidth, float Scale);
-	void DrawLaserCoilBar(float S);
-	void DrawStylePanel(float S);
-	void DrawScrapCounter(float S);
 	void DrawStylePop(float S);
 	void DrawLockdown(const ACrustBucketPawn* Pawn, float S);
-	void DrawParryShield(const ACrustBucketPawn* Pawn, float S);
+	/** Creates the techline widget on first use and pushes this frame's data into it. Hidden while a card (review, fail, payout) shows. */
+	void UpdateTechline(const ACrustBucketPawn* Pawn, bool bHide);
+	/** Canvas bits that belong next to the techline plates: chain, warp hint, pizza hit cue. */
+	void DrawTechlineExtras(float S);
+	/** Top edge in canvas pixels of a techline element, or Fallback without the widget. */
+	float TechlineRectTop(EHudElement Element, float Fallback) const;
 	void DrawBeamWarning(const ACrustBucketPawn* Pawn, float S);
 	void DrawStar(float CX, float CY, float Radius, const FLinearColor& Fill);
 	void DrawCrosshair(const ACrustBucketPawn* Pawn, float S);
@@ -292,4 +294,8 @@ private:
 	TWeakObjectPtr<AOrderDirector> Director;
 	/** The M3 menu screens on this map (null in the headless tests). */
 	UPROPERTY(Transient) TObjectPtr<UMenuHost> MenuHost;
+	/** The in-flight HUD plates (headless UMG, built in code). */
+	UPROPERTY(Transient) TObjectPtr<UTechlineHudWidget> Techline;
+	/** Viewport DPI scale the widget was laid out with (canvas pixels = slate units * this). */
+	float TechlineScale = 1.f;
 };
