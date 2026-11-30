@@ -4,6 +4,7 @@
 #include "MetaRules.h"
 #include "ProfileStore.h"
 #include "RunScoring.h"
+#include "StarcrustAudio.h"
 #include "StarcrustSaveGame.h"
 #include "TunnelTrack.h"
 #include "HAL/FileManager.h"
@@ -49,11 +50,20 @@ FMenuFlow::FMenuFlow()
 {
 	LastSaveCount = FProfileStore::GetSaveCount();
 	Card.Fare = FRunScoring::FareFor(ETunnelDifficulty::Easy);
+	FStarcrustAudio::OnScreen(Screen, Card.Tunnel);
 }
 
 FMenuFlow::~FMenuFlow()
 {
 	UnbindRun();
+}
+
+void FMenuFlow::GoTo(EMenuScreen Next)
+{
+	Screen = Next;
+	// The Options screen opened from the pause menu leaves the music alone (the run's loop keeps playing, ducked).
+	if (Next == EMenuScreen::Options && OptionsReturn == EMenuScreen::Pause) { return; }
+	FStarcrustAudio::OnScreen(Next, Card.Tunnel);
 }
 
 void FMenuFlow::SyncSaves()
@@ -67,21 +77,28 @@ void FMenuFlow::SyncSaves()
 
 bool FMenuFlow::Back()
 {
+	const bool bDone = BackImpl();
+	if (bDone) { FStarcrustAudio::PlaySfx(FName(TEXT("SFX_UI_BACK"))); }
+	return bDone;
+}
+
+bool FMenuFlow::BackImpl()
+{
 	FSaveSync Sync(*this);
 	if (OpenConfirm != EMenuConfirm::None) { return Confirm(false); }
 	switch (Screen)
 	{
 	case EMenuScreen::NamePrompt:
 	case EMenuScreen::RouteMap:
-		Screen = EMenuScreen::Title;
+		GoTo(EMenuScreen::Title);
 		return true;
 	case EMenuScreen::OrderCard:
 	case EMenuScreen::Garage:
 	case EMenuScreen::Profile:
-		Screen = EMenuScreen::RouteMap;
+		GoTo(EMenuScreen::RouteMap);
 		return true;
 	case EMenuScreen::Options:
-		Screen = OptionsReturn;
+		GoTo(OptionsReturn);
 		return true;
 	case EMenuScreen::Pause:
 		return Resume();
@@ -115,10 +132,10 @@ bool FMenuFlow::Confirm(bool bYes)
 		DoQuitRun();
 		break;
 	case EMenuConfirm::BuyUpgrade:
-		if (FProfileStore::Get().BuyUpgrade(PendingUpgrade) == EGarageResult::Ok) { AddToast(FName(TEXT("UI_MENU_GARAGE_BOUGHT")), UpgradeNameUiId(PendingUpgrade)); }
+		if (FProfileStore::Get().BuyUpgrade(PendingUpgrade) == EGarageResult::Ok) { FStarcrustAudio::PlaySfx(FName(TEXT("SFX_UI_BUY"))); AddToast(FName(TEXT("UI_MENU_GARAGE_BOUGHT")), UpgradeNameUiId(PendingUpgrade)); }
 		break;
 	case EMenuConfirm::BuyCosmetic:
-		if (FProfileStore::Get().BuyCosmetic(PendingCosmetic) == EGarageResult::Ok) { AddToast(FName(TEXT("UI_MENU_GARAGE_BOUGHT")), CosmeticNameUiId(PendingCosmetic)); }
+		if (FProfileStore::Get().BuyCosmetic(PendingCosmetic) == EGarageResult::Ok) { FStarcrustAudio::PlaySfx(FName(TEXT("SFX_UI_BUY"))); AddToast(FName(TEXT("UI_MENU_GARAGE_BOUGHT")), CosmeticNameUiId(PendingCosmetic)); }
 		break;
 	default:
 		break;
@@ -148,7 +165,7 @@ bool FMenuFlow::Continue()
 	case ELoadResult::Ok:
 		TitleMessage = NAME_None;
 		RouteFocus = 0;
-		Screen = EMenuScreen::RouteMap;
+		GoTo(EMenuScreen::RouteMap);
 		AddToast(FName(TEXT("UI_SAVE_LOADED")));
 		return true;
 	case ELoadResult::NoSave:
@@ -168,7 +185,7 @@ bool FMenuFlow::StartGame()
 {
 	if (Screen != EMenuScreen::Title || !Idle() || FProfileStore::HasSave()) { return false; }
 	TitleMessage = NAME_None;
-	Screen = EMenuScreen::NamePrompt;
+	GoTo(EMenuScreen::NamePrompt);
 	return true;
 }
 
@@ -177,7 +194,7 @@ void FMenuFlow::DoEraseSave()
 	IFileManager::Get().Delete(*FProfileStore::GetSavePath(FProfileStore::GetSlotName()), false, true, true);
 	ResetKeepingSettings();
 	TitleMessage = NAME_None;
-	Screen = EMenuScreen::NamePrompt;
+	GoTo(EMenuScreen::NamePrompt);
 }
 
 void FMenuFlow::ResetKeepingSettings()
@@ -195,7 +212,7 @@ bool FMenuFlow::NewGame(bool bConfirmed)
 	if (!FProfileStore::HasSave())
 	{
 		TitleMessage = NAME_None;
-		Screen = EMenuScreen::NamePrompt;
+		GoTo(EMenuScreen::NamePrompt);
 		return true;
 	}
 	if (!bConfirmed)
@@ -216,7 +233,7 @@ bool FMenuFlow::SubmitName(const FString& Name)
 	if (!Trimmed.IsEmpty()) { FProfileStore::Get().CourierName = Trimmed; }
 	FProfileStore::SaveActive();
 	RouteFocus = 0;
-	Screen = EMenuScreen::RouteMap;
+	GoTo(EMenuScreen::RouteMap);
 	return true;
 }
 
@@ -238,7 +255,7 @@ bool FMenuFlow::OpenOptions()
 {
 	if (!Idle() || (Screen != EMenuScreen::Title && Screen != EMenuScreen::RouteMap && Screen != EMenuScreen::Pause)) { return false; }
 	OptionsReturn = Screen;
-	Screen = EMenuScreen::Options;
+	GoTo(EMenuScreen::Options);
 	return true;
 }
 
@@ -310,7 +327,8 @@ bool FMenuFlow::SelectTunnel(ETunnelId Id, float CustomerRoll01)
 	Card.CustomerUiId = FName(FRunScoring::CustomerUiId(Card.Customer));
 	Card.QuirkUiId = FTunnelRegistry::QuirkUiId(Card.Customer);
 	Card.Fare = Info->Fare;
-	Screen = EMenuScreen::OrderCard;
+	GoTo(EMenuScreen::OrderCard);
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_UI_SELECT")));
 	return true;
 }
 
@@ -322,7 +340,8 @@ bool FMenuFlow::Launch()
 	const UStarcrustSaveGame& P = FProfileStore::Get();
 	for (int32 i = 0; i < MetaCounts::NumTunnels; ++i) { bUnlockedAtLaunch[i] = P.IsTunnelUnlocked(static_cast<ETunnelId>(i)); }
 	RouteFocus = TunnelIndex(Card.Tunnel);
-	Screen = EMenuScreen::Countdown;
+	GoTo(EMenuScreen::Countdown);
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_UI_CONFIRM")));
 	OpenMap(Info->MapPath);
 	return true;
 }
@@ -360,7 +379,14 @@ bool FMenuFlow::RunTrackOn() const
 bool FMenuFlow::NotifyCountdownFinished()
 {
 	if (Screen != EMenuScreen::Countdown) { return false; }
-	Screen = EMenuScreen::Tunnel;
+	GoTo(EMenuScreen::Tunnel);
+	return true;
+}
+
+bool FMenuFlow::NotifyCountdownStep(int32 N)
+{
+	if (Screen != EMenuScreen::Countdown || N < 0) { return false; }
+	FStarcrustAudio::PlaySfx(FName(N > 0 ? TEXT("SFX_COUNTDOWN_BEEP") : TEXT("SFX_COUNTDOWN_GO")));
 	return true;
 }
 
@@ -373,7 +399,7 @@ bool FMenuFlow::NotifyRunFinished()
 	if (!O.bFinished) { return false; }
 	bPaused = false;
 	OpenConfirm = EMenuConfirm::None;
-	Screen = O.bDelivered ? EMenuScreen::ReviewCard : EMenuScreen::FailScreen;
+	GoTo(O.bDelivered ? EMenuScreen::ReviewCard : EMenuScreen::FailScreen);
 	return true;
 }
 
@@ -382,13 +408,13 @@ bool FMenuFlow::Advance()
 	if (!Idle()) { return false; }
 	if (Screen == EMenuScreen::ReviewCard)
 	{
-		Screen = EMenuScreen::Payout;
+		GoTo(EMenuScreen::Payout);
 		return true;
 	}
 	if (Screen != EMenuScreen::Payout) { return false; }
 	const FPayoutView V = GetPayoutView();
 	if (V.NewlyUnlocked.Num() > 0) { RouteFocus = TunnelIndex(V.NewlyUnlocked[0]); }
-	Screen = EMenuScreen::RouteMap;
+	GoTo(EMenuScreen::RouteMap);
 	OpenMap(M3MenuConst::TitleMapPath);
 	return true;
 }
@@ -398,7 +424,7 @@ bool FMenuFlow::Pause()
 	if (Screen != EMenuScreen::Tunnel || !Idle() || !RunTrackOn()) { return false; }
 	Track->SetRunPaused(true);
 	bPaused = true;
-	Screen = EMenuScreen::Pause;
+	GoTo(EMenuScreen::Pause);
 	return true;
 }
 
@@ -407,7 +433,7 @@ bool FMenuFlow::Resume()
 	if (Screen != EMenuScreen::Pause || !Idle()) { return false; }
 	if (ATunnelTrack* T = Track.Get()) { T->SetRunPaused(false); }
 	bPaused = false;
-	Screen = EMenuScreen::Tunnel;
+	GoTo(EMenuScreen::Tunnel);
 	return true;
 }
 
@@ -420,7 +446,7 @@ void FMenuFlow::DoRetry()
 		T->SetRunPaused(false);
 		T->RestartRun();
 	}
-	Screen = EMenuScreen::Tunnel;
+	GoTo(EMenuScreen::Tunnel);
 }
 
 bool FMenuFlow::Retry()
@@ -439,7 +465,7 @@ void FMenuFlow::DoQuitRun()
 		T->SetRunPaused(false);
 		T->AbandonRun();
 	}
-	Screen = EMenuScreen::RouteMap;
+	GoTo(EMenuScreen::RouteMap);
 	OpenMap(M3MenuConst::TitleMapPath);
 }
 
@@ -459,7 +485,7 @@ bool FMenuFlow::QuitToRouteMap(bool bConfirmed)
 bool FMenuFlow::ToRouteMap()
 {
 	if (Screen != EMenuScreen::FailScreen || !Idle()) { return false; }
-	Screen = EMenuScreen::RouteMap;
+	GoTo(EMenuScreen::RouteMap);
 	OpenMap(M3MenuConst::TitleMapPath);
 	return true;
 }
@@ -513,7 +539,7 @@ bool FMenuFlow::OpenGarage()
 {
 	if (Screen != EMenuScreen::RouteMap || !Idle()) { return false; }
 	GarageTab = EGarageTab::Upgrades;
-	Screen = EMenuScreen::Garage;
+	GoTo(EMenuScreen::Garage);
 	return true;
 }
 
@@ -624,6 +650,7 @@ int32 FMenuFlow::SellScrap()
 	const int32 Scrap = P.ScrapInHold;
 	if (Scrap <= 0) { return 0; }
 	const int32 Gained = P.SellAllScrap();
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_UI_SCRAP_SELL")));
 	LastSale.bHasResult = true;
 	LastSale.SoldScrap = Scrap;
 	LastSale.SoldCheddar = Gained;
@@ -633,7 +660,7 @@ int32 FMenuFlow::SellScrap()
 bool FMenuFlow::OpenProfile()
 {
 	if (Screen != EMenuScreen::RouteMap || !Idle()) { return false; }
-	Screen = EMenuScreen::Profile;
+	GoTo(EMenuScreen::Profile);
 	return true;
 }
 
@@ -708,6 +735,7 @@ bool FMenuFlow::SetOption(EMenuOption O, float Value)
 	case EMenuOption::ReduceShake: S.bReduceShake = bOn; break;
 	case EMenuOption::ReduceBlur: S.bReduceBlur = bOn; break;
 	}
+	FStarcrustAudio::SetVolumes(S.MusicVolume, S.EffectsVolume);   // the sound classes follow the sliders at once
 	const FStarcrustSettings& Old = FProfileStore::Get().Settings;
 	const bool bSame = FMath::IsNearlyEqual(S.MusicVolume, Old.MusicVolume) && FMath::IsNearlyEqual(S.EffectsVolume, Old.EffectsVolume) && S.bInvertY == Old.bInvertY
 		&& S.bReticleNudge == Old.bReticleNudge && S.bBulletTime == Old.bBulletTime && S.bReduceShake == Old.bReduceShake && S.bReduceBlur == Old.bReduceBlur;

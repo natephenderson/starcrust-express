@@ -188,6 +188,8 @@ public:
 	/** Binds the track of the tunnel map; the flow also follows its delivery / fail by itself (it calls NotifyRunFinished). */
 	void BindRun(ATunnelTrack* InTrack);
 	bool NotifyCountdownFinished();
+	/** The countdown host calls it for N = 3, 2, 1 (beep) and 0 (GO). True (and plays the cue) only on the Countdown screen. */
+	bool NotifyCountdownStep(int32 N);
 	/** Reads the bound track's outcome: delivered -> ReviewCard, failed -> FailScreen. Idempotent. */
 	bool NotifyRunFinished();
 	/** ReviewCard -> Payout -> Route map (opens the title map). */
@@ -230,6 +232,9 @@ private:
 	void SyncSaves();
 	void OpenMap(const FString& Path) { OnOpenMap.Broadcast(Path); }
 	bool Idle() const { return OpenConfirm == EMenuConfirm::None; }
+	/** Every screen change goes through here: it reports the new screen to the audio layer. */
+	void GoTo(EMenuScreen Next);
+	bool BackImpl();
 	void DoRetry();
 	void DoQuitRun();
 	void DoEraseSave();

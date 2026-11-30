@@ -1,4 +1,5 @@
 #include "CrustBucketPawn.h"
+#include "StarcrustAudio.h"
 #include "MenuFlowSubsystem.h"
 #include "MetaRules.h"
 #include "ProfileStore.h"
@@ -386,6 +387,7 @@ void ACrustBucketPawn::NotifyScrapCollected(int32 Value)
 {
 	Scrap += FMath::Max(0, Value);
 	SecondsSinceScrapPickup = 0.f;
+	if (Value > 0) { FStarcrustAudio::PlaySfx(FName(TEXT("SFX_SCRAP_PICKUP"))); }
 }
 
 void ACrustBucketPawn::SetDebugInput(const FShipInput& In)
@@ -446,6 +448,7 @@ void ACrustBucketPawn::TickParry(float DeltaSeconds)
 			ParryCooldownLeft = ParryCooldownSec;
 			if (!bParryConnected)
 			{
+				FStarcrustAudio::PlaySfx(FName(TEXT("SFX_PARRY_WHIFF")));
 				SecondsSinceParryMiss = 0.f;
 				Flight.SetBoostMeter(Flight.GetBoostMeter() - ParryMissBoostCost);
 			}
@@ -461,6 +464,7 @@ void ACrustBucketPawn::TickParry(float DeltaSeconds)
 void ACrustBucketPawn::NotifyPerfectParry()
 {
 	bParryConnected = true;
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_PERFECT_PARRY")));
 	++PerfectParryCount;
 	bHadPerfectParry = true;
 	const UWorld* World = GetWorld();
@@ -486,6 +490,7 @@ bool ACrustBucketPawn::ApplyHullDamage(float Amount)
 	HullDamageTaken += FMath::Max(0.f, HullBefore - Hull);
 	SecondsSinceHullDamage = 0.f;
 	InvulnLeft = InvulnerabilitySec;
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_HULL_HIT")));
 	if (Hull <= 0.f)
 	{
 		BlowUp();
@@ -1616,6 +1621,7 @@ void ACrustBucketPawn::FireLaserBolt()
 	}
 
 	OnLaserBolt.Broadcast(Bolt);
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_LASER_FIRE")));
 	if (Bolt.bKilled)
 	{
 		SecondsSinceKill = 0.f;
@@ -1627,6 +1633,7 @@ void ACrustBucketPawn::FireLaserBolt()
 		Kill.bRaisesHeat = bRaisesHeat;
 		Kill.Object = Bolt.Target;
 		OnLaserKill.Broadcast(Kill);
+		FStarcrustAudio::PlaySfx(FName(TEXT("SFX_LASER_KILL_POP")));
 
 		// Risk and reward (T-074): a kill refills the boost meter. (Scrap and the cargo cloud spill from ATrafficObject::ApplyLaserHit.)
 		const FTrafficSpec KillSpec = FTrafficSpec::For(Kill.Type);

@@ -2,6 +2,7 @@
 #include "EnforcerEncounter.h"
 #include "EnforcerShip.h"
 #include "TunnelTrack.h"
+#include "StarcrustAudio.h"
 #include "CrustBucketPawn.h"
 #include "TrafficObject.h"
 #include "StyleDriveComponent.h"
@@ -168,6 +169,37 @@ void UEnforcerComponent::ResetForRetry()
 	WavesStarted = 0;
 	ClearWaves();
 	DestroyAllEnforcers();
+	LastChargeTickSec = -1;
+	FStarcrustAudio::SetEnforcerActive(false);
+	FStarcrustAudio::StopLoop(FName(TEXT("SFX_TRACTOR_HUM_LOOP")));
+}
+
+void UEnforcerComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	FStarcrustAudio::SetEnforcerActive(false);
+	FStarcrustAudio::StopLoop(FName(TEXT("SFX_TRACTOR_HUM_LOOP")));
+	Super::EndPlay(EndPlayReason);
+}
+
+void UEnforcerComponent::SyncAudio(float DeltaTime)
+{
+	// The stem layer follows the waves; the tractor hum runs from the start of a charge to the end of the lockdown; the charge ticks once per whole second left.
+	FStarcrustAudio::SetEnforcerActive(IsWaveActive());
+	const FName Hum(TEXT("SFX_TRACTOR_HUM_LOOP"));
+	const bool bCharging = IsBeamCharging();
+	if (bCharging || bLocked) { FStarcrustAudio::StartLoop(Hum); }
+	else { FStarcrustAudio::StopLoop(Hum); }
+	if (bCharging)
+	{
+		const int32 WholeSec = FMath::CeilToInt(GetBeamChargeRemainingSec());
+		if (WholeSec > 0 && WholeSec != LastChargeTickSec) { FStarcrustAudio::PlaySfx(FName(TEXT("SFX_TRACTOR_TICK"))); }
+		LastChargeTickSec = WholeSec;
+	}
+	else
+	{
+		LastChargeTickSec = -1;
+	}
+	FStarcrustAudio::Advance(DeltaTime);
 }
 
 // ------------------------------------------------------------------------------------------------ waves
@@ -247,6 +279,7 @@ void UEnforcerComponent::StartWave(const FPendingWave& W)
 		}
 	}
 	Waves.Add(Run);
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_ENFORCER_SIREN")));
 	// The first ship appears on this frame, the rest one SpawnDelaySec apart.
 	TickWaves(0.f);
 }
@@ -424,6 +457,7 @@ void UEnforcerComponent::StartLockdown(AEnforcerShip* Cruiser)
 	BreakProgress = 0.f;
 	LockSeconds = 0.f;
 	++LockdownCount;
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_LOCKDOWN_STRAIN")));
 	LockStartSpeed = Pawn ? Pawn->GetFlightModel().GetSpeed() : 0.f;
 	Cruiser->Release();
 	Cruiser->SetTractorBeam(true);
@@ -533,6 +567,7 @@ void UEnforcerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 		EndLockdownState();
 		ClearWaves();
 		if (Enforcers.Num() > 0) { DestroyAllEnforcers(); }
+		SyncAudio(DeltaTime);
 		return;
 	}
 
@@ -551,4 +586,5 @@ void UEnforcerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 
 	TickLockdown(DeltaTime);
 	TickBeams(DeltaTime);
+	SyncAudio(DeltaTime);
 }

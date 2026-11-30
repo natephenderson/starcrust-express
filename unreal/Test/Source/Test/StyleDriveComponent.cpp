@@ -1,4 +1,5 @@
 #include "StyleDriveComponent.h"
+#include "StarcrustAudio.h"
 #include "CrustBucketPawn.h"
 #include "EnforcerComponent.h"
 #include "TunnelTrack.h"
@@ -120,6 +121,7 @@ bool UStyleDriveComponent::FireWarp()
 	// A Warp breaks a tractor lockdown (and the beam immunity starts).
 	if (Pawn->EnforcerComp) { Pawn->EnforcerComp->BreakLockdown(); }
 	OnWarpFired.Broadcast();
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_WARP_FIRE")));
 	return true;
 }
 
@@ -236,6 +238,7 @@ void UStyleDriveComponent::StartPerfectDodge()
 	UWorld* World = GetWorld();
 	RegisterPerfectEvent(EStyleEvent::PerfectDodge, PerfectDodgeCharge);
 	++PerfectDodgeCount;
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_PERFECT_DODGE")));
 	bHadDodge = true;
 	LastDodgeReal = World ? World->GetRealTimeSeconds() : 0.0;
 	BurstLeft = PerfectDodgeSpeedSec;

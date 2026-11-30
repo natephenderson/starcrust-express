@@ -336,6 +336,8 @@ private:
 	FTunnelRunOutcome RunOutcome;
 	bool bRunAbandoned = false;
 	bool bRunPaused = false;
+	/** The last whole second of the order timer that played its tick (the last 10 s). */
+	int32 LastTimerTickSec = INT32_MAX;
 	int32 RunFare = 0;
 	ECustomerType RunCustomer = ECustomerType::None;
 	/** The roll the order card made for the next launch (consumed by StartRun). */
