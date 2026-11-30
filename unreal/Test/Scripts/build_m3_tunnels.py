@@ -19,6 +19,7 @@ try:
 except NameError:
     sys.path.insert(0, os.path.join(unreal.Paths.project_dir(), "Scripts"))
 import m3_layout as M
+import outline_volume
 
 ZDIR = "/Game/Art/T2"
 M3DIR = "/Game/Art/M3"
@@ -208,6 +209,7 @@ def build_map(key, map_path, spec, pts, layout, encounters, difficulty, landmark
     world.get_world_settings().set_editor_property("default_game_mode", unreal.load_class(None, "/Script/Test.CrustBucketGameMode"))
     place_encounters(track, encounters)
     unreal.log(f"M3 {spec['name']}: length {track.get_length_cm():.0f} cm, par {track.get_par_seconds():.1f} s, timer {track.get_timer_seconds():.1f} s")
+    outline_volume.ensure(eas)   # T-119: the vehicle outline (custom stencil post-process), unbound
     les.save_current_level()
     unreal.log(f"M3 {map_path} saved")
 

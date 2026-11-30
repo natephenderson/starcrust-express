@@ -130,31 +130,26 @@ ATunnelTrack::ATunnelTrack()
 	// 15 s x 10 + 100 hull = 250 and lands on 3 stars; 5 stars (750) needs a fast, stylish line (see work/T-060/handoff.md).
 	StarThresholds = { 100.f, 300.f, 410.f, 435.f };   // round 7, calibrated with the autopilot (work/T-091/handoff.md)
 
-	auto MakeMesh = [this](const TCHAR* Name)
-	{
-		// Transient: rebuilt from the control points, never saved with the level.
-		UDynamicMeshComponent* C = CreateDefaultSubobject<UDynamicMeshComponent>(Name, true);
-		C->SetupAttachment(Root);
-		C->SetCollisionProfileName(TEXT("NoCollision"));
-		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->SetGenerateOverlapEvents(false);
-		C->SetCastShadow(false);
-		C->SetCanEverAffectNavigation(false);
-		return C;
-	};
-	Shell = MakeMesh(TEXT("Shell"));
-	Markings = MakeMesh(TEXT("Markings"));
-	for (const TCHAR* Name : { TEXT("DeckBase"), TEXT("DeckAlt"), TEXT("DeckEdge"), TEXT("DeckDash") })
-	{
-		DeckParts.Add(MakeMesh(Name));
-	}
+	// The glass shell is a dynamic mesh built from the centre line (transient: rebuilt, never saved with the level).
+	Shell = CreateDefaultSubobject<UDynamicMeshComponent>(TEXT("Shell"), true);
+	Shell->SetupAttachment(Root);
+	Shell->SetCollisionProfileName(TEXT("NoCollision"));
+	Shell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Shell->SetGenerateOverlapEvents(false);
+	Shell->SetCastShadow(false);
+	Shell->SetCanEverAffectNavigation(false);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	auto MakeRibs = [this](const TCHAR* Name)
+	// T-119: the kit meshes, imported by Scripts/import_art.py. Without them (a project that has not imported yet) the components stay empty.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RibAsset(TEXT("/Game/Art/M3/SM_Tunnel_Rib.SM_Tunnel_Rib"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RibMajorAsset(TEXT("/Game/Art/M3/SM_Tunnel_RibMajor.SM_Tunnel_RibMajor"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RailAsset(TEXT("/Game/Art/M3/SM_Tunnel_Rail.SM_Tunnel_Rail"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DeckAsset(TEXT("/Game/Art/M3/SM_Tunnel_Deck.SM_Tunnel_Deck"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DashAsset(TEXT("/Game/Art/M3/SM_Tunnel_LaneMarking.SM_Tunnel_LaneMarking"));
+	auto MakeKit = [this](const TCHAR* Name, UStaticMesh* Mesh)
 	{
 		UHierarchicalInstancedStaticMeshComponent* C = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(Name, true);
 		C->SetupAttachment(Root);
-		if (Cube.Succeeded()) { C->SetStaticMesh(Cube.Object); }
+		if (Mesh) { C->SetStaticMesh(Mesh); }
 		C->SetCollisionProfileName(TEXT("NoCollision"));
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetGenerateOverlapEvents(false);
@@ -162,10 +157,11 @@ ATunnelTrack::ATunnelTrack()
 		C->SetCanEverAffectNavigation(false);
 		return C;
 	};
-	RibsMinor = MakeRibs(TEXT("RibsMinor"));
-	RibsMajor = MakeRibs(TEXT("RibsMajor"));
-	RibCores = MakeRibs(TEXT("RibCores"));
-	RibOutlines = MakeRibs(TEXT("RibOutlines"));
+	RibsMinor = MakeKit(TEXT("RibsMinor"), RibAsset.Object);
+	RibsMajor = MakeKit(TEXT("RibsMajor"), RibMajorAsset.Object);
+	Rails = MakeKit(TEXT("Rails"), RailAsset.Object);
+	DeckPieces = MakeKit(TEXT("DeckPieces"), DeckAsset.Object);
+	LaneDashes = MakeKit(TEXT("LaneDashes"), DashAsset.Object);
 }
 
 void ATunnelTrack::OnConstruction(const FTransform& Transform)
@@ -907,153 +903,62 @@ void ATunnelTrack::RebuildMeshes()
 		}
 	});
 
-	// ---- T-068 look. Everything below is visual only. ----
-	auto Basis = [&](const FTunnelFrame& F, float A) { return F.Right * FMath::Cos(A) + F.Up * FMath::Sin(A); };
+	// ---- The kit (T-119). Visual only. All the meshes are authored at R = 60 m, the mesh's -Y runs along the tunnel and +Z is up: a piece is turned to the local frame and scaled by R / 6000. ----
+	auto Turn = [](const FVector& Forward, const FVector& Up) { return FRotationMatrix::MakeFromYZ(-Forward, Up).ToQuat(); };
+	TArray<FTransform> Minor, Major, RailPieces, DeckList, DashList;
 
-	// Rails: thin longitudinal strips every 360/RailCount degrees, just inside the shell.
-	Markings->EditMesh([&](FDynamicMesh3& Mesh)
+	// Ribs: a ring every RibSpacingR radii, every MajorRibEvery-th a major one, centred on the centre line.
 	{
-		Mesh.Clear();
-		if (Steps == 0 || RailCount <= 0) { return; }
-		Mesh.EnableVertexNormals(FVector3f::UpVector);
-		for (int32 Rail = 0; Rail < RailCount; ++Rail)
-		{
-			const float Base = 2.f * PI * Rail / RailCount;
-			for (int32 s = 0; s < Steps; ++s)
-			{
-				const float D0 = Length * s / Steps, D1 = Length * (s + 1) / Steps;
-				const FTunnelFrame F0 = GetTunnelFrameAt(D0), F1 = GetTunnelFrameAt(D1);
-				const float R0 = GetRadiusAt(D0), R1 = GetRadiusAt(D1);
-				const float W = RailWidthR * 0.5f;
-				auto P = [&](const FTunnelFrame& F, float R, float Off)
-				{
-					return F.Center + Basis(F, Base) * (R * 0.995f) + (-F.Right * FMath::Sin(Base) + F.Up * FMath::Cos(Base)) * (R * Off);
-				};
-				const FVector3f N(-Basis(F0, Base));
-				const int32 a = Mesh.AppendVertex(FVertexInfo(P(F0, R0, -W), N));
-				const int32 b = Mesh.AppendVertex(FVertexInfo(P(F0, R0, W), N));
-				const int32 c = Mesh.AppendVertex(FVertexInfo(P(F1, R1, -W), N));
-				const int32 d = Mesh.AppendVertex(FVertexInfo(P(F1, R1, W), N));
-				Mesh.AppendTriangle(a, b, c);
-				Mesh.AppendTriangle(c, b, d);
-			}
-		}
-	});
-
-	// Deck: four flat lanes DeckDropR below the centre line, with cyan edge strips and dashed pink dividers.
-	{
-		const float HalfW = DeckWidthR * 0.5f;
-		const float LaneW = DeckWidthR / 4.f;
-		const float DeckStep = 1000.f;
-		const int32 DeckSteps = Length > 0.f ? FMath::Max(1, FMath::CeilToInt(Length / DeckStep)) : 0;
-		using FStripFn = TFunctionRef<void(float, float, float, float, float)>;
-		// Emit gets a Strip(U0, U1, D0, D1, Lift) callback: a quad from lateral U0..U1 (in R) and distance D0..D1, lifted Lift cm off the deck plane.
-		auto Fill = [&](int32 Part, TFunctionRef<void(FStripFn)> Emit)
-		{
-			DeckParts[Part]->EditMesh([&](FDynamicMesh3& Mesh)
-			{
-				Mesh.Clear();
-				if (Steps == 0 || !bShowDeck) { return; }
-				Mesh.EnableVertexNormals(FVector3f::UpVector);
-				Emit([&](float U0, float U1, float D0, float D1, float Lift)
-				{
-					const FTunnelFrame F0 = GetTunnelFrameAt(D0), F1 = GetTunnelFrameAt(D1);
-					const float R0 = GetRadiusAt(D0), R1 = GetRadiusAt(D1);
-					auto P = [&](const FTunnelFrame& F, float R, float U) { return F.Center + F.Right * (U * R) + F.Up * (-DeckDropR * R + Lift); };
-					const FVector3f N(F0.Up);
-					const int32 a = Mesh.AppendVertex(FVertexInfo(P(F0, R0, U0), N));
-					const int32 b = Mesh.AppendVertex(FVertexInfo(P(F0, R0, U1), N));
-					const int32 c = Mesh.AppendVertex(FVertexInfo(P(F1, R1, U0), N));
-					const int32 d = Mesh.AppendVertex(FVertexInfo(P(F1, R1, U1), N));
-					Mesh.AppendTriangle(a, b, c);
-					Mesh.AppendTriangle(c, b, d);
-				});
-			});
-		};
-		auto Lanes = [&](int32 Part, int32 Parity)
-		{
-			Fill(Part, [&](FStripFn Strip)
-			{
-				for (int32 Ln = Parity; Ln < 4; Ln += 2)
-				{
-					for (int32 s = 0; s < DeckSteps; ++s)
-					{
-						Strip(-HalfW + LaneW * Ln, -HalfW + LaneW * (Ln + 1), Length * s / DeckSteps, Length * (s + 1) / DeckSteps, 0.f);
-					}
-				}
-			});
-		};
-		Lanes(0, 0);
-		Lanes(1, 1);
-		Fill(2, [&](FStripFn Strip)
-		{
-			for (int32 s = 0; s < DeckSteps; ++s)
-			{
-				const float D0 = Length * s / DeckSteps, D1 = Length * (s + 1) / DeckSteps;
-				Strip(-HalfW, -HalfW + DeckEdgeWidthR, D0, D1, 8.f);
-				Strip(HalfW - DeckEdgeWidthR, HalfW, D0, D1, 8.f);
-			}
-		});
-		Fill(3, [&](FStripFn Strip)
-		{
-			for (int32 Div = 1; Div < 4; ++Div)
-			{
-				const float U = -HalfW + LaneW * Div;
-				float D = 0.f;
-				while (D < Length)
-				{
-					const float R = GetRadiusAt(D);
-					const float DashEnd = FMath::Min(D + DashLengthR * R, Length);
-					for (float Piece = D; Piece < DashEnd; Piece += DeckStep)
-					{
-						Strip(U - DividerWidthR * 0.5f, U + DividerWidthR * 0.5f, Piece, FMath::Min(Piece + DeckStep, DashEnd), 16.f);
-					}
-					D = DashEnd + DashLengthR * R;
-				}
-			}
-		});
-	}
-
-	// Ribs: box segments around the full circle, one ring every RibSpacingR radii, oriented to the local frame so they follow the bends.
-	{
-		TArray<FTransform> Minor, Major, Core, Outline;
-		const float Step = 2.f * PI / RibSides;
 		int32 Index = 0;
 		for (float D = 0.f; D <= Length; ++Index)
 		{
 			const FTunnelFrame F = GetTunnelFrameAt(D);
 			const float R = GetRadiusAt(D);
 			const bool bMajor = (Index % MajorRibEvery) == 0;
-			const float Thick = R * (bMajor ? MajorRibThicknessR : MinorRibThicknessR);
-			const float Depth = R * (bMajor ? MajorRibDepthR : MinorRibDepthR);
-			for (int32 k = 0; k < RibSides; ++k)
-			{
-				const FVector Dir = Basis(F, Step * k);
-				const FQuat Rot = FRotationMatrix::MakeFromXZ(F.Forward, Dir).ToQuat();
-				const float SegLen = 2.f * PI * R / RibSides * 1.1f;
-				// Face: outer edge on the shell, inner edge Thick inside.
-				(bMajor ? Major : Minor).Add(FTransform(Rot, F.Center + Dir * (R - Thick * 0.5f), FVector(Depth, SegLen, Thick) / 100.f));
-				// Hot core: thin bright line along the inner edge.
-				Core.Add(FTransform(Rot, F.Center + Dir * (R - Thick * 1.06f - 3.f), FVector(Depth * 0.2f, SegLen, Thick * 0.08f) / 100.f));
-				// Outline: a hair behind the face in depth and a little proud of it on the inner edge, so a thin dark line frames the face.
-				Outline.Add(FTransform(Rot, F.Center + Dir * (R - Thick * 0.53f), FVector(Depth * 0.985f, SegLen, Thick * 1.06f) / 100.f));
-			}
+			(bMajor ? Major : Minor).Add(FTransform(Turn(F.Forward, F.Up), F.Center, FVector(R / 6000.f)));
 			D += FMath::Max(1.f, RibSpacingR * R);
 		}
-		auto Set = [](UHierarchicalInstancedStaticMeshComponent* C, const TArray<FTransform>& T)
-		{
-			C->ClearInstances();
-			if (T.Num() > 0) { C->AddInstances(T, false, true); }
-		};
-		Set(RibsMinor, Minor);
-		Set(RibsMajor, Major);
-		Set(RibCores, Core);
-		Set(RibOutlines, Outline);
 	}
+	// Rails, deck and lane dashes: 30 m pieces at R = 60 m (half a radius long), one per rib spacing, each aimed along the centre line to the piece's far end so bends are followed in steps.
+	{
+		for (float D = 0.f; D < Length;)
+		{
+			const float R = GetRadiusAt(D);
+			const float PieceLen = FMath::Max(1.f, 0.5f * R);
+			const FTunnelFrame F0 = GetTunnelFrameAt(D);
+			const FTunnelFrame F1 = GetTunnelFrameAt(FMath::Min(D + PieceLen, Length));
+			FVector Dir = (F1.Center - F0.Center).GetSafeNormal();
+			if (Dir.IsNearlyZero()) { Dir = F0.Forward; }
+			FVector Up = (F0.Up + F1.Up).GetSafeNormal();
+			Up = (Up - Dir * FVector::DotProduct(Up, Dir)).GetSafeNormal();
+			const FVector Right = FVector::CrossProduct(Up, Dir).GetSafeNormal();
+			const FVector Scale(R / 6000.f);
+			for (int32 Rail = 0; Rail < RailCount; ++Rail)
+			{
+				const float A = 2.f * PI * Rail / RailCount;
+				RailPieces.Add(FTransform(Turn(Dir, Up * FMath::Cos(A) + Right * FMath::Sin(A)), F0.Center, Scale));
+			}
+			if (bShowDeck)
+			{
+				DeckList.Add(FTransform(Turn(Dir, Up), F0.Center, Scale));
+				DashList.Add(FTransform(Turn(Dir, Up), F0.Center, Scale));
+			}
+			D += PieceLen;
+		}
+	}
+	auto Set = [](UHierarchicalInstancedStaticMeshComponent* C, const TArray<FTransform>& T)
+	{
+		C->ClearInstances();
+		if (T.Num() > 0 && C->GetStaticMesh()) { C->AddInstances(T, false, true); }
+	};
+	Set(RibsMinor, Minor);
+	Set(RibsMajor, Major);
+	Set(Rails, RailPieces);
+	Set(DeckPieces, DeckList);
+	Set(LaneDashes, DashList);
 
-	// Materials are made by Scripts/build_t2_tunnel_greybox.py; without them the meshes show the default material.
+	// Materials are made by Scripts/build_t2_tunnel_greybox.py (M_TunnelShell) and Scripts/import_art.py (the kit's slot instances of M_TunnelLit); without them the meshes show the default material.
 	static const TCHAR* ShellMat = TEXT("/Game/Art/T2/M_TunnelShell.M_TunnelShell");
-	static const TCHAR* LitMat = TEXT("/Game/Art/T2/M_TunnelLit.M_TunnelLit");
 	float MeanR = DefaultRadiusCm;
 	if (RadiusProfile.Num() > 0)
 	{
@@ -1062,9 +967,27 @@ void ATunnelTrack::RebuildMeshes()
 		MeanR /= RadiusProfile.Num();
 	}
 	const float HazeDistCm = FMath::Max(1.f, HazeDistanceR * MeanR);
-	auto Apply = [&](UMaterialInterface* Base, UMeshComponent* Comp, const FLinearColor& Colour, float Glow)
+	if (UMaterialInterface* M = LoadQuiet(ShellMat))
 	{
-		if (!Base || !Comp) { return; }
+		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(M, this))
+		{
+			MID->SetVectorParameterValue(TEXT("Color"), ShellTint);
+			MID->SetScalarParameterValue(TEXT("Glow"), ShellGlow);
+			MID->SetVectorParameterValue(TEXT("HazeColor"), HazeColor);
+			MID->SetScalarParameterValue(TEXT("HazeStrength"), HazeStrength);
+			MID->SetScalarParameterValue(TEXT("HazeDistance"), HazeDistCm);
+			MID->SetScalarParameterValue(TEXT("Opacity"), FMath::Clamp(ShellOpacity, 0.f, 1.f));
+			MID->SetScalarParameterValue(TEXT("FresnelBoost"), ShellFresnelBoost);
+			Shell->SetMaterial(0, MID);
+		}
+	}
+	// Each slot of a kit mesh gets its own dynamic instance of the slot's instance (colour and glow from the track's look properties, plus the distance haze).
+	auto Slot = [&](UStaticMeshComponent* Comp, const TCHAR* SlotName, const FLinearColor& Colour, float Glow)
+	{
+		const UStaticMesh* Mesh = Comp ? Comp->GetStaticMesh() : nullptr;
+		const int32 Index = Mesh ? Mesh->GetMaterialIndex(FName(SlotName)) : INDEX_NONE;
+		UMaterialInterface* Base = Index != INDEX_NONE ? Mesh->GetMaterial(Index) : nullptr;
+		if (!Base) { return; }
 		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
 		{
 			MID->SetVectorParameterValue(TEXT("Color"), Colour);
@@ -1072,27 +995,17 @@ void ATunnelTrack::RebuildMeshes()
 			MID->SetVectorParameterValue(TEXT("HazeColor"), HazeColor);
 			MID->SetScalarParameterValue(TEXT("HazeStrength"), HazeStrength);
 			MID->SetScalarParameterValue(TEXT("HazeDistance"), HazeDistCm);
-			Comp->SetMaterial(0, MID);
+			Comp->SetMaterial(Index, MID);
 		}
 	};
-	if (UMaterialInterface* M = LoadQuiet(ShellMat))
-	{
-		Apply(M, Shell, ShellTint, ShellGlow);
-		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Shell->GetMaterial(0)))
-		{
-			MID->SetScalarParameterValue(TEXT("Opacity"), FMath::Clamp(ShellOpacity, 0.f, 1.f));
-			MID->SetScalarParameterValue(TEXT("FresnelBoost"), ShellFresnelBoost);
-		}
-	}
-	if (UMaterialInterface* Lit = LoadQuiet(LitMat))
-	{
-		Apply(Lit, RibsMinor, MinorRibColor, RibGlow);
-		Apply(Lit, RibsMajor, MajorRibColor, RibGlow);
-		Apply(Lit, RibCores, RibCoreColor, RibGlow * 1.6f);
-		Apply(Lit, RibOutlines, RibOutlineColor, 1.f);
-		Apply(Lit, Markings, ShellTint, RailGlow);
-		const FLinearColor DeckCols[4] = { DeckColor, DeckAltColor, DeckEdgeColor, DeckDividerColor };
-		const float DeckGlow[4] = { 1.f, 1.f, 1.4f, 1.4f };
-		for (int32 i = 0; i < DeckParts.Num() && i < 4; ++i) { Apply(Lit, DeckParts[i], DeckCols[i], DeckGlow[i]); }
-	}
+	Slot(RibsMinor, TEXT("M_Tun_RibPink"), MinorRibColor, RibGlow);
+	Slot(RibsMinor, TEXT("M_Tun_Core"), RibCoreColor, RibGlow * 1.6f);
+	Slot(RibsMajor, TEXT("M_Tun_RibOrange"), MajorRibColor, RibGlow);
+	Slot(RibsMajor, TEXT("M_Tun_Core"), RibCoreColor, RibGlow * 1.6f);
+	Slot(Rails, TEXT("M_Tun_Rail"), ShellTint, RailGlow);
+	Slot(Rails, TEXT("M_Tun_Core"), RibCoreColor, RailGlow * 1.6f);
+	Slot(DeckPieces, TEXT("M_Tun_Deck"), DeckColor, 1.f);
+	Slot(DeckPieces, TEXT("M_Tun_DeckAlt"), DeckAltColor, 1.f);
+	Slot(DeckPieces, TEXT("M_Tun_DeckEdge"), DeckEdgeColor, 1.4f);
+	Slot(LaneDashes, TEXT("M_Tun_Dash"), DeckDividerColor, 1.4f);
 }

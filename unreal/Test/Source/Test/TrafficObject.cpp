@@ -16,6 +16,9 @@ namespace
 	const TCHAR* const SpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 	const TCHAR* const CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
 	const TCHAR* const ConePath = TEXT("/Engine/BasicShapes/Cone.Cone");
+	// T-119: the imported meshes (Scripts/import_art.py).
+	const TCHAR* const ArtDir = TEXT("/Game/Art/M3/");
+	constexpr int32 OutlineStencil = 1;   // custom depth stencil of every vehicle: the outline post-process draws round it
 	// Made by Scripts/build_t2_tunnel_greybox.py. Without them the shapes show the default material.
 	const TCHAR* const ColourMatPath = TEXT("/Game/Art/T2/M_TrafficColour.M_TrafficColour");
 	const TCHAR* const StripeMatPath = TEXT("/Game/Art/T2/M_TrafficStripe.M_TrafficStripe");
@@ -160,6 +163,26 @@ void ATrafficObject::AddPart(const TCHAR* MeshPath, const FVector& Offset, const
 	Parts.Add(C);
 }
 
+UStaticMeshComponent* ATrafficObject::AddMeshPart(const TCHAR* MeshName, const FVector& Offset, float Scale, bool bOutline)
+{
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+	C->SetStaticMesh(LoadQuietly<UStaticMesh>(*FString::Printf(TEXT("%s%s.%s"), ArtDir, MeshName, MeshName)));
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCastShadow(false);
+	C->SetupAttachment(Root);
+	C->SetRelativeLocation(Offset);
+	C->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+	C->SetRelativeScale3D(FVector(Scale));
+	if (bOutline)
+	{
+		C->SetRenderCustomDepth(true);
+		C->SetCustomDepthStencilValue(OutlineStencil);
+	}
+	C->RegisterComponent();
+	Parts.Add(C);
+	return C;
+}
+
 void ATrafficObject::BuildLook()
 {
 	for (UStaticMeshComponent* P : Parts)
@@ -172,36 +195,29 @@ void ATrafficObject::BuildLook()
 	const float U = R / 100.f;   // a basic shape is 100 cm; scale 1 * U is a sphere of diameter R
 	switch (Type)
 	{
-	case ETrafficType::SmallDebris:   // a tumbling crate
-		AddPart(CubePath, FVector::ZeroVector, FVector(1.2f * U), FRotator(25.f, 40.f, 15.f), FLinearColor(0.75f, 0.5f, 0.2f), false);
-		AddPart(CubePath, FVector(0, 0, 0), FVector(0.5f * U, 1.4f * U, 0.5f * U), FRotator(25.f, 40.f, 15.f), FLinearColor(0.35f, 0.25f, 0.12f), false);
+	case ETrafficType::SmallDebris:   // a tumbling crate (the cargo ship's crate mesh, 1.58 m)
+		AddMeshPart(TEXT("SM_Cargo_Crate"), FVector::ZeroVector, 1.2f * R / 158.f, false)->SetRelativeRotation(FRotator(25.f, 40.f, 15.f));
 		break;
-	case ETrafficType::Civilian:      // teal commuter pod: bubble body, tail fin, nose lamp
-		AddPart(SpherePath, FVector::ZeroVector, FVector(1.9f * U, 1.1f * U, 0.9f * U), FRotator::ZeroRotator, FLinearColor(0.1f, 0.85f, 0.7f), false);
-		AddPart(CubePath, FVector(-0.8f * R, 0, 0.45f * R), FVector(0.4f * U, 0.1f * U, 0.7f * U), FRotator::ZeroRotator, FLinearColor(1.f, 0.55f, 0.1f), false);
-		AddPart(SpherePath, FVector(0.35f * R, 0, 0.3f * R), FVector(0.8f * U, 0.6f * U, 0.5f * U), FRotator::ZeroRotator, FLinearColor(0.7f, 0.95f, 1.f), false);
+	case ETrafficType::Civilian:      // the teal egg pod (7 m)
+		AddMeshPart(TEXT("SM_Civilian"));
 		break;
 	case ETrafficType::MediumAsteroid:
 		AddPart(SpherePath, FVector::ZeroVector, FVector(1.7f * U, 1.5f * U, 1.3f * U), FRotator(10.f, 30.f, 0.f), FLinearColor(0.45f, 0.36f, 0.32f), false);
 		AddPart(SpherePath, FVector(0.5f * R, 0.3f * R, 0.3f * R), FVector(0.8f * U), FRotator::ZeroRotator, FLinearColor(0.35f, 0.28f, 0.26f), false);
 		break;
-	case ETrafficType::Cargo:         // orange hauler: long barrel with green and purple crates strapped on
-		AddPart(CylinderPath, FVector::ZeroVector, FVector(1.1f * U, 1.1f * U, 0.9f * U), FRotator(90.f, 0.f, 0.f), FLinearColor(1.f, 0.6f, 0.1f), false);
-		AddPart(CubePath, FVector(-0.1f * R, 0, 0.7f * R), FVector(0.9f * U, 0.8f * U, 0.4f * U), FRotator::ZeroRotator, FLinearColor(0.5f, 0.8f, 0.3f), false);
-		AddPart(CubePath, FVector(0.3f * R, 0, -0.7f * R), FVector(0.6f * U, 0.7f * U, 0.4f * U), FRotator::ZeroRotator, FLinearColor(0.6f, 0.35f, 0.8f), false);
-		AddPart(CubePath, FVector(-0.85f * R, 0, 0.2f * R), FVector(0.3f * U, 1.8f * U, 0.1f * U), FRotator::ZeroRotator, FLinearColor(0.85f, 0.6f, 0.2f), false);
+	case ETrafficType::Cargo:         // the hover hauler: cab and bed, the crate stack (pod) and the tarp lid share the hull's origin
+		AddMeshPart(TEXT("SM_Cargo_Hull"));
+		AddMeshPart(TEXT("SM_Cargo_Pod"));
+		AddMeshPart(TEXT("SM_Cargo_PodLid"));
 		break;
 	case ETrafficType::LargeAsteroid: // striped: red and white
 		AddPart(SpherePath, FVector::ZeroVector, FVector(1.9f * U, 1.7f * U, 1.6f * U), FRotator(10.f, 30.f, 0.f), FLinearColor::White, true);
 		break;
-	case ETrafficType::StarCruiser:   // a huge saucer with a striped belt and a dome
-		AddPart(SpherePath, FVector::ZeroVector, FVector(1.9f * U, 1.9f * U, 0.5f * U), FRotator::ZeroRotator, FLinearColor(0.7f, 0.6f, 0.95f), false);
-		AddPart(CylinderPath, FVector::ZeroVector, FVector(1.95f * U, 1.95f * U, 0.18f * U), FRotator::ZeroRotator, FLinearColor::White, true);
-		AddPart(SpherePath, FVector(0, 0, 0.3f * R), FVector(0.8f * U, 0.8f * U, 0.5f * U), FRotator::ZeroRotator, FLinearColor(0.85f, 0.95f, 1.f), false);
+	case ETrafficType::StarCruiser:   // the star cruiser: tiers, hazard chevron rim, the amber beacon on the spire (slot M_Star_Beacon)
+		AddMeshPart(TEXT("SM_StarCruiser"));
 		break;
-	case ETrafficType::Enforcer:      // a dark wedge with stripes
-		AddPart(ConePath, FVector::ZeroVector, FVector(1.0f * U, 1.0f * U, 1.9f * U), FRotator(-90.f, 0.f, 0.f), FLinearColor(0.15f, 0.2f, 0.45f), false);
-		AddPart(CubePath, FVector(-0.4f * R, 0, 0), FVector(0.4f * U, 1.8f * U, 0.2f * U), FRotator::ZeroRotator, FLinearColor::White, true);
+	case ETrafficType::Enforcer:      // a parked / patrol Enforcer cruiser (the chasing ones are AEnforcerShip), drawn at the same 1.7 scale
+		AddMeshPart(TEXT("SM_Enforcer_Cruiser"), FVector::ZeroVector, 1.7f);
 		break;
 	}
 }
@@ -284,6 +300,25 @@ void ATrafficObject::StartPop()
 		FVector Vel = bFlash ? FVector::ZeroVector : Rng.VRand() * Rng.FRandRange(500.f, 1400.f) * BurstScale;
 		if (bPod) { Vel = FVector(0.f, 0.f, 1.f) * 1700.f + FVector(0.f, Rng.FRandRange(-1.f, 1.f), 0.f) * 700.f; }
 		PopVelocity.Add(Vel);
+	}
+	// T-119: a cargo ship throws what it carried: the crate, the duck, the gnome and the rug fly out of the bed (the pod and the lid are hidden with the hull).
+	if (Type == ETrafficType::Cargo)
+	{
+		static const TCHAR* const Pieces[] = { TEXT("SM_Cargo_Crate"), TEXT("SM_Cargo_Duck"), TEXT("SM_Cargo_Gnome"), TEXT("SM_Cargo_Rug") };
+		for (int32 k = 0; k < UE_ARRAY_COUNT(Pieces); ++k)
+		{
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+			C->SetStaticMesh(LoadQuietly<UStaticMesh>(*FString::Printf(TEXT("%s%s.%s"), ArtDir, Pieces[k], Pieces[k])));
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false);
+			C->SetupAttachment(Root);
+			C->SetRelativeLocation(FVector(-340.f + 120.f * (k - 1.5f), Rng.FRandRange(-100.f, 100.f), 90.f));   // out of the bed (the pod sits behind the cab)
+			C->SetRenderCustomDepth(true);
+			C->SetCustomDepthStencilValue(OutlineStencil);
+			C->RegisterComponent();
+			PopParts.Add(C);
+			PopVelocity.Add(FVector(Rng.FRandRange(-600.f, 300.f), Rng.FRandRange(-900.f, 900.f), Rng.FRandRange(500.f, 1500.f)));
+		}
 	}
 	PopAge = 0.f;
 }

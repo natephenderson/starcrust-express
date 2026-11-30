@@ -131,6 +131,8 @@ public:
 	/** Opacity of the translucent shell (material parameter Opacity on M_TunnelShell), 0..1. Must stay readable in bends: at least 0.2. */
 	UPROPERTY(EditAnywhere, Category = "Tunnel", meta = (ClampMin = "0.0", ClampMax = "1.0")) float ShellOpacity = 0.25f;
 	// ---- Warp tunnel look (T-068, approved concept r2_*; sizes in tube radii R, colours linear). Visual only: no collision, no flight change. ----
+	// T-119: the ribs, rails and deck are the imported kit meshes now. Their shapes (rib thickness and depth, rib sides, the outline colour, the strip widths) are baked into the meshes,
+	// so those properties are kept only so saved maps and build scripts still load; the colours, glows, RailCount, RibSpacingR, MajorRibEvery and bShowDeck still drive the kit.
 	/** One rib every this many R along the centre line. */
 	UPROPERTY(EditAnywhere, Category = "Look|Ribs") float RibSpacingR = 0.5f;
 	/** Every Nth rib is a major rib. */
@@ -314,14 +316,12 @@ private:
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UDynamicMeshComponent> Shell;
-	/** Longitudinal rails (T-068). */
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UDynamicMeshComponent> Markings;
+	/** T-119: the tunnel kit (/Game/Art/M3, built at R = 60 m and scaled by R / 6000): instanced ribs (minor and major), the longitudinal rails, the deck and its lane dashes. Never custom depth: the environment gets no outline. */
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> RibsMinor;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> RibsMajor;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> RibCores;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> RibOutlines;
-	/** Deck pieces: base lanes, alternate lanes, cyan edges, pink dashes. */
-	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UDynamicMeshComponent>> DeckParts;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> Rails;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> DeckPieces;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> LaneDashes;
 	UPROPERTY(Transient) TObjectPtr<UDeliveryOrder> ActiveOrder;
 
 	UPROPERTY(Transient) TArray<ATrafficObject*> SpawnedTraffic;
