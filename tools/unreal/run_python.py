@@ -42,7 +42,7 @@ def main(argv):
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     log = proj.parent / "Saved" / "ci" / f"python-{script.stem}-{stamp}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    script_arg = " ".join([f'"{script}"', *[f'"{a}"' for a in extra]])
+    script_arg = " ".join([f'"{script.as_posix()}"', *[f'"{a}"' for a in extra]])
     cmd = [str(editor_cmd), str(proj), "-run=pythonscript", f"-script={script_arg}",
            "-unattended", "-nosplash", "-nosound", "-NoP4", f"-abslog={log}"]
     cmd += ["-RenderOffscreen"] if render else ["-nullrhi"]
