@@ -16,7 +16,7 @@
 //   UENUM enum class ELoadResult : uint8 { Ok, NoSave, Corrupt, NewerVersion };
 //   USTRUCT FReviewRecord      { ETunnelId Tunnel;  ECustomerType Customer;  int32 Stars (1..5);  float TimeLeftSec;  float PizzaCondition;  TArray<FName> CommentIds;  TArray<FName> TagIds;  bool bPlaceholder = false; }
 //   USTRUCT FTunnelRecord      { bool bUnlocked;  int32 BestStars;  float BestScore;  float BestTimeSec /* fastest DELIVERED run, seconds; 0 = none yet */;  int32 Deliveries;  int32 Fails; }
-//   USTRUCT FStarcrustSettings { float MusicVolume = 1;  float EffectsVolume = 1;  bool bInvertY, bReticleNudge, bBulletTime, bReduceShake, bReduceBlur; }   (all false by default)
+//   USTRUCT FStarcrustSettings { float MusicVolume = 1;  float EffectsVolume = 1;  bool bInvertY, bReticleNudge, bBulletTime, bReduceShake, bReduceBlur; }   (T-108: bReticleNudge and bBulletTime are TRUE by default, matching the pawn; the other three switches are false)
 //   USTRUCT FCosmeticDef       { FName Id;  ECosmeticGroup Group;  int32 Price; }
 //   USTRUCT FRunApplyResult    { bool bNewBest;  TArray<ETunnelId> NewlyUnlocked; }   // bNewBest: a delivery whose stars OR time beat the saved best (the first delivery of a tunnel counts)
 //
