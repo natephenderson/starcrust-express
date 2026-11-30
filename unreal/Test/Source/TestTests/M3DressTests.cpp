@@ -58,26 +58,63 @@ namespace
 		const double Len = Track->GetLengthCm();
 		const TArray<FPlacement> Signs = SignPlacements(World);
 		const double Need = kMinSignsPer100m * Len / 10000.0;
+		const double Max = kMaxSignsPer100m * Len / 10000.0;
 		T.TestTrue(*FString::Printf(TEXT("%d sign-kit placements over %.0f m (need >= %.0f at %.1f per 100 m)"), Signs.Num(), Len / 100.0, Need, kMinSignsPer100m), Signs.Num() >= Need);
+		T.TestTrue(*FString::Printf(TEXT("%d sign-kit placements over %.0f m (need <= %.0f at %.1f per 100 m: not too dense)"), Signs.Num(), Len / 100.0, Max, kMaxSignsPer100m), Signs.Num() <= Max);
 
 		TSet<FString> Kinds;
 		int32 Billboards = 0;
-		int32 Tenths[10] = {};
+		TArray<double> Dists;
 		for (const FPlacement& P : Signs)
 		{
 			Kinds.Add(P.Mesh);
 			if (IsBillboard(P.Mesh)) { ++Billboards; }
-			const double D = Track->GetClosestDistanceAlongTunnel(P.Centre);
-			++Tenths[FMath::Clamp((int32)(D / Len * 10.0), 0, 9)];
+			Dists.Add(Track->GetClosestDistanceAlongTunnel(P.Centre));
 		}
 		T.TestTrue(*FString::Printf(TEXT("%d distinct kit meshes (need >= %d)"), Kinds.Num(), kMinKitMeshes), Kinds.Num() >= kMinKitMeshes);
 		const double NeedBill = FMath::Max(1.0, kMinBillboardsPer1000m * Len / 100000.0);
 		T.TestTrue(*FString::Printf(TEXT("%d billboards (need >= %.0f)"), Billboards, NeedBill), Billboards >= NeedBill);
-		const double NeedTenth = kMinTenthShare * Need / 10.0;
-		for (int32 i = 0; i < 10; ++i)
+		// Bare gaps: stretches between neighbouring signs (the tunnel ends count as neighbours) of at least kBareGapCm.
+		Dists.Sort();
+		int32 Gaps = 0;
+		double Prev = 0.0;
+		for (const double D : Dists) { if (D - Prev >= kBareGapCm) { ++Gaps; } Prev = D; }
+		if (Len - Prev >= kBareGapCm) { ++Gaps; }
+		T.TestTrue(*FString::Printf(TEXT("%d bare stretches of >= %.0f cm without any sign (need >= %d)"), Gaps, kBareGapCm, kMinBareGaps), Gaps >= kMinBareGaps);
+		return true;
+	}
+
+	/** Elevation round the tube, degrees: 0 = level with the lanes on the side wall, +-90 = ceiling / deck. */
+	double ElevationDeg(const ATunnelTrack* Track, const FVector& P)
+	{
+		const FTunnelFrame F = Track->GetTunnelFrameAt(Track->GetClosestDistanceAlongTunnel(P));
+		const FVector Rel = P - F.Center;
+		return FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Rel, F.Up), FMath::Abs(FVector::DotProduct(Rel, F.Right))));
+	}
+
+	bool CheckSideWallsOnly(FAutomationTestBase& T, int32 Idx)
+	{
+		UWorld* World = nullptr;
+		ATunnelTrack* Track = Open(T, Idx, World);
+		if (!Track) { return false; }
+		const TArray<FPlacement> Signs = SignPlacements(World);
+		T.TestTrue(TEXT("There are sign-kit placements to check"), Signs.Num() > 0);
+		int32 OffBand = 0, Poking = 0, Upside = 0;
+		FString FirstBand, FirstPoke, FirstUp;
+		for (const FPlacement& P : Signs)
 		{
-			T.TestTrue(*FString::Printf(TEXT("Tenth %d of the spline has %d signs (need >= %.1f)"), i + 1, Tenths[i], NeedTenth), Tenths[i] >= NeedTenth);
+			const double E = ElevationDeg(Track, P.Centre);
+			if (FMath::Abs(E) > kSignBandDeg) { if (!OffBand) { FirstBand = FString::Printf(TEXT("%s at %.0f deg"), *P.Mesh, E); } ++OffBand; }
+			double Worst = 0.0;
+			for (const FVector& C : P.Corners) { Worst = FMath::Max(Worst, FMath::Abs(ElevationDeg(Track, C))); }
+			if (Worst > kSignBandDeg + kSignBandSlackDeg) { if (!Poking) { FirstPoke = FString::Printf(TEXT("%s corner at %.0f deg"), *P.Mesh, Worst); } ++Poking; }
+			const FTunnelFrame F = Track->GetTunnelFrameAt(Track->GetClosestDistanceAlongTunnel(P.Centre));
+			const double Dot = FVector::DotProduct(P.Xf.TransformVectorNoScale(FVector::UpVector), F.Up);
+			if (Dot < kMinUprightDot) { if (!Upside) { FirstUp = FString::Printf(TEXT("%s up dot %.2f"), *P.Mesh, Dot); } ++Upside; }
 		}
+		T.TestEqual(*FString::Printf(TEXT("Sign centres outside the side-wall band +-%.0f deg (first: %s)"), kSignBandDeg, *FirstBand), OffBand, 0);
+		T.TestEqual(*FString::Printf(TEXT("Signs with a corner beyond +-%.0f deg, i.e. reaching up to the ceiling (first: %s)"), kSignBandDeg + kSignBandSlackDeg, *FirstPoke), Poking, 0);
+		T.TestEqual(*FString::Printf(TEXT("Signs upside down or sideways (up axis dot tunnel Up < %.1f; first: %s)"), kMinUprightDot, *FirstUp), Upside, 0);
 		return true;
 	}
 
@@ -220,10 +257,12 @@ namespace
 #define M3DRESS_PER_TUNNEL(Idx, Id) \
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDressSky##Id, "Test.M3Dress." #Id ".OneSkyDomeEnclosesTheTunnelAndTheShellCoversTheSpline", M3DRESS_FLAGS) \
 	bool FDressSky##Id::RunTest(const FString&) { return CheckSkyAndShell(*this, Idx); } \
-	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDressDensity##Id, "Test.M3Dress." #Id ".SignsKeepTheMinimumDensityWithEnoughKitMeshesAndBillboards", M3DRESS_FLAGS) \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDressDensity##Id, "Test.M3Dress." #Id ".SignsStayWithinTheDensityRangeWithBareGapsEnoughKitMeshesAndBillboards", M3DRESS_FLAGS) \
 	bool FDressDensity##Id::RunTest(const FString&) { return CheckDensity(*this, Idx); } \
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDressWalls##Id, "Test.M3Dress." #Id ".SignsSitAlongTheWallsNotFloatingInSpace", M3DRESS_FLAGS) \
 	bool FDressWalls##Id::RunTest(const FString&) { return CheckAlongWalls(*this, Idx); } \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDressSideWalls##Id, "Test.M3Dress." #Id ".SignsHangOnTheSideWallsOnlyNeverOnTheCeilingOrUpsideDown", M3DRESS_FLAGS) \
+	bool FDressSideWalls##Id::RunTest(const FString&) { return CheckSideWallsOnly(*this, Idx); } \
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDressCorridor##Id, "Test.M3Dress." #Id ".NoSignBillboardOrKioskIntersectsTheLanesOrTheChaseCameraCorridor", M3DRESS_FLAGS) \
 	bool FDressCorridor##Id::RunTest(const FString&) { return CheckNoBlocking(*this, Idx); } \
 	IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDressLandmark##Id, "Test.M3Dress." #Id ".HasItsOwnLandmarkOutsideTheShellAndNoneOfTheOthers", M3DRESS_FLAGS) \

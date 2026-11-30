@@ -5,6 +5,7 @@ Signs are instanced (one ATunnelDressing actor, one instanced component per kit 
 outside the flight corridor (five lane centres + ship radius + camera swing / height + clearance) and hugging the wall.
 """
 import math
+import os
 import random
 
 import unreal
@@ -19,13 +20,19 @@ AT = unreal.AssetToolsHelpers.get_asset_tools()
 
 STEP = 250.0
 SEEDS = {"t2": 1201, "sauce": 1202, "rings": 1203}
-SIGNS_PER_100M = 11.0      # target density (test minimum is 5)
+SIGNS_PER_100M = 6.0       # target density (T-127 rules: 4 to 8 per 100 m, in clusters with bare gaps)
+BAND_DEG = 22.0            # sign centres stay within this many degrees of the horizon (side walls only; the test allows 45)
+CORNER_DEG = 52.0          # and every box corner within this (the test allows 60)
+BILLBOARD_SCALE = 1.5      # billboards are larger and fewer
+BILLBOARD_EVERY_CM = 70000.0
+CLUSTER_CM = (8000.0, 16000.0)
+GAP_CM = (9000.0, 16000.0)
 KIT_R = 6000.0             # SM_Tunnel_Shell reference radius
 MOUNT = 0.975              # sign mount radius as a share of the tube radius
 CULL_END_CM = 90000.0
 BILLBOARDS = ["SM_Billboard_Plorzod_A", "SM_Billboard_Plorzod_B", "SM_Billboard_Plorzod_C"]
 WEIGHTS = [("SM_Sign_Banner_A", 2), ("SM_Sign_Banner_B", 2), ("SM_Sign_Banner_C", 2), ("SM_Sign_Shop_A", 2), ("SM_Sign_Shop_B", 2), ("SM_Sign_Shop_C", 2),
-           ("SM_Sign_Star", 2), ("SM_Billboard_Plorzod_A", 1.2), ("SM_Billboard_Plorzod_B", 1.2), ("SM_Billboard_Plorzod_C", 1.2), ("SM_Kiosk", 0.8)]
+           ("SM_Sign_Star", 2), ("SM_Kiosk", 0.8)]
 
 
 # ------------------------------------------------------------------ vectors as tuples
@@ -43,6 +50,14 @@ def vec(t): return unreal.Vector(t[0], t[1], t[2])
 
 
 # ------------------------------------------------------------------ materials
+def save_asset(path):
+    """Saves an asset unless its file is read-only (committed assets are): the in-memory edit is all a build needs, and a refused save would fail the whole run."""
+    f = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()) + path.replace("/Game/", "") + ".uasset"
+    if os.path.exists(f) and not os.access(f, os.W_OK):
+        return
+    EAL.save_asset(path)
+
+
 def ensure_instancing_usage():
     """The toon masters must be flagged 'Used with Instanced Static Meshes', or the instanced signs render black."""
     for path in (CEL, CEL + "_Glass"):
@@ -50,7 +65,7 @@ def ensure_instancing_usage():
         if m is not None:
             MEL.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES)
             MEL.recompile_material(m)
-            EAL.save_asset(path)
+            save_asset(path)
 
 
 def fix_shell_glass():
@@ -70,8 +85,8 @@ def fix_shell_glass():
     MEL.set_material_instance_parent(glass, cel_glass)
     MEL.set_material_instance_vector_parameter_value(glass, "BaseColor", hexcol("#BFE9E4"))
     MEL.set_material_instance_scalar_parameter_value(glass, "Opacity", 0.14)
-    EAL.save_asset(glass_path)
-    EAL.save_asset(seam_path)
+    save_asset(glass_path)
+    save_asset(seam_path)
     return glass
 
 
@@ -90,7 +105,7 @@ def cel_instance(name, base_hex, emissive_hex=None, strength=0.0):
     MEL.set_material_instance_vector_parameter_value(mi, "BaseColor", hexcol(base_hex))
     MEL.set_material_instance_vector_parameter_value(mi, "EmissiveColor", hexcol(emissive_hex or "#000000"))
     MEL.set_material_instance_scalar_parameter_value(mi, "EmissiveStrength", strength)
-    EAL.save_asset(path)
+    save_asset(path)
     return mi
 
 
@@ -151,8 +166,8 @@ class Kit:
         return self.mesh[name], self.box[name]
 
 
-def sign_transform(T, kit, name, d, theta, tilt):
-    """Placement of a sign on the wall at ring angle theta (0 = right wall, 90 degrees = ceiling), face turned inward and a little toward the oncoming ship."""
+def sign_transform(T, kit, name, d, theta, tilt, sc=1.0):
+    """Placement of a sign on the wall at ring angle theta (0 = right wall, pi = left wall), face turned inward and a little toward the oncoming ship, scaled by sc."""
     _m, (lo, hi) = kit.get(name)
     c, f, r, u, R, _rect = T.fr[T.idx(d)]
     ct, st = math.cos(theta), math.sin(theta)
@@ -165,20 +180,28 @@ def sign_transform(T, kit, name, d, theta, tilt):
     pos = add(c, mul(rhat, R * MOUNT))
     corners = []
     for i in range(8):
-        lx = hi[0] if i & 1 else lo[0]
-        ly = hi[1] if i & 2 else lo[1]
-        lz = hi[2] if i & 4 else lo[2]
+        lx = (hi[0] if i & 1 else lo[0]) * sc
+        ly = (hi[1] if i & 2 else lo[1]) * sc
+        lz = (hi[2] if i & 4 else lo[2]) * sc
         corners.append(add(pos, add(add(mul(x, lx), mul(y, ly)), mul(z, lz))))
-    ctr = add(pos, add(add(mul(x, (lo[0] + hi[0]) / 2), mul(y, (lo[1] + hi[1]) / 2)), mul(z, (lo[2] + hi[2]) / 2)))
+    ctr = add(pos, add(add(mul(x, (lo[0] + hi[0]) / 2 * sc), mul(y, (lo[1] + hi[1]) / 2 * sc)), mul(z, (lo[2] + hi[2]) / 2 * sc)))
     reach = max(length(sub(p, ctr)) for p in corners)
-    return pos, (x, y, z), corners, ctr, reach, (hi[0] - lo[0], hi[2] - lo[2])
+    return pos, (x, y, z), corners, ctr, reach, ((hi[0] - lo[0]) * sc, (hi[2] - lo[2]) * sc)
 
 
-REJ = {"wall": 0, "overlap": 0, "corridor": 0, "ok": 0}
+REJ = {"wall": 0, "overlap": 0, "corridor": 0, "band": 0, "ok": 0}
 
 
-def try_sign(T, kit, name, d, theta, tilt, placed):
-    pos, (x, y, z), corners, ctr, reach, (w, h) = sign_transform(T, kit, name, d, theta, tilt)
+def elevation_deg(T, p):
+    """The test's band measure: atan2(up, |right|) of a point in the tunnel frame at its nearest distance, in degrees."""
+    k = T.idx(T.near(p))
+    c, f, r, u, _R, _ = T.fr[k]
+    rel = sub(p, c)
+    return math.degrees(math.atan2(dot(rel, u), abs(dot(rel, r))))
+
+
+def try_sign(T, kit, name, d, theta, tilt, placed, sc=1.0):
+    pos, (x, y, z), corners, ctr, reach, (w, h) = sign_transform(T, kit, name, d, theta, tilt, sc)
     k = T.idx(T.near(ctr))
     c, f, r, u, R, _ = T.fr[k]
     for p in corners:   # hugging the wall: nothing pokes out through the shell
@@ -186,6 +209,9 @@ def try_sign(T, kit, name, d, theta, tilt, placed):
         if length(sub(rel, mul(f, dot(rel, f)))) > R + 260.0:
             REJ["wall"] += 1
             return None
+    if abs(elevation_deg(T, ctr)) > BAND_DEG or any(abs(elevation_deg(T, p)) > CORNER_DEG for p in corners) or dot(z, u) < 0.7:   # side walls only, upright
+        REJ["band"] += 1
+        return None
     rad = 0.5 * max(w, h) * 0.8
     b = int(d // 2500)
     for (pc, pr) in placed.get(b, []) + placed.get(b - 1, []) + placed.get(b + 1, []):
@@ -197,15 +223,25 @@ def try_sign(T, kit, name, d, theta, tilt, placed):
         return None
     REJ["ok"] += 1
     rot = unreal.MathLibrary.make_rot_from_yz(vec(y), vec(z))
-    return unreal.Transform(vec(pos), rot, unreal.Vector(1, 1, 1)), (ctr, rad), (x, y, z), rot
+    return unreal.Transform(vec(pos), rot, unreal.Vector(sc, sc, sc)), (ctr, rad), (x, y, z), rot
 
 
-def place_signs(T, kit, key):
+def wall_theta(side, elev_deg):
+    """Ring angle for the right (+1) or left (-1) wall at an elevation above the horizon."""
+    e = math.radians(elev_deg)
+    return e if side > 0 else math.pi - e
+
+
+def _generate(T, kit, key, spacing, zone_list):
     rng = random.Random(SEEDS[key])
     L = T.L
-    want = int(L / 10000.0 * SIGNS_PER_100M)
     placed, out = {}, {}
-    state = {"count": 0, "mism": 0}
+    state = {"count": 0, "mism": 0, "boards": 0, "arrows": 0}
+    names = [n for n, _ in WEIGHTS]
+    wts = [w for _, w in WEIGHTS]
+
+    def zoned(d, side):
+        return any(a <= d <= b and (zs == 0.0 or zs == side) for a, b, zs in zone_list)
 
     def commit(name, res, d):
         xform, cr, axes, rot = res
@@ -215,64 +251,67 @@ def place_signs(T, kit, key):
         if length(sub(tup(rot.get_forward_vector()), axes[0])) > 0.01:
             state["mism"] += 1
 
-    # arrows on the bends: the outer wall, facing the lanes, every 45 m while the tunnel is turning
-    arrows = 0
-    d = 2000.0
-    while d < L - 2000.0:
-        k = T.idx(d)
-        turn = dot(sub(T.fr[T.idx(d + 1500)][1], T.fr[T.idx(d - 1500)][1]), T.fr[k][2])   # > 0: turning right
-        if abs(turn) > 0.03:
-            name = "SM_Sign_Arrow_R" if turn > 0 else "SM_Sign_Arrow_L"
-            if abs(turn) > 0.14:
-                name = "SM_Sign_Arrow_Bent"
-            base = math.pi if turn > 0 else 0.0   # outer wall
-            for off in (0.0, 0.35, -0.35, 0.7, -0.7):
-                th = base + off * (1 if rng.random() < 0.5 else -1)
-                dd = d + rng.uniform(-400, 400)
-                res = try_sign(T, kit, name, dd, th, rng.uniform(0.1, 0.4), placed)
-                if res:
-                    commit(name, res, dd)
-                    arrows += 1
-                    break
-        d += 4500.0
-    names = [n for n, _ in WEIGHTS]
-    wts = [w for _, w in WEIGHTS]
-    for slot in range(want):   # one stratum of the spline per sign, a few attempts each, so the density is even
-        for _attempt in range(8):
-            d = (slot + rng.random()) * L / want
-            theta = rng.uniform(-math.pi, math.pi)
-            if -2.2 < theta < -0.95:   # not on the road
+    d = rng.uniform(5000.0, 12000.0)
+    side = 1.0 if rng.random() < 0.5 else -1.0
+    while d < L - 8000.0:   # a cluster of signs along the side walls, then a bare stretch
+        end = min(L - 6000.0, d + rng.uniform(*CLUSTER_CM))
+        first = True
+        while d < end:
+            side = -side if rng.random() < 0.7 else side
+            if zoned(d, side):
+                d += spacing
                 continue
-            name = rng.choices(names, wts)[0]
-            res = try_sign(T, kit, name, d, theta, rng.uniform(0.0, 0.5), placed)
-            if res:
-                commit(name, res, d)
-                break
-    # make sure every billboard design and the kiosk show up at least a few times
-    for name in BILLBOARDS + ["SM_Kiosk"]:
-        need = 3 - len(out.get(name, []))
-        for _ in range(max(0, need) * 40):
-            if need <= 0:
-                break
-            d = rng.uniform(1500, L - 1500)
-            res = try_sign(T, kit, name, d, rng.choice([0.0, math.pi, 0.5, math.pi - 0.5]) + rng.uniform(-0.2, 0.2), rng.uniform(0.0, 0.5), placed)
-            if res:
-                commit(name, res, d)
-                need -= 1
-    n = state["count"]
+            turn = dot(sub(T.fr[T.idx(d + 1500)][1], T.fr[T.idx(d - 1500)][1]), T.fr[T.idx(d)][2])   # > 0: turning right
+            board = first and d > state["boards"] * BILLBOARD_EVERY_CM - 30000.0
+            for _attempt in range(6):
+                th = wall_theta(side, rng.uniform(-BAND_DEG, BAND_DEG) * 0.8)
+                tilt = rng.uniform(0.0, 0.5)
+                if board:
+                    name, sc = rng.choice(BILLBOARDS), BILLBOARD_SCALE
+                elif abs(turn) > 0.03 and (side > 0) == (turn < 0) and rng.random() < 0.5:   # arrows face the outside of a bend
+                    name, sc = ("SM_Sign_Arrow_Bent" if abs(turn) > 0.14 else ("SM_Sign_Arrow_R" if turn > 0 else "SM_Sign_Arrow_L")), 1.0
+                else:
+                    name, sc = rng.choices(names, wts)[0], 1.0
+                res = try_sign(T, kit, name, d, th, tilt, placed, sc)
+                if res:
+                    commit(name, res, d)
+                    if board:
+                        state["boards"] += 1
+                    if name.startswith("SM_Sign_Arrow"):
+                        state["arrows"] += 1
+                    first = False
+                    break
+            d += spacing * rng.uniform(0.6, 1.4)
+        d = end + rng.uniform(*GAP_CM)
+    return out, state
+
+
+def place_signs(T, kit, key, zone_list=()):
+    L = T.L
+    spacing = 1000.0
+    for _ in range(8):   # tune the in-cluster spacing so the whole-tunnel density lands near the target
+        for k in REJ:
+            REJ[k] = 0
+        out, state = _generate(T, kit, key, spacing, zone_list)
+        per100 = state["count"] / (L / 10000.0)
+        if 5.4 <= per100 <= 6.8:
+            break
+        spacing = max(300.0, min(4000.0, spacing * per100 / SIGNS_PER_100M))
     unreal.log(f"M3 dress rejects {REJ}")
-    unreal.log(f"M3 dress {key}: {n} signs ({arrows} arrows) in {L / 100:.0f} m = {n / (L / 10000.0):.1f} per 100 m; axis mismatches {state['mism']}; "
+    unreal.log(f"M3 dress {key}: {state['count']} signs ({state['arrows']} arrows, {state['boards']} billboards) in {L / 100:.0f} m = {per100:.1f} per 100 m; axis mismatches {state['mism']}; "
                + ", ".join(f"{k.replace('SM_', '')}:{len(v)}" for k, v in sorted(out.items())))
     return out
 
 
 # ------------------------------------------------------------------ shell, sky, landmarks
-def shell_transforms(T, kit):
+def shell_transforms(T, kit, gaps=()):
     _m, (lo, hi) = kit.get("SM_Tunnel_Shell")
     bc = ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2)
     out = []
     for j in range(int(math.ceil(T.L / 3000.0))):
         d = min(1500.0 + 3000.0 * j, T.L)
+        if any(abs(d - g) < 4700.0 for g in gaps):   # the gap where a side tube joins the shell
+            continue
         c, f, r, u, R, _ = T.fr[T.idx(d)]
         s = R / KIT_R
         x = cross(f, u)
@@ -334,45 +373,45 @@ def away_from_path(pts, frac, side, radius, extra):
         dist += 2000.0
 
 
-def landmark_plorzod(pts):
-    """Plorzod's planet: a big cheese-yellow ball with pepperoni dots and a grin of teeth on the side that faces the tunnel."""
-    cheese = cel_instance("MI_M3_LM_Cheese", "#F2C14E")
-    pep = cel_instance("MI_M3_LM_Pepperoni", "#C2352B")
-    teeth = cel_instance("MI_M3_LM_Teeth", "#FFF3D6")
-    R = 20000.0
-    pos = away_from_path(pts, 0.5, 1, R, 12000.0)
-    sphere_actor("Landmark_Plorzod", "Landmark_Plorzod", pos, R, cheese)
+def mesh_actor(label, tag, mesh_name, loc, radius_cm, kit, toward=None):
+    """T-126: a final landmark mesh. The artist's meshes are 1 m across (bounding radius about 50 cm): scale = Radius_cm / 50. toward = a point the mesh's +Y (its face / front) turns to."""
+    mesh, _b = kit.get(mesh_name)
+    a = eas.spawn_actor_from_class(unreal.StaticMeshActor, vec(loc), unreal.Rotator(0, 0, 0))
+    a.set_actor_label(label)
+    a.tags = [tag]
+    c = a.static_mesh_component
+    c.set_static_mesh(mesh)
+    if toward is not None:
+        y = norm(sub(toward, loc))
+        z = norm(sub((0, 0, 1), mul(y, y[2])))
+        a.set_actor_rotation(unreal.MathLibrary.make_rot_from_yz(vec(y), vec(z)), False)
+    s = radius_cm / 50.0
+    a.set_actor_scale3d(unreal.Vector(s, s, s))
+    no_collision(c)
+    return a
+
+
+def landmark_plorzod(pts, kit):
+    """Plorzod's island with his shop and mascot sign, big beside the tunnel, its front turned to the nearest part of the path."""
+    R = 26000.0
+    pos = away_from_path(pts, 0.5, 1, R, 5000.0)
     near = min(pts, key=lambda c: math.dist(pos, c))
-    toward = norm(sub(near, pos))
-    side = norm(cross(toward, (0, 0, 1)))
-    for k, (a, b, r) in enumerate([(-0.45, 0.45, 2600), (0.5, 0.5, 3000), (-0.1, 0.1, 2200), (0.35, -0.25, 2800), (-0.5, -0.35, 2400)]):
-        p = add(pos, mul(norm(add(add(toward, mul(side, a)), (0, 0, b))), R * 0.985))
-        sphere_actor(f"Landmark_Plorzod_Dot_{k}", "Landmark_Plorzod", p, r, pep, scale3=(r / 50.0, r / 50.0, r / 50.0 * 0.25))
-    for k in range(7):
-        a = (k - 3) * 0.17
-        p = add(pos, mul(norm(add(add(toward, mul(side, a)), (0, 0, -0.35 - 0.02 * abs(k - 3)))), R * 0.99))
-        sphere_actor(f"Landmark_Plorzod_Tooth_{k}", "Landmark_Plorzod", p, 1300, teeth)
+    mesh_actor("Landmark_Plorzod", "Landmark_Plorzod", "SM_Landmark_Plorzod", pos, R, kit, toward=near)
     return pos
 
 
-def landmark_redgas(pts):
-    """Red Gas: a cluster of big red and orange cel spheres (glowing) on one side of the Sauce tunnel."""
-    cols = [cel_instance("MI_M3_LM_GasRed", "#D12B1E", "#FF3A1F", 0.8), cel_instance("MI_M3_LM_GasOrange", "#F26A1B", "#FF8A2A", 0.8), cel_instance("MI_M3_LM_GasDeep", "#9E1C14", "#C42418", 0.6)]
-    centre = away_from_path(pts, 0.42, 1, 15000.0, 15000.0)
-    sphere_actor("Landmark_RedGas", "Landmark_RedGas", centre, 15000.0, cols[0])
-    rng = random.Random(77)
-    for k in range(9):
-        r = rng.uniform(6000.0, 12000.0)
-        ang = rng.uniform(0, 2 * math.pi)
-        p = (centre[0] + math.cos(ang) * 17000.0 * rng.uniform(0.7, 1.3), centre[1] + math.sin(ang) * 17000.0 * rng.uniform(0.7, 1.3), centre[2] + rng.uniform(-9000.0, 9000.0))
-        if min(math.dist(p, c) for c in pts) < r + 7500.0 + 8000.0:
-            continue
-        sphere_actor(f"Landmark_RedGas_Puff_{k}", "Landmark_RedGas", p, r, cols[1 + k % 2])
+def landmark_redgas(pts, kit):
+    """Red Gas: one huge cloud beside the Sauce tunnel and a few more, smaller, drifting along it."""
+    centre = away_from_path(pts, 0.42, 1, 24000.0, 6000.0)
+    mesh_actor("Landmark_RedGas", "Landmark_RedGas", "SM_Landmark_RedGas", centre, 24000.0, kit, toward=min(pts, key=lambda c: math.dist(centre, c)))
+    for k, (frac, side, radius) in enumerate([(0.12, -1, 15000.0), (0.72, -1, 17000.0), (0.9, 1, 14000.0)]):
+        p = away_from_path(pts, frac, side, radius, 5000.0)
+        mesh_actor(f"Landmark_RedGas_Cloud_{k}", "Landmark_RedGas", "SM_Landmark_RedGas", p, radius, kit, toward=min(pts, key=lambda c: math.dist(p, c)))
     return centre
 
 
-def landmark_ringed_giant(pts):
-    """Ringed Giant: banded planet on the coil axis, a flat ring disc and a few rocks (the older GasGiant / RingDisc shapes stay as the bulk of the ring)."""
+def landmark_ringed_giant(pts, kit):
+    """Ringed Giant on the coil axis: the tunnel coils round it. Body radius R, the rings reach 2.7 R: as big as the coil allows, so it reads big through the glass."""
     n = len(pts)
     plane_z = pts[int(0.45 * (n - 1))][2]
     centres = []
@@ -385,35 +424,15 @@ def landmark_ringed_giant(pts):
     cx = sum(c[0] for c in centres) / len(centres)
     cy = sum(c[1] for c in centres) / len(centres)
     rad = [math.hypot(p[0] - cx, p[1] - cy) for p in pts[12:82]]
-    R = max(6000.0, min(26000.0, (min(rad) - 7500.0 - 6000.0) / 1.8))   # the ring (1.8 R) stays clear of the tube too
-    cream = cel_instance("MI_M3_LM_GiantCream", "#EBCB9A")
-    tan = cel_instance("MI_M3_LM_GiantTan", "#C98B52")
-    rust = cel_instance("MI_M3_LM_GiantRust", "#9C5A3A")
-    ringmat = cel_instance("MI_M3_LM_Ring", "#F2D9A0")
-    rock = cel_instance("MI_M3_LM_Rock", "#8A7767")
-    sphere_actor("Landmark_RingedGiant", "Landmark_RingedGiant", (cx, cy, plane_z), R, cream)
-    for k, (dz, m) in enumerate([(0.45, tan), (-0.1, rust), (-0.5, tan)]):   # latitude bands: thin flattened shells a hair wider than the ball
-        rr = R * math.sqrt(max(0.05, 1.0 - dz * dz)) * 1.004
-        sphere_actor(f"Landmark_RingedGiant_Band_{k}", "Landmark_RingedGiant", (cx, cy, plane_z + dz * R), rr, m, scale3=(rr / 50.0, rr / 50.0, R * 0.17 / 50.0))
-    sphere_actor("Landmark_RingedGiant_Ring", "Landmark_RingedGiant", (cx, cy, plane_z), R * 1.8, ringmat, flat=R * 0.02)
-    rng = random.Random(91)
-    placed = 0
-    for _ in range(200):
-        if placed >= 8:
-            break
-        a = rng.uniform(0, 2 * math.pi)
-        rr = rng.uniform(R * 1.25, R * 1.7)
-        p = (cx + math.cos(a) * rr, cy + math.sin(a) * rr, plane_z + rng.uniform(-600, 600))
-        s = rng.uniform(900, 2200)
-        if min(math.dist(p, c) for c in pts) < s + 7500.0 + 3000.0:
-            continue
-        sphere_actor(f"Landmark_RingedGiant_Rock_{placed}", "Landmark_RingedGiant", p, s, rock)
-        placed += 1
+    R = max(6000.0, min(26000.0, (min(rad) - 7500.0 + 2000.0) / 2.7))   # the outer ring edge just brushes the tube's near side where the tunnel dives through the ring plane (the design: ring-shadow pinches)
+    mesh_actor("Landmark_RingedGiant", "Landmark_RingedGiant", "SM_Landmark_RingedGiant", (cx, cy, plane_z), R, kit)
+    unreal.log(f"M3 dress rings: giant body radius {R:.0f} cm, ring reach {R * 2.7:.0f} cm, nearest path {min(rad):.0f} cm")
     return (cx, cy, plane_z)
 
 
 def dress(track, pts, key):
-    """key = t2 | sauce | rings. Call after track.rebuild() (the frame table needs the sampled spline)."""
+    """key = t2 | sauce | rings. Call after track.rebuild() and after the encounters exist (the frame table needs the sampled spline, the set pieces need the encounters)."""
+    import m3_place   # here, not at the top: m3_place imports this module
     ensure_instancing_usage()
     glass = fix_shell_glass()
     kit = Kit()
@@ -425,10 +444,12 @@ def dress(track, pts, key):
     shell_mats = []
     for sm in shell_mesh.static_materials:
         shell_mats.append(glass if str(sm.material_slot_name) == "M_Tun2_Glass" and glass else sm.material_interface)
-    dressing.add_mesh_instances(shell_mesh, shell_transforms(T, kit), 0.0, shell_mats)
-    placements = place_signs(T, kit, key)
+    gaps = m3_place.side_tube_distances(track)   # the shell has a gap where a side tube joins
+    dressing.add_mesh_instances(shell_mesh, shell_transforms(T, kit, gaps), 0.0, shell_mats)
+    placements = place_signs(T, kit, key, m3_place.zones(track))
     for name in sorted(placements):
         dressing.add_mesh_instances(kit.get(name)[0], placements[name], CULL_END_CM, [])
-    lm = {"t2": landmark_plorzod, "sauce": landmark_redgas, "rings": landmark_ringed_giant}[key](pts)
+    m3_place.place_all(T, kit)
+    lm = {"t2": landmark_plorzod, "sauce": landmark_redgas, "rings": landmark_ringed_giant}[key](pts, kit)
     dl = track.get_closest_distance_along_tunnel(vec(lm))
     unreal.log(f"M3 dress {key}: landmark centre {tuple(round(c) for c in lm)} nearest path distance {dl / 100:.0f} m, {length(sub(lm, T.fr[T.idx(dl)][0])) / 100:.0f} m off the centre line")
