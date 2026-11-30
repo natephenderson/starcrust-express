@@ -1,0 +1,38 @@
+{
+  "prompt": "The same delivery ship as the first reference image, now seen from a rear three-quarter view (camera behind and to the left, slightly above), the whole ship in frame, on the same plain flat muted sage-green background. Keep exactly the same design, colours, dents, stickers and pilot: orange saucer hull, pale-blue glass dome, yellow sign topper (seen from behind, with the abstract slice icon), and the two round thrusters at the back now facing the camera with their red rims. Low-poly flat-shaded early-2000s cel-shaded game vehicle model, hand-painted flat colours, two hard shade steps, no gradients, no gloss, no glow, bold thick near-black outline around the whole ship. No letters or words anywhere. Do not copy any existing game or brand.",
+  "refs": [
+    "work/T-110/nano_banana/bucket_front34/bucket_front34_1.jpg",
+    "art/reference/crust_bucket/r2_toon_hero_2093208215_1.png"
+  ],
+  "aspect": "4:3",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 685,
+    "candidatesTokenCount": 1298,
+    "totalTokenCount": 2235,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 169
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 516
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 252,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.1366,
+  "model_text": "",
+  "created": "2026-11-29 23:00:05"
+}

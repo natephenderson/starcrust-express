@@ -1,0 +1,37 @@
+{
+  "prompt": "Front three-quarter view, slightly from above, of the whole Enforcer patrol saucer on a plain flat muted sage-green background, no scenery. The design follows the reference image (chunky round hull in red and white diagonal stripes, flat siren dome on top, round headlights, blank sign panel on the front with abstract glyphs only, two thrusters at the back), restyled as a low-poly, flat-shaded early-2000s cel-shaded game vehicle model: hand-painted flat colours (stripe red #D6392B, white #F4F1E8), flat scuffs and a few stickers, two hard shade steps, no gradients, no gloss, no glow. Bold thick near-black outline around the whole vehicle. No letters or words anywhere. Do not copy any existing game or brand.",
+  "refs": [
+    "work/T-110/refs/patrol_A.png"
+  ],
+  "aspect": "4:3",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 432,
+    "candidatesTokenCount": 1321,
+    "totalTokenCount": 2003,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 174
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 258
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 250,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.1355,
+  "model_text": "",
+  "created": "2026-11-29 22:57:15"
+}

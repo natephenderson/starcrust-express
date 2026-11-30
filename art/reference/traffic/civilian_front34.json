@@ -1,0 +1,37 @@
+{
+  "prompt": "Front three-quarter view, slightly from above, of a small civilian commuter pod ship, following the design of the reference image (rounded teal body, big glass bubble canopy with a driver, small tail fin, two small side engines), but in sun-faded teal and cream with a yellow stripe, on a plain flat muted sage-green background, no scenery, whole vehicle in frame. Restyled as a low-poly, flat-shaded early-2000s cel-shaded game vehicle model: hand-painted flat colours, a few flat scuffs and stickers with abstract glyphs, two hard shade steps, no gradients, no gloss, no glow. Bold thick near-black outline around the whole vehicle. No letters or words anywhere. Do not copy any existing game or brand.",
+  "refs": [
+    "work/T-110/refs/civ_commuter.png"
+  ],
+  "aspect": "4:3",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 420,
+    "candidatesTokenCount": 1330,
+    "totalTokenCount": 1964,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 162
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 258
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 214,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.1355,
+  "model_text": "",
+  "created": "2026-11-29 22:58:00"
+}

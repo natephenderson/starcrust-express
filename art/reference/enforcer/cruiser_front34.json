@@ -1,0 +1,37 @@
+{
+  "prompt": "Front three-quarter view, slightly from above, of the whole Enforcer cruiser on a plain flat muted sage-green background, no scenery. The design follows the reference image (long chunky hull in red and white hazard stripes, raised cabin with a flat siren, twin engines at the back), with one added feature: a big round tractor-beam dish emitter mounted on the nose, pointing forward. Restyled as a low-poly, flat-shaded early-2000s cel-shaded game vehicle model: hand-painted flat colours (stripe red #D6392B, white #F4F1E8), flat scuffs, two hard shade steps, no gradients, no gloss, no glow. Bold thick near-black outline around the whole vehicle. No letters or words anywhere. Do not copy any existing game or brand.",
+  "refs": [
+    "work/T-110/refs/cruiser_A.png"
+  ],
+  "aspect": "4:3",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 432,
+    "candidatesTokenCount": 1342,
+    "totalTokenCount": 1986,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 174
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 258
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 212,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.1355,
+  "model_text": "",
+  "created": "2026-11-29 22:57:31"
+}

@@ -1,0 +1,37 @@
+{
+  "prompt": "Front three-quarter view, slightly from above, of a big slow cargo hauler ship with a burstable cargo pod: a chunky cab at the front and an open cargo pod at the back loaded with stacked crates, a rubber duck, a mattress and a garden gnome tied down with a lot of rope, following the reference image for the cab and pod, in olive, dirt brown and mustard, on a plain flat muted sage-green background, no scenery, whole vehicle in frame. Restyled as a low-poly, flat-shaded early-2000s cel-shaded game vehicle model: hand-painted flat colours, a few flat scuffs and stickers with abstract glyphs, two hard shade steps, no gradients, no gloss, no glow. Bold thick near-black outline around the whole vehicle. No letters or words anywhere. Do not copy any existing game or brand.",
+  "refs": [
+    "work/T-110/refs/cargo.png"
+  ],
+  "aspect": "4:3",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 439,
+    "candidatesTokenCount": 1350,
+    "totalTokenCount": 2055,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 181
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 258
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 266,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.1355,
+  "model_text": "",
+  "created": "2026-11-29 22:58:15"
+}

@@ -1,0 +1,21 @@
+{
+  "prompt": "Move the camera to a flat side view (profile) of the same Enforcer patrol saucer: the exact same vehicle as the reference image, the same red and white diagonal stripes, the same dome on top, the same headlights, glyph sign panel and thrusters, seen exactly from the side at eye level, the whole vehicle in frame. Plain flat muted sage-green background, flat-shaded low-poly game model, thick near-black outline around the whole vehicle, no gradients, no text.",
+  "seed": 1612891001,
+  "size": [
+    1024,
+    768
+  ],
+  "steps": 4,
+  "cfg": 1.0,
+  "sampler": "euler",
+  "scheduler": "Flux2Scheduler",
+  "model": "flux-2-klein-4b.safetensors (FLUX.2 [klein] 4B, Apache-2.0)",
+  "text_encoder": "qwen_3_4b.safetensors",
+  "vae": "flux2-vae.safetensors",
+  "refs": [
+    "work/T-110/nano_banana/patrol_front34/patrol_front34_2.jpg"
+  ],
+  "generator": "ComfyUI (local)",
+  "seconds": 4.6,
+  "created": "2026-11-29 23:03:16"
+}

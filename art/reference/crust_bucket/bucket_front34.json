@@ -1,0 +1,37 @@
+{
+  "prompt": "Front three-quarter view, slightly from above, of the whole delivery ship on a plain flat muted sage-green background with no scenery and no floor. The orange saucer delivery ship follows the design of the reference image (dented orange hull, light-blue glass dome with a small pilot, yellow and red lit delivery-sign topper on top, two thrusters at the back), restyled in this art direction: flat colours, bold outline, no gradients, and the topper sign shows only an abstract slice icon, no letters. The ship is a low-poly, flat-shaded 3D game model with hand-painted flat colours (hull orange #F39A1E with darker orange shade #E97C1B, dome glass #91DCEF, topper yellow #FACB2C), a few flat dents, scuffs and one or two flat stickers with abstract glyphs. Bold thick near-black outline around the whole ship. Two hard shade steps only. Early-2000s cel-shaded video game vehicle model render, no gradients, no glow, no gloss, no letters or words anywhere. Do not copy any existing game or brand.",
+  "refs": [
+    "art/reference/crust_bucket/r2_toon_hero_2093208215_1.png"
+  ],
+  "aspect": "4:3",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 501,
+    "candidatesTokenCount": 1342,
+    "totalTokenCount": 2051,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 243
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 258
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 208,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.1356,
+  "model_text": "",
+  "created": "2026-11-29 22:56:29"
+}
