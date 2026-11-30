@@ -1,0 +1,38 @@
+{
+  "prompt": "Edit the second reference image (exitbay_A). Keep exactly the same camera angle, the faceted olive-ribbed glass tunnel, the glowing gold drop ring, the orange saucer ship with its dome, the landing deck and bullseye, and the wall signs. The first reference image is the approved art style: flat-shaded, cel-shaded, low-poly, flat hand-painted textures, sun-faded olive/sage/teal palette. Replace ONLY the suburban house, lawn and mailbox seen through the ring. In its place, seen through the ring on a small floating rock platform, stands a tall capsule-tower apartment complex inspired by 1970s Metabolist capsule architecture: two chunky tall concrete service towers side by side joined by a catwalk bridge, the towers weathered cream concrete with flat shading, around thirty cuboid capsule rooms bolted on at crooked angles at different heights, each capsule with a single big round porthole window and a rounded-corner box shape, in faded sage, teal, cream and rust colours, with exposed pipes, ladders and tiny rooftop antennae. The customer's capsule is the delivery target: lit up with a bright warm yellow window, a red and yellow striped awning-like panel and a small orange arrow sign pointing at it, placed at the front, low and near the drop ring. Tiny signs on the towers use red, orange and yellow abstract alien glyphs. Original fictional design, not a copy of any real building. No Latin letters or readable words. Only the ship has a thick near-black outline; no outlines on the environment, no glow or bloom, no gradients. 16:9 widescreen concept frame.",
+  "refs": [
+    "art/reference/tunnel/tunnel_1_faceted_bend_I1.jpg",
+    "work/T-096/picks/exitbay_A.jpg"
+  ],
+  "aspect": "16:9",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 855,
+    "candidatesTokenCount": 1420,
+    "totalTokenCount": 2570,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 339
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 516
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 295,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.137,
+  "model_text": "",
+  "created": "2026-11-30 08:01:44"
+}

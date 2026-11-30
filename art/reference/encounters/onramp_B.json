@@ -1,0 +1,40 @@
+{
+  "prompt": "The first reference image is the approved look for the warp-tunnel: keep its exact art style, faceted flat-shaded olive ribs, glass shell with flat cream clouds, dusty teal sky, sun-faded sage/teal/olive palette, slate road, and red/orange/yellow glyph signs with the peeling round smiling pizza mascot. Do NOT make the palette cooler or neon. Scene: Enforcer encounter set piece 'on-ramp merge', second take. Chase camera from behind the ship flying down the main tunnel. The orange saucer delivery ship is the Crust Bucket from the ship reference image (orange hull, pale-blue glass dome with a pilot seated inside, yellow delivery-sign topper, two big round thrusters at the back), seen from behind, large in the lower centre of the frame, bold near-black outline. A second, straight faceted olive-ribbed glass tube of the same design enters the main tunnel from the right at a shallow angle, like a Y-junction: its own road runs along inside it and visibly joins the main road in a wedge with painted yield chevrons, with the side tube's ribs clearly crossing the main shell; a merge sign of glyphs stands on the wedge. A red-and-white striped Enforcer patrol saucer with flashing siren is just leaving the side tube and joining the lanes level with the ship. Enforcers are red-and-white striped police vehicles with a dark outline, as in the Enforcer reference images (the patrol saucer and the long cruiser), with small flat flashing sirens; do not use red-and-white stripes on anything else.  Render look: a screenshot of an early-2000s cel-shaded 3D video game, low-poly flat-shaded geometry with hand-painted flat textures, no gradients, no gloss, no glow or bloom, no soft lighting. Only vehicles (the ship and Enforcer saucers and cruisers) carry a thick near-black outline; the environment (shell, ribs, buildings, signs, road) has NO ink outlines, edges are colour changes between flat faces. Muted sun-faded palette of olive, sage, teal, dusty green and cream (about 70 percent of the frame); red, orange and yellow only on signs and small accents; vehicles are the most saturated things on screen. Dense cluttered signage using invented alien glyph shapes, arrows, stars and the round pizza mascot; NO Latin letters, numerals or readable words anywhere, except where this prompt explicitly names a word. Flat painted grime, stains and tape. Do not copy any existing game or brand. 16:9 widescreen concept frame.",
+  "refs": [
+    "art/reference/tunnel/tunnel_1_faceted_bend_I1.jpg",
+    "art/reference/crust_bucket/bucket_rear34.jpg",
+    "art/reference/enforcer/patrol_front34.jpg",
+    "work/T-096/nano_banana/onramp/onramp_2.jpg"
+  ],
+  "aspect": "16:9",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 1573,
+    "candidatesTokenCount": 1417,
+    "totalTokenCount": 3247,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 541
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1032
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 257,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.1396,
+  "model_text": "",
+  "created": "2026-11-30 00:06:27"
+}
