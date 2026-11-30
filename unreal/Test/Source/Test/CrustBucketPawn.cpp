@@ -1,4 +1,5 @@
 #include "CrustBucketPawn.h"
+#include "MenuFlowSubsystem.h"
 #include "MetaRules.h"
 #include "ProfileStore.h"
 #include "StarcrustSaveGame.h"
@@ -500,6 +501,13 @@ ERunFailReason ACrustBucketPawn::GetFailReason() const
 
 void ACrustBucketPawn::RequestRetry()
 {
+	// In a real game the menu flow owns Retry (Back on the Tunnel and the Fail screen restarts the run and keeps the flow in step).
+	if (UMenuFlowSubsystem* Menu = UMenuFlowSubsystem::Get(this))
+	{
+		const EMenuScreen S = Menu->GetFlow().GetScreen();
+		if (S == EMenuScreen::Tunnel || S == EMenuScreen::FailScreen) { Menu->GetFlow().Back(); return; }
+		if (S == EMenuScreen::Pause || S == EMenuScreen::Payout || S == EMenuScreen::Countdown || S == EMenuScreen::ReviewCard) { return; }
+	}
 	if (ATunnelTrack* Tunnel = FindTunnelIn(GetWorld()))
 	{
 		Tunnel->RestartRun();
@@ -508,6 +516,13 @@ void ACrustBucketPawn::RequestRetry()
 
 void ACrustBucketPawn::RequestContinue()
 {
+	// The review card goes on to the payout screen (a widget); every other flow screen ignores Continue.
+	if (UMenuFlowSubsystem* Menu = UMenuFlowSubsystem::Get(this))
+	{
+		const EMenuScreen S = Menu->GetFlow().GetScreen();
+		if (S == EMenuScreen::ReviewCard) { Menu->GetFlow().Advance(); return; }
+		if (S == EMenuScreen::Tunnel || S == EMenuScreen::Pause || S == EMenuScreen::Payout || S == EMenuScreen::Countdown || S == EMenuScreen::FailScreen) { return; }
+	}
 	if (ATunnelTrack* Tunnel = FindTunnelIn(GetWorld()))
 	{
 		Tunnel->ContinueRun();

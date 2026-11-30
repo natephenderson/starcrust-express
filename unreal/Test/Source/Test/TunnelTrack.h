@@ -277,6 +277,12 @@ public:
 	 */
 	void AbandonRun();
 	bool IsRunAbandoned() const { return bRunAbandoned; }
+	/**
+	 * The pause menu (T-106): while paused the order timer does not advance (and the game world is paused when it is a real game world).
+	 * StartRun / RestartRun / AbandonRun clear it. Does nothing unless a run is on (pausing off always works).
+	 */
+	void SetRunPaused(bool bPaused);
+	bool IsRunPaused() const { return bRunPaused; }
 	/** After a delivery (Enter / A on the review card): for now the same as RestartRun. Does nothing before the run ended or after a fail. */
 	void ContinueRun();
 
@@ -329,6 +335,7 @@ private:
 	float WallCooldownLeft = 0.f;
 	FTunnelRunOutcome RunOutcome;
 	bool bRunAbandoned = false;
+	bool bRunPaused = false;
 	int32 RunFare = 0;
 	ECustomerType RunCustomer = ECustomerType::None;
 	/** The roll the order card made for the next launch (consumed by StartRun). */
