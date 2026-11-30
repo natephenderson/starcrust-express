@@ -35,14 +35,15 @@ public:
 	/** True from the moment a ship flies through until the ring respawns. */
 	bool IsCollected() const { return bCollected; }
 
-private:
-	void UpdateVisuals();
+protected:
+	virtual void UpdateVisuals();
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Blockout;
 	UPROPERTY(VisibleAnywhere) TArray<TObjectPtr<UStaticMeshComponent>> Segments;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> LitMaterial;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> DimMaterial;
 
+private:
 	TMap<TWeakObjectPtr<AActor>, FVector> LastPositions;
 	bool bCollected = false;
 	float CollectedFor = 0.f;

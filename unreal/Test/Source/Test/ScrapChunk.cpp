@@ -16,9 +16,19 @@ AScrapChunk::AScrapChunk()
 	Mesh->SetupAttachment(RootComponent);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->SetCastShadow(false);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	if (Cube.Succeeded()) { Mesh->SetStaticMesh(Cube.Object); }
+	// T-119: the plate, nut and gear meshes (about 1 m each, gold glowing slots). The default is the plate; SetShape picks.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plate(TEXT("/Game/Art/M3/SM_Scrap_Plate.SM_Scrap_Plate"));
+	if (Plate.Succeeded()) { Mesh->SetStaticMesh(Plate.Object); }
 	Mesh->SetRelativeScale3D(FVector(0.9f));
+}
+
+void AScrapChunk::SetShape(int32 Kind)
+{
+	static const TCHAR* const Paths[] = { TEXT("/Game/Art/M3/SM_Scrap_Plate.SM_Scrap_Plate"), TEXT("/Game/Art/M3/SM_Scrap_Nut.SM_Scrap_Nut"), TEXT("/Game/Art/M3/SM_Scrap_Gear.SM_Scrap_Gear") };
+	if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Paths[FMath::Abs(Kind) % 3], nullptr, LOAD_Quiet | LOAD_NoWarn))
+	{
+		Mesh->SetStaticMesh(M);
+	}
 }
 
 void AScrapChunk::InitChunk(int32 InValue, const FVector& Origin, const FVector& Direction, float PopRadiusCm)
@@ -29,18 +39,9 @@ void AScrapChunk::InitChunk(int32 InValue, const FVector& Origin, const FVector&
 	SetActorLocation(Origin);
 	Age = 0.f;
 	Spin = 200.f + 300.f * FMath::Frac(PopRadiusCm * 0.0137f);
-	// A glowing gold chunk (HDR, so it blooms); a bigger one for a bigger value.
+	// Bigger for a bigger value; the gold slots of the mesh glow by themselves.
 	const float Size = FMath::Clamp(0.7f + 0.12f * static_cast<float>(Value), 0.7f, 1.8f);
 	Mesh->SetRelativeScale3D(FVector(Size));
-	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/T2/M_EnforcerBeam.M_EnforcerBeam"), nullptr, LOAD_Quiet | LOAD_NoWarn))
-	{
-		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
-		{
-			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(3.f, 2.2f, 0.4f));
-			MID->SetScalarParameterValue(TEXT("Opacity"), 0.95f);
-			Mesh->SetMaterial(0, MID);
-		}
-	}
 }
 
 void AScrapChunk::Spill(UWorld* World, const FVector& Where, int32 Total)
@@ -59,6 +60,7 @@ void AScrapChunk::Spill(UWorld* World, const FVector& Where, int32 Total)
 		if (AScrapChunk* C = World->SpawnActor<AScrapChunk>(AScrapChunk::StaticClass(), Where, FRotator::ZeroRotator, Params))
 		{
 			C->InitChunk(V, Where, Rng.VRand(), Rng.FRandRange(250.f, 700.f));
+			C->SetShape(i + Rng.RandRange(0, 2));
 		}
 	}
 }

@@ -9,6 +9,7 @@ Run: python tools/unreal/run_python.py unreal/Test/Scripts/build_t2_tunnel_greyb
 import math
 import os
 import re
+import stat
 import sys
 
 import unreal
@@ -18,6 +19,7 @@ try:
 except NameError:
     sys.path.insert(0, os.path.join(unreal.Paths.project_dir(), "Scripts"))
 import t2_layout as L
+import outline_volume
 
 MAP = "/Game/Maps/T2_TunnelGreybox"
 ZDIR = "/Game/Art/T2"
@@ -524,5 +526,9 @@ for frac, entry, side, saucers, cruisers in L.ENCOUNTERS:
     enc.set_editor_property("wave", wave)
     enc.snap_to_track()
 
+_f = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()) + MAP.replace("/Game/", "") + ".umap"
+if os.path.exists(_f):
+    os.chmod(_f, stat.S_IWRITE | stat.S_IREAD)   # the map file is read-only in git
+outline_volume.ensure(eas)   # T-119: the vehicle outline (custom stencil post-process), unbound
 les.save_current_level()
 unreal.log("T2_TunnelGreybox saved")

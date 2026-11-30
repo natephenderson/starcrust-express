@@ -46,12 +46,12 @@ ACrustBucketPawn::ACrustBucketPawn()
 	Collision->SetCollisionProfileName(TEXT("Pawn"));
 	RootComponent = Collision;
 
-	// Crust Bucket art (T-016/T-017): four meshes authored on one shared origin, so all four sit at the same relative transform.
+	// Crust Bucket art (T-016/T-017, restyled in T-117 and imported to /Game/Art/M3 in T-119): four meshes authored on one shared origin, so all four sit at the same relative transform.
 	// The common offset only recentres the saucer on the collision sphere.
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> HullAsset(TEXT("/Game/Art/CrustBucket/SM_CrustBucket_Hull.SM_CrustBucket_Hull"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> DomeAsset(TEXT("/Game/Art/CrustBucket/SM_CrustBucket_Dome.SM_CrustBucket_Dome"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> TopperAsset(TEXT("/Game/Art/CrustBucket/SM_CrustBucket_Topper.SM_CrustBucket_Topper"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> PilotAsset(TEXT("/Game/Art/CrustBucket/SM_Pip_Seated.SM_Pip_Seated"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HullAsset(TEXT("/Game/Art/M3/SM_CrustBucket_Hull.SM_CrustBucket_Hull"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DomeAsset(TEXT("/Game/Art/M3/SM_CrustBucket_Dome.SM_CrustBucket_Dome"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> TopperAsset(TEXT("/Game/Art/M3/SM_CrustBucket_Topper.SM_CrustBucket_Topper"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PilotAsset(TEXT("/Game/Art/M3/SM_Pip_Seated.SM_Pip_Seated"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 
 	auto MakeMesh = [this](const TCHAR* Name, UStaticMesh* Mesh)
@@ -61,7 +61,12 @@ ACrustBucketPawn::ACrustBucketPawn()
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->SetRelativeLocation(FVector(0.f, 0.f, -60.f));
 		C->SetRelativeRotation(FRotator(0.f, 90.f, 0.f)); // models are authored with the thrusters on +Y; the ship flies along +X
+		// The restyled hull is 4.1 m long with its big thrusters (the saucer disc is 3.2 m): drawn at 92 percent so the whole ship stays within 20 percent of the 3.2 m collision diameter.
+		C->SetRelativeScale3D(FVector(0.92f));
 		C->SetStaticMesh(Mesh);
+		// The vehicle outline (T-119): the post-process draws a line round everything that renders custom depth with stencil >= 1.
+		C->SetRenderCustomDepth(true);
+		C->SetCustomDepthStencilValue(1);
 		return C;
 	};
 	SaucerMesh = MakeMesh(TEXT("Saucer"), HullAsset.Object);

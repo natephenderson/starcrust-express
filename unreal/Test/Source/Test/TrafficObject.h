@@ -65,6 +65,9 @@ public:
 protected:
 	void BuildLook();
 	void AddPart(const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour, bool bStripes);
+	/** T-119: a part showing an imported mesh (/Game/Art/M3/<MeshName>) with its own toon materials. The meshes are authored with the nose on -Y, so the part is turned 90 degrees to face +X.
+	 *  It renders custom depth (the vehicle outline) when bOutline. Added to Parts, so a destruction hides it. */
+	UStaticMeshComponent* AddMeshPart(const TCHAR* MeshName, const FVector& Offset = FVector::ZeroVector, float Scale = 1.f, bool bOutline = true);
 	void PlaceOnTrack();
 	/** Sphere-distance contact with every Crust Bucket: one OnPlayerCollision, hull damage and speed loss per overlap episode. */
 	void TickPlayerCollision();

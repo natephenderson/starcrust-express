@@ -7,22 +7,23 @@
 #include "Engine/World.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Components/DynamicMeshComponent.h"
+#include "DynamicMesh/DynamicMesh3.h"
 
 namespace
 {
-	const TCHAR* const CubePath = TEXT("/Engine/BasicShapes/Cube.Cube");
 	const TCHAR* const SpherePath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 	const TCHAR* const CylinderPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
-	const TCHAR* const ConePath = TEXT("/Engine/BasicShapes/Cone.Cone");
 	const TCHAR* const ColourMatPath = TEXT("/Game/Art/T2/M_TrafficColour.M_TrafficColour");
 	// Made by Scripts/build_enforcer_materials.py; without it the beam falls back to the opaque colour material.
 	const TCHAR* const BeamMatPath = TEXT("/Game/Art/T2/M_EnforcerBeam.M_EnforcerBeam");
 
-	const FLinearColor EnfRed(0.9f, 0.04f, 0.06f);
-	const FLinearColor EnfWhite(0.95f, 0.95f, 0.95f);
-	const FLinearColor LightRed(1.f, 0.05f, 0.05f);
-	const FLinearColor LightBlue(0.1f, 0.3f, 1.f);
-	const FLinearColor LightOff(0.12f, 0.04f, 0.04f);
+	// Light slot colours of SM_Enforcer_* (linear, from the FBX).
+	const FLinearColor LightRed(1.f, 0.023f, 0.023f);
+	const FLinearColor LightBlue(0.023f, 0.254f, 1.f);
+	const FLinearColor DishIdle(1.f, 0.527f, 0.117f);
+	/** The dish of SM_Enforcer_Cruiser in the mesh's own units (cm): T-117 put it on the nose at (0, 10.9, 0) m in Blender; the Unreal import flips Y (nose on -Y). */
+	const FVector DishMeshCm(0.f, -1090.f, 0.f);
 
 	/** Enforcer bolt speed (cm/s, along the tunnel, backwards). Slow enough to see coming and leave the line; the ship's own speed closes the gap. */
 	constexpr float BoltSpeed = 3200.f;   // T-077: slowest the tests allow (3000+). The ship's own 11000 closes the gap, so a bolt from 75 m ahead arrives in about 0.5 s: leave the line or barrel roll.
@@ -177,21 +178,18 @@ void AEnforcerShip::InitChaser(UEnforcerComponent* InOwner, ATunnelTrack* InTrac
 	Place(Dist, LatX, LatY);
 }
 
-UStaticMeshComponent* AEnforcerShip::AddLookPart(const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour, bool bStripes)
+void AEnforcerShip::SetLight(UMaterialInstanceDynamic* Light, const FLinearColor& Colour, bool bOn)
 {
-	AddPart(MeshPath, Offset, Scale, Rot, Colour, bStripes);
-	return Parts.Num() > 0 ? Parts.Last().Get() : nullptr;
+	if (!Light) { return; }
+	Light->SetVectorParameterValue(TEXT("BaseColor"), bOn ? Colour : Colour * 0.12f);
+	Light->SetVectorParameterValue(TEXT("EmissiveColor"), Colour);
+	Light->SetScalarParameterValue(TEXT("EmissiveStrength"), bOn ? 2.f : 0.f);
 }
 
-void AEnforcerShip::SetPartColour(UStaticMeshComponent* C, const FLinearColor& Colour)
+FVector AEnforcerShip::GetBeamOriginWorld() const
 {
-	if (C)
-	{
-		if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(C->GetMaterial(0)))
-		{
-			MID->SetVectorParameterValue(TEXT("Color"), Colour);
-		}
-	}
+	if (Kind != EEnforcerKind::Cruiser || !Body) { return GetActorLocation(); }
+	return Body->GetComponentTransform().TransformPosition(DishMeshCm);
 }
 
 void AEnforcerShip::BuildEnforcerLook()
@@ -201,49 +199,71 @@ void AEnforcerShip::BuildEnforcerLook()
 		if (P) { P->DestroyComponent(); }
 	}
 	Parts.Reset();
-	const float R = Spec.RadiusCm;
-	const float U = R / 100.f;
-	if (Kind == EEnforcerKind::Patrol)
+	// T-119: the imported ship (drawn 1.7 times its authored size by the actor scale). Its two light slots flash red and blue, the Cruiser's dish slot glows with the beam charge.
+	Body = AddMeshPart(Kind == EEnforcerKind::Cruiser ? TEXT("SM_Enforcer_Cruiser") : TEXT("SM_Enforcer_Patrol"));
+	auto SlotMid = [this](const TCHAR* Slot) -> UMaterialInstanceDynamic*
 	{
-		// The small saucer: red hull, a red-and-white stripe belt, a white dome, a flashing light bar.
-		AddLookPart(SpherePath, FVector::ZeroVector, FVector(1.9f * U, 1.9f * U, 0.55f * U), FRotator::ZeroRotator, EnfRed, false);
-		AddLookPart(CylinderPath, FVector::ZeroVector, FVector(1.95f * U, 1.95f * U, 0.14f * U), FRotator::ZeroRotator, EnfWhite, true);
-		AddLookPart(SpherePath, FVector(0, 0, 0.25f * R), FVector(0.8f * U, 0.8f * U, 0.55f * U), FRotator::ZeroRotator, FLinearColor(0.85f, 0.95f, 1.f), false);
-		LightA = AddLookPart(SpherePath, FVector(0, -0.4f * R, 0.62f * R), FVector(0.3f * U), FRotator::ZeroRotator, LightRed, false);
-		LightB = AddLookPart(SpherePath, FVector(0, 0.4f * R, 0.62f * R), FVector(0.3f * U), FRotator::ZeroRotator, LightBlue, false);
-	}
-	else
-	{
-		// The cruiser: a long red hull with a hazard-stripe band, a white nose, white fins, a light bar and the beam dish under the nose.
-		AddLookPart(CubePath, FVector::ZeroVector, FVector(2.2f * U, 1.0f * U, 0.6f * U), FRotator::ZeroRotator, EnfRed, false);
-		AddLookPart(CubePath, FVector(0.f, 0.f, 0.05f * R), FVector(1.4f * U, 1.04f * U, 0.22f * U), FRotator::ZeroRotator, EnfWhite, true);
-		AddLookPart(ConePath, FVector(1.2f * R, 0.f, 0.f), FVector(0.8f * U, 0.8f * U, 0.9f * U), FRotator(-90.f, 0.f, 0.f), EnfWhite, false);
-		AddLookPart(CubePath, FVector(-0.8f * R, 0.f, 0.f), FVector(0.4f * U, 2.2f * U, 0.08f * U), FRotator::ZeroRotator, EnfWhite, false);
-		AddLookPart(CubePath, FVector(-0.2f * R, 0.f, 0.4f * R), FVector(0.5f * U, 1.2f * U, 0.12f * U), FRotator::ZeroRotator, EnfWhite, false);
-		LightA = AddLookPart(SpherePath, FVector(-0.2f * R, -0.5f * R, 0.55f * R), FVector(0.28f * U), FRotator::ZeroRotator, LightRed, false);
-		LightB = AddLookPart(SpherePath, FVector(-0.2f * R, 0.5f * R, 0.55f * R), FVector(0.28f * U), FRotator::ZeroRotator, LightBlue, false);
-		// T-077: the dish hangs below the hull (it used to sit half inside it and the charge swell overlapped the nose).
-		Dish = AddLookPart(SpherePath, FVector(0.7f * R, 0.f, -0.75f * R), FVector(0.5f * U), FRotator::ZeroRotator, FLinearColor(1.f, 0.9f, 0.3f), false);
-	}
+		const int32 Index = Body && Body->GetStaticMesh() ? Body->GetMaterialIndex(FName(Slot)) : INDEX_NONE;
+		return Index != INDEX_NONE ? Body->CreateDynamicMaterialInstance(Index) : nullptr;
+	};
+	LightA = SlotMid(TEXT("M_Enf_LightRed"));
+	LightB = SlotMid(TEXT("M_Enf_LightBlue"));
+	DishGlow = Kind == EEnforcerKind::Cruiser ? SlotMid(TEXT("M_Enf_Glow")) : nullptr;
 
-	// The tractor beam: a translucent cylinder from the dish to the ship, set up every frame while charging or on.
-	BeamMesh = NewObject<UStaticMeshComponent>(this);
-	BeamMesh->SetStaticMesh(LoadQuietly<UStaticMesh>(CylinderPath));
-	BeamMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	BeamMesh->SetCastShadow(false);
-	BeamMesh->SetupAttachment(Root);
-	BeamMesh->SetVisibility(false);
+	// The tractor beam: a translucent cylinder from the dish to the ship (the fired beam), and a thin aiming line of the same shape while it charges. Both are set up every frame.
 	UMaterialInterface* BeamBase = LoadQuietly<UMaterialInterface>(BeamMatPath);
 	if (!BeamBase) { BeamBase = LoadQuietly<UMaterialInterface>(ColourMatPath); }
-	if (BeamBase)
+	auto Dress = [&](UPrimitiveComponent* C)
 	{
-		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BeamBase, this))
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->SetupAttachment(Root);
+		C->SetVisibility(false);
+		if (BeamBase)
 		{
-			MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 1.f, 0.55f));
-			BeamMesh->SetMaterial(0, MID);
+			if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BeamBase, this))
+			{
+				MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 1.f, 0.55f));
+				C->SetMaterial(0, MID);
+			}
 		}
-	}
-	BeamMesh->RegisterComponent();
+		C->RegisterComponent();
+	};
+	BeamMesh = NewObject<UStaticMeshComponent>(this);
+	BeamMesh->SetStaticMesh(LoadQuietly<UStaticMesh>(CylinderPath));
+	Dress(BeamMesh);
+
+	// The aiming line: the same 100 x 100 unit prism as the cylinder (8 sides, both faces), built as a dynamic mesh.
+	AimLine = NewObject<UDynamicMeshComponent>(this);
+	AimLine->EditMesh([](UE::Geometry::FDynamicMesh3& Mesh)
+	{
+		using namespace UE::Geometry;
+		constexpr int32 Sides = 8;
+		Mesh.Clear();
+		Mesh.EnableVertexNormals(FVector3f::UpVector);
+		for (int32 Face = 0; Face < 2; ++Face)
+		{
+			for (int32 Ring = 0; Ring < 2; ++Ring)
+			{
+				for (int32 k = 0; k < Sides; ++k)
+				{
+					const float A = 2.f * PI * k / Sides;
+					Mesh.AppendVertex(FVertexInfo(FVector3d(50.0 * FMath::Cos(A), 50.0 * FMath::Sin(A), Ring == 0 ? -50.0 : 50.0), FVector3f(FMath::Cos(A), FMath::Sin(A), 0.f) * (Face == 0 ? 1.f : -1.f)));
+				}
+			}
+		}
+		for (int32 Face = 0; Face < 2; ++Face)
+		{
+			const int32 Base = Face * 2 * Sides;
+			for (int32 k = 0; k < Sides; ++k)
+			{
+				const int32 A0 = Base + k, A1 = Base + (k + 1) % Sides, B0 = A0 + Sides, B1 = A1 + Sides;
+				if (Face == 0) { Mesh.AppendTriangle(A0, B0, A1); Mesh.AppendTriangle(A1, B0, B1); }
+				else { Mesh.AppendTriangle(A0, A1, B0); Mesh.AppendTriangle(A1, B1, B0); }
+			}
+		}
+	});
+	Dress(AimLine);
 }
 
 void AEnforcerShip::Place(float InDistCm, float X, float Y)
@@ -391,8 +411,9 @@ void AEnforcerShip::Tick(float DeltaSeconds)
 			bBeamOn = false;
 			bCharging = false;
 			if (BeamMesh) { BeamMesh->SetVisibility(false); }
-			if (LightA) { LightA->SetVisibility(false); }
-			if (LightB) { LightB->SetVisibility(false); }
+			if (AimLine) { AimLine->SetVisibility(false); }
+			SetLight(LightA, LightRed, false);
+			SetLight(LightB, LightBlue, false);
 		}
 		TickPop(DeltaSeconds);
 		return;
@@ -531,42 +552,45 @@ void AEnforcerShip::TickLook(float DeltaSeconds)
 	const bool bPhase = FMath::Fmod(Age, Period) < Period * 0.5f;
 	if (bLeaving)
 	{
-		SetPartColour(LightA, LightOff);
-		SetPartColour(LightB, LightOff);
+		SetLight(LightA, LightRed, false);
+		SetLight(LightB, LightBlue, false);
 	}
 	else
 	{
-		SetPartColour(LightA, bPhase ? LightRed : LightOff);
-		SetPartColour(LightB, bPhase ? LightOff : LightBlue);
+		SetLight(LightA, LightRed, bPhase);
+		SetLight(LightB, LightBlue, !bPhase);
 	}
 
-	// The beam dish swells and glows red as the charge closes.
-	if (Dish)
+	// The beam dish glows red as the charge closes, green while the beam is on.
+	if (DishGlow)
 	{
 		const float Frac = bCharging ? GetBeamChargeFraction() : 0.f;
-		const float U = Spec.RadiusCm / 100.f;
-		const float Swell = (bCharging || bBeamOn) ? (1.f + 0.45f * (bBeamOn ? 1.f : Frac) + 0.05f * FMath::Sin(Age * 25.f)) : 1.f;
-		Dish->SetRelativeScale3D(FVector(0.5f * U * Swell));
-		SetPartColour(Dish, bBeamOn ? FLinearColor(0.35f, 1.f, 0.55f) : FMath::Lerp(FLinearColor(1.f, 0.9f, 0.3f), FLinearColor(1.f, 0.1f, 0.05f), Frac));
+		const float Pulse = (bCharging || bBeamOn) ? 1.f + 0.25f * FMath::Sin(Age * 25.f) : 1.f;
+		const FLinearColor C = bBeamOn ? FLinearColor(0.1f, 1.f, 0.25f) : FMath::Lerp(DishIdle, FLinearColor(1.f, 0.05f, 0.02f), Frac);
+		DishGlow->SetVectorParameterValue(TEXT("BaseColor"), C);
+		DishGlow->SetVectorParameterValue(TEXT("EmissiveColor"), C);
+		DishGlow->SetScalarParameterValue(TEXT("EmissiveStrength"), 2.f * Pulse * (1.f + 0.6f * (bBeamOn ? 1.f : Frac)));
 	}
 
-	if (BeamMesh)
+	if (BeamMesh && AimLine)
 	{
 		ACrustBucketPawn* Pawn = PawnPtr.Get();
 		const bool bShow = (bBeamOn || bCharging) && Pawn;
-		BeamMesh->SetVisibility(bShow);
+		BeamMesh->SetVisibility(bShow && bBeamOn);
+		AimLine->SetVisibility(bShow && !bBeamOn);
 		if (bShow)
 		{
-			const FVector From = Dish ? Dish->GetComponentLocation() : GetActorLocation() + GetActorForwardVector() * Spec.RadiusCm * 0.9f - GetActorUpVector() * Spec.RadiusCm * 0.25f;
+			UPrimitiveComponent* Line = bBeamOn ? static_cast<UPrimitiveComponent*>(BeamMesh.Get()) : static_cast<UPrimitiveComponent*>(AimLine.Get());
+			const FVector From = GetBeamOriginWorld();
 			const FVector To = Pawn->GetActorLocation();
 			const FVector Axis = To - From;
 			const float Len = static_cast<float>(Axis.Size());
 			// Charging: a thin flickering aiming line that thickens; fired: the full ship-width beam.
 			const float Width = bBeamOn ? BeamWidthCm * (1.f + 0.15f * FMath::Sin(Age * 14.f))
 				: FMath::Lerp(25.f, 90.f, GetBeamChargeFraction()) * (0.7f + 0.3f * FMath::Sin(Age * 40.f));
-			BeamMesh->SetWorldLocationAndRotation((From + To) * 0.5, FRotationMatrix::MakeFromZ(Axis.GetSafeNormal()).Rotator());
-			BeamMesh->SetWorldScale3D(FVector(Width / 100.f, Width / 100.f, FMath::Max(Len, 1.f) / 100.f));
-			if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(BeamMesh->GetMaterial(0)))
+			Line->SetWorldLocationAndRotation((From + To) * 0.5, FRotationMatrix::MakeFromZ(Axis.GetSafeNormal()).Rotator());
+			Line->SetWorldScale3D(FVector(Width / 100.f, Width / 100.f, FMath::Max(Len, 1.f) / 100.f));
+			if (UMaterialInstanceDynamic* MID = Cast<UMaterialInstanceDynamic>(Line->GetMaterial(0)))
 			{
 				MID->SetVectorParameterValue(TEXT("Color"), bBeamOn ? FLinearColor(0.35f, 1.f, 0.55f) : FLinearColor(1.f, 0.25f, 0.1f));
 			}

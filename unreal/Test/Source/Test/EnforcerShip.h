@@ -8,6 +8,9 @@ class UEnforcerComponent;
 class ATunnelTrack;
 class ACrustBucketPawn;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UDynamicMeshComponent;
+class UPrimitiveComponent;
 
 /** The two Enforcer ships (Look reference: art/reference/enforcer): the small red-and-white saucer and the big hazard-stripe cruiser. */
 UENUM(BlueprintType)
@@ -104,6 +107,8 @@ public:
 	bool IsTractorBeamOn() const { return bBeamOn; }
 	/** Width of the tractor beam (cm): about the ship's width, so the camera is not inside it (T-061). */
 	UPROPERTY(EditAnywhere, Category = "Beam") float BeamWidthCm = 320.f;
+	/** World position the tractor beam starts from: the dish on the Cruiser's nose (T-117: (0, 10.9, 0) m in the mesh's own units, scaled and turned with the ship). A Patrol has no dish: the actor location. */
+	FVector GetBeamOriginWorld() const;
 	void BeginBeamCharge(float Seconds);
 	void CancelBeamCharge();
 	void BeginCooldown(float Seconds);
@@ -121,8 +126,8 @@ private:
 	void Fire();
 	/** The station this ship aims for: distance ahead and the offset from the centre line. */
 	void GetStation(float& OutAhead, float& OutRight, float& OutUp) const;
-	UStaticMeshComponent* AddLookPart(const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour, bool bStripes);
-	void SetPartColour(UStaticMeshComponent* C, const FLinearColor& Colour);
+	/** Turns a flashing light slot on (its colour glows) or off (dark). */
+	static void SetLight(UMaterialInstanceDynamic* Light, const FLinearColor& Colour, bool bOn);
 
 	TWeakObjectPtr<UEnforcerComponent> Owner;
 	TWeakObjectPtr<ATunnelTrack> TrackPtr;
@@ -164,8 +169,13 @@ private:
 	bool bBeamOn = false;
 	bool bWasDestroyed = false;
 
-	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LightA;
-	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LightB;
-	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Dish;
+	/** The imported ship (SM_Enforcer_Patrol / SM_Enforcer_Cruiser). Its flashing red and blue light slots and the Cruiser's dish glow slot have their own dynamic instances. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Body;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LightA;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LightB;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> DishGlow;
+	/** The fired beam (the engine cylinder, shown only while the beam is on). */
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> BeamMesh;
+	/** The thin aiming line while the beam charges: a 100 x 100 unit prism built in code (a dynamic mesh, so the vehicle shows no engine shape while it only charges). */
+	UPROPERTY(Transient) TObjectPtr<UDynamicMeshComponent> AimLine;
 };

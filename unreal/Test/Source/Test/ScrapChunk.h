@@ -22,6 +22,9 @@ public:
 	/** Sets the chunk's value and pops it out from the wreck: it ends PopRadiusCm or less from Origin, in Direction (a unit vector). */
 	void InitChunk(int32 InValue, const FVector& Origin, const FVector& Direction, float PopRadiusCm);
 
+	/** T-119: which scrap mesh it shows: 0 plate, 1 nut, 2 gear (wraps). Spill cycles through them. */
+	void SetShape(int32 Kind);
+
 	/** Scrap this chunk is worth (at least 1). */
 	int32 GetValue() const { return Value; }
 	/** The ship took it. */
