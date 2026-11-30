@@ -781,7 +781,7 @@ Art direction. Nate chose this house look in T-109. The full palette, do and don
 # Audio Direction
 
 Music needs Nate's approval.
-- Music: upbeat, funky, tongue-in-cheek. Think cheesy "fast-food jingle" meets arcade racer: a driving groove during flights, with intensity layers that rise as the timer drops and as an Enforcer wave arrives, a short win sting after each delivery (bigger for higher stars) and a menu loop for the Garage and Route map.
+- Music (Nate, T-098): street funk. Funky chopped breaks, slap bass, clav and Rhodes, horn stabs, vocal-style chops and scratches, bright and bouncy (the style of early-2000s street-skating game soundtracks, all original material). Approved M3 placeholders are in audio/renders/music: flight loops A and B with Enforcer layers, a lounge-funk menu loop, win stings by stars and a fail sting. Tongue-in-cheek throughout: a driving groove during flights, with intensity layers that rise as the timer drops and as an Enforcer wave arrives, a short win sting after each delivery (bigger for higher stars) and a menu loop for the Garage and Route map.
 - SFX: chunky and punchy; strong audio for every key moment: laser fire and kills, hull hits, scrap pickup chimes, Enforcer sirens, a tractor beam countdown tick and hum, the parry bubble and a perfect parry crack, the lockdown strain, Warp fires, boost gate pickups, the timer's last 10 seconds, the exit drop and the explosion pop. A sad trombone-style sting on a fail.
 - Radio and voice: Auto-Plorzod, Enforcer chatter and customer lines; most spoken lines are short barks. Voice is a stretch goal (placeholder text-to-speech or text only). All lines are in the Script doc.
 - Mix priority: the timer and hull-warning cues must stay audible over the music and the laser.
