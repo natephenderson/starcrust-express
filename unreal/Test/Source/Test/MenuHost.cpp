@@ -13,6 +13,9 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/App.h"
+#include "Test.h"
+#include "Engine/LocalPlayer.h"
+#include "InputCoreTypes.h"
 
 namespace
 {
@@ -57,6 +60,14 @@ UMenuHost* UMenuHost::Create(AHUD* Owner)
 	UMenuHost* H = NewObject<UMenuHost>(Owner);
 	H->PC = Owner->GetOwningPlayerController();
 	H->bTunnelMap = H->FindTrack() != nullptr;
+	if (H->bTunnelMap)
+	{
+		// Arriving from a menu (UI-only input, focus on a widget of the old map): a new level never resets the input mode on its own, so
+		// the ship would ignore the keyboard. Game-only is applied unconditionally here, whatever the HUD, font or audio did.
+		H->bUiMode = true;
+		H->SetUiMode(false);
+		UE_LOG(LogTest, Log, TEXT("MenuHost: tunnel map, input mode set to GameOnly (pawn %s)"), H->PC.IsValid() && H->PC->GetPawn() ? *H->PC->GetPawn()->GetName() : TEXT("none yet"));
+	}
 	H->TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(H, &UMenuHost::Tick));
 	return H;
 }
@@ -240,6 +251,42 @@ void UMenuHost::ApplyOptions()
 	if (ACrustBucketPawn* P = BoundPawn.Get()) { FMenuFlow::ApplySettingsToPawn(*P, S); }
 }
 
+void UMenuHost::EnsurePlayable()
+{
+	APlayerController* Controller = PC.Get();
+	if (!Controller) { return; }
+	ACrustBucketPawn* Pawn = Cast<ACrustBucketPawn>(Controller->GetPawn());
+	if (!Pawn)
+	{
+		for (TActorIterator<ACrustBucketPawn> It(GetWorld()); It; ++It) { Pawn = *It; break; }
+		if (!Pawn)
+		{
+			if (!bLoggedNoPawn) { bLoggedNoPawn = true; UE_LOG(LogTest, Error, TEXT("MenuHost: tunnel map has no ship pawn to possess")); }
+			return;
+		}
+		UE_LOG(LogTest, Error, TEXT("MenuHost: controller did not possess the ship; possessing %s now"), *Pawn->GetName());
+		Controller->Possess(Pawn);
+		BindPawn();
+	}
+	if (!Pawn->IsInputMapped())
+	{
+		if (!bLoggedNoMapping) { bLoggedNoMapping = true; UE_LOG(LogTest, Error, TEXT("MenuHost: ship input mapping context was not active; adding it")); }
+		if (!Pawn->EnsureInputMapped() && Pawn->InputComponent == nullptr)
+		{
+			// Input component never created: re-possess so the pawn rebuilds it.
+			Controller->UnPossess();
+			Controller->Possess(Pawn);
+		}
+		SetUiMode(true);   // make the next SetUiMode(false) re-apply game-only
+		SetUiMode(false);
+	}
+	else if (!bLoggedPlayable)
+	{
+		bLoggedPlayable = true;
+		UE_LOG(LogTest, Log, TEXT("MenuHost: playable: pawn %s possessed, input mapping active, game-only input"), *Pawn->GetName());
+	}
+}
+
 bool UMenuHost::Tick(float DeltaSeconds)
 {
 	UMenuFlowSubsystem* Sub = UMenuFlowSubsystem::Get(this);
@@ -251,6 +298,10 @@ bool UMenuHost::Tick(float DeltaSeconds)
 	ShowScreen(Flow.GetScreen());
 	UpdateConfirm(Flow);
 	UpdateToasts(Flow, DeltaSeconds);
-	if (!Active && !ConfirmWidget) { SetUiMode(false); }
+	if (!Active && !ConfirmWidget)
+	{
+		SetUiMode(false);
+		if (bTunnelMap) { EnsurePlayable(); }
+	}
 	return true;
 }

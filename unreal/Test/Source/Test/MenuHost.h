@@ -37,6 +37,8 @@ private:
 	void ShowScreen(EMenuScreen Screen);
 	void SetUiMode(bool bUi);
 	void ApplyOptions();
+	/** Tunnel map, no menu up: the player must be able to fly. Re-applies game-only input, re-possesses the ship and re-adds its mapping context, each with an error log. */
+	void EnsurePlayable();
 	void UpdateCountdown(FMenuFlow& Flow, float DeltaSeconds);
 	void UpdateToasts(FMenuFlow& Flow, float DeltaSeconds);
 	void UpdateConfirm(FMenuFlow& Flow);
@@ -54,6 +56,9 @@ private:
 	bool bTunnelMap = false;
 	bool bUiMode = false;
 	bool bHaveShown = false;
+	bool bLoggedPlayable = false;
+	bool bLoggedNoPawn = false;
+	bool bLoggedNoMapping = false;
 	EMenuScreen Shown = EMenuScreen::Title;
 	bool bCountdownOn = false;
 	float CountdownT = 0.f;
