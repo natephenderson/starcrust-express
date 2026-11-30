@@ -1,4 +1,11 @@
-"""Crust Bucket game-ready model (T-016). Rebuilds the whole asset from an empty scene.
+"""Crust Bucket game-ready model (T-016, restyled in T-117 to art/reference/crust_bucket/bucket_front34|rear34).
+Rebuilds the whole asset from an empty scene.
+
+T-117 changes vs T-016: faceted flat-shaded low-poly (36 segments, no smooth shading), pizza-slice topper is now a tilted
+rounded road-sign on a stem (yellow front, red-orange back, slice emblem both sides), thrusters have a stepped barrel and a red rim,
+seat/interior recoloured to the concept's grey seat and blue-grey cockpit, flat paint-patch stickers on the rim, and
+Pip is rebuilt in his original design (orange jacket, cargo pants, orange visor goggles, headset, dark skin, no helmet).
+Same objects, names, scale (hull 3.2 m wide, base at z=0, faces +Y), pivots and material-slot names as T-016.
 
 Four separate objects, all with origin (0,0,0) = centre of the ship's base, transforms applied, so they line
 up when placed at 0,0,0 in Unreal and cosmetics can be swapped:
@@ -14,7 +21,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
-SEG = 64
+SEG = 36
 
 
 # ---------------------------------------------------------------- materials (palette from docs/art-style.md)
@@ -55,24 +62,30 @@ def make_materials():
     mat("M_CrustBucket_Hull", "#F39A1E")
     mat("M_CrustBucket_HullShade", "#E97C1B")
     mat("M_CrustBucket_HullTrim", "#DB570E")
-    mat("M_CrustBucket_Interior", "#5B2A4A")
-    mat("M_CrustBucket_Seat", "#F2DDA0")
-    mat("M_CrustBucket_Stick", "#4A3A5C")
-    mat("M_CrustBucket_ThrusterBody", "#4A3A5C")
-    mat("M_CrustBucket_ThrusterGlow", "#FAEAAF", emit=4.0)
-    mat("M_CrustBucket_Dome", "#91DCEF", alpha=0.35, rough=0.1)
+    mat("M_CrustBucket_Interior", "#4F6F86")
+    mat("M_CrustBucket_Seat", "#9A9478")
+    mat("M_CrustBucket_Deck", "#8FB4C4")
+    mat("M_CrustBucket_Stick", "#3E4B4C")
+    mat("M_CrustBucket_ThrusterBody", "#EE8A1C")
+    mat("M_CrustBucket_ThrusterRim", "#D6392B")
+    mat("M_CrustBucket_StickerPurple", "#9A7FC8")
+    mat("M_CrustBucket_StickerGreen", "#8FD27A")
+    mat("M_CrustBucket_ThrusterGlow", "#FFC060", emit=4.0)
+    mat("M_CrustBucket_Dome", "#A8E6F6", alpha=0.22, rough=0.1)   # clear light-blue glass
     mat("M_CrustBucket_DomeRim", "#E97C1B")
     mat("M_CrustBucket_Topper", "#FACB2C", emit=1.5)
-    mat("M_CrustBucket_TopperFrame", "#DB570E")
+    mat("M_CrustBucket_TopperBack", "#D6542A")
+    mat("M_CrustBucket_TopperFrame", "#C8381F")
     mat("M_CrustBucket_EmblemRed", "#C84226")
     mat("M_CrustBucket_EmblemCheese", "#F39A1E")
-    mat("M_Pip_Uniform", "#DE663B")
-    mat("M_Pip_UniformRed", "#C84226")
-    mat("M_Pip_Helmet", "#C84226")
-    mat("M_Pip_Visor", "#26304A", rough=0.2)
-    mat("M_Pip_VisorSlice", "#FACB2C")
-    mat("M_Pip_Skin", "#E8B98A")
-    mat("M_Pip_Paper", "#FFF1D0")
+    mat("M_Pip_Uniform", "#EE6A1E")         # orange Plorzod's jacket and cargo pants
+    mat("M_Pip_UniformRed", "#C9501A")      # darker orange: belt, boots, straps, pockets
+    mat("M_Pip_Helmet", "#2B1E1A")          # hair (slot name kept from T-016)
+    mat("M_Pip_Visor", "#FF9A2E", emit=0.4)  # orange visor goggles
+    mat("M_Pip_VisorSlice", "#F4F1E8")      # white reflective stripes
+    mat("M_Pip_Skin", "#9A6440")            # darker skin
+    mat("M_Pip_Paper", "#EDE6D2")           # gloves
+    mat("M_Pip_Black", "#26222A")           # undershirt, belt, headset mic
 
 
 # ---------------------------------------------------------------- geometry helpers
@@ -244,16 +257,18 @@ def surf_r(z, prof):
 
 def build_hull():
     slots = ["M_CrustBucket_Hull", "M_CrustBucket_HullShade", "M_CrustBucket_HullTrim", "M_CrustBucket_Interior",
-             "M_CrustBucket_Seat", "M_CrustBucket_Stick", "M_CrustBucket_ThrusterBody", "M_CrustBucket_ThrusterGlow"]
+             "M_CrustBucket_Seat", "M_CrustBucket_Stick", "M_CrustBucket_ThrusterBody", "M_CrustBucket_ThrusterGlow",
+             "M_CrustBucket_ThrusterRim", "M_CrustBucket_StickerPurple", "M_CrustBucket_StickerGreen", "M_CrustBucket_Deck"]
     b = Builder("SM_CrustBucket_Hull", slots)
     H, S, T, I = slots[0], slots[1], slots[2], slots[3]
+    D = "M_CrustBucket_Deck"
     prof = [(0.0, 0.0), (0.60, 0.0), (0.72, 0.04),                       # flat underside plate
             (1.00, 0.10), (1.20, 0.15), (1.38, 0.20), (1.52, 0.27),      # belly sweep
             (1.59, 0.34), (1.60, 0.40), (1.57, 0.46),                    # rim
             (1.45, 0.52), (1.30, 0.57), (1.15, 0.61), (0.98, 0.65),      # upper slope
             (0.80, 0.665), (0.70, 0.675),                                # deck
             (0.66, 0.66), (0.645, 0.50), (0.60, 0.36), (0.52, 0.28), (0.0, 0.28)]   # recessed cockpit well
-    bands = [S, S, S, S, S, S, T, T, T, H, H, H, H, H, H, T, I, I, I, I]
+    bands = [S, S, S, S, S, S, T, T, T, H, H, H, H, D, D, T, I, I, I, I]   # deck inside the dome is pale blue like the concept
     b.spin(prof, bands)
     # dents: pull outer-skin verts inward, and paint the dent cores deep orange so they read in flat colour
     for v in b.bm.verts:
@@ -286,13 +301,28 @@ def build_hull():
     b.cyl((0, 0.48, 0.28), (0, 0.48, 0.36), 0.10, 0.06, stick, 10)                   # yoke base
     b.limb((0, 0.48, 0.34), (0, 0.44, 0.82), 0.028, 0.028, stick, 8, ends=False)     # yoke shaft
     b.limb((-0.27, 0.44, 0.82), (0.27, 0.44, 0.82), 0.03, 0.03, stick, 8)            # yoke bar
-    # rear thrusters
-    for sx in (-0.60, 0.60):
-        b.box((sx * 0.97, -1.38, 0.34), (0.13, 0.34, 0.12), "M_CrustBucket_ThrusterBody")   # pylon
-        b.cyl((sx, -1.25, 0.32), (sx, -1.64, 0.32), 0.22, 0.22, "M_CrustBucket_ThrusterBody", 14)
-        b.cyl((sx, -1.64, 0.32), (sx, -1.84, 0.32), 0.22, 0.29, "M_CrustBucket_ThrusterBody", 14)
-        b.cyl((sx, -1.835, 0.32), (sx, -1.86, 0.32), 0.20, 0.20, "M_CrustBucket_ThrusterGlow", 14)
-    return b.finish(True)
+    # rear thrusters: big chunky barrels (about 0.7 m across), angled ~12 degrees up, stepped collar, red rim, glow
+    TB, TR, TG = "M_CrustBucket_ThrusterBody", "M_CrustBucket_ThrusterRim", "M_CrustBucket_ThrusterGlow"
+    tilt = math.radians(12)
+    u = Vector((0, -math.cos(tilt), math.sin(tilt)))
+    for sx in (-0.66, 0.66):
+        P0 = Vector((sx, -0.95, 0.30))
+        pt = lambda d: tuple(P0 + u * d)
+        b.cyl(pt(0.0), pt(0.85), 0.30, 0.34, TB, 12)                                   # barrel
+        b.cyl(pt(0.85), pt(0.98), 0.42, 0.42, "M_CrustBucket_HullShade", 12)           # collar step
+        b.cyl(pt(0.98), pt(1.38), 0.34, 0.42, TB, 12)                                  # flare
+        b.cyl(pt(1.38), pt(1.50), 0.46, 0.46, TR, 12)                                  # red rim
+        b.cyl(pt(1.495), pt(1.51), 0.33, 0.33, TG, 12)                                 # exhaust glow
+    # flat paint-patch stickers on the rim (concept: purple and green plates)
+    for ang, zc, w, h, m in ((58, 0.40, 0.34, 0.17, "M_CrustBucket_StickerPurple"),
+                             (132, 0.40, 0.26, 0.14, "M_CrustBucket_StickerGreen"),
+                             (-92, 0.41, 0.30, 0.15, "M_CrustBucket_StickerPurple")):
+        c = math.radians(ang)
+        before = b.snap()
+        bmesh.ops.create_cube(b.bm, size=1.0, matrix=Matrix.Translation((math.cos(c) * 1.595, math.sin(c) * 1.595, zc)) @
+                              Matrix.Rotation(c, 4, "Z") @ Matrix.Diagonal((0.04, w, h, 1.0)))
+        b.tag(before, m)
+    return b.finish(False)
 
 
 # ---------------------------------------------------------------- dome
@@ -303,73 +333,92 @@ def build_dome():
     prof = [(R * math.cos(math.pi / 2 * t / steps), base + Hh * math.sin(math.pi / 2 * t / steps))
             for t in range(steps + 1)]
     prof[-1] = (0.0, base + Hh)
-    b.spin(prof, [slots[0]] * steps, 40)
+    b.spin(prof, [slots[0]] * steps, 24)
     # thin collar ring where the glass meets the hull
     b.spin([(R + 0.03, base - 0.03), (R + 0.03, base + 0.07), (R - 0.02, base + 0.07), (R - 0.02, base - 0.03),
-            (R + 0.03, base - 0.03)], [slots[1]] * 4, 40)
-    return b.finish(True)
-
-
-# ---------------------------------------------------------------- topper
-def build_topper():
-    slots = ["M_CrustBucket_Topper", "M_CrustBucket_TopperFrame", "M_CrustBucket_EmblemRed",
-             "M_CrustBucket_EmblemCheese"]
-    b = Builder("SM_CrustBucket_Topper", slots)
-    Y, F, R, C = slots
-    zb = 1.67   # dome apex 1.70; plinth sinks slightly into it
-    b.prism([(-0.30, zb - 0.06), (0.30, zb - 0.06), (0.24, zb + 0.10), (-0.24, zb + 0.10)], -0.17, 0.17, F)
-    zs = zb + 0.10
-    b.prism([(-0.65, zs), (0.65, zs), (0.65, zs + 0.38), (0, zs + 0.56), (-0.65, zs + 0.38)], -0.20, 0.20, F)
-    panel = [(-0.58, zs + 0.05), (0.58, zs + 0.05), (0.58, zs + 0.35), (0, zs + 0.50), (-0.58, zs + 0.35)]
-    for ya, yb in ((0.19, 0.215), (-0.215, -0.19)):                 # glowing front and back panels
-        b.prism(panel, ya, yb, Y)
-    for sgn in (1, -1):   # pizza-slice emblem, tip down; layered outward on each face
-        def lay(a, c):
-            return (a, c) if sgn > 0 else (-c, -a)
-        y = lambda d: sgn * d
-        b.prism([(-0.30, zs + 0.44), (0.30, zs + 0.44), (0, zs + 0.06)], *lay(0.21, 0.235), R)       # red outline
-        b.prism([(-0.24, zs + 0.40), (0.24, zs + 0.40), (0, zs + 0.12)], *lay(0.235, 0.255), C)      # cheese
-        b.prism([(-0.30, zs + 0.38), (0.30, zs + 0.38), (0.30, zs + 0.45), (-0.30, zs + 0.45)],
-                *lay(0.235, 0.265), F)                                                                # crust
-        for px, pz in ((-0.08, zs + 0.31), (0.08, zs + 0.27), (0.0, zs + 0.19)):                      # pepperoni
-            b.cyl((px, y(0.255), pz), (px, y(0.28), pz), 0.045, 0.045, R, 10)
-    for v in b.bm.verts:   # same 0.75 scale as the approved blockout
-        v.co.x *= 0.75
-        v.co.y *= 0.75
-        v.co.z = zb + (v.co.z - zb) * 0.75
+            (R + 0.03, base - 0.03)], [slots[1]] * 4, 24)
     return b.finish(False)
 
 
-# ---------------------------------------------------------------- Pip, seated, facing +Y
+# ---------------------------------------------------------------- topper (pizza-slice road sign on a stem)
+def oct_pts(cx, cz, hw, hh, c):
+    return [(cx - hw + c, cz - hh), (cx + hw - c, cz - hh), (cx + hw, cz - hh + c), (cx + hw, cz + hh - c),
+            (cx + hw - c, cz + hh), (cx - hw + c, cz + hh), (cx - hw, cz + hh - c), (cx - hw, cz - hh + c)]
+
+
+def build_topper():
+    slots = ["M_CrustBucket_Topper", "M_CrustBucket_TopperFrame", "M_CrustBucket_EmblemRed",
+             "M_CrustBucket_EmblemCheese", "M_CrustBucket_TopperBack", "M_CrustBucket_HullShade"]
+    b = Builder("SM_CrustBucket_Topper", slots)
+    Y, F, R, C, BK, O = slots
+    zb = 1.68   # dome apex 1.70; the stem sinks slightly into it
+    b.cyl((0, 0, zb - 0.02), (0, 0, zb + 0.07), 0.15, 0.11, O, 10)         # base plinth
+    b.cyl((0, 0, zb + 0.05), (0, 0, zb + 0.30), 0.045, 0.045, O, 8)        # stem
+    zc = zb + 0.52                                                          # sign centre height
+    b.prism(oct_pts(0, zc, 0.43, 0.25, 0.09), -0.07, 0.07, F)               # frame (red)
+    b.prism(oct_pts(0, zc, 0.38, 0.20, 0.07), 0.07, 0.085, Y)               # front panel (yellow, glows)
+    b.prism(oct_pts(0, zc, 0.38, 0.20, 0.07), -0.085, -0.07, BK)            # back panel (red-orange)
+    for sgn in (1, -1):   # pizza slice, tip down, layered outward on each face
+        def lay(a, c):
+            return (a, c) if sgn > 0 else (-c, -a)
+        y = lambda d: sgn * d
+        b.prism([(-0.17, zc + 0.12), (0.17, zc + 0.12), (0, zc - 0.17)], *lay(0.085, 0.095), R)          # red outline
+        b.prism([(-0.13, zc + 0.09), (0.13, zc + 0.09), (0, zc - 0.12)], *lay(0.095, 0.105), C)          # cheese
+        b.prism([(-0.19, zc + 0.10), (0.19, zc + 0.10), (0.19, zc + 0.15), (-0.19, zc + 0.15)], *lay(0.095, 0.11), F)   # crust
+        for px, pz in ((-0.05, zc + 0.03), (0.05, zc + 0.0), (0.0, zc - 0.07)):                          # pepperoni
+            b.cyl((px, y(0.10), pz), (px, y(0.115), pz), 0.025, 0.025, R, 8)
+    return b.finish(False)
+
+
+# ---------------------------------------------------------------- Pip, seated, facing +Y (original design, house rendering)
 def build_pip():
     slots = ["M_Pip_Uniform", "M_Pip_UniformRed", "M_Pip_Helmet", "M_Pip_Visor", "M_Pip_VisorSlice",
-             "M_Pip_Skin", "M_Pip_Paper"]
+             "M_Pip_Skin", "M_Pip_Paper", "M_Pip_Black"]
     b = Builder("SM_Pip_Seated", slots)
-    U, R, Hm, V, VS, SK, P = slots
-    b.sphere((0, 0.0, 0.50), (0.25, 0.21, 0.13), U)                      # hips
-    b.sphere((0, -0.03, 0.75), (0.28, 0.21, 0.28), U, 12, 8)            # baggy torso (uniform one size too big)
-    elliptic(b, (0, -0.01), 0.27, 0.21, 0.60, 0.65, R)                   # red belt
-    b.sphere((0, 0.0, 1.00), (0.16, 0.14, 0.06), R, 12, 6)               # collar
-    b.box((0.11, 0.175, 0.82), (0.10, 0.02, 0.055), P)                   # name tag
+    U, R, HR, V, W, SK, G, BL = slots     # jacket/pants, darker orange, hair, goggle lens, white stripe, skin, gloves, black
+    b.cyl((0, -0.02, 0.58), (0, -0.02, 0.76), 0.20, 0.20, BL, 12)
+    b.sphere((0, 0.0, 0.50), (0.26, 0.22, 0.15), U, 12, 8)                 # baggy hips / pants top
+    elliptic(b, (0, -0.01), 0.225, 0.19, 0.60, 0.66, BL, 12)               # black belt
+    b.sphere((0, -0.02, 0.86), (0.27, 0.21, 0.20), U, 14, 9)               # rounded jacket torso
+    b.sphere((0, -0.17, 0.98), (0.17, 0.10, 0.12), U, 10, 7)               # bunched hood at the back of the neck
+    elliptic(b, (0, -0.01), 0.17, 0.15, 0.97, 1.05, U, 12)                 # collar
     for sx in (-1, 1):
-        b.sphere((sx * 0.27, -0.03, 0.92), (0.12, 0.12, 0.12), U)                              # shoulder
-        b.limb((sx * 0.27, -0.03, 0.92), (sx * 0.32, 0.08, 0.76), 0.095, 0.085, U)             # upper arm
-        b.limb((sx * 0.32, 0.08, 0.76), (sx * 0.19, 0.35, 0.83), 0.085, 0.075, U)              # forearm
-        b.sphere((sx * 0.32, 0.08, 0.76), (0.09, 0.09, 0.09), U, 8, 6)                           # elbow
-        b.sphere((sx * 0.185, 0.36, 0.83), (0.085, 0.07, 0.085), R, 10, 7)                      # cuff
-        b.sphere((sx * 0.14, 0.43, 0.83), (0.085, 0.08, 0.085), P, 10, 7)                       # glove on yoke bar
-        b.limb((sx * 0.13, 0.0, 0.50), (sx * 0.14, 0.34, 0.54), 0.115, 0.10, U)                 # thigh
-        b.limb((sx * 0.14, 0.34, 0.54), (sx * 0.14, 0.42, 0.36), 0.10, 0.08, U)                 # shin
-        b.sphere((sx * 0.14, 0.34, 0.54), (0.10, 0.10, 0.10), U, 8, 6)                           # knee
-        b.sphere((sx * 0.14, 0.47, 0.335), (0.095, 0.15, 0.065), R, 12, 7)                      # boot
-    b.sphere((0, 0.0, 1.13), (0.17, 0.17, 0.17), SK, 10, 7)              # head
-    b.sphere((0, -0.01, 1.16), (0.25, 0.25, 0.25), Hm, 14, 9, clip_z=1.08)   # helmet shell
-    elliptic(b, (0, -0.01), 0.245, 0.245, 1.06, 1.10, U, 14)             # helmet rim
-    b.sphere((0, 0.12, 1.14), (0.195, 0.14, 0.115), V, 12, 8)            # visor
-    b.prism([(-0.05, 1.19), (0.05, 1.19), (0, 1.09)], 0.245, 0.27, VS)   # pizza-slice on the visor
-    b.prism([(-0.16, 1.37), (0.16, 1.37), (0.16, 1.42), (0.0, 1.58), (-0.16, 1.42)], -0.09, 0.09, P)   # paper hat
-    b.prism([(-0.17, 1.36), (0.17, 1.36), (0.17, 1.39), (-0.17, 1.39)], -0.10, 0.10, R)  # hat band
-    return b.finish(True)
+        b.box((sx * 0.12, 0.195, 0.88), (0.045, 0.02, 0.2), W)             # white chest stripes
+        b.sphere((sx * 0.25, -0.03, 0.95), (0.11, 0.11, 0.10), U, 10, 7)   # soft round shoulder
+        b.limb((sx * 0.25, -0.03, 0.95), (sx * 0.33, 0.08, 0.77), 0.10, 0.095, U, 10)    # upper arm
+        b.sphere((sx * 0.33, 0.08, 0.77), (0.10, 0.10, 0.10), U, 8, 6)     # elbow
+        b.limb((sx * 0.33, 0.08, 0.77), (sx * 0.20, 0.33, 0.83), 0.095, 0.08, U, 10)     # forearm
+        b.box((sx * 0.37, 0.06, 0.86), (0.025, 0.09, 0.16), W)             # sleeve stripe
+        b.sphere((sx * 0.20, 0.34, 0.83), (0.09, 0.07, 0.09), R, 8, 6)     # knit cuff
+        b.sphere((sx * 0.14, 0.42, 0.83), (0.085, 0.085, 0.085), G, 8, 6)  # glove on the yoke bar
+        b.limb((sx * 0.14, 0.0, 0.52), (sx * 0.15, 0.36, 0.58), 0.14, 0.12, U, 10)         # baggy thigh
+        b.sphere((sx * 0.15, 0.36, 0.58), (0.12, 0.12, 0.12), U, 8, 6)     # knee
+        b.limb((sx * 0.15, 0.36, 0.58), (sx * 0.15, 0.44, 0.40), 0.12, 0.10, U, 10)        # shin
+        b.box((sx * 0.22, 0.20, 0.64), (0.08, 0.15, 0.12), R)              # cargo pocket on the thigh
+        b.cyl((sx * 0.15, 0.44, 0.42), (sx * 0.15, 0.45, 0.36), 0.105, 0.105, R, 10)       # ankle cuff
+        b.box((sx * 0.15, 0.53, 0.33), (0.17, 0.30, 0.13), R)              # boot
+        b.box((sx * 0.15, 0.55, 0.265), (0.18, 0.32, 0.04), BL)            # sole
+    # human head: bigger darker-skin face, short rounded dark hair, orange goggles over the eyes, headset with mic
+    HZ = 1.28
+    b.cyl((0, 0.0, 1.0), (0, 0.0, 1.12), 0.075, 0.075, SK, 8)              # neck
+    b.sphere((0, 0.0, HZ), (0.215, 0.20, 0.235), SK, 12, 9)                # head
+    b.sphere((0, 0.19, HZ - 0.05), (0.045, 0.05, 0.06), SK, 6, 4)          # nose
+    b.sphere((0, 0.185, HZ - 0.14), (0.05, 0.02, 0.012), BL, 6, 4)         # smile
+    for sx in (-1, 1):
+        b.sphere((sx * 0.215, 0.0, HZ - 0.02), (0.035, 0.05, 0.07), SK, 6, 4)   # ears
+    b.sphere((0, -0.035, HZ + 0.035), (0.225, 0.215, 0.235), HR, 12, 9, clip_z=HZ + 0.075)   # short rounded hair cap, forehead left clear
+    b.sphere((0, -0.19, HZ + 0.02), (0.15, 0.06, 0.12), HR, 8, 6)          # hair at the back
+    b.sphere((0, 0.135, HZ + 0.03), (0.215, 0.085, 0.075), R, 12, 6)       # goggle frame (orange) across the eyes
+    for sx in (-1, 1):
+        b.sphere((sx * 0.09, 0.2, HZ + 0.03), (0.085, 0.04, 0.065), V, 10, 6)   # orange lenses
+        b.cyl((sx * 0.225, 0.0, HZ - 0.04), (sx * 0.285, 0.0, HZ - 0.04), 0.095, 0.095, R, 10)   # headset ear cups
+        b.cyl((sx * 0.285, 0.0, HZ - 0.04), (sx * 0.30, 0.0, HZ - 0.04), 0.07, 0.07, BL, 10)
+    for sx in (-1, 1):   # orange headband hugging the hair
+        b.limb((sx * 0.235, 0.0, HZ + 0.03), (sx * 0.17, 0.0, HZ + 0.19), 0.02, 0.02, R, 6)
+        b.limb((sx * 0.17, 0.0, HZ + 0.19), (0.0, 0.0, HZ + 0.265), 0.02, 0.02, R, 6)
+    b.limb((0.30, 0.0, HZ - 0.10), (0.15, 0.2, HZ - 0.15), 0.013, 0.013, BL, 6)     # mic boom
+    b.sphere((0.14, 0.205, HZ - 0.155), (0.032, 0.032, 0.032), BL, 6, 4)
+    return b.finish(False)
 
 
 def main():
