@@ -20,6 +20,7 @@ except NameError:
     sys.path.insert(0, os.path.join(unreal.Paths.project_dir(), "Scripts"))
 import m3_layout as M
 import outline_volume
+import m3_dress
 
 ZDIR = "/Game/Art/T2"
 M3DIR = "/Game/Art/M3"
@@ -144,18 +145,7 @@ def build_map(key, map_path, spec, pts, layout, encounters, difficulty, landmark
     else:
         les.new_level(map_path)
 
-    # Galaxy: the T2 procedural skybox sphere, centred on the tunnel.
-    cx = sum(p[0] for p in pts) / len(pts)
-    cy = sum(p[1] for p in pts) / len(pts)
-    cz = sum(p[2] for p in pts) / len(pts)
-    sky = spawn(unreal.StaticMeshActor, (cx, cy, cz), label="Skybox")
-    sky.static_mesh_component.set_static_mesh(SPHERE)
-    sky.set_actor_scale3d(unreal.Vector(40000, 40000, 40000))
-    sky.static_mesh_component.set_material(0, unreal.load_asset(f"{ZDIR}/M_T2Sky"))
-    sky.static_mesh_component.set_collision_profile_name("NoCollision")
-    sky.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-    sky.static_mesh_component.set_editor_property("generate_overlap_events", False)
-    sky.static_mesh_component.set_cast_shadow(False)
+    # Galaxy: the T-120 sky dome and the tagged landmark are placed by m3_dress.dress() at the end of the build.
     landmarks(pts, spec)
 
     # The tunnel.
@@ -209,6 +199,7 @@ def build_map(key, map_path, spec, pts, layout, encounters, difficulty, landmark
     world.get_world_settings().set_editor_property("default_game_mode", unreal.load_class(None, "/Script/Test.CrustBucketGameMode"))
     place_encounters(track, encounters)
     unreal.log(f"M3 {spec['name']}: length {track.get_length_cm():.0f} cm, par {track.get_par_seconds():.1f} s, timer {track.get_timer_seconds():.1f} s")
+    m3_dress.dress(track, pts, key)   # T-121: sky dome, glass shell slices, sign kit, tagged landmark
     outline_volume.ensure(eas)   # T-119: the vehicle outline (custom stencil post-process), unbound
     les.save_current_level()
     unreal.log(f"M3 {map_path} saved")

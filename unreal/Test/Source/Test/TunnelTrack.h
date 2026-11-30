@@ -208,10 +208,12 @@ public:
 	/** Arc length of the centre line (cm). */
 	UFUNCTION(BlueprintCallable, Category = "Tunnel") float GetLengthCm() const;
 	/** Distance along the centre line of the point nearest to Location, clamped to 0..Length. */
-	float GetClosestDistanceAlongTunnel(const FVector& Location) const;
+	UFUNCTION(BlueprintCallable, Category = "Tunnel") float GetClosestDistanceAlongTunnel(const FVector& Location) const;
 	/** Frame at a distance along the tunnel (clamped). Up is parallel transported, so it stays world up on flat tunnels. */
 	FTunnelFrame GetTunnelFrameAt(float DistanceCm) const;
-	float GetRadiusAt(float DistanceCm) const;
+	/** The frame at a distance as vectors (editor scripts: T-121 places the sign kit with it). */
+	UFUNCTION(BlueprintCallable, Category = "Tunnel") void GetFrameVectorsAt(float DistanceCm, FVector& Center, FVector& Forward, FVector& Right, FVector& Up) const;
+	UFUNCTION(BlueprintCallable, Category = "Tunnel") float GetRadiusAt(float DistanceCm) const;
 	/** Radial distance from the centre line is less than the radius minus the margin. The tube continues straight past both ends. */
 	bool IsInside(const FVector& Location, float MarginCm = 0.f) const;
 	/** Pulls Location radially toward the centre line until it is MarginCm inside the wall (unchanged when already inside). Continuous in Location. */
@@ -232,7 +234,7 @@ public:
 	/** (Right, Up) offset of the lane in the tunnel frame. Centre is (0,0). */
 	FVector2D GetLaneOffsetCm(ETunnelLane Lane, float DistanceCm) const;
 	/** Frame.Center + Right * x + Up * y. */
-	FVector GetLanePosition(ETunnelLane Lane, float DistanceCm) const;
+	UFUNCTION(BlueprintCallable, Category = "Tunnel") FVector GetLanePosition(ETunnelLane Lane, float DistanceCm) const;
 	/** Clears what it spawned before, then spawns a traffic object per traffic placement (none inside the safe start) and a gate per gate
 	 *  placement. Returns the number of traffic actors. Never duplicates. Also runs from BeginPlay when nothing is spawned yet. */
 	UFUNCTION(CallInEditor, Category = "Traffic") int32 SpawnPlacements();

@@ -20,6 +20,7 @@ except NameError:
     sys.path.insert(0, os.path.join(unreal.Paths.project_dir(), "Scripts"))
 import t2_layout as L
 import outline_volume
+import m3_dress
 
 MAP = "/Game/Maps/T2_TunnelGreybox"
 ZDIR = "/Game/Art/T2"
@@ -390,18 +391,8 @@ def spawn(cls, loc=(0, 0, 0), rot=(0, 0, 0), label=None):
     return a
 
 
-# Galaxy: the M1 skybox sphere (gradient with stars), centred on the tunnel and big enough to hold all of it.
-cx = sum(p[0] for p in pts) / len(pts)
-cy = sum(p[1] for p in pts) / len(pts)
+# Galaxy: the T-120 sky dome is placed by m3_dress.dress() (T-121) at the end of the build.
 sphere = unreal.load_asset("/Engine/BasicShapes/Sphere")
-sky = spawn(unreal.StaticMeshActor, (cx, cy, 0), label="Skybox")
-sky.static_mesh_component.set_static_mesh(sphere)
-sky.set_actor_scale3d(unreal.Vector(40000, 40000, 40000))
-sky.static_mesh_component.set_material(0, unreal.load_asset(f"{ZDIR}/M_T2Sky"))
-sky.static_mesh_component.set_collision_profile_name("NoCollision")
-sky.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-sky.static_mesh_component.set_editor_property("generate_overlap_events", False)
-sky.static_mesh_component.set_cast_shadow(False)
 
 # Planets and nebulae outside the shell (decoration only, no collision), at a distance so they read through the transparent tube.
 moon_mats = [PLANETS[0], PLANETS[1]]
@@ -525,6 +516,8 @@ for frac, entry, side, saucers, cruisers in L.ENCOUNTERS:
     enc.set_editor_property("distance_cm", length * frac)
     enc.set_editor_property("wave", wave)
     enc.snap_to_track()
+
+m3_dress.dress(track, pts, "t2")   # T-121: sky dome, glass shell slices, sign kit, Plorzod landmark
 
 _f = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()) + MAP.replace("/Game/", "") + ".umap"
 if os.path.exists(_f):
