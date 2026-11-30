@@ -5,6 +5,7 @@
 #include "OrderDirector.h"
 #include "StyleDriveComponent.h"
 #include "TunnelTrack.h"
+#include "MenuHost.h"
 #include "RunScoring.h"
 #include "EnforcerComponent.h"
 #include "EnforcerShip.h"
@@ -123,10 +124,12 @@ void ACrustBucketHUD::BeginPlay()
 	{
 		D->OnOrderDelivered.AddUObject(this, &ACrustBucketHUD::HandleDelivered);
 	}
+	MenuHost = UMenuHost::Create(this);
 }
 
 void ACrustBucketHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (MenuHost) { MenuHost->Shutdown(); MenuHost = nullptr; }
 	if (ADeliveryDropZone* Z = Zone.Get())
 	{
 		Z->OnOrderDelivered.RemoveAll(this);

@@ -19,6 +19,7 @@ public class Test : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
+			"SlateCore",
 			"DeveloperSettings",
 			"GeometryCore",
 			"GeometryFramework"

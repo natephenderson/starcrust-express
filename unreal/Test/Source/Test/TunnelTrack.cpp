@@ -21,6 +21,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "EngineUtils.h"
 #include "Algo/BinarySearch.h"
+#include "Kismet/GameplayStatics.h"
 
 namespace
 {
@@ -537,7 +538,7 @@ void ATunnelTrack::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	WallCooldownLeft = FMath::Max(0.f, WallCooldownLeft - DeltaSeconds);
-	if (ActiveOrder && !ActiveOrder->IsComplete() && !RunOutcome.bFinished && !bRunAbandoned)
+	if (ActiveOrder && !ActiveOrder->IsComplete() && !RunOutcome.bFinished && !bRunAbandoned && !bRunPaused)
 	{
 		ActiveOrder->Tick(DeltaSeconds);
 		if (ActiveOrder->GetRemaining() <= 0.f)
@@ -603,6 +604,7 @@ UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
 	RunFare = Fare;
 	RunOutcome = FTunnelRunOutcome();
 	bRunAbandoned = false;
+	SetRunPaused(false);
 	LastPayout = FDeliveryPayout();
 	if (DropRing) { DropRing->ResetDelivered(); }
 	// The saved Garage levels reach the ship here, with a full hull (retry included). Changes to the profile mid-run wait for the next start.
@@ -652,6 +654,18 @@ void ATunnelTrack::AbandonRun()
 {
 	if (!IsRunOn()) { return; }
 	bRunAbandoned = true;
+	SetRunPaused(false);
+}
+
+void ATunnelTrack::SetRunPaused(bool bPaused)
+{
+	if (bPaused && !IsRunOn()) { return; }
+	if (bRunPaused == bPaused) { return; }
+	bRunPaused = bPaused;
+	if (UWorld* World = GetWorld())
+	{
+		if (World->IsGameWorld()) { UGameplayStatics::SetGamePaused(World, bPaused); }
+	}
 }
 
 UDeliveryOrder* ATunnelTrack::StartRun()

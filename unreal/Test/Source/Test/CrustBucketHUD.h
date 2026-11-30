@@ -11,6 +11,7 @@
 class ACrustBucketPawn;
 class ADeliveryDropZone;
 class AOrderDirector;
+class UMenuHost;
 
 /** What the HUD marker points at. */
 enum class EHudMarkerTarget : uint8
@@ -289,4 +290,6 @@ private:
 
 	TWeakObjectPtr<ADeliveryDropZone> Zone;
 	TWeakObjectPtr<AOrderDirector> Director;
+	/** The M3 menu screens on this map (null in the headless tests). */
+	UPROPERTY(Transient) TObjectPtr<UMenuHost> MenuHost;
 };
