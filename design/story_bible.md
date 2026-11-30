@@ -58,7 +58,7 @@ Other places: Plorzod Station Prime, the old hub, is now just the junction where
 ### The warp-tunnel network
 
 - What it is: the Warp Roads, a web of enclosed warp tunnels linking every settled region of the Spiral. They are run by the Spiral Transit Authority (the old public works department). Open space between regions takes 400 years to cross and has no cup holders, so nobody goes there on purpose.
-- Why they are transparent: the Authority's brochure says "Scenic by law". A ship in a tunnel can see the stars, planets and nebulae outside, and the tourists like it. The shell cannot be touched from outside and has never been cleaned.
+- Why they are transparent: the Authority's brochure says "Scenic by law". A ship in a tunnel can see the stars, planets and nebulae outside, and the tourists like it. The shell cannot be touched from outside and has never been cleaned. Look: the tube is sun-faded and scruffy, not shiny. Olive, sage and teal panels, a slate road with worn lane paint, flat painted stains and tape, and signs stacked on every wall, rail and gantry (the Plorzod's mascot most of all, peeling). The loud colours are the signs and the vehicles. The galaxy outside is the bright, painterly part (see Design Doc, Art Direction).
 - How they work: each tunnel is a long winding tube with lane markings. Traffic follows the lanes. Everything in a tunnel moves at "tunnel speed", which is whatever the ships can manage.
 - Why they are crowded: the Authority built the roads, sold the lane space, and then stopped counting. Commuters, haulers and tour liners all share the tube. There is debris because the cleaning crew "is on its way".
 - Gags: the tunnel speed limit sign says "Suggested speed: yes." Every tunnel has an emergency exit that is a painting of an exit.
@@ -79,9 +79,9 @@ Other places: Plorzod Station Prime, the old hub, is now just the junction where
 Everything below is a visible traffic type in the tunnels. See the Design Doc (Traffic and obstacles) for how each one plays.
 - **Civilian ships:** commuters and tourists in bubble pods, saucer hatchbacks, tour pods and the occasional unicycle with a force field. Slow, polite, always in the wrong lane. Other Plorzod's couriers (the other 200 pilots) appear as civilians too, and shooting a colleague is "an HR matter". Orbital Oven Co. pods appear as the quietest, tidiest traffic. All of them can be shot, and every one that pops drops scrap (see Scrap: who buys it).
 - **Cargo ships:** big, slow haulers with a lot of rope. Their cargo is silly and spills when they pop: rubber ducks, mattresses, garden gnomes, crates of one-size-fits-all socks, space-hamster wheels, tubs of mystery dip. Spilled cargo is comic only. It bounces off the shell and is gone in seconds.
-- **Star cruisers:** huge luxury liners and tour barges full of waving VIPs, with ice-cream decks and rooftop pools. They cannot be shot: the hull is "armoured against everything except being embarrassing". They sit across lanes at their own speed. They are the tunnel's walls and the player has to go around.
+- **Star cruisers:** huge luxury liners and tour barges full of waving VIPs, with ice-cream decks and rooftop pools. They cannot be shot: the hull is "armoured against everything except being embarrassing". They sit across lanes at their own speed. They are the tunnel's walls and the player has to go around. They wear yellow-and-black hazard chevrons so nobody mistakes them for something shootable (red and white belong to the Enforcers).
 - **Enforcers:** the police of the Warp Roads (see Factions).
-- **Debris and asteroids:** lost hubcaps, loose panels, a floating sofa, spare gnomes, and rocks. Small and medium ones can be shot. Large asteroids are marked red and white and cannot.
+- **Debris and asteroids:** lost hubcaps, loose panels, a floating sofa, spare gnomes, and rocks. Small and medium ones can be shot. Large asteroids are marked with yellow-and-black hazard chevrons and cannot.
 
 ### Scrap: who buys it
 
@@ -226,7 +226,7 @@ A regulator whose inspectors never show up (everyone is afraid of the Gorgonzola
 Writer proposal: the Enforcers sit beside the Board, they do not replace it. The Director decides.
 - Who they are: the Tunnel Enforcement Patrol, the traffic police of the Warp Roads, run by the Spiral Transit Authority. People just say "the Enforcers". Unlike the Board's inspectors, the Enforcers always show up, and fast, because they are paid per ticket.
 - Gameplay role: they wait at fixed posts along every tunnel (stakeouts, the police station, roadblocks and on-ramp patrols, see Enforcer encounters). When the courier passes, a wave arrives from ahead, holds station in front of Pip, shoots back at him and charges tractor beams with a countdown (see Design Doc, Enforcers and encounters). They no longer ram, and they can be shot down for scrap. There is no heat: they show up because they are posted there.
-- Look: chunky, round blue-and-white cruisers with big flashing sirens and a "WE ARE HERE TO HELP" sign. Art decides the final look.
+- Look: chunky, round red-and-white striped cruisers with big flashing sirens, a dark outline and a "WE ARE HERE TO HELP" sign (matches the approved Enforcer sheets and the Art Direction). Red and white mean police; avoid-only objects use yellow-and-black chevrons instead.
 - Personality: polite, procedural, endlessly patient, sorry about the paperwork. They never swear and they never get angry. They only get more formal.
 - Voice (radio chatter, by encounter): stakeout "This is not a stakeout. We are simply parked." Police station "Welcome to the station. You were told to slow down." Roadblock "There is a gap. It is a polite gap." Lockdown "Beam connected. Please enjoy the stillness."
 - Callsigns: Unit 7, Unit 7-and-a-half, and Unit 12 (who is on his first day).

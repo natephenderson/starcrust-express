@@ -52,7 +52,7 @@ Vehicles (kept from the approved Crust Bucket, they must stay the most saturated
 - No legible text (image models garble it; use alien glyph shapes and mascot icons; the 3D Artist fixes lettering).
 - Do not copy any existing game's city, characters, logos, signs, text layouts or screenshots. No real brands.
 - Do not mute the vehicles. Muted environment, loud vehicles.
-- Avoid red-and-white stripes anywhere except Enforcer hulls and hazards (Design Doc: red/white = avoid-only).
+- Red-and-white stripes are for Enforcer hulls only. Avoid-only hazards (large asteroids, star cruisers) use yellow-and-black hazard chevrons with a flashing yellow beacon (T-111).
 - No gore, no wreckage with people in it, no realistic fire.
 
 ## Prompt blocks
