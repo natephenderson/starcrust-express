@@ -1,0 +1,37 @@
+{
+  "prompt": "Chase camera view from just behind and slightly above the saucer delivery ship as it flies down the middle of a long, fully enclosed warp-tunnel highway toward a vanishing point; the ship is large in the lower centre of the frame, seen from behind. The tunnel is a complete round tube: the curved wall and ceiling are a transparent shell with thin painted ribs, so that flat painterly dusty-teal sky, flat cream clouds and a distant planet show through it above and to the sides. Flat painted lane markings on the road deck. The walls are packed with oversized peeling billboards of a cheerful round pizza mascot with a huge grin, and crooked, stacked, overlapping alien shop signs in red, orange and yellow. The ship is the orange saucer delivery ship from the first reference image (orange dented hull, pale-blue glass dome with a small pilot, yellow delivery-sign topper with an abstract pizza-slice icon, two round thrusters at the back), seen from behind, bold near-black outline, flat colours. Render look: a real-time 3D game engine screenshot of texture-mapped low-poly meshes with a toon shader, like a game from 2001-2003 shown at high resolution: the tube shell is a faceted polygon mesh with chunky painted ribs of flat olive and sage colour and NO dark contour lines of any kind; walls, signs, kiosks and the road are flat-colour textured polygons whose edges are defined only by the colour change between faces, never by ink lines; clouds seen through the glass are flat painted shapes on a flat teal sky. Only the ship carries a thick near-black outline. Every sign shows only invented glyph shapes, arrows, stars or the round smiling pizza mascot: no Latin letters at all (do not write PIZZA or any word). Sign glyphs must be geometric made-up symbols (circles, bars, hooks, dots, arrows) that do not resemble Latin letters. The ship is large in the lower centre, the tube bends gently left, a large peeling mascot billboard on the right wall and a wall of stacked shopfronts and hanging glyph signs on the left, one boost-gate ring of yellow lights far ahead. Art direction: a screenshot from an early-2000s cel-shaded 3D video game, NOT a 2D cartoon illustration. Low-poly, flat-shaded geometry with hand-painted flat textures, no gradients, no gloss, no soft lighting, no glow or bloom. Bold thick near-black outlines on the vehicles ONLY; the environment (walls, buildings, signs, ground) has no outlines. Muted sun-faded palette: olive, sage, teal, dusty green, cream. Red, orange and yellow appear mainly on signs. Dense cluttered signage using invented alien glyph shapes and icons. ABSOLUTELY NO letters, numerals or readable words anywhere, in any language, including on signs, stickers and the ship: every sign shows only abstract made-up glyphs, arrows, stars or the round mascot face. Slightly grungy, lived-in surfaces as flat painted stains and scuffs. Painterly sky with flat cloud shapes. Vehicles are the most saturated, most readable thing in the frame. Do not copy any existing game or brand.",
+  "refs": [
+    "work/T-110/nano_banana/bucket_front34/bucket_front34_1.jpg"
+  ],
+  "aspect": "16:9",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 923,
+    "candidatesTokenCount": 1349,
+    "totalTokenCount": 2521,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 665
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 258
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 249,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.1366,
+  "model_text": "",
+  "created": "2026-11-29 23:01:48"
+}
