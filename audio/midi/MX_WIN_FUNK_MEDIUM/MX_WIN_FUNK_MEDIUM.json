@@ -1,0 +1,530 @@
+{
+ "cue": "MX_WIN_FUNK_MEDIUM",
+ "tempo": 128,
+ "time_signature": [
+  4,
+  4
+ ],
+ "key": "A (dorian motif ending on A6/9)",
+ "loop": false,
+ "length_beats": 6,
+ "tail_sec": 1.3,
+ "style": "Street funk sting",
+ "parts": [
+  {
+   "name": "Drums",
+   "voice": "drums",
+   "channel": 9,
+   "notes": [
+    {
+     "pitch": 36,
+     "start": 0,
+     "dur": 0.25,
+     "vel": 105
+    },
+    {
+     "pitch": 36,
+     "start": 2,
+     "dur": 0.25,
+     "vel": 105
+    },
+    {
+     "pitch": 36,
+     "start": 4,
+     "dur": 0.25,
+     "vel": 105
+    },
+    {
+     "pitch": 38,
+     "start": 1,
+     "dur": 0.25,
+     "vel": 105
+    },
+    {
+     "pitch": 38,
+     "start": 3,
+     "dur": 0.25,
+     "vel": 105
+    },
+    {
+     "pitch": 39,
+     "start": 1,
+     "dur": 0.2,
+     "vel": 80
+    },
+    {
+     "pitch": 39,
+     "start": 3,
+     "dur": 0.2,
+     "vel": 80
+    },
+    {
+     "pitch": 39,
+     "start": 4,
+     "dur": 0.2,
+     "vel": 80
+    },
+    {
+     "pitch": 38,
+     "start": 3.25,
+     "dur": 0.2,
+     "vel": 60
+    },
+    {
+     "pitch": 38,
+     "start": 3.5,
+     "dur": 0.2,
+     "vel": 76
+    },
+    {
+     "pitch": 38,
+     "start": 3.75,
+     "dur": 0.2,
+     "vel": 92
+    },
+    {
+     "pitch": 49,
+     "start": 4,
+     "dur": 2,
+     "vel": 85
+    },
+    {
+     "pitch": 42,
+     "start": 0.0,
+     "dur": 0.1,
+     "vel": 62
+    },
+    {
+     "pitch": 42,
+     "start": 0.5,
+     "dur": 0.1,
+     "vel": 62
+    },
+    {
+     "pitch": 42,
+     "start": 1.0,
+     "dur": 0.1,
+     "vel": 62
+    },
+    {
+     "pitch": 42,
+     "start": 1.5,
+     "dur": 0.1,
+     "vel": 62
+    },
+    {
+     "pitch": 42,
+     "start": 2.0,
+     "dur": 0.1,
+     "vel": 62
+    },
+    {
+     "pitch": 42,
+     "start": 2.5,
+     "dur": 0.1,
+     "vel": 62
+    },
+    {
+     "pitch": 42,
+     "start": 3.0,
+     "dur": 0.1,
+     "vel": 62
+    },
+    {
+     "pitch": 42,
+     "start": 3.5,
+     "dur": 0.1,
+     "vel": 62
+    },
+    {
+     "pitch": 62,
+     "start": 1.5,
+     "dur": 0.15,
+     "vel": 60
+    },
+    {
+     "pitch": 63,
+     "start": 2.0,
+     "dur": 0.15,
+     "vel": 60
+    },
+    {
+     "pitch": 62,
+     "start": 2.5,
+     "dur": 0.15,
+     "vel": 60
+    }
+   ],
+   "kit": "funk",
+   "gain": 1.0
+  },
+  {
+   "name": "Bass",
+   "voice": "slap",
+   "channel": 1,
+   "notes": [
+    {
+     "pitch": 45,
+     "start": 0,
+     "dur": 0.4,
+     "vel": 105,
+     "kind": "T"
+    },
+    {
+     "pitch": 45,
+     "start": 0.75,
+     "dur": 0.2,
+     "vel": 60,
+     "kind": "G"
+    },
+    {
+     "pitch": 49,
+     "start": 1.5,
+     "dur": 0.3,
+     "vel": 95,
+     "kind": "T"
+    },
+    {
+     "pitch": 52,
+     "start": 2,
+     "dur": 0.3,
+     "vel": 95,
+     "kind": "T"
+    },
+    {
+     "pitch": 55,
+     "start": 3,
+     "dur": 0.3,
+     "vel": 95,
+     "kind": "P"
+    },
+    {
+     "pitch": 45,
+     "start": 4,
+     "dur": 1.8,
+     "vel": 110,
+     "kind": "T"
+    }
+   ],
+   "program": 37,
+   "gain": 0.75
+  },
+  {
+   "name": "Lead",
+   "voice": "bright",
+   "channel": 7,
+   "notes": [
+    {
+     "pitch": 76,
+     "start": 0,
+     "dur": 0.4,
+     "vel": 98
+    },
+    {
+     "pitch": 79,
+     "start": 1,
+     "dur": 0.4,
+     "vel": 98
+    },
+    {
+     "pitch": 81,
+     "start": 1.5,
+     "dur": 0.4,
+     "vel": 98
+    },
+    {
+     "pitch": 79,
+     "start": 2.5,
+     "dur": 0.4,
+     "vel": 98
+    },
+    {
+     "pitch": 76,
+     "start": 3,
+     "dur": 0.4,
+     "vel": 98
+    },
+    {
+     "pitch": 81,
+     "start": 3.5,
+     "dur": 0.4,
+     "vel": 100
+    },
+    {
+     "pitch": 88,
+     "start": 4,
+     "dur": 2,
+     "vel": 108
+    }
+   ],
+   "program": 80,
+   "gain": 0.42,
+   "rev": 0.14,
+   "dly": 0.1
+  },
+  {
+   "name": "Horn",
+   "voice": "horn",
+   "channel": 4,
+   "notes": [
+    {
+     "pitch": 57,
+     "start": 2.5,
+     "dur": 0.3,
+     "vel": 90
+    },
+    {
+     "pitch": 61,
+     "start": 2.5,
+     "dur": 0.3,
+     "vel": 90
+    },
+    {
+     "pitch": 64,
+     "start": 2.5,
+     "dur": 0.3,
+     "vel": 90
+    },
+    {
+     "pitch": 66,
+     "start": 2.5,
+     "dur": 0.3,
+     "vel": 90
+    },
+    {
+     "pitch": 71,
+     "start": 2.5,
+     "dur": 0.3,
+     "vel": 90
+    },
+    {
+     "pitch": 57,
+     "start": 4,
+     "dur": 1.6,
+     "vel": 100
+    },
+    {
+     "pitch": 61,
+     "start": 4,
+     "dur": 1.6,
+     "vel": 100
+    },
+    {
+     "pitch": 64,
+     "start": 4,
+     "dur": 1.6,
+     "vel": 100
+    },
+    {
+     "pitch": 66,
+     "start": 4,
+     "dur": 1.6,
+     "vel": 100
+    },
+    {
+     "pitch": 71,
+     "start": 4,
+     "dur": 1.6,
+     "vel": 100
+    }
+   ],
+   "program": 61,
+   "gain": 0.42,
+   "rev": 0.12
+  },
+  {
+   "name": "EP",
+   "voice": "ep",
+   "channel": 3,
+   "notes": [
+    {
+     "pitch": 57,
+     "start": 4,
+     "dur": 2,
+     "vel": 72
+    },
+    {
+     "pitch": 61,
+     "start": 4,
+     "dur": 2,
+     "vel": 72
+    },
+    {
+     "pitch": 64,
+     "start": 4,
+     "dur": 2,
+     "vel": 72
+    },
+    {
+     "pitch": 66,
+     "start": 4,
+     "dur": 2,
+     "vel": 72
+    },
+    {
+     "pitch": 71,
+     "start": 4,
+     "dur": 2,
+     "vel": 72
+    }
+   ],
+   "program": 4,
+   "gain": 0.38,
+   "rev": 0.2
+  },
+  {
+   "name": "Vox",
+   "voice": "vox",
+   "channel": 5,
+   "notes": [
+    {
+     "pitch": 69,
+     "start": 3.5,
+     "dur": 0.25,
+     "vel": 105,
+     "vowel": "e",
+     "vowel2": "i"
+    }
+   ],
+   "program": 53,
+   "gain": 0.55,
+   "rev": 0.15
+  },
+  {
+   "name": "Clav",
+   "voice": "clav",
+   "channel": 2,
+   "notes": [
+    {
+     "pitch": 73,
+     "start": 0.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 76,
+     "start": 0.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 78,
+     "start": 0.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 73,
+     "start": 0.75,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 76,
+     "start": 0.75,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 78,
+     "start": 0.75,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 73,
+     "start": 1.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 76,
+     "start": 1.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 78,
+     "start": 1.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 73,
+     "start": 1.75,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 76,
+     "start": 1.75,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 78,
+     "start": 1.75,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 73,
+     "start": 2.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 76,
+     "start": 2.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 78,
+     "start": 2.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 73,
+     "start": 2.75,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 76,
+     "start": 2.75,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 78,
+     "start": 2.75,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 73,
+     "start": 3.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 76,
+     "start": 3.25,
+     "dur": 0.1,
+     "vel": 60
+    },
+    {
+     "pitch": 78,
+     "start": 3.25,
+     "dur": 0.1,
+     "vel": 60
+    }
+   ],
+   "program": 7,
+   "gain": 0.3,
+   "pan": -0.3
+  }
+ ]
+}

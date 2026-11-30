@@ -1,0 +1,194 @@
+{
+ "cue": "MX_FAIL_FUNK",
+ "tempo": 120,
+ "time_signature": [
+  4,
+  4
+ ],
+ "key": "A minor-ish",
+ "loop": false,
+ "length_beats": 5,
+ "tail_sec": 0.5,
+ "style": "Comic funk 'sad' sting",
+ "parts": [
+  {
+   "name": "Trombone",
+   "voice": "trombone",
+   "channel": 0,
+   "notes": [
+    {
+     "pitch": 70,
+     "start": 0,
+     "dur": 0.9,
+     "vel": 95
+    },
+    {
+     "pitch": 69,
+     "start": 1,
+     "dur": 0.9,
+     "vel": 92
+    },
+    {
+     "pitch": 68,
+     "start": 2,
+     "dur": 0.9,
+     "vel": 90
+    },
+    {
+     "pitch": 67,
+     "start": 3,
+     "dur": 1.6,
+     "vel": 96,
+     "glide": -5
+    }
+   ],
+   "program": 57,
+   "gain": 0.85,
+   "rev": 0.1
+  },
+  {
+   "name": "Bass",
+   "voice": "slap",
+   "channel": 1,
+   "notes": [
+    {
+     "pitch": 45,
+     "start": 0,
+     "dur": 0.6,
+     "vel": 105,
+     "kind": "T"
+    },
+    {
+     "pitch": 44,
+     "start": 1,
+     "dur": 0.6,
+     "vel": 100,
+     "kind": "T"
+    },
+    {
+     "pitch": 43,
+     "start": 2,
+     "dur": 0.6,
+     "vel": 100,
+     "kind": "T"
+    },
+    {
+     "pitch": 42,
+     "start": 3,
+     "dur": 0.6,
+     "vel": 100,
+     "kind": "T"
+    },
+    {
+     "pitch": 41,
+     "start": 3.75,
+     "dur": 0.5,
+     "vel": 100,
+     "kind": "T"
+    },
+    {
+     "pitch": 40,
+     "start": 4.25,
+     "dur": 0.7,
+     "vel": 108,
+     "kind": "T"
+    }
+   ],
+   "program": 37,
+   "gain": 0.75
+  },
+  {
+   "name": "Drums",
+   "voice": "drums",
+   "channel": 9,
+   "notes": [
+    {
+     "pitch": 37,
+     "start": 3.5,
+     "dur": 0.1,
+     "vel": 90
+    },
+    {
+     "pitch": 37,
+     "start": 3.75,
+     "dur": 0.1,
+     "vel": 90
+    },
+    {
+     "pitch": 36,
+     "start": 4,
+     "dur": 0.25,
+     "vel": 110
+    },
+    {
+     "pitch": 38,
+     "start": 4,
+     "dur": 0.25,
+     "vel": 100
+    },
+    {
+     "pitch": 49,
+     "start": 4,
+     "dur": 2,
+     "vel": 60
+    },
+    {
+     "pitch": 56,
+     "start": 0,
+     "dur": 0.2,
+     "vel": 60
+    },
+    {
+     "pitch": 56,
+     "start": 2,
+     "dur": 0.2,
+     "vel": 50
+    },
+    {
+     "pitch": 42,
+     "start": 0.0,
+     "dur": 0.1,
+     "vel": 40
+    },
+    {
+     "pitch": 42,
+     "start": 0.5,
+     "dur": 0.1,
+     "vel": 40
+    },
+    {
+     "pitch": 42,
+     "start": 1.0,
+     "dur": 0.1,
+     "vel": 40
+    },
+    {
+     "pitch": 42,
+     "start": 1.5,
+     "dur": 0.1,
+     "vel": 40
+    },
+    {
+     "pitch": 42,
+     "start": 2.0,
+     "dur": 0.1,
+     "vel": 40
+    },
+    {
+     "pitch": 42,
+     "start": 2.5,
+     "dur": 0.1,
+     "vel": 40
+    },
+    {
+     "pitch": 42,
+     "start": 3.0,
+     "dur": 0.1,
+     "vel": 40
+    }
+   ],
+   "kit": "funk",
+   "gain": 0.9
+  }
+ ]
+}
