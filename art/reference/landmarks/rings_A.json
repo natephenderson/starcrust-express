@@ -1,0 +1,38 @@
+{
+  "prompt": "The first reference image is the approved look for the warp-tunnel: keep its exact art style, faceted flat-shaded olive ribs, glass shell with flat cream clouds, dusty teal sky, sun-faded sage/teal/olive palette, slate road, and red/orange/yellow glyph signs with the peeling round smiling pizza mascot. Do NOT make the palette cooler or neon. Scene: Pepperoni Rings Loop, outside view. Chase camera from behind the ship flying down a long sweeping banked curve of the faceted olive-ribbed glass tunnel; the tunnel interior stays exactly in the approved palette. The orange saucer delivery ship is the Crust Bucket from the ship reference image (orange hull, pale-blue glass dome with a pilot seated inside, yellow delivery-sign topper, two big round thrusters at the back), seen from behind, large in the lower centre of the frame, bold near-black outline. Outside the glass shell a huge ringed gas giant fills half the sky: banded flat-painted cream, gold and dusty orange-yellow clouds, with a wide flat ring across the sky, and ring debris outside the shell: spinning round pepperoni-red-brown rocks and tumbling ice chunks as flat low-poly shapes, a small moon casting a flat shadow. Gold-ochre is this tunnel's accent colour; keep the road, ribs and signs inside as in the first reference. A few wall signs with glyphs and the peeling pizza mascot. Render look: a screenshot of an early-2000s cel-shaded 3D video game, low-poly flat-shaded geometry with hand-painted flat textures, no gradients, no gloss, no glow or bloom, no soft lighting. Only vehicles (the ship and Enforcer saucers and cruisers) carry a thick near-black outline; the environment (shell, ribs, buildings, signs, road) has NO ink outlines, edges are colour changes between flat faces. Muted sun-faded palette of olive, sage, teal, dusty green and cream (about 70 percent of the frame); red, orange and yellow only on signs and small accents; vehicles are the most saturated things on screen. Dense cluttered signage using invented alien glyph shapes, arrows, stars and the round pizza mascot; NO Latin letters, numerals or readable words anywhere, except where this prompt explicitly names a word. Flat painted grime, stains and tape. Do not copy any existing game or brand. 16:9 widescreen concept frame.",
+  "refs": [
+    "art/reference/tunnel/tunnel_1_faceted_bend_I1.jpg",
+    "art/reference/crust_bucket/bucket_rear34.jpg"
+  ],
+  "aspect": "16:9",
+  "size": "1K",
+  "model": "gemini-3-pro-image",
+  "endpoint": "v1/models/gemini-3-pro-image:generateContent",
+  "generator": "Nano Banana Pro (Gemini API)",
+  "usage": {
+    "promptTokenCount": 1021,
+    "candidatesTokenCount": 1372,
+    "totalTokenCount": 2674,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 505
+      },
+      {
+        "modality": "IMAGE",
+        "tokenCount": 516
+      }
+    ],
+    "candidatesTokensDetails": [
+      {
+        "modality": "IMAGE",
+        "tokenCount": 1120
+      }
+    ],
+    "thoughtsTokenCount": 281,
+    "serviceTier": "standard"
+  },
+  "est_cost_usd": 0.1373,
+  "model_text": "",
+  "created": "2026-11-30 00:00:31"
+}
