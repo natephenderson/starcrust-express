@@ -289,6 +289,12 @@ float ATunnelTrack::GetLengthCm() const
 	return Samples.Num() > 0 ? Samples.Last().Dist : 0.f;
 }
 
+void ATunnelTrack::GetFrameVectorsAt(float DistanceCm, FVector& Center, FVector& Forward, FVector& Right, FVector& Up) const
+{
+	const FTunnelFrame F = GetTunnelFrameAt(DistanceCm);
+	Center = F.Center; Forward = F.Forward; Right = F.Right; Up = F.Up;
+}
+
 FTunnelFrame ATunnelTrack::GetTunnelFrameAt(float DistanceCm) const
 {
 	EnsureSampled();
