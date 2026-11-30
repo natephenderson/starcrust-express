@@ -1224,6 +1224,25 @@ void ACrustBucketPawn::BuildInputAssets()
 	AddPressed(ContinueAction, EKeys::Enter);
 }
 
+bool ACrustBucketPawn::IsInputMapped() const
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr;
+	UEnhancedInputLocalPlayerSubsystem* Subsystem = LP ? LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+	return Subsystem && MappingContext && Subsystem->HasMappingContext(MappingContext);
+}
+
+bool ACrustBucketPawn::EnsureInputMapped()
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr;
+	UEnhancedInputLocalPlayerSubsystem* Subsystem = LP ? LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+	if (!Subsystem) { return false; }
+	if (!MappingContext) { return false; }   // SetupPlayerInputComponent never ran: the caller re-possesses
+	if (!Subsystem->HasMappingContext(MappingContext)) { Subsystem->AddMappingContext(MappingContext, 0); }
+	return Subsystem->HasMappingContext(MappingContext);
+}
+
 void ACrustBucketPawn::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);

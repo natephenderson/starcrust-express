@@ -61,6 +61,10 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	/** True when this pawn's Enhanced Input mapping context is active on its controller's local player. */
+	bool IsInputMapped() const;
+	/** Adds the mapping context to the controller's local player (builds the input assets first if needed). Returns whether it is active afterwards. */
+	bool EnsureInputMapped();
 
 	const FShipFlightModel& GetFlightModel() const { return Flight; }
 	EBoostState GetBoostState() const { return Flight.GetBoostState(); }

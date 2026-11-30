@@ -1,4 +1,5 @@
 #include "StarcrustAudio.h"
+#include "Test.h"
 #include "Components/AudioComponent.h"
 #include "Containers/Ticker.h"
 #include "Engine/Engine.h"
@@ -69,6 +70,7 @@ namespace
 		if (USoundClass* Cached = Cache.Get()) { return Cached; }
 		const FString Path = FString::Printf(TEXT("/Game/Audio/SoundClasses/%s.%s"), Name, Name);
 		USoundClass* C = LoadObject<USoundClass>(nullptr, *Path);
+		if (!C) { UE_LOG(LogTest, Error, TEXT("Audio: sound class %s could not be loaded (not cooked?)"), *Path); }
 		if (C)
 		{
 			C->AddToRoot();   // the volume lives on the loaded asset: it must not be collected and reloaded
@@ -81,7 +83,9 @@ namespace
 	{
 		const FString N = Cue.ToString();
 		const TCHAR* Folder = N.StartsWith(TEXT("MX_")) ? TEXT("Music") : TEXT("SFX");
-		return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s/%s.%s"), Folder, *N, *N));
+		USoundBase* Sound = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Audio/%s/%s.%s"), Folder, *N, *N));
+		if (!Sound) { UE_LOG(LogTest, Error, TEXT("Audio: cue %s could not be loaded from /Game/Audio/%s (not cooked?)"), *N, Folder); }
+		return Sound;
 	}
 
 	void Kill(TWeakObjectPtr<UAudioComponent>& Comp)
@@ -104,6 +108,7 @@ namespace
 		C->bIsUISound = bUiSound;   // music keeps playing (ducked) under the pause menu
 		C->AddToRoot();
 		C->Play();
+		UE_LOG(LogTest, Log, TEXT("Audio: started %s (playing=%d, volume=%.2f)"), *Cue.ToString(), C->IsPlaying() ? 1 : 0, Volume);
 		return C;
 	}
 
@@ -194,7 +199,11 @@ void FStarcrustAudio::PlaySfx(FName Cue)
 	Rec(EAudioEventType::Sfx, Cue);
 	if (!PlayReal()) { return; }
 	UWorld* World = GEngine->GetCurrentPlayWorld();
-	if (USoundBase* Sound = World ? LoadCue(Cue) : nullptr) { UGameplayStatics::PlaySound2D(World, Sound); }
+	if (USoundBase* Sound = World ? LoadCue(Cue) : nullptr)
+	{
+		UGameplayStatics::PlaySound2D(World, Sound);
+		UE_LOG(LogTest, Log, TEXT("Audio: sfx %s played"), *Cue.ToString());
+	}
 }
 
 void FStarcrustAudio::StartLoop(FName Cue)

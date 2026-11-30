@@ -35,6 +35,13 @@ FString UMenuDebugLibrary::MenuCommand(UObject* WorldContext, const FString& Com
 		P.Cheddar += N;
 		P.ScrapInHold += 7;
 	}
+	else if (C == TEXT("unlockall"))
+	{
+		// Smoke runs: open every tunnel on the route map without playing for the stars.
+		UStarcrustSaveGame& P = FProfileStore::Get();
+		P.Normalize();
+		for (FTunnelRecord& T : P.Tunnels) { T.bUnlocked = true; }
+	}
 	else { bOk = false; }
 	return FString::Printf(TEXT("%s %s screen=%d"), *C, bOk ? TEXT("ok") : TEXT("refused"), static_cast<int32>(F.GetScreen()));
 }

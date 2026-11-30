@@ -6,6 +6,13 @@
 #include "Misc/CoreMisc.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "MenuDebug.h"
+#include "CrustBucketPawn.h"
+#include "Test.h"
+#include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/SViewport.h"
 
 namespace
 {
@@ -13,6 +20,28 @@ namespace
 	{
 		virtual bool Exec_Dev(UWorld* InWorld, const TCHAR* Cmd, FOutputDevice& Ar) override
 		{
+			if (FParse::Command(&Cmd, TEXT("TlMenu")))
+			{
+				// Drives the menu flow from the console (packaged smoke runs): TlMenu start | submit Name | select 0 | launch ...
+				const FString Result = UMenuDebugLibrary::MenuCommand(InWorld, FString(Cmd).TrimStartAndEnd());
+				UE_LOG(LogTest, Log, TEXT("TlMenu %s -> %s"), Cmd, *Result);
+				return true;
+			}
+			if (FParse::Command(&Cmd, TEXT("TlReport")))
+			{
+				// One log line with what the smoke test needs: ship transform, possession, input mapping, steer input, Slate focus.
+				APlayerController* PC = InWorld ? UGameplayStatics::GetPlayerController(InWorld, 0) : nullptr;
+				ACrustBucketPawn* Ship = nullptr;
+				if (InWorld) { for (TActorIterator<ACrustBucketPawn> It(InWorld); It; ++It) { Ship = *It; break; } }
+				const TSharedPtr<SWidget> Focus = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetKeyboardFocusedWidget() : nullptr;
+				const bool bViewportFocus = GEngine && GEngine->GameViewport && Focus.IsValid() && Focus == GEngine->GameViewport->GetGameViewportWidget();
+				UE_LOG(LogTest, Log, TEXT("TlReport: map=%s ship=%s loc=%s rot=%s possessed=%d inputMapped=%d cursor=%d viewportFocused=%d focusWidget=%s"),
+					InWorld ? *InWorld->GetMapName() : TEXT("?"), Ship ? *Ship->GetName() : TEXT("none"),
+					Ship ? *Ship->GetActorLocation().ToCompactString() : TEXT("-"), Ship ? *Ship->GetActorRotation().ToCompactString() : TEXT("-"),
+					(PC && Ship && PC->GetPawn() == Ship) ? 1 : 0, (Ship && Ship->IsInputMapped()) ? 1 : 0, (PC && PC->bShowMouseCursor) ? 1 : 0,
+					bViewportFocus ? 1 : 0, Focus.IsValid() ? *Focus->GetTypeAsString() : TEXT("none"));
+				return true;
+			}
 			if (!FParse::Command(&Cmd, TEXT("TlScript"))) { return false; }
 			struct FRun { TArray<FString> Steps; int32 Next = 0; float Wait = 0.f; };
 			TSharedRef<FRun> Run = MakeShared<FRun>();
