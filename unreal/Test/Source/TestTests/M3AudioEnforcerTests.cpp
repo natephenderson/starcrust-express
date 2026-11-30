@@ -29,6 +29,7 @@ bool FAudWaveLayer::RunTest(const FString&)
 	FAudioScope A;
 	EnfTest::FEnfRig R;
 	if (!TestTrue(TEXT("Rig"), R.Valid())) { return false; }
+	FStarcrustAudio::ClearEvents();   // the rig's run start already recorded the loop and its stem starting
 	FStarcrustAudio::Tuning().EnforcerFadeInSec = 0.5f;
 	FStarcrustAudio::Tuning().EnforcerFadeOutSec = 0.5f;
 	R.H->EncounterMaxSec = 2.f;
