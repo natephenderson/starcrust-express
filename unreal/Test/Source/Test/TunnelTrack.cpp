@@ -1,5 +1,6 @@
 #include "TunnelTrack.h"
 #include "ProfileStore.h"
+#include "StarcrustAudio.h"
 #include "StarcrustSaveGame.h"
 #include "MetaRules.h"
 #include "CrustBucketPawn.h"
@@ -541,6 +542,17 @@ void ATunnelTrack::Tick(float DeltaSeconds)
 	if (ActiveOrder && !ActiveOrder->IsComplete() && !RunOutcome.bFinished && !bRunAbandoned && !bRunPaused)
 	{
 		ActiveOrder->Tick(DeltaSeconds);
+		// The last 10 seconds tick once per second (never while paused: this block does not run then).
+		const float Left = ActiveOrder->GetRemaining();
+		if (Left > 0.f && Left <= 10.f)
+		{
+			const int32 WholeSec = FMath::CeilToInt(Left);
+			if (WholeSec != LastTimerTickSec)
+			{
+				LastTimerTickSec = WholeSec;
+				FStarcrustAudio::PlaySfx(FName(TEXT("SFX_TIMER_TICK_LAST10")));
+			}
+		}
 		if (ActiveOrder->GetRemaining() <= 0.f)
 		{
 			FailRun(ERunFailReason::OutOfTime);
@@ -605,6 +617,11 @@ UDeliveryOrder* ATunnelTrack::StartRun(int32 Fare)
 	RunOutcome = FTunnelRunOutcome();
 	bRunAbandoned = false;
 	SetRunPaused(false);
+	LastTimerTickSec = INT32_MAX;
+	// The flight loop of this tunnel (a retry keeps the one already playing), the Enforcer layer off, no pause duck.
+	FStarcrustAudio::SetMusicPaused(false);
+	FStarcrustAudio::SetMusic(FStarcrustAudio::FlightLoopFor(FMetaRules::TunnelFor(Difficulty)));
+	FStarcrustAudio::SetEnforcerActive(false);
 	LastPayout = FDeliveryPayout();
 	if (DropRing) { DropRing->ResetDelivered(); }
 	// The saved Garage levels reach the ship here, with a full hull (retry included). Changes to the profile mid-run wait for the next start.
@@ -655,6 +672,9 @@ void ATunnelTrack::AbandonRun()
 	if (!IsRunOn()) { return; }
 	bRunAbandoned = true;
 	SetRunPaused(false);
+	FStarcrustAudio::SetMusicPaused(false);
+	FStarcrustAudio::SetEnforcerActive(false);
+	FStarcrustAudio::StopLoop(FName(TEXT("SFX_TRACTOR_HUM_LOOP")));
 }
 
 void ATunnelTrack::SetRunPaused(bool bPaused)
@@ -662,6 +682,7 @@ void ATunnelTrack::SetRunPaused(bool bPaused)
 	if (bPaused && !IsRunOn()) { return; }
 	if (bRunPaused == bPaused) { return; }
 	bRunPaused = bPaused;
+	FStarcrustAudio::SetMusicPaused(bPaused);
 	if (UWorld* World = GetWorld())
 	{
 		if (World->IsGameWorld()) { UGameplayStatics::SetGamePaused(World, bPaused); }
@@ -762,6 +783,18 @@ void ATunnelTrack::FinishRun(bool bDelivered, ERunFailReason Reason)
 	O.RatingAfter = Profile.GetDriverRating();
 	RunOutcome = O;
 	FProfileStore::SaveActive();
+
+	// Exactly one sting per run end (the review card and the fail screen play none): the drop cue and the win sting by stars, or the fail sting. The Enforcer layer goes off.
+	FStarcrustAudio::SetEnforcerActive(false);
+	if (bDelivered)
+	{
+		FStarcrustAudio::PlaySfx(FName(TEXT("SFX_DELIVERY_DROP_SUCCESS")));
+		FStarcrustAudio::PlaySting(FStarcrustAudio::WinStingForStars(O.Stars));
+	}
+	else
+	{
+		FStarcrustAudio::PlaySting(FName(TEXT("MX_FAIL_FUNK")));
+	}
 }
 
 void ATunnelTrack::FailRun(ERunFailReason Reason)

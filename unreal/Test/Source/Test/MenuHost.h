@@ -57,6 +57,7 @@ private:
 	EMenuScreen Shown = EMenuScreen::Title;
 	bool bCountdownOn = false;
 	float CountdownT = 0.f;
+	int32 LastCountdownStep = -1;
 	float ToastLeft = 0.f;
 	TArray<FString> ToastQueue;
 	FString OptionsSignature;

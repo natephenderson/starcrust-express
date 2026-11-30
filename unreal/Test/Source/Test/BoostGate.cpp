@@ -1,4 +1,5 @@
 #include "BoostGate.h"
+#include "StarcrustAudio.h"
 #include "TunnelTrack.h"
 #include "CrustBucketPawn.h"
 #include "StyleDriveComponent.h"
@@ -7,6 +8,7 @@ void ABoostGate::OnFlownThrough(ACrustBucketPawn* Pawn)
 {
 	// Round 7: a gate gives a speed ramp (the base class) and no style.
 	Super::OnFlownThrough(Pawn);
+	FStarcrustAudio::PlaySfx(FName(TEXT("SFX_BOOST_GATE")));
 }
 
 void ABoostGate::InitOnTrack(ATunnelTrack* Track, ETunnelLane InLane, float InDistanceCm, FVector2D InOffsetCm)

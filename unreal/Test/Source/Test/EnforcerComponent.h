@@ -26,6 +26,7 @@ public:
 	UEnforcerComponent();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	// ---- Tunables (Design Doc defaults) ----
@@ -148,6 +149,8 @@ private:
 	void PerfectParry(AEnforcerShip* Cruiser);
 	void StartLockdown(AEnforcerShip* Cruiser);
 	void EndLockdownState();
+	/** Reports the wave, beam and lockdown state to the audio layer and advances its fade (every tick). */
+	void SyncAudio(float DeltaTime);
 
 	struct FWaveRun
 	{
@@ -191,6 +194,7 @@ private:
 	float LockStartSpeed = 0.f;
 	float ImmunityLeft = 0.f;
 	int32 LockdownCount = 0;
+	int32 LastChargeTickSec = -1;
 	TWeakObjectPtr<AEnforcerShip> LockShip;
 	TWeakObjectPtr<ATunnelTrack> Track;
 	TArray<AEnforcerShip*> Enforcers;

@@ -1,4 +1,5 @@
 #include "MenuHost.h"
+#include "StarcrustAudio.h"
 #include "MenuWidgets.h"
 #include "MenuFlowSubsystem.h"
 #include "MenuText.h"
@@ -199,6 +200,7 @@ void UMenuHost::UpdateCountdown(FMenuFlow& Flow, float DeltaSeconds)
 	{
 		bCountdownOn = true;
 		CountdownT = 0.f;
+		LastCountdownStep = -1;
 		if (Track) { Track->SetRunPaused(true); }
 		if (!CountdownWidget)
 		{
@@ -219,6 +221,11 @@ void UMenuHost::UpdateCountdown(FMenuFlow& Flow, float DeltaSeconds)
 	}
 	static const TCHAR* const Ids[4] = { TEXT("UI_HUD_COUNTDOWN_3"), TEXT("UI_HUD_COUNTDOWN_2"), TEXT("UI_HUD_COUNTDOWN_1"), TEXT("UI_HUD_COUNTDOWN_GO") };
 	if (CountdownWidget) { CountdownWidget->SetMessage(MenuText::Get(Ids[Step]), true); }
+	if (Step != LastCountdownStep)
+	{
+		LastCountdownStep = Step;
+		Flow.NotifyCountdownStep(3 - Step);   // 3, 2, 1 beep; Step 3 is GO (0)
+	}
 }
 
 void UMenuHost::ApplyOptions()
@@ -227,8 +234,8 @@ void UMenuHost::ApplyOptions()
 	const FString Sig = FString::Printf(TEXT("%.3f|%.3f|%d"), S.MusicVolume, S.EffectsVolume, S.bInvertY ? 1 : 0);
 	if (Sig == OptionsSignature) { return; }
 	OptionsSignature = Sig;
-	// Effects Volume drives the master volume (there is no music in the game yet and no sound classes); Invert Y flips the reticle stick.
-	FApp::SetVolumeMultiplier(FMath::Clamp(S.EffectsVolume, 0.f, 1.f));
+	// Music and Effects Volume drive their sound classes (T-116); Invert Y flips the reticle stick.
+	FStarcrustAudio::ApplySettings(S);
 	if (ACrustBucketPawn* P = BoundPawn.Get()) { P->bReticleInvertY = S.bInvertY; }
 }
 
