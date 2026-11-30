@@ -8,6 +8,7 @@
 class ATunnelTrack;
 class ACrustBucketPawn;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnTrafficCollision, const FTrafficCollisionEvent&);
 
@@ -69,6 +70,11 @@ protected:
 	 *  It renders custom depth (the vehicle outline) when bOutline. Added to Parts, so a destruction hides it. */
 	UStaticMeshComponent* AddMeshPart(const TCHAR* MeshName, const FVector& Offset = FVector::ZeroVector, float Scale = 1.f, bool bOutline = true);
 	void PlaceOnTrack();
+	/** T-112: a coloured greybox part (the M_TrafficColour family) with a name. */
+	UStaticMeshComponent* AddColourPart(const TCHAR* Name, const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour);
+	/** T-112: the flashing yellow beacon of the avoid-only objects: the MID(s) in the beacon slot(s), driven from Age. */
+	void SetupBeacon(UStaticMeshComponent* Comp, int32 Slot);
+	void TickBeacon();
 	/** Sphere-distance contact with every Crust Bucket: one OnPlayerCollision, hull damage and speed loss per overlap episode. */
 	void TickPlayerCollision();
 	void StartPop();
@@ -77,6 +83,7 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Parts;
 	UPROPERTY(Transient) TObjectPtr<ATunnelTrack> Track;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> BeaconMats;
 
 	ETrafficType Type = ETrafficType::SmallDebris;
 	ETunnelLane Lane = ETunnelLane::Centre;

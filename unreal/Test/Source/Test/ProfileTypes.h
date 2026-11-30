@@ -103,8 +103,8 @@ struct TEST_API FStarcrustSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) float MusicVolume = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) float EffectsVolume = 1.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bInvertY = false;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bReticleNudge = false;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bBulletTime = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bReticleNudge = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bBulletTime = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bReduceShake = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bReduceBlur = false;
 };

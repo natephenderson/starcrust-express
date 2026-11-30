@@ -719,7 +719,7 @@ float FMenuFlow::GetOption(EMenuOption O) const
 	return 0.f;
 }
 
-bool FMenuFlow::SetOption(EMenuOption O, float Value)
+bool FMenuFlow::SetOption(EMenuOption O, float Value, bool bCommit)
 {
 	FSaveSync Sync(*this);
 	if (Screen != EMenuScreen::Options || !Idle()) { return false; }
@@ -739,7 +739,18 @@ bool FMenuFlow::SetOption(EMenuOption O, float Value)
 	const FStarcrustSettings& Old = FProfileStore::Get().Settings;
 	const bool bSame = FMath::IsNearlyEqual(S.MusicVolume, Old.MusicVolume) && FMath::IsNearlyEqual(S.EffectsVolume, Old.EffectsVolume) && S.bInvertY == Old.bInvertY
 		&& S.bReticleNudge == Old.bReticleNudge && S.bBulletTime == Old.bBulletTime && S.bReduceShake == Old.bReduceShake && S.bReduceBlur == Old.bReduceBlur;
-	if (bSame) { return true; }
+	if (bSame)
+	{
+		if (bCommit && bOptionPending) { return CommitOption(O); }
+		return true;
+	}
+	if (!bCommit)
+	{
+		FProfileStore::Get().Settings = S;   // a slider drag: in memory only, the release saves
+		bOptionPending = true;
+		return true;
+	}
+	bOptionPending = false;
 	if (OptionsReturn == EMenuScreen::Title && !FProfileStore::HasSave())
 	{
 		// No game exists yet: keep the choice in memory (the new game saves it), never create a save file from the Options screen.
@@ -748,6 +759,24 @@ bool FMenuFlow::SetOption(EMenuOption O, float Value)
 	}
 	FProfileStore::Get().SetSettings(S);
 	return true;
+}
+
+bool FMenuFlow::CommitOption(EMenuOption)
+{
+	FSaveSync Sync(*this);
+	if (Screen != EMenuScreen::Options || !Idle()) { return false; }
+	if (!bOptionPending) { return true; }
+	bOptionPending = false;
+	if (OptionsReturn == EMenuScreen::Title && !FProfileStore::HasSave()) { return true; }   // no game yet: the new game saves it
+	FProfileStore::Get().SetSettings(FProfileStore::Get().Settings);
+	return true;
+}
+
+void FMenuFlow::ApplySettingsToPawn(ACrustBucketPawn& Pawn, const FStarcrustSettings& S)
+{
+	Pawn.bReticleNudgeEnabled = S.bReticleNudge;
+	Pawn.bSlowMoEnabled = S.bBulletTime;
+	Pawn.bReticleInvertY = S.bInvertY;
 }
 
 FName FMenuFlow::UpgradeNameUiId(EUpgradeId Id)

@@ -18,9 +18,15 @@ namespace
 	const TCHAR* const ConePath = TEXT("/Engine/BasicShapes/Cone.Cone");
 	// T-119: the imported meshes (Scripts/import_art.py).
 	const TCHAR* const ArtDir = TEXT("/Game/Art/M3/");
-	constexpr int32 OutlineStencil = 1;   // custom depth stencil of every vehicle: the outline post-process draws round it
+	constexpr int32 OutlineStencil = 1;
+	// T-112: the avoid-only hazard marking, in the house palette (yellow and black), and the beacon flash.
+	const FLinearColor HazardYellow(1.f, 0.62f, 0.02f);
+	const FLinearColor HazardBlack(0.012f, 0.01f, 0.015f);
+	constexpr float BeaconPeriodSec = 0.8f;   // one flash per 0.8 s
+	constexpr float BeaconPeakStrength = 6.f;   // custom depth stencil of every vehicle: the outline post-process draws round it
 	// Made by Scripts/build_t2_tunnel_greybox.py. Without them the shapes show the default material.
 	const TCHAR* const ColourMatPath = TEXT("/Game/Art/T2/M_TrafficColour.M_TrafficColour");
+	const TCHAR* const CelMatPath = TEXT("/Game/Art/CrustBucket/Materials/M_Cel.M_Cel");
 	const TCHAR* const StripeMatPath = TEXT("/Game/Art/T2/M_TrafficStripe.M_TrafficStripe");
 
 	template <class T>
@@ -101,7 +107,61 @@ void ATrafficObject::Tick(float DeltaSeconds)
 		return;
 	}
 
+	TickBeacon();
 	TickPlayerCollision();
+}
+
+void ATrafficObject::TickBeacon()
+{
+	if (BeaconMats.Num() == 0) { return; }
+	// A hard on / off flash with a short fade at each edge; the housing never goes fully dark.
+	const float S = FMath::Sin(2.f * PI * Age / BeaconPeriodSec);
+	const float Lit = FMath::Clamp(S * 4.f + 0.5f, 0.f, 1.f);
+	for (UMaterialInstanceDynamic* M : BeaconMats)
+	{
+		if (!M) { continue; }
+		M->SetScalarParameterValue(TEXT("EmissiveStrength"), BeaconPeakStrength * Lit);
+		M->SetVectorParameterValue(TEXT("BaseColor"), HazardYellow * (0.25f + 0.75f * Lit));
+	}
+}
+
+void ATrafficObject::SetupBeacon(UStaticMeshComponent* Comp, int32 Slot)
+{
+	if (!Comp) { return; }
+	UMaterialInterface* Src = Comp->GetMaterial(Slot);
+	if (!Src) { Src = LoadQuietly<UMaterialInterface>(CelMatPath); }
+	if (!Src) { return; }
+	if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Src, this))
+	{
+		MID->SetVectorParameterValue(TEXT("EmissiveColor"), HazardYellow);
+		MID->SetVectorParameterValue(TEXT("BaseColor"), HazardYellow);
+		MID->SetScalarParameterValue(TEXT("EmissiveStrength"), BeaconPeakStrength);
+		Comp->SetMaterial(Slot, MID);
+		BeaconMats.Add(MID);
+	}
+}
+
+UStaticMeshComponent* ATrafficObject::AddColourPart(const TCHAR* Name, const TCHAR* MeshPath, const FVector& Offset, const FVector& Scale, const FRotator& Rot, const FLinearColor& Colour)
+{
+	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, Name);
+	C->SetStaticMesh(LoadQuietly<UStaticMesh>(MeshPath));
+	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	C->SetCastShadow(false);
+	C->SetupAttachment(Root);
+	C->SetRelativeLocation(Offset);
+	C->SetRelativeRotation(Rot);
+	C->SetRelativeScale3D(Scale);
+	if (UMaterialInterface* Base = LoadQuietly<UMaterialInterface>(ColourMatPath))
+	{
+		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this))
+		{
+			MID->SetVectorParameterValue(TEXT("Color"), Colour);
+			C->SetMaterial(0, MID);
+		}
+	}
+	C->RegisterComponent();
+	Parts.Add(C);
+	return C;
 }
 
 void ATrafficObject::TickPlayerCollision()
@@ -190,6 +250,7 @@ void ATrafficObject::BuildLook()
 		if (P) { P->DestroyComponent(); }
 	}
 	Parts.Reset();
+	BeaconMats.Reset();
 
 	const float R = Spec.RadiusCm;
 	const float U = R / 100.f;   // a basic shape is 100 cm; scale 1 * U is a sphere of diameter R
@@ -210,12 +271,29 @@ void ATrafficObject::BuildLook()
 		AddMeshPart(TEXT("SM_Cargo_Pod"));
 		AddMeshPart(TEXT("SM_Cargo_PodLid"));
 		break;
-	case ETrafficType::LargeAsteroid: // striped: red and white
-		AddPart(SpherePath, FVector::ZeroVector, FVector(1.9f * U, 1.7f * U, 1.6f * U), FRotator(10.f, 30.f, 0.f), FLinearColor::White, true);
+	case ETrafficType::LargeAsteroid: // T-112: hazard yellow with three black chevron bands round it and a flashing yellow beacon on top
+	{
+		AddColourPart(TEXT("Body"), SpherePath, FVector::ZeroVector, FVector(1.9f * U, 1.7f * U, 1.6f * U), FRotator(10.f, 30.f, 0.f), HazardYellow);
+		for (int32 i = 0; i < 3; ++i)   // thin black discs, each tilted differently: bands that cut the yellow like hazard stripes
+		{
+			AddColourPart(*FString::Printf(TEXT("ChevronBand%d"), i), SpherePath, FVector((i - 1) * 0.5f * R, 0.f, 0.f),
+				FVector(0.34f * U, 2.0f * U, 1.75f * U), FRotator(0.f, 0.f, (i - 1) * 28.f), HazardBlack);
+		}
+		UStaticMeshComponent* Lamp = AddColourPart(TEXT("Beacon"), SpherePath, FVector(0.f, 0.f, 0.95f * R), FVector(0.4f * U), FRotator::ZeroRotator, HazardYellow);
+		if (UMaterialInterface* Cel = LoadQuietly<UMaterialInterface>(CelMatPath)) { Lamp->SetMaterial(0, Cel); }
+		SetupBeacon(Lamp, 0);
 		break;
+	}
 	case ETrafficType::StarCruiser:   // the star cruiser: tiers, hazard chevron rim, the amber beacon on the spire (slot M_Star_Beacon)
-		AddMeshPart(TEXT("SM_StarCruiser"));
+	{
+		UStaticMeshComponent* Hull = AddMeshPart(TEXT("SM_StarCruiser"));
+		const TArray<FName> Slots = Hull->GetMaterialSlotNames();
+		for (int32 i = 0; i < Slots.Num(); ++i)
+		{
+			if (Slots[i].ToString().Contains(TEXT("Beacon"))) { SetupBeacon(Hull, i); }   // the M_Star_Beacon slot flashes
+		}
 		break;
+	}
 	case ETrafficType::Enforcer:      // a parked / patrol Enforcer cruiser (the chasing ones are AEnforcerShip), drawn at the same 1.7 scale
 		AddMeshPart(TEXT("SM_Enforcer_Cruiser"), FVector::ZeroVector, 1.7f);
 		break;

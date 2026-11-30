@@ -91,6 +91,7 @@ void UMenuHost::BindPawn()
 	if (ACrustBucketPawn* Old = BoundPawn.Get()) { Old->OnPauseRequested.Remove(PauseHandle); }
 	BoundPawn = Pawn;
 	PauseHandle = Pawn->OnPauseRequested.AddUObject(this, &UMenuHost::OnPauseRequested);
+	FMenuFlow::ApplySettingsToPawn(*Pawn, FProfileStore::Get().Settings);   // run start: the saved options reach the new pawn
 }
 
 void UMenuHost::OnPauseRequested()
@@ -231,12 +232,12 @@ void UMenuHost::UpdateCountdown(FMenuFlow& Flow, float DeltaSeconds)
 void UMenuHost::ApplyOptions()
 {
 	const FStarcrustSettings& S = FProfileStore::Get().Settings;
-	const FString Sig = FString::Printf(TEXT("%.3f|%.3f|%d"), S.MusicVolume, S.EffectsVolume, S.bInvertY ? 1 : 0);
+	const FString Sig = FString::Printf(TEXT("%.3f|%.3f|%d|%d|%d"), S.MusicVolume, S.EffectsVolume, S.bInvertY ? 1 : 0, S.bReticleNudge ? 1 : 0, S.bBulletTime ? 1 : 0);
 	if (Sig == OptionsSignature) { return; }
 	OptionsSignature = Sig;
 	// Music and Effects Volume drive their sound classes (T-116); Invert Y flips the reticle stick.
 	FStarcrustAudio::ApplySettings(S);
-	if (ACrustBucketPawn* P = BoundPawn.Get()) { P->bReticleInvertY = S.bInvertY; }
+	if (ACrustBucketPawn* P = BoundPawn.Get()) { FMenuFlow::ApplySettingsToPawn(*P, S); }
 }
 
 bool UMenuHost::Tick(float DeltaSeconds)

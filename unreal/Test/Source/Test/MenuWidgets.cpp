@@ -147,7 +147,7 @@ void UMenuScreenWidget::NativeOnInitialized()
 		if (UScrollBoxSlot* S = Cast<UScrollBoxSlot>(Scroll->AddChild(Size)))
 		{
 			S->SetHorizontalAlignment(HAlign_Center);
-			S->SetPadding(FMargin(0.f, 32.f));
+			S->SetPadding(FMargin(0.f, TopPadding()));
 		}
 		Scrim->SetContent(Scroll);
 	}
@@ -338,6 +338,7 @@ void UMenuScreenWidget::Rebuild(const TArray<FMenuNode>& Nodes)
 			B->OnClicked.AddDynamic(B, &UMenuButton::Fire);
 			B->SetBackgroundColor(B->Base);
 			UTextBlock* T = Label(N.Text, 26, N.bEnabled ? Cream : Lilac, TEXT("Bold"));
+			T->SetAutoWrapText(false);   // a row never wraps mid-line: its line breaks are the explicit ones
 			if (UButtonSlot* S = Cast<UButtonSlot>(B->AddChild(T)))
 			{
 				S->SetPadding(FMargin(20.f, 10.f));
@@ -372,6 +373,9 @@ void UMenuScreenWidget::Rebuild(const TArray<FMenuNode>& Nodes)
 			S->SetSliderBarColor(Purple);
 			S->SetSliderHandleColor(Orange);
 			S->OnChanged = N.OnValue;
+			S->OnCommit = N.OnCommit;
+			S->OnMouseCaptureEnd.AddDynamic(S, &UMenuSlider::Released);
+			S->OnControllerCaptureEnd.AddDynamic(S, &UMenuSlider::Released);
 			S->OnValueChanged.AddDynamic(S, &UMenuSlider::Changed);
 			AddRow(S, 10.f);
 			break;
@@ -742,7 +746,8 @@ void UMenuOptionsWidget::Compose(TArray<FMenuNode>& Out)
 		N.Kind = FMenuNode::EKind::Slider;
 		N.Text = Get(LabelId);
 		N.Value = F->GetOption(O);
-		N.OnValue = [this, O](float V) { if (FMenuFlow* Fl = GetFlow()) { Fl->SetOption(O, V); } };
+		N.OnValue = [this, O](float V) { if (FMenuFlow* Fl = GetFlow()) { Fl->SetOption(O, V, false); } };
+		N.OnCommit = [this, O] { if (FMenuFlow* Fl = GetFlow()) { Fl->CommitOption(O); } };
 		Out.Add(N);
 	};
 	auto Toggle = [&](const TCHAR* LabelId, EMenuOption O)

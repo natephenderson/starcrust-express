@@ -15,7 +15,10 @@ public class TestTests : ModuleRules
 			"Test",
 			"UnrealEd",
 			"EnhancedInput",
-			"InputCore"
+			"InputCore",
+			"UMG",
+			"Slate",
+			"SlateCore"
 		});
 	}
 }
