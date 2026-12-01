@@ -1,8 +1,8 @@
 # World
 
-**Updated for Design Doc v2 (warp-tunnel redesign, pending Nate's approval on T-046).** Anything marked "Superseded in v2" is kept for history.
+**Updated for Design Doc v3 (T-155, Nate approved Option B, the mega city, 2026-11-30).** The courier now works in one night city, Gorgonzola Prime, and the warp-tunnel framing of v2 shrinks to the Warp Roads that lead to it and the Understreet under it. Anything marked "Superseded in v2" or "retired" is kept for history.
 
-Tone: bright, cartoony, affectionate satire of fast food chains and ride-share reviews. The galaxy is a cheerful, cluttered place where everything is slightly broken and nobody minds. Nothing here refers to real brands, people or places. This section matches the Design Doc (Levels, Systems, Player Character).
+Tone: bright, cartoony, affectionate satire of fast food chains and ride-share reviews. The galaxy is a cheerful, cluttered place where everything is slightly broken and nobody minds. Nothing here refers to real brands, people or places. This section matches the Design Doc (City structure, Systems, Player Character).
 
 ### Peppy Plorzod's: the chain
 
@@ -48,36 +48,74 @@ Sides and drinks:
 
 ### Galaxy overview
 
-The galaxy is called "the Spiral" by everyone, because it is one. In v2 nobody flies through open space any more. The Spiral is linked by warp-tunnel highways (see The warp-tunnel network). The four old delivery zones are now regions that the tunnels run through, and each gives its name to a tunnel. Superseded in v2: free flying in open zones, the hub station as a place to fly around, and the Transit Anchor wormhole network.
-1. Cheddar Reach (starter region). A suburb in an asteroid belt: cul-de-sacs carved into rocks, tidy lawns of moss, mailboxes on tethers. The Cheddar Reach Run tunnel passes the back gardens, so civilians wave from their lawns. Friendly, slow, forgiving. Customers: families, retirees, the Hangry Hordes. Debris: garden gnomes (loose ones drift into the lanes).
-2. Sauce Nebula. A red, warm gas cloud with floating restaurants and "sauce storms" (the gas outside the shell glows and pulses). The Sauce Nebula Bypass is a winding, steamy tunnel. Customers: nightclub owners, sleepy hermits, the Clock-Watchers.
-3. Pepperoni Rings. A huge ringed gas giant with a ring of spinning round rocks (the "pepperoni") and many moons. The Pepperoni Rings Loop coils around the planet. Customers: ring-side resorts, moon barons, critics. Outside the shell: ring debris and moon shadows.
-4. The Gorgonzola Gap. A smelly, busy interchange in front of a black hole. The Gorgonzola Gap Interchange is the busiest tunnel in the Spiral: oncoming lanes, patrol Enforcers and endless jams. The customers tip the most and complain the loudest.
-Other places: Plorzod Station Prime, the old hub, is now just the junction where Plorzod's HQ sits (see Design Doc, Levels). The menu screens keep the old location names: the Route map (Mort), the Garage (Wrench-Wrench), the Break Room (ranks and records) and the Profile (driver rating). The Depot is retired (the Garage sells everything).
+The galaxy is called "the Spiral" by everyone, because it is one. Nobody flies through open space. The Spiral is linked by warp-tunnel highways (see The warp-tunnel network), and since Design Doc v3 (T-155, Nate approved Option B, 2026-11-30) the courier works inside one place: **Gorgonzola Prime**, the biggest city-world at the end of the Gorgonzola Gap (see Gorgonzola Prime). The Spiral is the backdrop and the source of the customers' complaints. The city is the playground.
+
+How the galaxy-tunnel framing changes (v3):
+- The Warp Roads still exist. They are how the city's customers, cargo and tourists arrive, and they show up as the huge portal arches at the city's rim, in the skyline and in the traffic. They are no longer the levels.
+- The three old tunnels are retired as levels: the **Cheddar Reach Run**, the **Sauce Nebula Bypass** and the **Pepperoni Rings Loop**. In the story they are "express routes the Authority closed for resurfacing", and the signs still advertise them. The Authority says the work will take "a moment". The places they ran through (Cheddar Reach, Sauce Nebula, Pepperoni Rings) stay in the Spiral's map as the regions the city's customers and hauliers come from, and as names for jokes and later content (a galaxy of city-worlds could return, out of scope).
+- The courier no longer picks a tunnel. They take an order and choose their own way through the city.
+- Superseded in v2 and still superseded: free flying in open zones, the hub station as a place to fly around, and the Transit Anchor wormhole network.
+
+The four old regions (Writer proposal; each can supply customers and jokes):
+1. Cheddar Reach (starter region). A suburb in an asteroid belt: cul-de-sacs carved into rocks, tidy lawns of moss, mailboxes on tethers. Friendly, slow, forgiving. Sends families, retirees and the Hangry Hordes.
+2. Sauce Nebula. A red, warm gas cloud with floating restaurants and "sauce storms". Sends nightclub owners, sleepy hermits and the Clock-Watchers.
+3. Pepperoni Rings. A huge ringed gas giant with a ring of spinning round rocks and many moons. Sends ring-side resorts, moon barons and critics.
+4. The Gorgonzola Gap. A smelly, busy interchange in front of a black hole, and the doorway to Gorgonzola Prime. The customers tip the most and complain the loudest.
+
+Other places: Plorzod Station Prime, the old hub, is now just the Plorzod's at Crust Junction in Gorgonzola Prime where Plorzod's HQ sits (see Design Doc, City structure). The menu screens keep the old location names: the city map and order board (Mort), the Garage (Wrench-Wrench), the Break Room (ranks and records) and the Profile (driver rating). The Depot is retired (the Garage sells everything).
 
 ### The warp-tunnel network
 
-- What it is: the Warp Roads, a web of enclosed warp tunnels linking every settled region of the Spiral. They are run by the Spiral Transit Authority (the old public works department). Open space between regions takes 400 years to cross and has no cup holders, so nobody goes there on purpose.
-- Why they are transparent: the Authority's brochure says "Scenic by law". A ship in a tunnel can see the stars, planets and nebulae outside, and the tourists like it. The shell cannot be touched from outside and has never been cleaned. Look: the tube is sun-faded and scruffy, not shiny. Olive, sage and teal panels, a slate road with worn lane paint, flat painted stains and tape, and signs stacked on every wall, rail and gantry (the Plorzod's mascot most of all, peeling). The loud colours are the signs and the vehicles. The galaxy outside is the bright, painterly part (see Design Doc, Art Direction).
+- What it is: the Warp Roads, a web of enclosed warp tunnels linking every settled region of the Spiral. They are run by the Spiral Transit Authority (the old public works department). Open space between regions takes 400 years to cross and has no cup holders, so nobody goes there on purpose. In v3 the Warp Roads end at the rim of Gorgonzola Prime. The courier does not fly them: the city's own tunnels are the Understreet (below).
+- Why they are transparent: the Authority's brochure says "Scenic by law". A ship in a tunnel can see the stars, planets and nebulae outside, and the tourists like it. The shell cannot be touched from outside and has never been cleaned. Look: sun-faded and scruffy, not shiny. The galaxy outside is the bright, painterly part (see Design Doc, Art Direction).
 - How they work: each tunnel is a long winding tube with lane markings. Traffic follows the lanes. Everything in a tunnel moves at "tunnel speed", which is whatever the ships can manage.
 - Why they are crowded: the Authority built the roads, sold the lane space, and then stopped counting. Commuters, haulers and tour liners all share the tube. There is debris because the cleaning crew "is on its way".
 - Gags: the tunnel speed limit sign says "Suggested speed: yes." Every tunnel has an emergency exit that is a painting of an exit.
+
+### Gorgonzola Prime
+
+- What it is: the biggest city-world in the Spiral, a night city that never switches off. Neon signs, enormous floodlights, very tall futuristic buildings, flying ships and Enforcer saucers in the air lanes, and futuristic cars on the ground. It sits at the far end of the Gorgonzola Gap, and it is where almost every customer lives. (Working name from the plan; Nate approved the city name on 2026-11-30.)
+- Why it is always night: the city's day-night switch is in a building nobody can find, and the lights were left on. The Authority says it is "a feature". The neon is the city's own advertising, and everybody advertises. Plorzod's rooftop signs are the biggest.
+- How it is built: a stack of layers. The ground (cars, kerbs, awnings), the low air between the towers (drones, window-washer rigs, couriers, sky-bridges), the skyways (stacked air lanes, tour pods, cargo and patrol saucers), the spires (the tallest towers, floodlight crowns and corporate pads) and, below it all, the Understreet.
+- Who lives here: everybody. Commuters, tenants, shopkeepers, stall holders, corporate staff and rival chain staff. No people are shown walking about (a gameplay and tone rule: nobody visibly dies). The city is full of vehicles and signs, and the people are voices, faces on screens and waving pilots in pods.
+- Where Plorzod's fits: every district has a Plorzod's (see Junctions). The city map and order board are run by Mort.
+
+### The districts
+
+The districts are named from the junction names, so the city feels like part of the same world. Each has its own neon and floodlight colour and one unmistakable landmark. The Design Doc (City structure, Districts) has the layout and flying notes.
+- **Crust Junction:** Peppy Plorzod's HQ district. Mid-rise shops, wide avenues, big floodlights. Where every new courier clocks in. Wide and forgiving.
+- **Mozzarella Merge:** the transit district. Stacked skyways, merging air lanes, big interchanges, and signs that say "MERGE" in four directions.
+- **Anchovy Avenue:** the slums, "banned in four systems". Tight crooked alleys, laundry lines, stacked tenements. The tips are small and the shortcuts are the best.
+- **Stuffed Crust Roundabout:** a ring of apartment towers around a giant plaza and a ring road. Balconies that all look alike.
+- **Pineapple Fork:** the disputed district. Two halves of a market and a canal of air, with two competing sets of signs and two names. Nobody agrees on which side of the fork the customer is on.
+- **Gorgonzola Heights:** the corporate spires. The tallest towers, floodlight crowns, glass and neon, and security airspace. Where the Orbital Oven Co. offices are.
+- **Gorgonzola Gap Interchange:** the central interchange. A giant vertical hub where the underground meets the skyways. The busiest traffic, the biggest tips and the loudest complaints.
+- District gags (Writer proposals): Crust Junction's signs give directions by Plorzod's. Mozzarella Merge has a one-way sign in every direction. Pineapple Fork's two halves each insist the other side is "the other side".
+
+### The Understreet
+
+- What it is: the city's underground tunnel network, dug by the Transit Authority to connect the districts and to "keep the traffic out of sight". Wide, worn tunnels under the city with lane markings, rails, gantries and signs stacked on every wall. It reuses the look of the old Warp Roads but is the city's own network, built for Gorgonzola Prime.
+- Why it exists: the avenues are always jammed, so the Authority "temporarily" built the Understreet and sold the lane space again. It has its own traffic, haulers and civilians. The Enforcers run roadblocks, stakeouts, police stations and on-ramp patrols in it.
+- How the player uses it: tunnel mouths in each district drop into long express crossings. They connect distant districts quickly and hide shortcuts. Some are public, some are hidden, and finding them is part of knowing the city (Design Doc, Pillar 5).
+- Gags: the Understreet has a "Suggested lane" painted in every lane. An emergency exit is a painting of an exit. A diner in the Understreet delivers to its own tunnel hatch, and says it has "never been late, because it has never opened".
+- Not the old tunnels: the Cheddar Reach Run, Sauce Nebula Bypass and Pepperoni Rings Loop are retired and are not the Understreet. The Understreet tunnels are designed new for the city (Design Doc, The Understreet tunnels).
 
 ### Junctions: a Plorzod's at every one
 
 - A junction is where tunnels meet: a roundabout of lanes with a ring of lights and a lot of signs. Each junction has a Peppy Plorzod's on it. Every single one.
 - The reason: when the Authority ran short of money it sold "naming and everything-else rights" for the junctions to the only bidder, Peppy Plorzod's, for one bucket of Cheddar. The contract is 4,000 pages. Nobody has read it, including Plorzod.
 - Why it is funny: the Plorzod's at each junction is identical, down to the same peeling sign, the same broken menu board and the same name. People give directions like "turn left at the Plorzod's, then right at the Plorzod's, then left at the other Plorzod's". The tunnel map labels junctions "Junction 7 (Plorzod's)" and "Junction 8 (also Plorzod's)". Nobody remembers any of them being built.
-- How it works in play: these Plorzod's cannot be entered. Each one is a drive-through launch ramp built into the junction. The kitchen loads the box, the courier launches down the tunnel, and the customer is at the other end. The start of every level is a Plorzod's.
+- How it works in play: these Plorzod's cannot be entered. Each one is a drive-through launch ramp and an order board built into its district. The kitchen loads the box, the courier launches into the city, and the customer is somewhere else in it. The start of every order is a Plorzod's. In v3 there is one in every district of Gorgonzola Prime, and the player finds them by flying past.
 - The cooks never come out, and the same unseen kitchen seems to serve every junction at once. Nobody has asked how.
-- Junction names (seeds for the Script): Crust Junction, Mozzarella Merge, Pineapple Fork (a disputed junction), Anchovy Avenue (banned in four systems), Stuffed Crust Roundabout, Gorgonzola Gap Interchange.
+- Junction names (seeds for the Script, and the names of the city's districts since v3): Crust Junction, Mozzarella Merge, Pineapple Fork (a disputed junction), Anchovy Avenue (banned in four systems), Stuffed Crust Roundabout, Gorgonzola Gap Interchange. Gorgonzola Heights is the corporate district beside the Gap.
 
-- Starting junctions for the M3 tunnels (Writer proposal, Director to confirm): the Cheddar Reach Run starts at Crust Junction, the Sauce Nebula Bypass at Mozzarella Merge and the Pepperoni Rings Loop at Stuffed Crust Roundabout.
+- Starting points (v3): the first Plorzod's the courier clocks into is Crust Junction's. Every other district's Plorzod's is found by flying past it. (The retired M3 tunnels started at Crust Junction, Mozzarella Merge and Stuffed Crust Roundabout.)
 
 ### Traffic
 
-Everything below is a visible traffic type in the tunnels. See the Design Doc (Traffic and obstacles) for how each one plays.
+Everything below is a visible traffic type in the city and its tunnels. See the Design Doc (Traffic and obstacles) for how each one plays.
 - **Civilian ships:** commuters and tourists in bubble pods, saucer hatchbacks, tour pods and the occasional unicycle with a force field. Slow, polite, always in the wrong lane. Other Plorzod's couriers (the other 200 pilots) appear as civilians too, and shooting a colleague is "an HR matter". Orbital Oven Co. pods appear as the quietest, tidiest traffic. All of them can be shot, and every one that pops drops scrap (see Scrap: who buys it).
+- **City traffic (v3):** futuristic cars run on the ground in lanes (bubble cars, hover hatchbacks, delivery vans, cargo trucks). Flying ships run in the air lanes (tour pods, cargo ships, commuter pods and Enforcer patrols). Delivery drones, window-washer rigs and couriers share the low air. Every car and ship has a pilot in an escape pod, and no pedestrians are shown.
 - **Cargo ships:** big, slow haulers with a lot of rope. Their cargo is silly and spills when they pop: rubber ducks, mattresses, garden gnomes, crates of one-size-fits-all socks, space-hamster wheels, tubs of mystery dip. Spilled cargo is comic only. It bounces off the shell and is gone in seconds.
 - **Star cruisers:** huge luxury liners and tour barges full of waving VIPs, with ice-cream decks and rooftop pools. They cannot be shot: the hull is "armoured against everything except being embarrassing". They sit across lanes at their own speed. They are the tunnel's walls and the player has to go around. They wear yellow-and-black hazard chevrons so nobody mistakes them for something shootable (red and white belong to the Enforcers).
 - **Enforcers:** the police of the Warp Roads (see Factions).
@@ -100,6 +138,7 @@ Everything below is a visible traffic type in the tunnels. See the Design Doc (T
 ### Enforcer encounters
 
 - The Tunnel Enforcement Patrol does not wait for the courier to misbehave. The Authority posts them at fixed points along every tunnel "for your safety", and they are paid per ticket, so they are always happy to see you. There are four kinds of post.
+- In the city (v3): the Patrol has precinct towers and patrol routes in every district, and they keep the same four kinds of post in the Understreet and at fixed city set pieces. Patrols form ahead of the courier from the nearest precinct, and give up if the courier outruns them. The tone is the same: they are happy to see you, and the paperwork is the punishment.
 - Stakeouts: saucers parked in alcoves or behind billboards, under a sign that reads "NOT A STAKEOUT". Their lights come on a second before they pull out as the courier passes. Unit 7 insists they are simply parked.
 - The police station: a lit, cheerful station on the tunnel wall with a "SLOW DOWN" sign that Unit 12 painted on his first day. A larger squad and the first cruiser pull out of it into the lanes.
 - Roadblocks: two cruisers parked across the lanes, leaving a polite gap. They start charging their beams as the courier approaches. "Thread the gap or shoot us. Either is paperwork."
@@ -200,12 +239,29 @@ Notes for Design: the quirks above are my proposals (they use the two score term
 
 M3 note (T-095): the Cheddar Reach Run uses no customer type (plain walk-ins, the plain score). The Sauce Nebula Bypass picks one of the Clock-Watcher, Sleepy Hermit, Critic or Cheapskate per launch, and the Pepperoni Rings Loop picks one of the Big Spender, Critic, Hangry Hordes or Cheapskate. The Hordes and the Hermit are kept off the first tunnel in M3 so it can teach the plain score. See Design Doc, Progression.
 
+### Destination customer types (city, T-155)
+
+In the city the customers are where they live. Each destination type has a place, a drop and a flavour for the review text. The reviewer types above (the Clock-Watcher, the Big Spender and the rest) can live at any destination, and the order board shows the type and its quirk. Where a type's "Tunnels:" line names a retired tunnel, read its home district from the table below. The Design Doc (City structure, Destination types) has the drop rings.
+
+| Destination | Where | The customer's world | Review flavour (Writer proposals) |
+| --- | --- | --- | --- |
+| Apartment | Stuffed Crust Roundabout, Pineapple Fork | Tenants on identical balconies. The number on the sign matters. | "Wrong balcony, right pizza." Neighbours shout "I ordered that!" from the next window. |
+| Corporate skyscraper | Gorgonzola Heights | Executives on late meetings who tip in "exposure". | Cold, formal, reviews with a "per my last email" tone. |
+| Slum | Anchovy Avenue | Tenants in stacked tenements with laundry lines. Low tips, big thanks. | Warm and short. "You flew through my washing. 5 stars." |
+| Market and street stall | Pineapple Fork | Stall holders on both halves of the market. | Haggling. "Fresh from the other side." |
+| Rooftop club or restaurant | Mozzarella Merge, Heights | Party hosts who want the pizza "dramatic". | Loud, dramatic, a lot of exclamation marks. |
+| Dock and warehouse | The rim | Night-shift hauliers with big appetites. | Gruff. "Pizza. Good." |
+| Underground diner | The Understreet | A diner that delivers to its own hatch. | Cheerful, confused, "never opened". |
+| Rival (Orbital Oven Co.) office | Gorgonzola Heights | A rival's employee who orders Plorzod's in secret. | Whispered. "You were never here." |
+
+Home districts for the reviewer types (Writer proposal): the Clock-Watcher in Gorgonzola Heights and the Gap Interchange; the Big Spender in Heights and Mozzarella Merge; the Hangry Hordes in Crust Junction, Stuffed Crust Roundabout and Pineapple Fork; the Sleepy Hermit in Crust Junction and Anchovy Avenue; the Cheapskate anywhere; the Critic in Mozzarella Merge, Heights and the Gap Interchange. Their quirks do not change.
+
 # Factions
 
 ### Peppy Plorzod's Staff
 
 - Management: Peppy Plorzod and Auto-Plorzod. The only two management positions. Both are optimistic.
-- The Kitchen: unseen cooks who send pizzas out on a conveyor belt and never come out. The Route map screen is run by Mort the Counter Clerk (a bored robot who reads out the tunnel list).
+- The Kitchen: unseen cooks who send pizzas out on a conveyor belt and never come out. The city map and order board are run by Mort the Counter Clerk (a bored robot who reads out the order list).
 - Couriers: the player and about 200 other pilots. Other couriers are seen only as background traffic (small pods with the chain's logo), and can be shot.
 - Mechanic: Wrench-Wrench, a two-headed engineer in the Garage (a menu screen in v2) who sells upgrades, paint and trails, buys scrap at the Scrap Chute and explains nothing.
 
@@ -215,7 +271,7 @@ The Spiral's customers, grouped by tunnel. See Characters for the six recurring 
 
 ### Rival: Orbital Oven Co.
 
-A smaller, cleaner pizza chain. Its pods are quiet and its pizza is nice. It never delivers fast enough, so people still use Plorzod's. Appears as ads, signs and jokes. Not a gameplay enemy in v1. Its pods can appear as quiet traffic.
+A smaller, cleaner pizza chain. Its pods are quiet and its pizza is nice. It never delivers fast enough, so people still use Plorzod's. Appears as ads, signs and jokes. Not a gameplay enemy in v1. Its pods can appear as quiet traffic. In the city (v3) it has a district presence: its clean white offices are in Gorgonzola Heights, its pods are the tidiest traffic, and a comic order can be delivered to a rival's employee who orders Plorzod's in secret.
 
 ### The Board of Galactic Cleanliness
 
@@ -249,12 +305,12 @@ Superseded in v2: shifts of 3 to 5 orders and the shift report.
 
 Ranks: Trainee, Courier, Senior Courier, Shift Lead, Employee of the Month. Each promotion is a short scene on the radio: Plorzod congratulates the courier, gives a small free cosmetic (a paper hat, a plaque, a golden sign) and quietly tells them the pay is the same. (Pay is set by the driver rating.)
 
-### Running gags (usable across tunnels)
+### Running gags (usable across the city)
 
 - The inspector is on his way.
 - The cleaning crew is on its way.
 - A customer who always orders from the same address, no matter which tunnel.
-- Mort the Counter Clerk's endless sign-in sheet (now on the Route map screen).
+- Mort the Counter Clerk's endless sign-in sheet (now on the city map screen).
 - Orbital Oven Co. ads on the radio.
 - The Black Hole Calzone.
 - Every junction has a Plorzod's.
@@ -275,6 +331,8 @@ Years are "years before now" at the start of the game. Good enough for jokes; no
 - 15 years ago (v2): the Spiral Transit Authority opens the Warp Roads. The same week, Plorzod's signs the junction leases, a 4,000-page contract nobody reads.
 - 10 years ago: the Great Cheese Shortage.
 - 8 years ago (v2): the Tunnel Enforcement Patrol is formed. It starts handing out tickets on its first day.
+- 5 years ago (v3, Writer proposal): Gorgonzola Prime's day-night switch is left on night. Nobody can find it, and the neon industry grows.
+- 3 years ago (v3, Writer proposal): the Authority digs the Understreet to keep the traffic out of sight, and sells the lane space again.
 - 2 years ago: the old Transit Anchors are "borrowed" from public works. Superseded in v2: they are no longer a working wormhole network.
 - Now: a new courier clocks in at the Plorzod's at Junction 1.
 
@@ -290,17 +348,26 @@ Terms to use consistently in the Script and UI.
 - Fail: wrecked or out of time. Always a funny one-star review.
 - Late: the timer ran out before the drop. The level fails and the pizza is free.
 - The Guarantee / Plorzod Guarantee: "Late Is Free".
-- Warp Roads: the network of warp-tunnel highways. Also "the tunnels".
-- Tunnel: one level; a winding, enclosed, transparent tube between a junction and a customer.
-- Junction: where tunnels meet. Every junction has a Peppy Plorzod's.
-- Lane: one of the fixed paths traffic follows along a tunnel.
+- Warp Roads: the network of warp-tunnel highways linking the Spiral. They end at the rim of Gorgonzola Prime. Also "the warp tunnels".
+- Tunnel: a long enclosed tube. In v3 the courier flies tunnels only in the Understreet. (Before v3 a tunnel was a whole level.)
+- Gorgonzola Prime: the night city-world where the courier works.
+- District: a named part of the city (Crust Junction, Mozzarella Merge, Anchovy Avenue, Stuffed Crust Roundabout, Pineapple Fork, Gorgonzola Heights, Gorgonzola Gap Interchange).
+- Understreet: the city's underground tunnel network.
+- Order board: the menu at a Plorzod's that offers 3 orders.
+- City map: the menu and in-flight map of the city (Mort). It replaced the Route map.
+- Beacon: the tall light beam above the customer's drop ring.
+- Drop ring: the ring at the destination (a window, balcony, hatch or pad) that the courier flies through to deliver.
+- Free roam: flying the city with no order and no timer.
+- Gate line: a chain of boost gates along a road, the fast way.
+- Junction: a district's Plorzod's launch ramp, or the place where roads meet. Every junction has a Peppy Plorzod's.
+- Lane: one of the paths traffic follows, along a road, an air lane or a tunnel.
 - Traffic: civilian ships, cargo ships, star cruisers and Enforcers.
 - Boost gate: a glowing hoop in a tunnel (the old Pepperoni Ring). +10 percent boost, Extra Crispy and style.
 - Extra Crispy: the held-speed state at boost speed.
 - Laser: the ship's forward weapon (R2). It has a laser coil bar for overheating.
 - Scrap: glowing chunks dropped by anything shot. Sold at the Scrap Chute for 1 Cheddar each (from M3).
 - Scrap Chute: the recycling hatch at the back of every junction Plorzod's. Wrench-Wrench buys scrap there.
-- Enforcers: the Tunnel Enforcement Patrol. They wait at posts along each tunnel, hold station ahead, shoot and tractor-beam.
+- Enforcers: the Tunnel Enforcement Patrol. They wait at posts in the Understreet and patrol the city's districts from precinct towers, hold station ahead, shoot and tractor-beam.
 - Encounter: one Enforcer wave at a post. The four kinds are stakeout, police station, roadblock and on-ramp patrol.
 - Lockdown: a tractor beam that connects. The ship is held still and slowed to cruising speed, and the pizza is slowly damaged, until Pip mashes boost or spends a Warp.
 - Parry: a 0.2 second shield on Y. A perfect parry sends a tractor beam back and pops the cruiser.
@@ -313,11 +380,11 @@ Terms to use consistently in the Script and UI.
 - Crust Bucket: the player's Delivery Pod.
 - Delivery Pod: the chain's standard courier ship.
 - Garage: the menu screen for upgrades, abilities and cosmetics (Wrench-Wrench).
-- Route map: the menu screen for picking a tunnel (Mort).
+- Route map: the old name of the city map, a menu screen run by Mort (retired in v3).
 - Profile: the menu screen for the driver rating and reviews.
 - Break Room: ranks and records.
 - Topper: the rooftop sign on the ship.
-- Tunnels: Cheddar Reach Run, Sauce Nebula Bypass, Pepperoni Rings Loop, Gorgonzola Gap Interchange.
+- Retired tunnels (M3): Cheddar Reach Run, Sauce Nebula Bypass, Pepperoni Rings Loop. The Gorgonzola Gap Interchange is now a district.
 - The Spiral: the galaxy.
 - Napkin algorithm: Plorzod's routing method.
 - Rival: Orbital Oven Co.

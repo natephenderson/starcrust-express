@@ -1,80 +1,108 @@
 # Pitch
 
-**Approved by Nate (T-046, 2026-11-24).** Design Doc v2 replaces the open-zone delivery game with a warp-tunnel racer (Nate's direction, 2026-11-24). The old pitch is kept in git history. Items marked "Writer proposal" are my reading of the redesign plan and need a Director check.
+**Direction approved by Nate (T-155, 2026-11-30): Option B, the mega city.** Design Doc v3 replaces the one-tunnel-per-level racer with a night city to fly around, free roam in and deliver across. The full plan and the decisions list are in `design/proposals/mega_city.md` (status: approved). The v2 pitch ("Rainbow Road, but enclosed") is kept in git history. M3 stays on record as the milestone that proved the movement, the feel and the art direction (see Milestones). Items marked "Writer proposal" still need a Director check.
 
 Title: "Starcrust Express" (approved by Nate, 2026-11-22). "Late Is Free" stays as the Plorzod Guarantee slogan. The project folder and code module are still named "Test".
-Pip Calzoni delivers pizza for Peppy Plorzod's down the galaxy's warp-tunnel highways. Blast, weave and boost through traffic to reach the customer before the timer runs out, without getting wrecked. Every delivery earns a 1 to 5 star customer review set by the speed of the delivery and the condition of the pizza (a battered ship means a battered pizza), and your driver rating sets your pay.
-Each level is one winding, fully enclosed warp tunnel, "Rainbow Road, but completely enclosed" (Nate), with a transparent shell so the galaxy shows outside. The tunnel is full of traffic, debris, asteroids and boost gates. The player gets there "by any means necessary" (Nate): a laser clears small and medium objects and every kill drops scrap to sell, near misses, perfect dodges and perfect parries charge the Warp, and Enforcer ambushes wait at set points along the tunnel.
-One-line hook: "Rainbow Road, but enclosed, with a laser and a customer rating."
+Pip Calzoni delivers pizza for Peppy Plorzod's across Gorgonzola Prime, a neon-lit mega city that never switches off. Take an order at any Plorzod's, then fly the Crust Bucket your own way through avenues, alleys, skyways and underground tunnels to the customer before the timer runs out. Every delivery earns a 1 to 5 star customer review from the speed of the delivery and the condition of the pizza (a battered ship means a battered pizza), and your driver rating sets your pay. Between orders, roam the city, hunt for faster lines and shortcuts, and make a living.
+Getting there is "by any means necessary" (Nate): a laser clears small and medium objects and every kill drops scrap to sell, near misses, perfect dodges and perfect parries charge the Warp, boost-gate lines mark the fast roads, and Enforcer patrols watch their districts.
+One-line hook: "Any customer. Any route. Late is free, but not for you."
 
 ### Key facts
 
-- Genre: arcade tunnel racer with combat and style scoring, and light upgrade progression.
+- Genre: arcade city courier with combat and style scoring, free roam and light upgrade progression.
 - Perspective: 3D, single-player, third-person (camera behind the ship).
 - Engine: Unreal Engine.
-- Tone: comedic, bright, cartoony sci-fi. Affectionate satire of fast food chains and ride-share reviews. No real brands. Lovably terrible, never grim (see Story Bible, comedic destruction rules).
-- Target session: one tunnel takes about 1 to 1.5 minutes at cruise speed (it was 2 to 3 minutes; halved by Nate's call in the T-069 playtest: "doubling the speed of everything and cutting the time requirement in half", TUNE), plus an instant retry on a fail. A sitting is a handful of tunnels (TUNE).
-- Scope target (Writer proposal, Director to confirm): the vertical slice has 3 tunnels. Launch has about 8 (TUNE). One ship chassis, one style ability (the Warp), one currency (plus scrap), menu-based meta screens.
+- Setting: Gorgonzola Prime at night: neon signs, large floodlights, very tall futuristic buildings, flying ships and Enforcers in the air with the saucer, and futuristic cars on the ground (Nate, T-152). Look target frames are in `art/reference/city/`.
+- Tone: comedic, bright, cartoony sci-fi. Affectionate satire of fast food chains and ride-share reviews. No real brands. Lovably terrible, never grim (see Story Bible, comedic destruction rules). No pedestrians are shown, so nobody visibly dies.
+- Target session: one order takes about 1 to 1.5 minutes at cruise speed (TUNE, kept from the T-069 playtest call "cutting the time requirement in half"), plus an instant retry on a fail. A sitting is a handful of orders plus some free roam (TUNE).
+- Scale (TUNE): a flyable core of about 5 km by 5 km with a ceiling of about 1.5 km, and a non-flyable skyline ring of impostor towers around it.
+- Scope target (Writer proposal, Director to confirm): the first city slice (M5) is two districts and one Understreet connector. The full city (M6) is about 7 districts. One ship chassis, one style ability (the Warp), one currency (plus scrap), menu-based meta screens.
 
 ### Working title
 
-Approved: "Starcrust Express". No change in v2.
+Approved: "Starcrust Express". No change in v3.
 
 ### Decisions (T-046, Nate approved all Director recommendations, 2026-11-24)
 
-1. **Flight in the tunnel:** free flight inside the tube (A). Walls scrape and bounce, and the camera keeps following the ship. Wall-riding (B) is the first experiment if A feels aimless.
-2. **Late equals fail:** yes. The level fails and the player retries at once.
+Where T-155 changes one, the note says so.
+1. **Flight:** free flight (A). Walls scrape and bounce, and the camera keeps following the ship. *T-155: in the city the tunnel's soft wall becomes world collision (see Systems, World collision), and the tube clamp stays only inside the Understreet.*
+2. **Late equals fail:** yes. The order fails and the player retries at once.
 3. **Style ability button:** Y (F on keyboard). Round 7 (T-089) moved the Warp to X (F) and made Y the Parry (R), see Controls.
 4. **Comedic destruction:** civilians eject in escape pods; nobody visibly dies.
-5. **Meta screens:** menu-based Profile, Garage and Route map, not a flyable hub.
+5. **Meta screens:** menu-based Profile, Garage and map, not a flyable hub. *T-155: the Route map becomes the city map (see Systems, Screens and flow), and the Garage and menus stay menu-based (Nate, 2026-11-30: Director recommendation).*
 
-Other old open questions are closed by the redesign: one order at a time (a level is one delivery), Cheddar stays as the currency, PC first (gamepad and keyboard/mouse), the courier is a fixed default (Pip Calzoni) with a customisable look, and upgrades are permanent purchases. Pizza condition came back in round 7 (T-089) as the in-universe face of the hull, and it drives half of the rating (see Rating and reviews).
+Other old open questions are closed: one order at a time, Cheddar stays as the currency, PC first (gamepad and keyboard/mouse), the courier is a fixed default (Pip Calzoni) with a customisable look, and upgrades are permanent purchases. Pizza condition came back in round 7 (T-089) as the in-universe face of the hull, and it drives half of the rating (see Rating and reviews).
+
+### Decisions (T-155, Nate approved Option B, 2026-11-30)
+
+Nate: "Option B is a go. I think we will redesign tunnels from the ground up for the city instead of reusing the ones we have now. We can say that M3 was a milestone for the movement and feel and art direction of the game. Use your recommendations for the rest of the options." The decisions, all in force:
+1. **Direction:** Option B, the mega city, with a grey-box prototype (M4) first and a go/no-go before the big art spend.
+2. **M3:** recorded as the milestone for the movement, the feel and the art direction. Its flight model, menus, HUD, Garage, save, Enforcers, gates and ink look all carry into the city. The three tunnel maps are retired as levels.
+3. **Tunnels:** the underground tunnels are redesigned from scratch for the city (the Understreet). The tunnel tech, the look and the flight model carry over, the three existing tunnel maps do not.
+4. **City:** Gorgonzola Prime, with districts named from the junction names. A 5 km by 5 km core with a 1.5 km ceiling (TUNE). Missions of about 1 to 1.5 minutes (TUNE).
+5. **Night look:** glow on neon and lights only. Vehicles stay the readable shapes (outlines and rim light). The street is dark and low in saturation.
+6. **Collision:** grazes slide, hits bounce and cost speed and pizza, a head-on is a heavy hit, and only hull 0 or the clock ends a run.
+7. **Wayfinding:** the destination beacon and the route trail are on by default. A minimap on the HUD and a full map the player can open are both in scope. An expert mode comes later.
+8. **Economy (first slice):** orders, fare, tip, rating and the Garage only. Rent, bills, shifts and district reputation are not committed.
+9. **Garage and menus:** stay menu-based.
+10. **No pedestrians.**
+11. **Free roam:** respawn is free. A free-roam Enforcer chase is on by default.
 
 # Pillars
 
-**Approved by Nate (T-046, 2026-11-24). Pillars 2 and 3 reworded by Nate's direction in round 7 (T-069 build 6 playtest, written up in T-089).** Four pillars in priority order. When two ideas conflict, the lower number wins (1 beats 4).
+**Approved by Nate (T-046, 2026-11-24). Pillars 2 and 3 reworded by Nate's direction in round 7 (T-069 build 6 playtest, written up in T-089). Reworded for the city and a fifth pillar added in T-155 (Nate approved Option B, 2026-11-30).** Five pillars in priority order. When two ideas conflict, the lower number wins (1 beats 5). Pillar 5 is the lowest priority and the only one that can be sacrificed to keep the other four.
 
 ### 1. Faster is better
 
-The timer is always on screen and every second counts toward the rating. The player should always know what going faster is worth.
+The timer is always on screen and every second counts toward the rating. The player should always know what going faster is worth. In a free route, "faster" is also a question the player answers: the best line is something to find, not something authored.
 
 ### 2. Any means necessary
 
-Blasting is always an option and always pays (scrap). The only prices are time and hull. Weave or blast is the player's choice in every stretch of tunnel. Neither path is "the correct one": levels must be fun and fast both ways.
+Blasting is always an option and always pays (scrap). The only prices are time and hull. Weave, blast, boost, or find a shortcut. Route choice is the new "weave or blast": the long safe avenue, the risky alley, the tunnel under the district. Neither is "the correct one": the city must be fun and fast both ways.
 
 ### 3. Style pays
 
-Near misses, perfect dodges and perfect parries charge the Warp. The best players do it fast and stylishly. Style comes only from finesse, never from kills, which keeps the two paths separate.
+Near misses, perfect dodges and perfect parries charge the Warp. The best players do it fast and stylishly. Style comes only from finesse, never from kills, which keeps the two paths separate. Alleys, gaps and tight corners give style a home.
 
 ### 4. Lovably terrible
 
-Comedy lives in reviews, Enforcer chatter and exploding cargo. Failing is funny and instant to retry. The comedy never blocks play and nobody visibly dies.
+Comedy lives in reviews, Enforcer chatter, customers and exploding cargo. Failing is funny and instant to retry. The comedy never blocks play and nobody visibly dies (no pedestrians are shown).
 
-### Changes from the v1 pillars (for Director and Nate)
+### 5. Know the city
+
+Knowing the city is the player's progression as much as the Garage: the shortcut, the tunnel mouth, the gate line, the Plorzod's with the quick launch. A player who has learned Gorgonzola Prime beats par by routes no map shows. This replaces the old "Rainbow Road, but enclosed" idea of a course you learn lap by lap. It is the lowest priority: if wayfinding, density or content volume must give, this pillar gives first.
+
+### Changes from the v1 and v2 pillars (for Director and Nate)
 
 - "Speed is money" became "Faster is better": the tip meter is gone, the rating replaces it.
-- "Power-ups are routes" is retired with the power-ups. Its job (route choice) moves to "Any means necessary" (weave or blast).
+- "Power-ups are routes" is retired with the power-ups. Its job (route choice) moves to "Any means necessary".
 - "Look cool doing it" became "Style pays": style is now a mechanic, not only cosmetics. Cosmetics remain in the Garage and must be visible in motion.
 - "Lovably terrible" is kept and now also covers the new fail states.
 - Round 7 (T-089): "Any means necessary" no longer prices blasting in heat. Heat is removed, blasting always pays scrap, and the only prices are time and hull. "Style pays" now names its three sources (near misses, perfect dodges, perfect parries) and its one reward (the Warp).
+- T-155 (city): pillars 1 to 4 survive and gain a city reading ("faster" and "weave or blast" become route questions). Pillar 5, "Know the city", is new. What is lost: the tube as a visual identity ("Rainbow Road, but completely enclosed"), the transparent shell showing the galaxy, and one-level-one-delivery authoring.
 
 # Core Loop
 
-One level (about 1 to 1.5 minutes after the T-069 speed doubling, TUNE):
-- Pick a tunnel on the Route map. The order card shows the customer, the pizza, the fare and the timer.
-- Launch: the ship starts on the ramp of a Peppy Plorzod's junction with the box already loaded. The start line is the pickup, so there is no pickup leg. The timer starts at the launch.
-- Fly: race down the tunnel through traffic, debris and asteroids. Weave, boost through gates, or shoot a way clear. Timer, pizza condition, scrap and the style meter are on screen.
-- Handle trouble: crashes cost hull, which is the pizza's condition. Enforcer ambushes wait at set points in the tunnel and cannot be skipped: blast them for scrap, parry their tractor beams, or break free if one locks you down. A full style meter banks a Warp.
-- Deliver: reach the customer's exit ramp. A short drop-in animation hands over the box and stops the timer.
-- Review: the customer leaves a 1 to 5 star review with a line of text. Time left and pizza condition set the score, the score sets the stars, stars set the tip, and the driver rating sets the pay multiplier. Cheddar is paid. The scrap you salvaged goes into the ship's hold, and the Garage buys it (M3).
-- Fail: wrecked (hull gone) or out of time. The customer leaves a funny 1-star review and the player retries at once (one button).
-Between levels (menu screens):
-- Spend Cheddar in the Garage (upgrades, cosmetics, and scrap sold, see Currency and the Garage), read the Profile (driver rating and reviews), and pick the next tunnel on the Route map.
+One order (about 1 to 1.5 minutes at cruise, TUNE), flown in the open city:
+- Order: at a Peppy Plorzod's the order board offers 3 orders. Each card shows the customer type, the destination and district, the fare, the par and the star-goal hints. The player picks one.
+- Launch: the ship starts on the Plorzod's launch ramp with the box already loaded. There is no pickup leg. The timer starts at the launch.
+- Fly: the route is the player's. The destination beacon and a HUD marker show where the customer is; the route trail, the minimap and the city map help. Weave, boost through gate lines, shoot a way clear, cut through an alley or drop into an Understreet tunnel. Timer, pizza condition, scrap and the style meter are on screen.
+- Handle trouble: collisions cost speed and pizza condition (a graze slides, a hit bounces, a head-on is heavy). Enforcer patrols form ahead of the player's heading from a nearby precinct: blast them for scrap, parry their tractor beams, break free if one locks you down, or Warp away. A full style meter banks a Warp.
+- Deliver: fly through the drop ring at the destination (a window, balcony, hatch or pad). A short drop-in animation hands over the box and stops the timer.
+- Review: the customer leaves a 1 to 5 star review with a line of text. Time left and pizza condition set the score, the score sets the stars, stars set the tip, and the driver rating sets the pay multiplier. Cheddar is paid. The scrap you salvaged goes into the ship's hold, and the Garage buys it.
+- Back to the city: after the card the player is back in the city at a Plorzod's (the one they started at, or the nearest open one, TUNE). They take the next order, roam, or open the Garage, Profile and city map.
+- Fail: wrecked (hull gone) or out of time. The customer leaves a funny 1-star review and the player retries at once (one button) from the launch ramp. Only hull 0 or the clock ends a run.
+
+Free roam (no order, no timer, no review) is the mode for learning the city: gate lines and time trials, style spots, shortcut hunting, scrap, Enforcer patrols and discovery. It is entered from the title, from the city map, or after a delivery. See City structure, Free roam.
+
+Between orders (menu screens):
+- Spend Cheddar in the Garage (upgrades, cosmetics, and scrap sold, see Currency and the Garage), read the Profile (driver rating and reviews), and pick the next order on the order board or the city map.
 ```
-Route map > Launch at junction > Weave or blast > Deliver > Review > Pay > Garage > Route map
-                                      \> Fail (hull, time) > Instant retry
+City map or Plorzod's > Order board > Launch > Fly (weave, blast, boost, shortcut) > Deliver > Review > Pay > City
+                                                       \> Fail (hull, time) > Instant retry
+Free roam (any time): city > gate lines, shortcuts, scrap, Enforcers > city
 ```
-Why it loops: every tunnel is short, authored and replayable. The player can always find a faster or stylisher line for a higher star count. A better driver rating pays more, and Cheddar makes the ship faster, tougher or cooler.
+Why it loops: every order is short and replayable, and the city never changes under the player's feet. The player can always find a faster or stylisher line for a higher star count, and knowing the city (Pillar 5) is its own progression. A better driver rating pays more, and Cheddar makes the ship faster, tougher or cooler.
 
 # Player Character
 
@@ -115,16 +143,18 @@ This section includes the T-043 changes (auto-cruise, Brake, barrel roll cooldow
 | Laser (hold to fire) | Right trigger (R2 / RT) | Left mouse button |
 | Warp (needs a banked charge; also breaks a tractor lockdown) | X (west face button) / Square | F |
 | Parry (0.2 s shield, reflects tractor beams) | Y (north face button) / Triangle | R |
+| Mega laser (T-150, input confirmed by Nate in T-154; needs a full Mega meter, tap to fire, see Mega laser) | D-pad up | G, or middle mouse button |
 | Honk (the pizza horn) | D-pad down | H |
 | Reticle nudge (T-069: adjust the aim within about 12 degrees, springs back on release; pushing the stick or mouse up moves the reticle up; round 5 flipped the stick's vertical axis to match Nate's pad, see Reticle and lock-on) | Right stick | Hold right mouse button and move the mouse |
 | Look back (hold) | Right stick click (R3) | V |
 | Level out (pitch and roll back to flat) | L3 + R3 pressed together | C |
 | Pause | Start | Esc |
 | Retry (fail and review screens) | Back | Backspace |
-| Free for later | D-pad up, D-pad left, D-pad right | Mouse wheel, 1, 2, 3 |
+| Free for later | D-pad left, D-pad right | Mouse wheel, 1, 2, 3 |
 Binding decisions:
 - Nate (T-034): "Let's bind all thruster movements to one button + a directional input." One thruster button (A on gamepad, Space on keyboard) does every thruster maneuver, and the direction held with it picks which one. The thruster button with the stick pushed in any direction except near straight up or down (or Space with A / D, optionally with W or S for a diagonal) is a barrel roll in that direction (round 5, see Thrusters). With no direction it is Thrust Up (T-069 build 2 brought thrust back, see Thrusters below; it was removed in the T-039 playtest). Thrust Down is the same button with the stick pushed down. Direction is read at the moment the button is pressed (see the thrust cone rules under Thrusters, round 5). A barrel roll fires once per press. Holding A with the stick within 20 degrees of straight up or down is a thrust for as long as it is held; a fresh press with the stick at any other angle past the dead zone is the roll. A neutral stick does nothing.
 - Thrusters return (Nate, T-069 build 2 playtest: "Bring back thruster up and thruster down as a movement ability. Player should be able to hold them down to continue thrusting, but they should consume boost. Thruster up should be mapped to button A with no directional input, and thruster down should be mapped to X. Pressing both at the same time should cancel each other out."). See Thrusters below. Remapped in round 4 (Nate, T-069 build 3 playtest: "map thrust up to A + direction up and thrust down to A + direction down."): thrust is now A + stick up or down, X is free again, and the keyboard is Space + W (up) and Space + S (down), held. Left Alt is no longer bound.
+- Mega laser (T-150, input confirmed by Nate in T-154): gamepad triggers L2 (brake) and R2 (laser) are taken, and A, B, X, Y, the bumpers, the stick clicks and D-pad down (Honk) are in use, so the mega is on **D-pad up** on the gamepad and **G or the middle mouse button** on keyboard and mouse (both free). It is a tap, not a hold: the beam runs its full 2.5 s once released, so the left thumb is off the stick only for a moment. Binding stays remappable. D-pad left and right remain free.
 - Boost is B / Left Shift (T-034). Brake is L2 / LT / Left Ctrl.
 - The trigger counts as held past 30 percent pull (TUNE). Brake and laser are digital: there is no analog throttle or analog fire rate.
 - Laser is R2 / left mouse (v2). RT was reserved for shooting (Nate, T-034), so this is the reserved slot in use.
@@ -160,7 +190,14 @@ Thruster maneuvers (one button plus a direction):
   - Counter-turn: turn hard right for 1 second, then roll left, and the ship's velocity direction swings left of where it would have been without the roll and keeps moving left for at least 0.3 seconds after the roll ends. Where the ship is heading really changes.
   - Direction (Nate, build 4 playtest: "if you hold L3 at the 10 oclock position and roll, the ending position after the roll should be left and slightly above... 4 oclock... right and slightly lower."): on the A press the left stick's angle is read in the ship's right / up plane. Stick X maps to the ship's right vector and stick Y to its up vector, where pushing the stick physically up means the ship's up whether or not pitch is inverted. The result is normalised and tilted toward the nose by 20 degrees (BarrelRollForwardAngleDeg, as before), and that is the impulse direction. 10 o'clock rolls left and up, 4 o'clock right and down, 3 o'clock straight right as before. The vertical part is scaled by RollVerticalScale (1.0), so a 10 o'clock roll ends roughly 1750 cm up and 3030 cm left (30 degrees above horizontal). The visual spin follows the sign of the horizontal part: left-ish is a left spin.
   - Roll or thrust: A with the stick within 20 degrees (ThrustConeDeg) of straight up or down starts a thrust (see Thrusters). Any other stick direction past the dead zone is a roll, so a pure vertical roll cannot happen. A neutral stick does nothing. On the keyboard, Space + A / D rolls sideways, Space + W+A / W+D rolls diagonally up, Space + S+A / S+D rolls diagonally down, and Space + W or S alone thrusts.
-  - Cooldown is 0.6 seconds after it ends (TUNE, T-043; it was 1.0 s). It costs 10 percent of the boost meter when it starts (TUNE; Nate, T-069 build 2 playtest: "Make barrel rolls consume boost."). It needs at least that much in the meter. Below it no roll happens and the HUD flashes the meter with a "Not Enough Boost!" cue. The Recharging lockout does not block a roll while the meter still holds 10 percent, and a roll that drops the meter to 0 triggers the lockout. It does not start, end or extend Extra Crispy. During the roll the hitbox is 30 percent smaller (TUNE), so tight gaps become passable. Use it to dodge traffic, slip through a gap, line up a gate or change the ship's heading. Since round 7 a barrel roll gives no beam i-frames and does not charge the style meter by itself, but the Perfect Dodge still triggers on the start of the roll (see Style drive and Warp).
+  - Cooldown is 0.6 seconds after it ends (TUNE, T-043; it was 1.0 s; shortened for a while after a Perfect Dodge, see Dodge Momentum below; no HUD indicator, see its Feedback line). It costs 10 percent of the boost meter when it starts (TUNE; Nate, T-069 build 2 playtest: "Make barrel rolls consume boost."). It needs at least that much in the meter. Below it no roll happens and the HUD flashes the meter with a "Not Enough Boost!" cue. The Recharging lockout does not block a roll while the meter still holds 10 percent, and a roll that drops the meter to 0 triggers the lockout. It does not start, end or extend Extra Crispy. During the roll the hitbox is 30 percent smaller (TUNE), so tight gaps become passable. Use it to dodge traffic, slip through a gap, line up a gate or change the ship's heading. Since round 7 a barrel roll gives no beam i-frames and does not charge the style meter by itself, but the Perfect Dodge still triggers on the start of the roll (see Style drive and Warp).
+  - Dodge Momentum (T-150, Nate, T-147 playtest notes: "Barrel roll cooldown reduced for a duration after perfect dodge to make it easier to chain them together."; all numbers TUNE and exposed as tunables): a Perfect Dodge opens a short window in which the barrel roll cooldown is much shorter, so the player can roll again straight away to line up the next dodge.
+    - Window: DodgeMomentumSec = 3.0 s (TUNE) of real time, counted from the end of the Perfect Dodge's bullet time, so the slow motion does not eat it. Each new Perfect Dodge restarts the window to full. It does not stack, and a collision ends it at once (the same event that breaks the style chain).
+    - Effect: while the window is open the roll's cooldown is DodgeMomentumCooldownSec = 0.15 s (TUNE) after the roll ends, instead of the normal 0.6 s. If the roll is already cooling down when the Perfect Dodge is confirmed (the dodge is confirmed when the ship clears the object, often just after the roll ends), the remaining cooldown is cut to 0.15 s at most.
+    - What does not change: the 10 percent boost cost per roll, the "needs 10 percent in the meter" rule, the Recharging lockout rules and the 30 percent smaller hitbox. The shorter cooldown only helps while there is boost to pay for the rolls, so chaining stays a decision and not a free ride. The 2.0 s Perfect Dodge cooldown also stays (it limits the bullet time), so the window is for rolling to the next threat, and the next Perfect Dodge can score from 2.0 s after the last.
+    - Fit with the style chain: the 3.0 s window is a little shorter than the 4 s StyleChainWindowSec (TUNE), so a player who keeps rolling and dodging inside the window also keeps the style chain alive.
+    - Only a Perfect Dodge opens it. A Perfect Parry does not (open question for Nate) and a plain near miss does not. A Perfect Dodge started by a thrust does open it (thrusts count as Perfect Dodges), although the benefit is for rolls only.
+    - Feedback (T-154, Nate: "don't let the player know when the barrel roll is ready, it should be something they learn intuitively"): none on the HUD. There is no barrel roll ready pip, no cooldown arc and no "Dodge Momentum" pop. The player finds out by rolling again and feeling that it works. Sound and VFX cues may hint at it in a later pass; they are not specified here.
 Thrusters (T-069 build 2, Nate, T-069 build 2 playtest; all numbers TUNE):
 - Thrust Up is A with the stick pushed up. Thrust Down is A with the stick pushed down (round 4, Nate, T-069 build 3 playtest; the up / down test became a cone in round 5, see below; it was A with no steer for up and X for down). On the keyboard, Space + W thrusts up and Space + S thrusts down. Both are held moves, not taps: while held, the ship accelerates along its own up (or down) axis to a vertical speed of 4000 cm/s, ramping in over about 0.15 seconds. On release it eases back to 0 over about 0.2 seconds.
 - Thrust is added to forward flight and does not replace it. The tunnel wall still stops it.
@@ -195,29 +232,101 @@ Third-person chase camera behind and slightly above the ship. Inside the tunnel 
 - Smoothed camera trail (round 4, shortened in round 5, TUNE): the speed that drives the camera lag and trailing distance is low-pass filtered over 0.1 seconds (CameraSpeedSmoothSec; it was 0.3 s in round 4), so the arm and trail change over a few frames and never in one frame. The trail cap (CameraLagMaxCm) is unchanged.
 - Acceleration kick (new in round 5, Nate, T-069 build 4 playtest: "it feels better now because it doesn't just instantly move back, but its too slow moving now. It should be a quick but not instantaneous move backwards, to invoke the sense of a quick acceleration that pushes you back in your seat."; all numbers TUNE): the camera reads the ship's forward acceleration, smoothed with 0.06 seconds on the way up (CamKickRiseSec) and 0.45 seconds on the way down (CamKickFallSec). It adds extra trail distance of 250 cm per 10000 cm/s^2 of forward acceleration (CamKickCmPer10k), capped at 400 cm (CamKickMaxCm), on top of the speed-based trail, and extra FOV of 3 degrees per 10000 cm/s^2 (CamKickFOVPer10k), capped at 5 degrees (CamKickFOVMaxDeg). Braking (negative acceleration) pushes the camera forward by a smaller amount, at 0.5 times the gain. The kick does not apply during the Warp jump, which has its own camera. Target feel: hitting a ring from drift, the camera falls back noticeably within about 0.1 to 0.2 seconds, then eases back to the normal boost trail over about 0.5 seconds, with no one-frame jumps. Test: the camera-to-ship distance changes by less than 120 cm in any single 1/60 second frame, while reaching at least 70 percent of its peak pullback within 0.2 seconds of the gate.
 - Special camera moments: a short pull-back on a Warp, a bubble flash and a quick bullet-time beat on a perfect parry, a drop-in on delivery, a quick shake on a hull hit and a slow-motion beat when the ship blows up. All are quick (under 1.5 seconds) and never take control away for long.
-- Look back: hold R3 / V to see behind the ship (useful when Enforcers chase). The camera never clips into the tunnel wall or traffic (spring arm with collision, and the arm shortens near obstacles). The tunnel shell is transparent from inside, so the galaxy outside is always visible.
-- Lock-on helper: the tunnel exit is shown as a distance-remaining readout and a progress bar. There are no edge arrows (the tunnel is a one-way line).
+- Look back: hold R3 / V to see behind the ship (useful when Enforcers chase). The camera never clips into a wall or traffic (spring arm with collision, and the arm shortens near obstacles). **In the city (T-155)** the spring arm is collision-aware, looks ahead into corners, and uses a shorter arm and a different FOV in alleys, keeping the barrel-roll and up-vector rules. This is the item that needs the most iteration, and the M4 go/no-go tests it (no clipping in the test alley).
+- Lock-on helper: the destination beacon, the destination marker with a distance, the route trail and the minimap show where the customer is (see Wayfinding). There are no edge arrows for the destination. Inside an Understreet tunnel the exit is shown as a distance-remaining readout and a progress bar.
 - No first-person view in v1 (an optional cockpit view is a stretch goal).
 
 # Systems
 
 All numbers are first-pass values to tune in the M2 prototype (marked TUNE). Numbers from the redesign plan are the Director's starting defaults. Numbers marked "Writer proposal" are mine and need a check.
 
-### Tunnels
+**City note (T-155).** The game is now one open night city (see City structure). Many sections below were written for the M3 tunnel slice and are kept because their rules carry over. Read them like this: "tunnel" or "level" for a flight means an **order** in the city, "Route map" means the **city map**, and "junction start" means a **Plorzod's launch ramp**. The rules that depended on one fixed tunnel (the tube clamp, encounters at set distances along a spline, the Warp following the tube curve, the progress bar, fixed per-tunnel fares and unlocks) are replaced by the city rules (World collision, Wayfinding, the city par, Enforcers in the city) and survive only inside the Understreet. Where a section still says "M3", it describes the tunnel slice as built.
 
-- A level is one warp tunnel: a winding, fully enclosed tube built along a spline. Length is about 1 to 1.5 minutes at cruise (about 6.6 to 9.9 km at 11000 cm/s, TUNE). The same length takes half the time after the T-069 speed doubling, which is Nate's call ("cutting the time requirement in half").
-- The shell is a transparent tube with lane markings, and the galaxy shows outside it (planets, nebulae, other tunnels). Nothing outside the shell can be hit or interacted with.
-- Width: the tube is wide enough that the 35 m barrel roll and a loop both fit. Starting value: 150 m across at the widest, 100 m at the narrowest (Writer proposal, TUNE). The 100 m minimum still fits a 35 m roll.
-- Lanes: traffic follows fixed lanes along the spline. There are 5 lanes (centre, left, right, top, bottom, TUNE), and a stretch may use 1 to 5 of them.
-- Start: the ship launches from a Peppy Plorzod's junction (see Story Bible). The start ramp is a short, safe stretch (no traffic for the first 5 seconds).
-- Exit: the tunnel ends in the customer's exit ramp, a wide bay. Flying through the drop ring (about 40 m across, TUNE) is the delivery.
-- Every tunnel has a par time (the time to fly the main line at cruise with no boost). Par is computed at the new cruise speed (11000 cm/s), so the time requirement halves on its own (Nate, T-069 playtest: "cutting the time requirement in half"). Timer = par time + 15 seconds (TUNE, the grace stays 15 s). Typical par times: Easy about 53 s, Medium about 68 s, Hard about 83 s (TUNE).
-- Retry is instant: a fail restarts from the junction in under 3 seconds (TUNE). There are no checkpoints inside a tunnel.
-- Tunnel rules for authors are in Levels, Level design rules.
+### The Understreet tunnels
+
+The Understreet is the city's underground tunnel network (see City structure and the Story Bible). It is **redesigned from scratch for the city**: the three M3 tunnels (Cheddar Reach Run, Sauce Nebula Bypass, Pepperoni Rings Loop) are retired as levels (Nate, T-155). The tunnel tech, the look and the flight model carry over. The tube rules below apply only inside the Understreet. Everywhere else the ship flies under world collision (see World collision).
+
+What carries over from the M3 tunnels (tech, look and feel, not the maps):
+- The tunnel builder: a tube built along a spline from a modular kit, with lane markings, rails and gantries.
+- The tube clamp (soft wall: the ship scrapes and bounces, T-046 decision 1) and the lane traffic that follows splines.
+- Spline-based EnforcerEncounter triggers and the four entry styles (stakeout, police station, roadblock, on-ramp merge).
+- The Warp following the tube's curve, the progress readout along the spline, and the par and star calibration with the autopilot.
+- The look: worn road, faded lane paint, painted-on grime, dense stacked signage, ink lines and the muted palette. Underground, the neon is limited to signs and lights, as in the night variant of the style guide.
+
+What does not carry over: the three tunnel maps, their briefs, par times and encounter layouts, and the transparent shell over the galaxy (the Understreet is under a city, not in open space). A few "rim runs" may open to the skyline through lit gaps in the wall (Writer proposal, an art call).
+
+Rules for the Understreet (all numbers TUNE, Writer proposal, Director to confirm):
+- Role: express connectors between districts, shortcuts and style areas. A crossing is about 3 to 4 km, which takes about 30 seconds at cruise. They are the distance trick that keeps a cross-city order inside 1 to 1.5 minutes.
+- Width: wide enough that the 35 m barrel roll and a loop both fit. Starting values: 150 m across at the widest, 100 m at the narrowest.
+- Lanes: traffic follows fixed lanes along the spline, up to 5 (centre, left, right, top, bottom). Every stretch leaves at least one lane clear of avoid-only objects, so a pure weave is always possible.
+- Gate chains: a chain of 4 to 6 gates at least every 30 seconds of flying, spacing about 2 to 3 seconds apart at boost speed, each gate offset from the last by a lane or a height. Slice gates sit where banking matters.
+- Enforcers: authored encounters along the spline (never in the first 10 seconds, last 150 m clear, one wave at a time, as in Enforcers and encounters). Every encounter must be beatable by blasting, by threading and by Warping away.
+- Mouths: each end is a lit tunnel mouth in a district, easy to spot from the air and from the map. The ship is handed from world collision to the tube clamp at the mouth and back at the far end, with a short blend and no hitch (the hand-over is tested early in M4). A mouth is also a shortcut the player can find (Pillar 5), and some mouths are hidden.
+- Exits: any Understreet exit can double as a delivery. An "underground diner" order ends with a tunnel-side hatch (see City structure, Destination types).
+- Retry is instant: a fail restarts from the launch ramp in under 3 seconds (TUNE). There are no checkpoints inside a tunnel or the city.
+
+### World collision
+
+**Today (M3).** The ship cannot leave the tube. The wall is soft: the ship scrapes and bounces (T-046 decision 1), and a ship collision costs speed and hull.
+
+**City (Nate approved the Director recommendation, 2026-11-30).** Buildings, the ground, bridges and signs are real obstacles. This is the biggest design risk of Option B, because an unforgiving wall at 110 to 165 m/s would break the "lovably terrible, instant to retry" loop. The rules below are the design the M4 prototype must prove. All numbers are TUNE.
+1. **Sweep, don't teleport.** The ship's collision shape is swept along its movement each frame (continuous collision), so it cannot tunnel through a thin wall at boost speed. The shape is a sphere or capsule a little smaller than the visible ship (a generous hitbox, as the 30 percent smaller roll hitbox already is).
+2. **Three outcomes, by angle.**
+   - **Graze** (a shallow angle, under about 30 degrees): the ship slides along the wall, loses a little speed (about 10 to 15 percent), throws sparks with a scrape sound, and takes a small continuous pizza-condition cost.
+   - **Hit** (about 30 to 70 degrees): a bounce, a collision speed loss and a hull and pizza cost in line with a ship collision today (see Traffic and obstacles).
+   - **Head-on** (steeper than about 70 degrees at speed): a heavy hit. A hard bounce, the biggest speed loss, a large pizza cost and a camera shake.
+   - **Nothing ends a run except hull 0 or the clock**, as today. A head-on never ends it by itself.
+3. **No sticking.** A ship stuck against a surface for more than about 1 second is pushed out along the surface normal. Corners and the ground never become traps.
+4. **A soft cushion.** A thin repulsion band (about 3 to 5 m) near walls turns a small touch into a graze and nudges the ship parallel to the wall. This replaces the tube's forgiveness. It can be reduced or switched off in Options (an expert option).
+5. **Simple collision geometry.** Buildings use box and convex hulls, not per-polygon meshes, so a graze slides smoothly along a flat face. Detail (balconies, signs) is visual-only unless it is a hazard.
+6. **Edges of the world.** A soft ceiling and boundary in the form of "restricted airspace": Enforcers respond, and past a limit a push-back force turns the ship around. There is no gravity, so the ground is just another wall to graze.
+7. **The tunnels keep the tube clamp** (see above).
+8. **Props and traffic.** Ships and cars collide as in Traffic and obstacles (comic destruction, escape pods). Soft street clutter (stalls, awnings, signs, banners) breaks with the laser or by flying through it, for a small cost and a scrap drop. Buildings are never destructible, and the mega laser stops at them.
+9. **The Warp** uses a ray test so it never ends inside a wall (see Style drive and Warp).
+10. **A fairness rule.** A graze never costs more than about one star of pizza condition in total over a long wall slide.
+
+**Considered and rejected.** An invisible ghost corridor keeps every tube rule but removes route choice, which is the point of Option B. True hard walls with an instant fail would make alleys punishing. The M4 go/no-go (see Milestones) decides whether "hit" and "head-on" cost enough.
+
+### Wayfinding, minimap and the city map
+
+The tube told the player where to go. The city does it with light, signs, a route aid and maps. The aim: a first-time player finds the destination without opening the map, and an expert can ignore every aid. Decided by Nate on 2026-11-30: the minimap and the full map are both **in scope**, and the beacon and the route trail are **on by default**.
+1. **Destination beacon (always on).** The drop ring is marked by a tall vertical light beam in the order's colour that stands above the skyline at night, plus a HUD marker with distance. When the target is hidden behind towers, a faint flat marker stays on the HUD.
+2. **Route trail (on by default, Options toggle).** A short ribbon of light arrows on the recommended route (the shortest flyable route on the route graph), shown about 3 seconds ahead, never the whole path. It teaches avenues and gate lines. It is not the fastest line, so a player who finds a shortcut beats it.
+3. **Minimap (in scope).** On the HUD: the nearby streets, the destination direction, the route, and nearby gates and Enforcers. An Options toggle can hide it. See HUD.
+4. **City map (in scope).** A full map the player can open at any time (its own button, and from the Pause menu and the order board). It shows districts, open Plorzod's, the destination, the route and discovered shortcuts. It replaces the old Route map (see Screens and flow). Opening it from the pause menu freezes the game. Opening it with its button in flight does not, but it is a translucent overlay the player can leave at once (Writer proposal; Director to confirm whether it should pause).
+5. **The Guide's voice.** Auto-Plorzod gives short spoken turn calls as comedy ("Turn left at the Plorzod's. Then right at the other Plorzod's."). Subtitles only, and no pop-up text (T-154).
+6. **Expert mode (later, not in the first slice).** No trail, no beacon, no minimap, only the address (district, tower name and a shape code on the sign) and a pay bonus. It rewards Pillar 5.
+
+The city itself helps:
+- **District colour.** Each district has its own neon colour and floodlight colour, so the skyline tells the player where they are.
+- **Landmarks.** Each district has one unmistakable landmark (a tower, a giant rooftop Plorzod's sign, a crane).
+- **Gate lines** run along the main avenues and show where the fast roads are.
+- **Signs are legible in shape, not text.** The glyphs stay invented and unreadable (art rule), so the address on a destination is a **shape code** (colour plus symbol), not a word.
+- **Risk:** at night, signs and the beacon compete with the Crust Bucket and the Enforcers for attention. The readability rules in Art Direction apply and the M4 wayfinding test checks them.
+
+### The city: how each system carries over
+
+| System | Carries over? | What changes in the city |
+| --- | --- | --- |
+| Flight model (auto-cruise, weighty turn, sharp turn, barrel roll, thrust, boost, brake, level out, Extra Crispy) | Yes, unchanged | None. The M4 prototype measures the real minimum turn radius at cruise and boost, and the avenue, alley and corner sizes are drawn from it. The grid fits the ship. |
+| Camera | Mostly | A collision-aware spring arm, look-ahead into corners and an alley rule. See Camera. |
+| Tube clamp | Becomes world collision | Kept only inside the Understreet. See World collision. |
+| Traffic | Yes, new source | A road graph with lanes per avenue and alley (cars on the ground, ships in the air). See Traffic and obstacles. |
+| Enforcers and encounters | Changes | Waves form ahead of the player's heading from a nearby precinct. See Enforcers and encounters. |
+| Boost gates and Slice gates (T-150) | Yes | They become gate lines on the route graph: avenue lines, alley branches, skyway ribbons. A gate collected during an order is used up and re-arms after about 30 s (TUNE) so a line can be run again. Slice gates sit where banking matters (sky-bridge gaps, narrow alleys). Slice gate counts are per district and gate line, not per tunnel. |
+| Laser and mega laser (T-150) | Yes, unchanged | More targets in the street (signs, stalls, awnings, cargo, drones). The 2.5 s beam stops at buildings, vaporises traffic and clutter, and opens a lane through a jam. Mega kills stay non-lethal comedy (escape pods). |
+| Dodge Momentum (T-150) | Yes, unchanged | A perfect dodge shortens the barrel roll cooldown to 0.15 s for 3.0 s. |
+| Scrap, Garage, Cheddar, upgrades, cosmetics | Yes | Unchanged. The Garage stays a menu, opened at a Plorzod's or from the pause menu. |
+| Style meter, Warp, Perfect Dodge, Near miss | Yes, with one fix | The Warp ray-tests. See Style drive and Warp. |
+| Rating, pay, driver rating, reviews | Yes | Time uses the city par (see Rating and reviews). Review lines add the destination type. |
+| HUD | Mostly | The progress bar becomes a destination marker and distance, and a minimap is added. Gate markers and Enforcer arrows stay. **The T-154 pop-up rules stay: no new text pop-ups for any city feature.** |
+| Menus and save | Mostly | The Route map becomes the city map with the order board. Save adds open Plorzod's, found shortcuts and the last Plorzod's visited. |
+| Autopilot (CbAuto) and tests | Changes | It must fly a route on the graph (a path planner). A large QA tooling item. |
+| Audio | Extends | A district layer on the flight music, and street, sky and tunnel ambience. Music needs Nate's approval. |
 
 ### Traffic and obstacles
 
-Traffic is authored per tunnel, flows along the lanes and reacts to nothing but collisions. Everything has a toughness (laser hits to destroy) and a collision damage to the hull.
+In the Understreet, traffic is authored per tunnel, flows along the lanes and reacts to nothing but collisions. **In the city (T-155)** traffic follows a **road graph**: lanes on every avenue and alley, with cars on the ground and ships in the air lanes (skyways with their own flows: tour pods, cargo ships, Enforcer patrols). Density is local around the player, with a hard live bound (80 in T-143, TUNE) and a budget per layer. Cars at junctions follow simple rules (stop, yield), not full AI. Futuristic cars run on the ground, flying ships run in the sky, and the player is free to use all of it. Delivery drones, window-washer rigs and couriers share the low air. Soft street clutter (stalls, awnings, signs, banners) is destructible for scrap. Buildings never are. No pedestrians are shown. Everything has a toughness (laser hits to destroy) and a collision damage to the hull.
 | Object | Toughness | Collision hull damage | Scrap when destroyed | Notes |
 | --- | --- | --- | --- | --- |
 | Small debris | 1 hit | 10 | 1 | Crates, panels, loose cargo |
@@ -240,14 +349,14 @@ Traffic is authored per tunnel, flows along the lanes and reacts to nothing but 
 
 - Hull starts at 100 each level and does not regenerate inside the level. The Hull upgrade raises it.
 - Pizza condition (round 7, Nate, T-069 build 6 playtest: "the pizzas get messed up if your ship is taking a beating"): the hull bar is the pizza's condition in the HUD and on the review card. PizzaCondition = 1 minus (hull damage taken this run divided by max hull), clamped to 0..1. A higher Hull upgrade makes the same hit a smaller share of the pizza.
-- Damage: see Traffic and obstacles. A hard wall hit costs 5 (Writer proposal, TUNE). Enforcer shots cost hull too, 5 per hit (TUNE), and a tractor lockdown drains hull over time (see Enforcers and encounters).
+- Damage: see Traffic and obstacles. In the Understreet a hard wall hit costs 5 (Writer proposal, TUNE). In the city the wall rules are graze, hit and head-on (see World collision). Enforcer shots cost hull too, 5 per hit (TUNE), and a tractor lockdown drains hull over time (see Enforcers and encounters).
 - After a hit the ship has 1 second of invulnerability (TUNE) so one scrape cannot hit twice. The lockdown's damage over time is continuous and is not blocked by it (Director confirmed). During a lockdown the rest of the wave holds fire, so the escape stays readable.
 - There are two ways to fail:
   - **Wrecked:** hull reaches 0. The Crust Bucket pops in a cloud of toppings and Pip ejects in an escape pod (see Story Bible, comedic destruction). This includes dying in a lockdown.
   - **Out of time:** the timer reaches 0 before the ship passes the drop ring (T-046 decision 2).
 - Captured is gone (round 7): a tractor beam is a lockdown the player can break, not an instant game over (see Enforcers and encounters).
 - A fail shows a funny 1-star review and a Retry button. The review counts as 1 star in the driver rating. A fail pays nothing.
-- Retry returns to the junction start in under 3 seconds (TUNE). The player can also quit to the Route map.
+- Retry returns to the launch ramp in under 3 seconds (TUNE). The player can also quit to the city map. In free roam a wrecked ship respawns at the nearest open Plorzod's for free (Nate, 2026-11-30).
 
 ### Laser
 
@@ -265,6 +374,47 @@ Traffic is authored per tunnel, flows along the lanes and reacts to nothing but 
 - Cargo cloud: a cargo kill still spills a cloud of silly cargo, which stays as a comic and as something to dodge. It no longer charges the style meter (round 7: only near misses, perfect dodges and perfect parries do). The 15 scrap from the kill is the reward.
 - Laser upgrades (Garage): slower overheat and faster cooling only. The laser's damage never changes (Director, T-095).
 
+### Mega laser (power-up, T-150)
+
+Nate (T-147 playtest notes): "We should add a power up that shoots one large laser directly in front of the ship, vaporizing everything it touches. Builds up as you destroy stuff with the regular laser. Need a meter for this too. It can be tied to a trigger." All numbers are TUNE and exposed as tunables. It serves Pillar 2 (any means necessary): it charges only from the blaster path, never from style, and it never changes the score. This is one new power, and the Pillars and scope are unchanged (the old "power-ups are routes" idea stays retired, because this is a single earned meter like the Warp and not a pickup).
+
+Charging:
+- A Mega meter from 0 to 100 (MegaMax, TUNE). It fills only from kills made with the regular laser (bolts, including homing bolts). Mega kills, collisions, parry kills, scrap and gates do not charge it.
+- Charge per kill (TUNE): debris 1, medium asteroid 2, civilian ship 3, cargo ship 5, Enforcer saucer 6, Enforcer cruiser 12.
+- Pacing check (Writer estimate, TUNE): one full charge is about 30 civilian kills, or fewer with Enforcers in the mix. Cheddar Reach Run has about 60 to 120 ships and 9 saucers and 4 cruisers across its four waves, so a player who blasts most of the tunnel should earn 2 to 3 charges, a mixed player 1, and a pure weaver none. That is the Pillar 2 trade: blasting earns this and weaving earns Warps. The Programmer checks it in the greybox.
+- The meter holds one charge. When it is full it stays full (it caps, like the Warp meter) until the beam is fired. MaxMegaCharges = 1 (TUNE).
+- It starts at 0 on every launch and a retry resets it. It does not carry between tunnels. A Garage upgrade for it is out of scope for M3 (open question).
+
+Firing:
+- Input: see Controls (recommended D-pad up on the gamepad, G or middle mouse on keyboard and mouse, alternatives in the open questions). A tap fires it, and it needs a full meter. It runs to the end and cannot be cancelled.
+- It needs no target. It fires one beam straight out of the nose along the ship's forward axis, not toward the reticle, so the reticle nudge does not move it. The player aims by flying the ship, which is "directly in front of the ship".
+- Beam: MegaDurationSec = 2.5 s (TUNE), about 275 m of flight at cruise. Length MegaRangeCm = 40000 cm (TUNE; the regular bolt range is 30000). Width MegaWidthCm = 1200 cm, 12 m (TUNE), about one lane wide. A short wind-up of 0.3 s (TUNE) shows the beam charging at the topper before it fires. The ship is not invulnerable.
+- The ship during the beam:
+  - Steering stays on, but yaw and pitch rates are multiplied by 0.6 (MegaTurnMult, TUNE), so the beam is swept and not whipped about, and the weighty feel stays.
+  - Boost, brake, barrel roll, thrust and the parry still work. The Warp is blocked during the beam (it would waste the charge).
+  - The regular laser is off during the beam and comes back 0.3 s after it ends (TUNE).
+  - Speed is not changed by the beam.
+- The beam never harms the player, the shell, gates or scrap chunks.
+
+What it destroys:
+- Everything destructible, in one touch, with no toughness check: debris, asteroids, civilian and cargo ships, Enforcer saucers and cruisers. Vaporised civilian and cargo ships still pop comically and eject their escape pods (nobody visibly dies, see Story Bible). Enemy bolts in the beam are removed too.
+- Avoid-only objects (large asteroids and star cruisers): **Writer recommendation, yes: the beam vaporises them as well** (Nate said "everything it touches"). They drop no scrap and give no charge (nothing changes in the traffic table). The mega is then the one tool that opens a lane blocked by a hazard, which rewards saving it. It bends the "yellow-and-black means do not shoot" language only for the mega, because the regular laser still sparks off them. The cue: while the Mega is ready, avoid-only beacons blink faster and the HUD shows "Mega can clear this" at the first one in range (TUNE). Open question for Nate, since the opposite (hazards are immune and the beam sparks off them) is also valid.
+- A note on the brief: the older wording called these "red-and-white can't-shoot objects". Since T-111 the can't-shoot hazards are yellow-and-black, and red-and-white stripes are Enforcers only (Art Direction). The rule is the same with the new colours.
+- Boost gates, scrap chunks and the exit drop ring are not destroyed (gates cannot be shot, and the ring is the delivery).
+- Level rule that stays: every stretch still leaves at least one lane clear of avoid-only objects (Level design rules). The mega is never required, and a hazard wall can always be weaved.
+
+Enforcers, lockdown, heat and scoring (decisions, TUNE):
+- Enforcers: saucers and cruisers die to the beam at once, drop their normal scrap and count as destroyed for the wave. A cruiser that dies while charging a tractor beam cancels the charge, as with the regular laser. A wave that is wiped out ends early, as today. The beam does not change the triggers: waves still start on the spline, and the speed-bonus saucer rule is unchanged.
+- Tractor lockdown: the mega cannot be fired during a lockdown (all inputs are disabled, as for the regular laser). A lockdown that starts during the beam (a cruiser outside the beam connects) ends the beam on the spot, and the charge is not refunded. Open question: should a banked mega also break a lockdown, like the Warp? Default no, so that mashing, the parry and the Warp stay the answers.
+- Parry: unchanged and still available during the beam. A perfect parry that kills a cruiser pays its scrap as usual and does not charge the mega.
+- Heat (the laser coil): the beam adds no heat and is not blocked by "Overheated". The regular laser is off during the beam, so the coil cools as normal for 2.5 s. It does not reset the coil: the mega is a coil break, not a coil reset.
+- Scoring: nothing changes. The score is still time left plus pizza condition (see Rating and reviews), with no kill, style or mega term. The mega helps the score only through the run it makes: a clear lane with no collisions keeps the pizza clean and the speed up. Vaporised objects pay their normal scrap. The boost refill from kills (see Laser) does not apply to mega kills (TUNE), so the mega cannot refill the whole boost meter. No style is earned or lost, and firing it does not break the style chain. Open question: any direct mega reward.
+- Perfect Dodge and near misses: objects destroyed by the beam do not count as dodged and give no style. Perfect Dodges still work against anything outside the beam.
+
+Feedback: a thick, bright beam in the laser colour with a white core, a cartoon pop on everything it hits (confetti and a flash, no gore), a camera push (FOV +5 degrees for the duration, TUNE, with the reduce option), a deep hum, a bigger scrap burst, and the HUD meter draining over the duration (see HUD). The art rule holds: saturated glow is for gameplay signals, and the beam is one.
+
+Level design (Writer proposal): the mega is a power fantasy, so give it targets. Keep a dense stretch of destructible clutter about every 25 to 30 percent of a tunnel, and put at least one hazard wall in Sauce Nebula Bypass and Pepperoni Rings Loop where a beam opens a shortcut. Cheddar Reach Run needs no change.
+
 ### Scrap
 
 Round 7, Nate (T-069 build 6 playtest): "destroying things drops scraps that can be sold for more money to upgrade your ship." Shooting is rewarded. All numbers are TUNE and exposed as tunables.
@@ -274,7 +424,7 @@ Round 7, Nate (T-069 build 6 playtest): "destroying things drops scraps that can
 - Review card: "Scrap salvaged: N" and its sale value. ScrapToCheddar = 1 Cheddar per scrap. In M3 the scrap is banked into the ship's hold on delivery and saved, and sold in the Garage (Sell Scrap tab) at 1 Cheddar each; a failed run keeps its scrap too (Pillar 2: blasting always pays, see Payout and driver rating (M3)). In M2 the total was only shown and logged per run.
 - No penalties: destroying anything never lowers the score, rating or review.
 - Unchanged: laser kill boost refills (debris +4, medium asteroid +6, civilian ship +8, cargo ship +12 percent) and collision speed loss (ships 50 percent, debris 75 percent).
-- Scale check (Writer estimate): destroying every Enforcer in the Cheddar Reach Run layout (see Levels) is about 465 scrap (50 + 135 + 110 + 170), plus the speed-bonus saucers and traffic. At 1 Cheddar each that is the size of a Medium fare, so blasting is a real second income and not a rounding error.
+- Scale check (Writer estimate): destroying every Enforcer in the retired Cheddar Reach Run layout (see City structure, Retired: the M3 tunnel levels) is about 465 scrap (50 + 135 + 110 + 170), plus the speed-bonus saucers and traffic. At 1 Cheddar each that is the size of a Medium fare, so blasting is a real second income and not a rounding error.
 
 
 ### Enforcers and encounters
@@ -287,7 +437,14 @@ Enforcer behaviour (rebuilt in round 2, unchanged):
 - Enforcers can be destroyed. A saucer takes 6 hits (25 scrap) and a cruiser takes 12 (60 scrap). They say "Please stop that" while it happens.
 - No ramming (Nate, T-069 playtest). Enforcers vanish when the level ends.
 
-Encounter triggers:
+Enforcers in the city (T-155, Nate approved Option B). Enforcer patrol packs roam their precinct districts, and a few fixed encounters stay (roadblocks, stakeouts, police stations, on-ramps). The tractor beam, parry, lockdown, mash boost and scrap rules below are unchanged. What changes is where a wave comes from:
+- A wave forms **ahead of the player's heading** from a nearby precinct tower, so it works for any route. It handles the player turning around, and the survivors give up after EncounterMaxSec or when the player outruns them.
+- Precincts and patrol routes are placed on the route graph. A restricted district has heavier patrols (a soft wall instead of a hard one).
+- Enforcers are in the air with the saucer (patrol saucers and cruisers) and may also drive on the ground at checkpoints. Buildings block beams (a cruiser needs a line of sight).
+- Free roam: the Enforcer chase is on by default (Nate, T-155) with an Options toggle (Writer proposal). The player can avoid the patrols or fight for scrap.
+- The Understreet keeps the spline triggers below.
+
+Encounter triggers (Understreet tunnels, and fixed set pieces):
 - A placeable EnforcerEncounter actor sits at a distance along the tunnel spline. When the ship passes it, a wave spawns. A wave lists its saucers and cruisers, an entry style, a side and spawn delays.
 - A wave ends when everything in it is destroyed, or after EncounterMaxSec = 25 s. The survivors then peel away.
 - Only one wave runs at once. A new trigger waits until the current wave ends, for up to 5 s, then spawns anyway.
@@ -322,7 +479,7 @@ Tractor beam: lockdown and escape (Nate, T-069 build 6 playtest: "make the enfor
 
 Parry (Nate, T-069 build 6 playtest: "a 0.2 second shield that reflects tractor beams and destroys the enforcer that shot it if timed correctly (perfect parry). It should consume boost meter but only if the parry isnt timed correctly."):
 - Press Y (R on keyboard) to raise a shield for ParryWindowSec = 0.2 s, with a quick bubble flash. ParryCooldownSec = 0.4 s runs from the end of the window.
-- Perfect parry: a tractor beam connects while the shield is up. The beam reflects back along its line and that cruiser is destroyed, dropping its scrap. The parry gives the style gain (+30, chain-scaled, see Style drive and Warp), a short bullet-time flash (the Perfect Dodge slow motion: 0.3 for 0.4 s real time) and "PERFECT PARRY!" on the HUD. A perfect parry costs nothing.
+- Perfect parry: a tractor beam connects while the shield is up. The beam reflects back along its line and that cruiser is destroyed, dropping its scrap. The parry gives the style gain (+30, chain-scaled, see Style drive and Warp), and a short bullet-time flash (the Perfect Dodge slow motion: 0.3 for 0.4 s real time). There is no "PERFECT PARRY!" HUD pop (T-154: the reflected beam and the destroyed cruiser already show it). A perfect parry costs nothing.
 - Mistimed parry: no beam connects during the window. It costs ParryMissBoostCost = 15 percent of the boost meter. If the meter holds less than that, the parry still fires and the meter goes to 0. The usual lockout rules apply.
 - Cue: the beam countdown shows "PARRY... NOW!" while ParryCueSec = 0.35 s or less remains (TUNE). That is early enough that pressing Y on reaction (about 0.15 to 0.25 s later) puts the 0.2 s shield over the moment the beam connects. This replaces the old roll cue.
 - Scope: the parry only affects tractor beams. Enforcer bolts are unchanged.
@@ -340,13 +497,14 @@ Perfect Dodge (T-069 build 2, trigger rebuilt in round 4; numbers TUNE):
 - Trigger: each frame the game predicts collisions with every live traffic object, hazard and Enforcer, using the ship's current position and real velocity, each object's own velocity and the sphere radii. If the closest approach within the next 0.3 seconds (PerfectDodgeLookaheadSec) is a hit, that object is a threat. If the player starts a barrel roll, or starts a thrust (the frame the thrust input begins), while an object is a threat, and the ship then passes that object without touching it, that is a Perfect Dodge. The input must come after the threat was first predicted, and the predicted hit must not have happened yet.
 - Not a Perfect Dodge: dodging by plain steering with no roll or thrust input; a roll or thrust started when nothing was predicted to hit; a collision that happens anyway.
 - A Perfect Dodge replaces the near miss for that object. The ordinary near miss stays at 300 cm for close passes that are not Perfect Dodges.
-- Reward: +20 style (chain-scaled, it was +40 before round 7), a speed burst (speed set to at least boost speed for 1.0 second, without draining the meter), and a HUD pop, "Perfect Dodge!".
+- Reward: +20 style (chain-scaled, it was +40 before round 7), a speed burst (speed set to at least boost speed for 1.0 second, without draining the meter), and the bullet time. There is no "Perfect Dodge!" HUD pop (T-154: the bullet time and the burst already show it); sound and VFX will carry the feedback later.
 - Bullet time: global time dilation of 0.3 for 0.6 seconds of real time, easing back to 1.0 over the last 0.15 seconds. Timers that run in game time (the delivery timer and Extra Crispy) slow down too.
 - Cooldown: 2.0 seconds of real time between Perfect Dodges, so bullet time cannot chain endlessly.
+- Dodge Momentum (T-150): a Perfect Dodge also shortens the barrel roll cooldown from 0.6 s to 0.15 s for 3.0 s (TUNE), so the next roll is ready at once (see Controls, Thruster maneuvers).
 - Accessibility: a "Bullet Time" option (bSlowMoEnabled). When off, the reward is given without the slow motion.
 Perfect Parry: the other chain source, +30 style (see Enforcers and encounters, Parry). Its bullet-time flash is 0.3 for 0.4 s of real time.
 Warp (the only style ability; the old Warp Drive, adapted; numbers TUNE):
-- A jump about 800 m ahead along the tunnel (doubled in T-069 with the speeds), then flight resumes. It follows the tunnel's curve (Writer interpretation). 800 m is still about 7 seconds of cruise.
+- A jump about 800 m ahead (doubled in T-069 with the speeds, about 7 seconds of cruise), then flight resumes. In an Understreet tunnel it follows the tube's curve. **In the city (T-155)** it jumps forward along the ship's heading to the **last clear point within 800 m** (a ray test), so it never ends inside a wall.
 - The ship is invulnerable during the jump and steering is locked for about 1 second. It breaks Enforcer station-keeping.
 - Pressing X with a Warp banked during a tractor lockdown breaks the beam and fires the Warp as normal (see Enforcers and encounters).
 - It cannot be fired during another Warp. Firing it opens no evade window (the evade window is retired).
@@ -357,6 +515,7 @@ Abilities removed in round 7: Blink and Crust Shield. Their code paths, HUD, UI 
 Round 7 (Nate, T-069 build 6 playtest: "The only things that should affect your driver score are speed of the delivery and damage your ship has taken on the job (in-universe reason could be the pizzas get messed up if your ship is taking a beating)."). Every finished level ends with a customer review. The level's score sets the stars.
 - Score = TimeLeftSec x TimePointsPerSec (6) + PizzaCondition x ConditionPoints (300). PizzaCondition is 1 minus (hull damage taken this run divided by max hull), clamped to 0..1 (see Hull and fail states). Style, heat, civilians and kills are not in the score. Example: 15 s left with a clean pizza is 90 + 300 = 390. The same run at 50 percent damage is 90 + 150 = 240.
 - Stars: each tunnel has score thresholds for 1 to 5 stars. All thresholds are TUNE and are calibrated with the autopilot (CbAuto), and the Programmer reports the measured scores and the thresholds chosen. Calibration targets: a clean, average cruise run (about 15 s left, no damage) is 3 stars; the same with 50 percent damage is 2 stars; the best line with boost and gates, under 10 percent damage, is 5 stars.
+- City par (T-155): par is the time to fly the shortest flyable route between the launch and the drop ring at cruise (see City structure, Par time and orders), so the thresholds scale from each order's par instead of being calibrated per tunnel. The autopilot calibrates by route. The review lines add the destination type.
 - A failed run (out of time or wrecked) stays 0 stars on the results screen (not delivered). The customer's 1-star review is still added to the driver rating, as before.
 - Customer types are reviewers with quirks. Each type applies a multiplier to one score term (see Story Bible, Recurring customer types). Writer proposal (TUNE), reworked for the two remaining score terms: the Clock-Watcher doubles time left and halves pizza condition, the Critic doubles pizza condition and halves time left, the Hangry Hordes do not care about the pizza (it always counts as perfect, condition 1.0), the Sleepy Hermit gets 10 extra seconds (Director, T-103: each quirk shifts what matters but keeps the plain star bars reachable; the multipliers are tunables QuirkTimeMult and QuirkConditionMult per type), the Cheapskate makes every star threshold 10 percent harder, and the Big Spender doubles the tip at 5 stars and gives none below 4 (pay only, the score is plain). In the M2 greybox the customer is none (neutral) and every run uses the plain score.
 - Review card: stars, the time left, the pizza condition, "Scrap salvaged: N" with its sale value (1 Cheddar per scrap, banked in the hold and sold in the M3 Garage), two comment lines and 1 to 3 tags.
@@ -394,6 +553,31 @@ Boost gates (converted from Pepperoni Rings):
 Why it works: the player boosts to enter the state, lets go, uses the free speed to dive for the next gate, and keeps the speed up. The meter refills slowly in between and the gates feed it. A skilled player chains gates and stays Extra Crispy through long stretches of a tunnel. Kills feed the meter too (see Laser), so blasting is a second way to stay fast. This is the "faster is better" link.
 Tuning note: the timer uses cruise speed (11000 cm/s), so gates and Extra Crispy are what turn a 3-star run into a 5-star run.
 
+#### Slice gates (angled boost gates, T-150)
+
+Nate (T-147 playtest notes): "We should make new boost gates that you have to pass through with your ship at a certain angle of rotation, to encourage the player to rotate throughout the level. Entering them at the wrong angle doesn't give boost meter or a speed boost." All numbers are TUNE and exposed as tunables. Items marked Writer proposal need a Director check.
+- What it is: a second kind of boost gate, the **Slice gate** (a pizza-cutter slot). Round gates stay as they are. A Slice gate is a long, narrow oval frame (about 30 m by 12 m, TUNE) instead of a round hoop, tilted to a marked roll angle. The top of the frame carries a pizza-slice notch that marks "the topper goes this way up". Same pepperoni red and cheese glow as a round gate, so it reads as a boost gate first.
+- The rule: the ship must fly through the opening (the same pass-through check as a round gate) with its roll within SliceToleranceDeg = 25 degrees (TUNE) of the gate's marked angle, measured when the ship crosses the gate plane. The angle is the ship's roll about its own forward axis, measured against the gate's own up direction (which follows the tunnel spline), so it works on a bend, on a climb or after a loop. The roll that counts is the ship's real roll: manual roll (Q / E, bumpers), the barrel roll's spin and Level out all change it. The cosmetic turn lean does not.
+- Why it fits the flight model: there is no roll auto-level (T-039), so the ship keeps the roll it has. A gate set 60 degrees to the right needs the player to roll there and hold it, which is the point. A barrel roll also works as a timed skill shot, because a 360 degree spin in 0.6 s passes through every angle once. It is allowed but never required.
+- Reward (Writer proposal, TUNE): a little better than a round gate, because it asks for more. +15 percent of the boost meter (a round gate gives +10), an instant Extra Crispy with a 2.0 second hold (a round gate gives 1.5 s), the same speed ramp and camera kick, and 2.0 s added to a hold already running (the 6 second cap stays). It shows a "+15%" tick on the boost bar and no "Slice!" pop text (T-154: no new pop-ups; the gate flash, the speed ramp and later sound and VFX tell the player). It does not charge the style meter (style still comes only from near misses, perfect dodges and perfect parries).
+- Wrong angle: no boost meter, no Extra Crispy, no speed ramp. There is no other penalty: no hull, no speed loss, no style loss. The player only loses the reward, which is already a cost in a game where every second counts. The frame flashes red-orange and plays a flat "thunk". There is no "Wrong Angle" text (T-154). The missed gate dims like a collected one (a level is one run, no respawn).
+- No "Almost!" band (T-154, Nate: no more pop-up texts like "Almost"): there is no near-miss on the angle, no arrow and no half reward. Inside SliceToleranceDeg the gate pays, outside it pays nothing. SliceNearMissDeg is removed. The roll guide (see HUD) is the only teaching aid, and sound and VFX will make a miss obvious later.
+- Direction: the gate accepts only its marked angle, not that angle plus 180 degrees, because the notch marks the top. A gate with the notch at the bottom is a legal "fly upside down" gate. Open question: accept both for easier play.
+- How the angle is shown (inside the 400 m marker range, TUNE):
+  - The frame is tilted to the required angle with the notch at its top. From any distance the long axis tells the player how much to roll.
+  - A ghost outline of the Crust Bucket in the opening, tilted to the required roll, appears from 250 m (TUNE).
+  - A roll guide on the HUD (see HUD): a thin techline arc around the reticle with a tick for the ship's current roll and a notch for the next Slice gate's roll. When the tick is inside the tolerance, the arc and the gate frame both turn green-gold, and the tick sits inside the notch, so the signal does not rely on colour alone.
+  - From 150 m (TUNE) the frame glows steadily when the ship is aligned and flickers when it is not.
+- Placement rules (Writer proposal, TUNE):
+  - Slice gates replace some gates in the chains, they are not extra. At most 1 gate in 3 of a chain is a Slice gate, and a chain never starts with one. The gate counts of the retired M3 tunnels (see City structure, Retired: the M3 tunnel levels) do not change.
+  - Teaching: Cheddar Reach Run gets none or one, at an easy angle of 30 degrees or less. Sauce Nebula Bypass gets 3 to 4 at angles up to 60 degrees. Pepperoni Rings Loop gets 6 to 8 at angles up to 90 degrees. This is the Director's call and it adds no new content type to the slice beyond the gate itself.
+  - Angles: consecutive Slice gates in a chain differ by at most 90 degrees (TUNE), at the usual 2 to 3 seconds apart at boost speed. The Programmer measures the real manual roll rate, and the step must be lowered if the roll cannot keep up.
+  - Never in the first 10 seconds, never in the last 150 m, never within 4 seconds of an Enforcer wave starting (TUNE), and never in a pinch where the ship needs the full width to thread.
+  - Every Slice gate needs a clear, safe approach: no avoid-only object in the 150 m before it. The lazy line flies past it and loses only the bonus.
+  - Offset each gate from the last by a lane or a height, like round gates.
+- Accessibility: a "Gate Angle Assist" option widens the tolerance to 40 degrees (TUNE). The HUD roll guide stays on either way.
+- Tests and autopilot: the autopilot (CbAuto) takes a Slice gate only when its roll is inside the tolerance, so the calibrated star thresholds include them.
+
 ### HUD
 
 Always:
@@ -404,18 +588,41 @@ Always:
 - Laser coil bar: shows the laser's overheat. "Overheated" when locked out.
 - Boost meter: a bar near the bottom centre. "Boost Ready" when usable; it drains while boosting; at empty it shows "Boost Empty", then "Recharging" until 25 percent, when it flashes once. A boost gate pops the bar with a "+10%" tick. A mistimed parry flashes the bar with its 15 percent cost.
 - Extra Crispy badge: while the held-speed state is active, a flaming badge above the boost bar with a draining ring. "Cooling Down" during the ease-down.
-- Progress bar: a line showing the distance to the exit, with a marker for the ship.
-- Gate markers: boost gates within 400 m show a small marker dot. No edge arrows.
+- Destination marker (T-155): replaces the progress bar. A marker on the beacon and the drop ring shows the direction and the distance to the customer, always on (see Wayfinding). Inside an Understreet tunnel the old progress line along the tube is used.
+- Minimap (T-155, in scope): a small map on the HUD with the nearby streets, the destination direction, the route, and nearby gates and Enforcers. A toggle in Options hides it. The full city map opens with its own button and from the pause menu (see Screens and flow).
+- Route trail (T-155): a short ribbon of light arrows 3 seconds ahead on the recommended route, on by default, with an Options toggle.
+- Gate markers: boost gates within 400 m show a small marker dot, and gate lines show as a ribbon on the minimap. No edge arrows.
 - Enforcer indicators: an arrow at the screen edge for an Enforcer that is off screen, while a wave is running. Enforcers hold station ahead, so most are on screen. "Enforcers Ahead!" pops when a wave spawns.
 - Lock-on bracket (T-069): a bracket on the target under the reticle that closes in over the 0.4 s it takes to build a lock, then shows a solid "Locked" state. A "Lock Lost" flicker when the lock breaks. Indestructible objects never show a bracket.
 - Beam countdown (T-069): when a cruiser starts its 3 second charge, a countdown ring closes over the cruiser and a HUD warning ("Tractor Beam Incoming!") shows. While 0.35 seconds or less remains (ParryCueSec) it reads "PARRY... NOW!" (this replaced "Roll... NOW!" in round 7).
-- Parry: a bubble flash when raised, and "PERFECT PARRY!" with the bullet-time flash on a perfect parry. "Parry Missed" shows on a mistimed one.
+- Parry: a bubble flash when raised, and the bullet-time flash on a perfect parry (no "PERFECT PARRY!" text, T-154). "Parry Missed" shows on a mistimed one.
 - Lockdown panel: "Tractor Lockdown!", "MASH BOOST!" with the break-free bar, and "or WARP (X)" beside it when a Warp is banked. "Beam Snapped!" when it breaks.
-- Pops: a kill shows a small boost-refill tick on the boost bar and a scrap pop. A Perfect Dodge pops "Perfect Dodge!" with the bullet time. Not enough boost for a roll or thruster flashes the boost meter with "Not Enough Boost!".
+- Pops: a kill shows a small boost-refill tick on the boost bar and a scrap pop. A Perfect Dodge shows no pop text, only the bullet time (T-154). Not enough boost for a roll or thruster flashes the boost meter with "Not Enough Boost!".
 - Control hints: the on-screen hints show Warp (X / F), Parry (Y / R) and Retry (Back / Backspace). R no longer retries.
+- Mega meter (T-150, see Mega laser): a thin techline bar, the same line weight and segmented style as the laser coil bar, placed directly under the coil bar at bottom left. A small "MEGA" label and a beam icon sit at its left end. It is split into 10 segments (TUNE) and fills as the regular laser kills things, with a small tick on each kill that adds charge. When it is full, the whole bar brightens to the laser colour, pulses and thickens, and the "MEGA" label changes to the bound input icon (D-pad up / G). There is no "MEGA READY" pop text (T-154), and the ready state never uses colour alone: the bar also thickens and the icon appears. While the beam is firing the bar drains over the 2.5 s duration with "MEGA" flashing, and then it resets to empty. During a lockdown a full bar stays full and dims.
+- Roll guide (T-150, see Slice gates): a thin techline arc around the reticle that appears only when a Slice gate is within 400 m (TUNE). A tick shows the ship's roll, and a notch shows the gate's required roll. The tick sits inside the notch and the arc turns green-gold when it is within tolerance. No text pops when the gate is passed (T-154).
+- Barrel roll: no ready indicator (T-154, Nate: the player should learn it intuitively). There is no pip, no cooldown arc and no Dodge Momentum arc. "Not Enough Boost!" still flashes the boost meter when a roll is refused, because that is a rule the player cannot guess.
+- Removed pop-ups (T-154, Nate: "all of these are evident in other ways"): "Barrel Roll!" (and the "Roll Through!" style text), "Perfect Dodge!", "PERFECT PARRY!" and "Slowed Down!". The bullet time, the reflected beam, the speed change and the ship's own motion already show these things. **Kept: "Near Miss!" and "MASH BOOST!"** because the player cannot tell these from the world. No new pop-up texts are added for the T-150 features.
+- Future feedback (T-154): sound cues and visual effects will replace the removed pop-ups and make the T-150 features readable (mega meter, gate hits and misses, dodges, parries). That is a later pass with the Composer and the Artist. Until then these moments have no text.
+- Control hints (T-150): the hints add Mega laser (D-pad up / G) while the meter is full. They are button hints, not a "ready" message, and they never mention the barrel roll.
 - Radio subtitle: one line at the bottom for radio and Enforcer chatter.
 Review and fail screens:
 - Review card, stars, time left, pizza condition, "Scrap salvaged: N" and its sale value, two review lines, tags, Cheddar payout and driver rating change. Back (Backspace on keyboard) restarts at once. See Rating and reviews.
+
+### Decisions on the T-150 open questions (T-154, Nate approved with the Writer defaults)
+
+Nate approved the T-150 pass with the defaults below. Where he said more, his words are quoted. Nothing here changes the pitch or the pillars.
+1. **Mega laser input: D-pad up (gamepad), G or middle mouse button (keyboard and mouse).** Decided. A tap, not a hold. The alternatives (R3, LB+RB, a deep R2 pull, D-pad left or right) are dropped.
+2. **The mega vaporises avoid-only hazards** (large asteroids and star cruisers): yes, with no scrap and no charge. Decided.
+3. **A banked mega does not break a tractor lockdown.** Decided.
+4. **Mega kills pay scrap as normal, with no boost refill, no score and no style.** Decided.
+5. **Dodge Momentum opens on a perfect dodge only,** not on a perfect parry. Decided.
+6. **Dodge Momentum cuts the cooldown only** (0.6 s to 0.15 s for 3.0 s), not the 10 percent boost cost. Decided.
+7. **Slice gates:** tolerance 25 degrees, accepts only the marked angle (the notch marks the top), the reward of +15 percent meter and a 2.0 s hold, and the counts per tunnel (none or 1 in Cheddar Reach Run, 3 to 4 in Sauce Nebula Bypass, 6 to 8 in Pepperoni Rings Loop, replacing some round gates). Decided. The "Almost!" band and any half reward are cancelled (Nate: no more pop-up texts like "Almost").
+8. **Mega beyond M3:** not upgradeable in the Garage and no carry-over between tunnels. Decided.
+9. **Scope:** the three T-150 features (Dodge Momentum, Slice gates, the mega) stay as written. The Director owns which milestone they land in.
+10. **Script and UI text:** the new HUD words ("Slice!", "Almost!", "Wrong Angle", "MEGA READY", "Dodge Momentum") are all cancelled, so none go into the Script. Only the "Gate Angle Assist" option label and control-hint text are needed. "Mega can clear this" is also not written: the beam-opens-a-shortcut idea is shown by level design, not text.
+11. **Barrel roll feedback (new, T-154):** no ready indicator and no pop-ups for barrel roll, perfect dodge, perfect parry or slowed down. Near Miss and Mash Boost stay. Sound and VFX replace them later.
 
 ### Currency and the Garage
 
@@ -423,7 +630,7 @@ M3 doc pass (T-095). Everything below is first-pass and marked TUNE where it is 
 
 - Currency: Cheddar. Earned from fare and tip, and from selling scrap (1 Cheddar per scrap). One currency only (no premium currency, no real-money store). The pay maths is in Payout and driver rating (M3) below.
 - Where it is spent: the Garage, a menu screen with 3 tabs in M3: Upgrades, Paint and Parts (cosmetics) and Sell Scrap. There is no abilities tab, because the Warp is the only ability and it is earned, not bought. The Wardrobe (courier cosmetics) and the Style capacitor upgrade are deferred past M3 (stretch). The Garage is a menu, not a flyable hub (open question 5). The mechanic who runs it is Wrench-Wrench (see Story Bible).
-- Other menu screens: the Profile (driver rating, review history), the Route map (junctions and tunnels, see Levels) and Options. The flow between all of them is in Screens and flow (M3).
+- Other menu screens: the Profile (driver rating, review history), the city map (districts, Plorzod's and shortcuts, see City structure) and Options. The flow between all of them is in Screens and flow (M3).
 - Prices are first-pass. A new player earns about 300 to 500 Cheddar over the first three tunnels (TUNE), enough for one level 1 upgrade (150) and a cheap cosmetic (100 to 200). Every upgrade level costs 150, 300, 600, 1,200, 2,400 (TUNE). Cosmetics span cheap to prestige.
 - Total to buy everything in the M3 shop: 32,550 for all 7 upgrades at level 5 (7 x 4,650) and 5,920 for the 12 cosmetics. A slice player sees only the first two or three levels of each upgrade; the top levels are for the post-slice grind. Decision (Director, T-095): keep 150 to 2,400 for now, marked TUNE for the M5 balance pass. The slice only needs a player to afford 1 or 2 upgrades and a cosmetic.
 - The Garage never sells anything that changes the score formula directly. Upgrades make the ship better (and a tougher hull does keep the pizza in better condition, see Hull plating), and cosmetics have no stats.
@@ -558,27 +765,27 @@ FareCheddarReach = 40, FareSauceNebula = 70, FareRingsLoop = 110, TipShare[5 to 
 The M3 menu screens and how the player moves between them. Menus are UMG screens (Programmer, through MCP). No screen is a flyable place. Every screen works with a gamepad (D-pad and A / B) and with keyboard and mouse.
 
 ```
-Title > Route map > Order card > Countdown > Tunnel > Review card > Payout > Route map
-Route map > Garage > Route map        Route map > Profile > Route map        Title > Options > Title
-Tunnel > Pause > Resume | Retry | Options | Quit to Route map
-Tunnel > Fail screen > Retry (instant) | Route map
+Title > City (at a Plorzod's) > Order board > Countdown > Flight > Review card > Payout > City
+City > Garage > City        City > Profile > City        City > City map > City        Title > Options > Title
+Flight or free roam > Pause > Resume | Retry | City map | Options | Quit to the city
+Flight > Fail screen > Retry (instant) | City
 ```
 
 Screens:
 - Title: the game title "Starcrust Express" over the Crust Junction forecourt, with Peppy's sign flickering. Buttons: Continue (only when a save exists, loads it and opens the Route map), Start Game (no save: asks for the courier name, default Pip Calzoni, then opens the Route map), New Game (replaces Start Game when a save exists; asks to confirm because it erases the save), Options and Quit. The first launch ever goes Title, name, Route map with Cheddar Reach Run marked "New!".
-- Route map: the screen is run by Mort the counter clerk (Story Bible). A header shows the courier name and rank, the Cheddar balance, the scrap in the hold, and the driver rating. The map shows the three tunnels as cards linked to their junctions (Crust Junction, Mozzarella Merge, Stuffed Crust Roundabout, see Story Bible), each with its name, one-line description, difficulty, fare, best stars (five star pips), best time and a "New!" tag if never delivered. A locked card shows its unlock rule. A fourth card, Gorgonzola Gap Interchange, sits on the map as "Coming Soon" and cannot be opened (Director to confirm; drop it if it reads as unfinished). Buttons: Garage, Profile, Options, Back to Title. A scrap reminder shows when the hold is not empty.
-- Order card (existing): customer, pizza, destination, route, fare, time limit, Launch. The customer name and type show here, and the type's quirk in one line, so the player knows what they are flying for.
-- Countdown and tunnel: the flight, as today. The junction start, the Auto-Plorzod countdown and the launch are unchanged.
-- Review card, then Payout: see Payout and driver rating (M3). A delivery always shows both, in that order, and then returns to the Route map. A fail shows the Fail screen (Blown Up or Out of Time, the 1-star review, Retry or Route Map) and not the payout.
-- Garage: three tabs (Upgrades, Paint and Parts, Sell Scrap). Back returns to the Route map. Details in Currency and the Garage.
+- City map (T-155, replaces the Route map): the screen is run by Mort the counter clerk (Story Bible). It is the full map of Gorgonzola Prime that the player can open at any time (its own button, the pause menu and the order board). It shows the districts, the open and undiscovered Plorzod's, the destination and the recommended route of the current order, the Understreet mouths and discovered shortcuts, and the player's position. A header shows the courier name and rank, the Cheddar balance, the scrap in the hold and the driver rating. From a Plorzod's the same screen opens as the order board with 3 orders. Locked districts show their unlock rule. Buttons: Garage, Profile, Options, Back. A scrap reminder shows when the hold is not empty. M3 as built showed three tunnel cards (Cheddar Reach Run, Sauce Nebula Bypass, Pepperoni Rings Loop) with a fourth, Gorgonzola Gap Interchange, as "Coming Soon"; those cards are retired with the tunnels.
+- Order board and order card: at a Plorzod's, 3 orders, each with the customer name and type, the type's quirk in one line, the destination type and district, the fare, the par and the time limit, and Launch. The type shows here so the quirk is a choice of risk and not a surprise.
+- Countdown and flight: the Plorzod's launch ramp, the Auto-Plorzod countdown and the launch. The route is the player's.
+- Review card, then Payout: see Payout and driver rating (M3). A delivery always shows both, in that order, and then returns to the city. A fail shows the Fail screen (Blown Up or Out of Time, the 1-star review, Retry or Route Map) and not the payout.
+- Garage: three tabs (Upgrades, Paint and Parts, Sell Scrap). Back returns to the city. Details in Currency and the Garage.
 - Profile: the courier name (rename allowed), rank, the driver rating ("Courier Excellence Index") with its trend, the Recent Reviews list (last 20, stars, customer, comment and tags), the Best and Worst reviews, per-tunnel bests (best stars, best time) and the total Cheddar earned. A "Top Rated*" badge shows at a rating of 4.5 or more (TUNE), and a free paper hat message shows below 2.0 (Story Bible, Customer reviews and the driver rating).
-- Pause menu (Start / Esc during a tunnel run): freezes the game, including the timer. Buttons: Resume, Retry (restarts the run at once, same as Back or Backspace), Options and Quit to Route map. Quit asks for a confirm: the run is abandoned with no review, no pay and no scrap. There is no Quit Game in the pause menu; Quit lives on the Title.
+- Pause menu (Start / Esc during a tunnel run): freezes the game, including the timer. Buttons: Resume, Retry (restarts the run at once, same as Back or Backspace), Options and Quit to the city. Quit asks for a confirm: the run is abandoned with no review, no pay and no scrap. There is no Quit Game in the pause menu; Quit lives on the Title.
 - Options: Music Volume and Effects Volume (sliders), Invert Y (aim), Reticle Nudge, Bullet Time, Reduce Shake and Reduce Blur (Hold to Break Free joins in M5). All of them are saved in the save file (see Save game). The same screen opens from the Title, the Route map and the pause menu.
 - Messages: a short toast at the top of the screen says "Saved" when an autosave finishes and "Game Loaded" after Continue. If the save file cannot be read the Title offers to start a new game and keeps the bad file as a backup (see Save game).
 
 Rules:
 - Back (B / Esc) always steps back one screen. Nothing on a menu screen is timed.
-- The Garage and Profile are reachable only from the Route map, not from the pause menu (the pause menu is for the run). Director to confirm.
+- The Garage and Profile are reachable from the city map and at a Plorzod's, not from the pause menu during an order (the pause menu is for the run). Director to confirm.
 - Retry stays instant (under 3 seconds, TUNE): Retry from the Fail screen, the pause menu or Back / Backspace restarts at the junction with no loading screen.
 
 ### Save game (M3)
@@ -589,6 +796,7 @@ What the save holds:
 - Courier: the name (default Pip Calzoni), the rank (derived) and the total Cheddar ever earned (used for the rank).
 - Wallet: the Cheddar balance and the scrap in the hold (scrap is banked until sold, see Payout and driver rating).
 - Tunnels, one record each (Cheddar Reach Run, Sauce Nebula Bypass, Pepperoni Rings Loop): whether it is unlocked, the best stars, the best score, the best time (the fastest delivered run, in seconds), the number of deliveries and the number of fails.
+- City (T-155, small additions): the Plorzod's the player has opened, the shortcuts and tunnel mouths found, the last Plorzod's visited, the best time on each gate line (time trial) and the guidance options (trail, minimap, beacon). The per-tunnel records above are replaced by per-order and per-gate-line bests in the city.
 - Reviews: the history of reviews, newest last. Each entry has the tunnel, the customer, the stars, the time left, the pizza condition, the comment line IDs and the tag IDs. The last 20 set the rating. Older reviews are kept for the Profile list (up to 100, then the oldest drop off, TUNE). It also holds the 5 starting placeholder reviews and the best and worst review ever.
 - Driver rating: stored with the history and recomputed from it on load, so it can never drift from the reviews.
 - Garage: the level of each of the 7 upgrades (0 to 5), the cosmetics owned and the cosmetic equipped in each of the 5 groups.
@@ -603,14 +811,16 @@ When it saves (autosave, no Save button):
 - The game shows a short "Saved" toast and a small disk icon when a write happens.
 
 Load and errors:
-- Continue loads the save and opens the Route map. A save that cannot be read is renamed to a backup file, the Title says so ("Your save could not be read. It was backed up. Start a new game?"), and nothing is deleted.
+- Continue loads the save and puts the player at their last Plorzod's in the city. A save that cannot be read is renamed to a backup file, the Title says so ("Your save could not be read. It was backed up. Start a new game?"), and nothing is deleted.
 - A save from a newer game version is not loaded (it tells the player) so it is not damaged by an older build.
 - The save is written to a temporary file first and swapped in when finished, so a crash in the middle of a save cannot break the old one.
 - A stable "slot 0" save path is used (Saved/SaveGames), so QA can read and write saves in tests.
 
 ### Progression
 
-How the player moves through the three M3 tunnels. Numbers are TUNE. Writer proposal, Director to confirm.
+**City progression (T-155).** In the city the player moves through districts and ranks instead of three tunnels. Writer proposal, Director to confirm, all TUNE: Crust Junction is open from the start. Other districts open as the rank rises (a locked district is "restricted airspace" with heavy Enforcers rather than a hard wall), and each new Plorzod's found is an order board and a respawn point. Total stars, the unlock rules and the per-tunnel bests below describe the M3 tunnel slice as built and are kept for the rank thresholds and the customer rules. The economy stays orders, fare, tip, rating and the Garage (Nate, 2026-11-30).
+
+How the player moved through the three M3 tunnels (as built). Numbers are TUNE.
 
 - Route map unlock rules (stars only, no rating gate in M3). "Total stars" is the sum of the best stars on each tunnel (a tunnel's best is 0 until delivered, 1 to 5 after). A fail gives 0.
   - Cheddar Reach Run: open from the start.
@@ -648,140 +858,159 @@ Retired in round 7 (T-089):
 
 ### Scope guardrails
 
-- One ship chassis; one currency; no multiplayer; no procedural generation (tunnels are hand-built).
-- The new systems (tunnels, traffic, laser, scrap, Enforcer encounters, style, ratings) are proven in one greybox tunnel before any art or meta progression (see Milestones).
+- One ship chassis; one currency; no multiplayer; no pedestrians; no economy beyond orders, fare, tip, rating and the Garage in the first slice. The city is built from a modular kit with hand dressing at landmarks (a procedural placement layer for repeated pieces is allowed, Writer proposal, Director to confirm). Understreet tunnels are hand-built.
+- The city systems (world collision, camera, road-graph traffic, wayfinding, Enforcer patrols) are proven in a grey-box city block (M4) before any art spend. The M3 systems (laser, scrap, style, ratings) are already proven (see Milestones).
 - Hull and fail states must keep retry instant, or the "lovably terrible" pillar breaks.
 
-# Levels
+# City structure
+
+City structure replaces the old Levels section (T-155, Nate approved Option B, 2026-11-30). The game is no longer a network of separate tunnel levels. It is one big night city, Gorgonzola Prime, that the player flies around, free roams and delivers across. All numbers are TUNE. Every cost and size is a Writer estimate until the Programmer and the Artist size it (see `design/proposals/mega_city.md`). The city is original: it copies no film, game, map or brand, and all names, signs and glyphs are invented.
 
 ### Structure
 
-The game is a network of warp tunnels linked at junctions. A Peppy Plorzod's sits at every junction (see Story Bible). Each level is one tunnel from a junction to a customer's exit ramp. There is no flyable hub. Between levels the player uses menu screens: the Route map (junctions linked to tunnels, with the best star count on each), the Garage and the Profile.
+- One city, built district by district from a modular kit. Every district has a Peppy Plorzod's launch ramp, its own neon colour, a landmark and a role in the missions.
+- The player takes an order at a Plorzod's, launches, and chooses their own way to the customer. The timer, the rating, the laser, the Warp and the Enforcers all stay. What goes is the single fixed route. What arrives is route choice, a place to learn, and a free-roam sandbox.
+- The job fantasy is "making a living as a pizza courier in this city". The first slice delivers it as orders, fare, tip, rating and the Garage only (Nate, 2026-11-30). A daily bill, a shift of 5 orders and district reputation are **not committed**.
+- No flyable hub: the Garage, Profile and city map stay menu screens. There are no pedestrians.
 
-### Tunnels (M3)
+### Design principle: the movement draws the map
 
-Names reuse the v1 zones as the places the tunnels pass through. Detail in the Story Bible. The M3 slice is tunnels 1 to 3, with layout briefs in Tunnel briefs (M3) and unlock rules in Progression. Writer proposal, Director to confirm.
-1. Cheddar Reach Run (starter): a wide, gentle tunnel through an asteroid-belt suburb. Light traffic, few avoid-only objects. Teaches the laser, scrap, gates and the four Enforcer encounters.
-2. Sauce Nebula Bypass: a winding tunnel through a red gas cloud. Heavier traffic and the first star cruisers. Teaches the style drive.
-3. Pepperoni Rings Loop: a tunnel that coils around a ringed gas giant, with ring debris outside the shell. Many gate chains. Teaches Enforcer pressure.
-4. The Gorgonzola Gap Interchange (post-slice): the busiest tunnel, oncoming lanes, patrol Enforcers and the most stars on offer.
+The city is built around the ship, not the other way round. Cruise is 110 m/s (11000 cm/s) and boost is 165 m/s. At cruise the ship covers 6.6 km in a minute. The first prototype task measures the ship's real minimum turn radius at cruise and at boost, with and without the sharp turn (LB / RB). Avenue width, alley width and corner radius are drawn from those numbers. If an alley needs a perfect line to survive at cruise, the alley is too narrow.
 
-### Level design rules
+### Scale
 
-- Length: about 1 to 1.5 minutes at cruise (T-069 speeds, TUNE). Greybox first, and tune the timer and star thresholds in the greybox.
-- Shape: a winding spline with bends the player can read 3 seconds ahead (about 330 m at cruise). No blind turns that end in an avoid-only object.
-- Lanes: 5 lanes. Every stretch must leave at least one lane fully clear of avoid-only objects for the whole length of the tunnel (so a pure weave is always possible).
-- Traffic density: starter tunnel 1 to 2 ships per 100 m, mid tunnels 3, hard tunnels 5 (TUNE, Writer proposal). A blast through a dense stretch must be faster than weaving it (otherwise the laser is not a real option, Pillar 2; T-069 collision speed loss and kill boost refills back this up), and weaving must earn near misses and perfect dodges.
-- Gate chains (T-069): one chain of 4 to 6 gates at least every 30 seconds of flying. Spacing about 2 to 3 seconds apart at boost speed (about 330 to 500 m). Every gate is offset from the last by a lane or a different height, so a chain needs steering. Gates sit in all lanes over the tunnel, not only the centre.
-- Avoid-only objects (large asteroids and star cruisers): place them in weave sections, in front of a dense lane, never as the last thing before a tight bend and never in the first 10 seconds. Never block more than 3 of the 5 lanes at once. Always mark them with yellow-and-black hazard chevrons. A star cruiser is a good "wall" that forces a choice of side.
-- Destructible clutter (debris, medium asteroids, civilian and cargo ships) fills the straights so the laser has targets and the player can see the benefit.
-- Pacing: three beats per tunnel. Opening (calm, 20 percent, teach), middle (busy, 60 percent, choices and gate chains) and finale (a gauntlet, 20 percent, then a clear run to the exit).
-- Junction start: the level starts at a Peppy Plorzod's junction, with a short launch ramp and a glimpse of the storefront. There is nothing to destroy in the first 5 seconds.
-- Customer exit: the tunnel ends in a wide exit bay with the customer's building outside. The drop ring is large and lit. The last 150 m is clear of traffic.
-- Transparent shell and the galaxy outside: the view outside should change over the level (a planet passing, a nebula, another tunnel crossing above). Landmarks outside tell the player how far along they are. The outside is never interactive and never blocks the camera.
-- Enforcers (round 7): Enforcers come only from authored EnforcerEncounter triggers (see Enforcers and encounters). Place each along the spline, never in the first 10 seconds, and keep the last 150 m clear. Space waves so that one ends (25 s at most) before the next begins. Every encounter must be beatable by blasting, by threading, and by Warping away.
-- Greybox test: fly each tunnel three ways (weave only, blast only, and the best line). All three must be fun, the best line must be fastest, and blast-only should be faster than weave-only by 10 to 20 percent and earn the most scrap, but with a more damaged pizza (TUNE).
-- Encounter layout, Cheddar Reach Run (round 7, greybox markers are fine):
+- An order takes about 1 to 1.5 minutes at cruise, so routes are about 6 to 10 km of flight, more if the player winds, less with gates, boost and tunnels.
+- The flyable core is about 5 km by 5 km (25 square km) with a ceiling of about 1.5 km. Beyond it is a non-flyable skyline ring of impostor towers. It is huge for the art, so it is built from a modular kit, district by district.
+- The Understreet is the distance trick: a 3 to 4 km underground crossing takes about 30 seconds at cruise.
 
-| Where (percent of the tunnel) | Entry style | Wave |
-| --- | --- | --- |
-| About 20 | Stakeout | 2 saucers |
-| About 40 | Police station | 3 saucers and 1 cruiser |
-| About 60 | On-ramp merge | 2 saucers and 1 cruiser |
-| About 80 | Roadblock | 2 cruisers and 2 saucers |
+### Layers (what the player flies through)
 
-- Every tunnel needs a clear "best line" that rewards boost gates and near misses, and a visibly "lazy line" that is safe and slow.
-
-### Tunnel briefs (M3)
-
-Layout briefs for the three M3 tunnels, written to the Level design rules above. All numbers are TUNE. Greybox first (Programmer), authored in the same way as the Cheddar Reach Run: a spline, traffic and gate placements, EnforcerEncounter markers and star thresholds calibrated with the autopilot. Lengths use cruise speed 11000 cm/s (110 m/s), par from the difficulty (Easy 53 s, Medium 68 s, Hard 83 s) and timer = par + 15 s. Percentages are of the tunnel's length along the spline. Writer proposal, Director to confirm.
-
-| | Cheddar Reach Run | Sauce Nebula Bypass | Pepperoni Rings Loop |
+| Layer | Height | What it is | Who is there |
 | --- | --- | --- | --- |
-| Junction (start) | Crust Junction | Mozzarella Merge | Stuffed Crust Roundabout |
-| Difficulty, fare | Easy, 40 | Medium, 70 | Hard, 110 |
-| Par, timer, length | 53 s, 68 s, about 5.8 km | 68 s, 83 s, about 7.5 km | 83 s, 98 s, about 9.1 km |
-| Width | 150 m wide, 100 m at the narrowest | 150 m, 100 m at the pinches | 150 m, 100 m at the ring-shadow pinches |
-| Traffic density | 1 to 2 ships per 100 m | about 3 per 100 m | about 4 to 5 per 100 m |
-| Avoid-only | few large asteroids | star cruisers (first appearance) | ring boulders and a few star cruisers |
-| Gate chains | as built | 3 chains, 16 gates | 5 chains, 26 gates |
-| Enforcer encounters | 4 (as built) | 3 | 4, bigger waves |
-| Customers | none (plain score) | Clock-Watcher, Sleepy Hermit, Critic, Cheapskate | Big Spender, Critic, Hangry Hordes, Cheapskate |
-| Teaches | laser, scrap, gates, the four encounters | near misses, the Warp, the first cruiser beam | Enforcer pressure, parry, long gate chains |
+| Underground (the Understreet) | below 0 | The tunnel network linking districts. Tube rules. | Cargo, civilians, Enforcer roadblocks |
+| Street | 0 to 30 m | Avenues and alleys at ground level, kerbs, awnings, street signs | Futuristic cars on the ground, in lanes |
+| Low air | 30 to 150 m | Between the towers: the upper level of the alleys, sky-bridges, balconies, billboards | Delivery drones, window-washer rigs, couriers |
+| Skyways | 150 to 500 m | Elevated avenues, stacked air lanes between districts | Flying ships, tour pods, cargo, Enforcer saucers on patrol |
+| Spire level | 500 m to 1.5 km | The very tall towers' upper floors, rooftops, floodlight crowns, corporate pads | Corporate shuttles, Enforcer precincts, floodlights |
 
-The Cheddar Reach Run is kept as built (T2_TunnelGreybox, encounters at about 20, 40, 60 and 80 percent, see the table above). M3 only retunes its fare and star thresholds. The two new tunnels are specified below.
+The ground is a real layer: cars below, ships above, the player in between and free to use all of it.
 
-#### Sauce Nebula Bypass (tunnel 2, Medium)
+### The grid: avenues and alleys
 
-- Shape: a winding tube through a red gas cloud, in four long S-bends with two gentle dips. Every bend is readable 3 seconds ahead (about 330 m at cruise). It is the first tunnel where the player must steer the line, not just hold it.
-- Traffic: about 3 ships per 100 m on average (about 200 destructible: civilians, cargo, debris and medium asteroids, plus about 10 star cruisers and 4 to 6 large asteroids as avoid-only walls). Opening 1 to 2 per 100 m, middle 3 to 4, finale 3. Star cruisers are the new obstacle. They block up to 3 of the 5 lanes, wear hazard chevrons, and leave a gap along the shell or in the middle that rewards a close pass.
-- The style lesson: three "near-miss alleys" (at about 20, 45 and 70 percent), each a pair of star cruisers or a lane of crossing civilians with a one-ship-wide gap. Threading an alley is worth several near misses and one perfect dodge. A player who threads all three can bank one Warp by about two thirds of the tunnel (a full meter, TUNE). The Warp then helps with the encounter at 78 percent.
-- Gate chains (3, spaced 330 to 500 m, each gate offset by a lane or a height): about 12 percent (5 gates, a soft chain to teach), about 40 percent (5 gates, through the first cruiser wall), about 68 percent (6 gates, the longest, through the second near-miss alley). Gates also float in the off lanes in the finale. One chain at least every 30 seconds of flying.
-- Encounters (entry styles from the Enforcer encounters section; a wave ends in 25 s at most, and at least 25 percent of the tunnel, about 19 s at cruise, separates two waves):
+- **Main avenues:** 120 to 200 m wide, 3 to 5 lanes of traffic, long sight lines, boost-gate chains down the middle. These are the fast lines.
+- **Cross streets and alleys:** 40 to 60 m wide (to be proved by the prototype), 1 to 2 lanes. Slower, denser, full of near misses, Slice gates and shortcuts.
+- **Plazas and roundabouts:** open volumes where lines meet. A good place for a roadblock or a gate cluster.
+- **Sharp 60 to 90 degree corners** at junctions and tower corners: the sharp turn and the barrel roll as a sidestep have a job.
+- **Shafts:** vertical gaps between mega-towers, for drops and climbs (thrust up and down and no pitch limit already allow this).
+- **Everything has a route:** there is no dead alley without something in it (a gate, a shortcut, a customer, a patrol). The M1 open zone felt "slow and empty", so the city fixes that with density.
 
-| Where (percent of the tunnel) | Entry style | Wave |
+### Districts
+
+Working names, all from the Story Bible junction names, so the city feels like part of the same world. Locked districts are a Writer proposal and are not required for the first slice: the city opens as the player ranks up, and a locked district is "restricted airspace" with heavy Enforcers rather than a hard wall.
+
+| District | Character | Layout and flying | Mission role |
+| --- | --- | --- | --- |
+| **Crust Junction** (start) | Peppy Plorzod's HQ district: mid-rise shops, wide avenues, big floodlights | Wide, forgiving, the best place to learn | Tutorial orders, short fares, the first Peppy's |
+| **Mozzarella Merge** | The transit district: stacked skyways, merging air lanes, big interchanges | Long straights, high speed, many gate lines | Medium fares, speed training |
+| **Anchovy Avenue** | The slums ("banned in four systems"): tight crooked alleys, laundry lines, stacked tenements | Narrow, dense, low and winding | Low tips, hard flying, the best shortcuts |
+| **Stuffed Crust Roundabout** | A ring of apartment towers around a giant plaza and a ring road | Round avenues, balcony drop-offs | Apartment orders, mid fares |
+| **Pineapple Fork** | The disputed district: two halves of a market and a canal of air, with two competing sets of signs | Mixed, with forks and false turns | Comedy hub, market orders |
+| **Gorgonzola Heights** | The corporate spires: the tallest towers, floodlight crowns, glass and neon, security airspace | Big climbs, shafts, strict Enforcers | High fares, hard orders, skyscraper orders |
+| **Gorgonzola Gap Interchange** | The central interchange: a giant vertical hub where the underground meets the skyways | Deep shafts, the busiest traffic, jams | The most lucrative orders, late game |
+| **The Understreet** | The underground tunnel network | Tube rules (see Systems, The Understreet tunnels) | Connectors and shortcuts |
+
+### Peppy's locations (mission starts)
+
+- A Plorzod's is in every district (the Story Bible says every junction has one, and they are all identical). Each is a **launch ramp** the player starts from. The box is already loaded and there is no pickup leg.
+- Early on only Crust Junction's Plorzod's is open. Others are discovered by flying past them (each one found becomes an order board, a respawn and a repair point). Writer proposal.
+- Each Plorzod's is the **order board**: a menu with 3 orders at that location.
+- The Plorzod's rooftop sign is the biggest, most obvious neon in each district, so it doubles as a landmark.
+
+### Destination types (varied ends)
+
+| Type | Where | How the drop works | Flying flavour |
+| --- | --- | --- | --- |
+| Apartment | Stuffed Crust Roundabout, Pineapple Fork | A balcony or window drop ring | Tall repeated facades with many similar balconies, so the sign matters |
+| Corporate skyscraper | Gorgonzola Heights | A rooftop pad or an executive window | Big climbs, floodlit crowns, security Enforcers |
+| Slum | Anchovy Avenue | A stoop, a laundry-line balcony, a hatch | Tight alleys, a drop ring in an alley |
+| Market and street stall | Pineapple Fork | A stall hatch at street level | Crowded, low and slow, destructible clutter |
+| Rooftop club or restaurant | Mozzarella Merge, Heights | A rooftop terrace | Loud neon, skyway approach |
+| Dock and warehouse | The rim | A loading bay | Long industrial straights, cargo traffic |
+| Underground diner | The Understreet | A tunnel-side hatch | Tube flying, then a short street exit |
+| Rival (Orbital Oven Co.) office | Heights | A high window, the customer is a rival's employee | A comic order with extra Enforcers |
+
+The drop stays arcade: pass through a **drop ring** at the destination (a window, balcony, hatch or pad) at any speed, from the approach the ring faces. Pillar 1 says there is no reason to slow down. Each type has its own approach and review flavour (the customer types come from the Story Bible).
+
+### Par time and orders
+
+- **Par** is the time to fly the **shortest flyable route** between the launch and the drop ring on the route graph (the tool that places roads and gates) at cruise with no boost, plus a margin (TUNE). Timer = par + 15 seconds (TUNE). Shortcuts and boost beat par (Pillar 1). Star thresholds scale from par as they do now (see Rating and reviews).
+- The first orders are authored. Later ones are drawn from a pool of start and destination pairs, with a fare from the distance and the difficulty (Writer proposal).
+- The order board offers 3 orders (destination type, district, fare, par and star-goal hints).
+
+### Free roam
+
+Free roam is the mode with no order and no timer. It is where players learn the city (Pillar 5) and the cheapest way to make the city fun before the mission layer exists, so it comes first in the roadmap.
+- **No fail state.** Pizza condition still shows damage, but there is no timer and no review. **A wrecked ship respawns at the nearest open Plorzod's for free** (Nate, 2026-11-30).
+- **Gate lines.** Boost-gate chains down every main avenue, with branches through alleys. A line can be run as a time trial (a ghost and a best time, TUNE).
+- **Style spots.** Tight alleys and gaps tagged on the map where near misses and perfect dodges are likely.
+- **Shortcut hunting.** Hidden tunnel mouths, half-built walkways, a gap between two towers. Finding one puts it on the map and may pay a scrap cache.
+- **Scrap.** Destroyed clutter drops scrap, and scrap sells in the Garage. Salvage yards are scrap-rich areas.
+- **Enforcers.** Patrol packs roam their precinct districts. **The free-roam Enforcer chase is on by default** (Director default, Nate: use the recommendations): the player can avoid the patrols or fight for scrap (Pillar 2). An Options toggle can switch the chase off (Writer proposal).
+- **Discovery.** Every Plorzod's and shortcut found goes on the map and into the save.
+
+### City design rules
+
+- Fit the ship: every avenue, alley and corner is sized from the measured turn radius (see the principle above).
+- Density, not distance: every alley carries traffic and an event (Pillar 4 and the "slow and empty" lesson).
+- Every district has at least one **gate line** that is the obvious fast way, and at least one hidden shortcut that beats it (Pillar 5).
+- Every order must be reachable by a pure weave (a route with no avoid-only objects blocking it) and fast by blasting (Pillar 2). The M3 greybox test carries over: fly each order weave only, blast only and the best line. The best line must be fastest, blast-only should beat weave-only by 10 to 20 percent, and weave-only must earn near misses and perfect dodges.
+- Avoid-only objects (large clutter, star cruisers, security barriers) are marked with yellow-and-black hazard chevrons. They are never the last thing before a tight corner and never in the first 10 seconds.
+- Drop rings face a street approach, so a straight line over the rooftops cannot skip the city. The last 150 m before a ring is clear of traffic.
+- Enforcer precincts have a station (a tower) that sends patrols. A wave forms ahead of the player's heading and gives up when the player outruns it or turns away (see Enforcers and encounters).
+- Neon is limited to signs and lights. The street is dark and low in saturation (see Art Direction).
+- Retry is instant from the launch ramp, and nothing in the city may add a loading screen to it.
+
+### Retired: the M3 tunnel levels
+
+The three M3 tunnels were built to prove the movement, the feel and the art direction, and they did that job (see Milestones, M3). They are **retired as levels** (Nate, T-155). Their layouts, briefs, encounter tables and star calibration are in git history and the M3 handoff notes and are not carried into the city. Kept for the record:
+
+| Retired tunnel | Fare, par | What it taught |
 | --- | --- | --- |
-| About 22 | Stakeout, behind a floating-restaurant billboard | 2 saucers |
-| About 50 | On-ramp merge, a side tube out of the gas | 3 saucers |
-| About 78 | Police station, steamed-up windows | 2 saucers and 1 cruiser |
+| Cheddar Reach Run (starter) | 40, 53 s | laser, scrap, gates, the four Enforcer encounters |
+| Sauce Nebula Bypass | 70, 68 s | near misses, the Warp, the first cruiser beam |
+| Pepperoni Rings Loop | 110, 83 s | Enforcer pressure, parry, long gate chains |
 
-  The total scrap on offer from the Enforcers is about 235 (50 + 75 + 110), plus 25 for each speed-bonus saucer. This is the player's first cruiser beam, so it comes last, with the Warp banked.
-- Outside landmarks (the galaxy shows through the shell): thick red steam and glowing gas all along; floating restaurants with neon signs drifting past at about 15 percent; a "sauce storm" that pulses the whole view red at about 40 to 55 percent; another tunnel crossing overhead at about 70 percent; and the customer's floating nightclub ahead of the exit bay.
-- Pacing: Opening (0 to 20 percent): calm, a clear first 10 seconds, the first gate chain, a single star cruiser at about 17 percent (after the first 10 seconds) to teach what they are. Middle (20 to 80 percent): busy, the alleys, two chains and two encounters. Finale (80 to 100 percent): a gauntlet (the police station, then a cargo convoy to blast), then a clear run to the drop ring. The last 150 m is clear.
-- Customer: each launch picks one of the roster at random (see Progression) and shows it on the order card. Clock-Watcher (time left counts double, pizza condition half), Sleepy Hermit (10 extra seconds), Critic (pizza condition counts double, time left half) and Cheapskate (thresholds 10 percent harder, see Rating and reviews).
-
-#### Pepperoni Rings Loop (tunnel 3, Hard)
-
-- Shape: the tube coils around a ringed gas giant in about two and a half turns, banked into long sweeping arcs, and dives through the ring plane at about 45 percent. Bends are wide and readable 3 seconds ahead. Two ring-shadow pinches at about 30 and 62 percent narrow the tube to its 100 m minimum and darken it for a second.
-- Traffic: about 4 to 5 ships per 100 m (about 380 destructible, plus about 6 star cruisers and 10 to 12 chevron-marked "ring boulders", the large asteroids, as avoid-only). Opening 2 to 3 per 100 m, middle 5, finale 4. The ring-plane crossing (about 42 to 50 percent) is a field of spinning pepperoni rocks (medium asteroids, destructible, 1 scrap each plus the boulders) across all 5 lanes with a clear line down one lane.
-- Gate chains (5, so there is one every 20 seconds or less, spaced 330 to 500 m, always offset): about 10 percent (5 gates), about 28 percent (6 gates, through the first pinch), about 50 percent (6 gates, through the ring crossing), about 68 percent (5 gates), about 88 percent (4 gates, the finale sprint to the drop ring). 26 gates in total. A player who chains them all stays Extra Crispy for most of the run. Every chain can be cut short by a roll, a boost or a missed offset, so the chain is a skill test and not a free ride.
-- Encounters (this is the tunnel that teaches Enforcer pressure: the waves are bigger and the third and fourth bring cruiser beams):
-
-| Where (percent of the tunnel) | Entry style | Wave |
-| --- | --- | --- |
-| About 15 | Stakeout, in an alcove in a ring boulder | 3 saucers |
-| About 37 | Police station | 4 saucers and 1 cruiser |
-| About 59 | Roadblock, across the lanes after the ring crossing | 2 cruisers and 3 saucers |
-| About 81 | On-ramp merge, a double ramp from both sides | 3 saucers and 1 cruiser |
-
-  About 565 scrap on offer from the Enforcers (75 + 160 + 195 + 135), plus 25 per speed-bonus saucer. Four cruisers means up to four beams to parry, break free from, or shoot down first. Each wave is still beatable by blasting, threading, or a Warp.
-- Outside landmarks: the gas giant's banded clouds fill the view and turn as the tunnel coils; ring debris and tumbling ice outside the shell all the way; a moon passes at about 25 percent and its shadow darkens the first pinch; the ring plane glitters as the ship crosses it at about 45 percent; a second moon and its shadow at about 65 percent; and the ring-side resort ahead of the exit bay.
-- Pacing: Opening (0 to 20 percent): a clear first 10 seconds, the first chain, the stakeout. Middle (20 to 80 percent): the pinches, the ring crossing, two cruiser waves and three chains. Finale (80 to 100 percent): the on-ramp merge, then the last gate chain and a clear run to the drop ring (the last 150 m clear).
-- Customer: Big Spender (a 5-star tip is doubled, no tip below 4 stars), Critic, Hangry Hordes (they eat anything: pizza condition always counts as perfect) and Cheapskate. Each launch picks one at random (see Progression) and shows it on the order card.
-
-#### All three tunnels
-
-- Greybox test (Level design rules): fly each three ways, weave only, blast only and the best line. The best line must be fastest, blast-only should be 10 to 20 percent faster than weave-only and earn the most scrap with a more damaged pizza. The Programmer reports the measured autopilot scores and chooses the star thresholds.
-- Each type in the customer roster must be able to reach 5 stars in its tunnel, so the Programmer checks every customer type. Decision (Director, T-095): the Cheapskate's thresholds are 10 percent harder, so a 5-star threshold of about 435 becomes about 480. The Programmer checks that the best line of each tunnel can still reach it (the Cheddar Reach Run best line scored about 472, so that tunnel would need a slightly better line, but it has no customer type in M3).
-- Every tunnel needs a clear best line that rewards boost gates and near misses, and a lazy line that is safe and slow.
-- Cut order if behind (also in the M3 plan): the outside views for tunnel 3 first. The encounter count in tunnel 3 can drop from 4 to 3 before any tunnel is cut.
+The customer roster and star calibration approach carry over. Their names stay as place names in the Story Bible's history. New Understreet connectors are designed for the city from scratch (see Systems, The Understreet tunnels).
 
 ### Scope note
 
-Tunnels 3 and 4 (and later tunnels) are the first to cut if production is behind. The vertical slice minimum is 3 tunnels.
+M5 is the first vertical slice (two districts, one Understreet connector). Districts and destination types beyond it are the first to cut if production is behind. The M4 prototype decides whether the plan is reachable before the art spend, and the fallback is in Milestones.
 
 # Art Direction
 
 Art direction. Nate chose this house look in T-109. The full palette, do and don't lists and the prompt blocks are in `art/style/style_guide.md` (working name "faded street cel"). It is inspiration only: we never copy any existing game's city, characters, logos, signs or text, and we never use another game's screenshots as references.
-- The look: an early-2000s cel-shaded street style. Flat-shaded low-poly shapes, hand-painted flat textures, no gradients, no gloss, no photo detail, 2 to 3 hard shade steps at most. Grime, stains, tape, stickers and paint-over patches are painted on as flat shapes, not noise textures. The sky is painterly with a few flat cloud shapes.
-- Outlines: a bold, consistent, near-black outline (`#1A1020`) on vehicles and characters only: the Crust Bucket, traffic, Enforcers, and Pip and the other people. The environment (tunnel, junctions, buildings, signs, ground) has no outlines. This is what makes the moving things pop off a busy background.
+- The look: an early-2000s cel-shaded street style. Flat-shaded low-poly shapes, hand-painted flat textures, no gradients, no gloss, no photo detail, 2 to 3 hard shade steps at most. Grime, stains, tape, stickers and paint-over patches are painted on as flat shapes, not noise textures. The sky is painterly with a few flat cloud shapes. **Night city variant (T-155, Nate approved the Director recommendations, 2026-11-30):** the city is a night scene. See the night bullet below and the night-city section of `art/style/style_guide.md`.
+- Outlines (T-141 and T-143, approved by Nate; updated in T-154): vehicles and characters keep the bold, consistent, near-black outline (`#1A1020`): the Crust Bucket, traffic, Enforcers, and Pip and the other people. The environment (tunnel, junctions, buildings, signs, ground) now also has ink lines, but thinner and in a dark olive so they never compete with the vehicles. Inside models, thin crease lines mark panel edges, rim edges and facets. Vehicles stay the boldest lines on screen, which is what keeps the moving things popping off a busy background.
 - Palette: muted, sun-faded olive, sage, teal and dusty green with cream, dirt brown and slate, about 70 percent of the frame. Red, orange and yellow are saved for signs and accents (under 15 percent), with a rare neon pink-teal pop. The vehicles stay the most saturated things on screen: the Crust Bucket keeps its approved orange hull (`#F39A1E`), blue dome and yellow topper. Muted environment, loud vehicles.
+- Night city (T-155; key look, Nate approves the key locations): Gorgonzola Prime at night, with neon signs, large floodlights, very tall futuristic buildings, flying ships and Enforcers in the air with the saucer, and futuristic cars on the ground (approved frames in `art/reference/city/`). The rules: **glow is limited to neon signs and lights** (neon, floodlights, window lights, beacons and the gameplay glows below). The street is dark and low in saturation, with the day palette's olive, sage and slate pushed to deep blue-black and dim teal. **Vehicles stay the readable shapes**: bold near-black outlines plus a light rim, and they stay the most saturated, brightest solid things in the frame. Neon never sits behind a vehicle at a similar colour and brightness. Floodlights are cone meshes and shafts, not real lights, and bloom is a restrained effect on emissive signs only (it stays off vehicles, buildings and the street). Each district has its own neon and floodlight colour. The glyphs stay invented and unreadable (shape codes, not words). The T-149 ink lines stay (thinner dark lines on the environment, and the near-black outline on vehicles).
 - Signage everywhere: dense, stacked, overlapping, crooked and half-peeling signs in invented alien script (glyph shapes, not readable words). The chain's cheerful round mascot sign is a recurring shape on everything, faded and peeling. This keeps the satire in the details. The Plorzod's junction is a recurring landmark.
 - Mood: cheerful, scruffy and a little neglected. Everything is slightly broken and nobody minds (Story Bible).
-- The tunnel (key look): a transparent tube over a worn road with faded lane markings, painted-on grime and patches, crammed with signs along the walls and rails, with the galaxy visible outside through the shell. Tunnel colours are muted olive, sage and teal with a slate road. The galaxy outside is painterly and flat-shaded. "Rainbow Road, but completely enclosed" (Nate) is still the layout and fantasy: a winding, enclosed, readable course. It no longer means a bright rainbow palette. This is a key location, so Nate approves it. Boost gates, scrap and the laser are the exceptions that glow in saturated colour, because they are gameplay signals.
+- The tunnel (key look): a transparent tube over a worn road with faded lane markings, painted-on grime and patches, crammed with signs along the walls and rails, with the galaxy visible outside through the shell. Tunnel colours are muted olive, sage and teal with a slate road. The galaxy outside is painterly and flat-shaded. **T-155:** this is the M3 tunnel look and now the basis of the Understreet's look. The transparent shell over the galaxy and "Rainbow Road, but completely enclosed" (Nate) are retired with the three M3 tunnels, and underground the tube is a lit, worn city tunnel. This is a key location, so Nate approves it. Boost gates, scrap and the laser are the exceptions that glow in saturated colour, because they are gameplay signals.
 - Readability first: the player moves fast. Ship, traffic, Enforcers, gates and the exit keep strong colour and shape coding, and the environment is always quieter than any vehicle. The chase camera puts the ship large in the lower centre with the tunnel vanishing to a point ahead.
   - Enforcers: red-and-white striped police cruisers with flashing sirens and a dark outline (as in the approved Enforcer sheets).
   - Avoid-only objects (large asteroids and star cruisers): marked with yellow-and-black hazard chevrons and a flashing yellow beacon. **Director decision (T-111):** this replaces "red-and-white stripes", which now belong to Enforcers only. Why yellow and black: it is the most readable pair at speed (the highest contrast in the palette, the yellow is the sign yellow `#F2C230` and the black is the outline colour `#1A1020`), it is clearly different from red and white, and it reads as "hazard" in the real world. Red and white now mean "police", yellow and black mean "do not shoot, steer around".
   - Rule to keep: nothing else in the environment uses yellow-and-black chevrons or red-and-white stripes. Signs can use red, orange and yellow as flat fills, but no striped patterns.
 - Comic destruction: confetti and sparkle pops, escape pods with rude signs, spilled cargo (see Story Bible). No gore, no bodies, no realistic fire. Pops are flat-shaded cartoon shapes, in the same style.
 - Cosmetic-friendly: the ship is built from separate, swappable parts and a paint system (trails, decals, toppers, laser colour). These must read in motion and still look right with the outline.
-- Technical aims for a small team: a modular tunnel kit built along splines, flat hand-painted textures and simple flat-shaded materials (an outline pass or inverted-hull outline on vehicles and characters only), few unique assets, and lots of effects (trails, laser, parry bubble, warp) to carry the spectacle. Low-poly counts are part of the look, not a limit to hide.
+- Technical aims for a small team: a modular city kit (facades, towers, roofs, bridges, signs, floodlights, neon) built district by district, instanced and flat-painted, plus a modular tunnel kit built along splines for the Understreet, flat hand-painted textures and simple flat-shaded materials (an outline pass or inverted-hull outline on vehicles and characters only), few unique assets, and lots of effects (trails, laser, parry bubble, warp) to carry the spectacle. Low-poly counts are part of the look, not a limit to hide.
+- Night rendering budget (T-155): T-143 took the game to about 2.8 ms a frame with Lumen, ray tracing and distance fields off, and the night city keeps them off. Neon and floodlights are emissive materials and baked or fake light cones, with a small count of real shadow-casting lights, impostor towers, HLOD and instancing, and a strict budget on the lowest preset (see the M4 frame-rate test).
 - No real brands, logos or recognisable trade dress, and no copied game assets.
 
 # Audio Direction
 
 Music needs Nate's approval.
 - Music (Nate, T-098): street funk. Funky chopped breaks, slap bass, clav and Rhodes, horn stabs, vocal-style chops and scratches, bright and bouncy (the style of early-2000s street-skating game soundtracks, all original material). Approved M3 placeholders are in audio/renders/music: flight loops A and B with Enforcer layers, a lounge-funk menu loop, win stings by stars and a fail sting. Tongue-in-cheek throughout: a driving groove during flights, with intensity layers that rise as the timer drops and as an Enforcer wave arrives, a short win sting after each delivery (bigger for higher stars) and a menu loop for the Garage and Route map.
+- City audio (T-155): the flight music gets a district layer, and the city adds street, sky and tunnel ambience (traffic hum, distant sirens, neon buzz) that changes by layer and district. Underground has its own ambience. Auto-Plorzod's spoken turn calls are a comedy layer (subtitles only, no pop-up text). Music still needs Nate's approval.
 - SFX: chunky and punchy; strong audio for every key moment: laser fire and kills, hull hits, scrap pickup chimes, Enforcer sirens, a tractor beam countdown tick and hum, the parry bubble and a perfect parry crack, the lockdown strain, Warp fires, boost gate pickups, the timer's last 10 seconds, the exit drop and the explosion pop. A sad trombone-style sting on a fail.
 - Radio and voice: Auto-Plorzod, Enforcer chatter and customer lines; most spoken lines are short barks. Voice is a stretch goal (placeholder text-to-speech or text only). All lines are in the Script doc.
 - Mix priority: the timer and hull-warning cues must stay audible over the music and the laser.
@@ -884,45 +1113,60 @@ Nate's build 6 playtest (T-069): "Movement feels good for now, I think we can co
 
 Result (M2 done): Nate signed M2 off on playtest build 7 (m2-build7) on 2026-11-29. One greybox tunnel, the Cheddar Reach Run, proves the loop: traffic, laser, scrap, the four Enforcer encounters, tractor lockdown and parry, the Warp, pizza condition and the star review. It finished ahead of the 2027-01-17 date. Movement was called done in the T-069 build 6 playtest, and the systems are tuned in the Systems section. The meta layer (save, Cheddar, Garage, Route map, tunnels 2 and 3) moves to M3.
 
-### M3 Vertical slice
+### M3 Vertical slice (done): the movement, feel and art-direction milestone
 
-Goal: a short, complete version of the game, playable from start to finish. The player starts at the title screen, picks a tunnel on the Route map, flies it (first art pass, placeholder audio), gets a customer review and earns Cheddar (fare, tip and scrap sold). They spend it in the Garage and see their history on the Profile. Progress is saved. There are three tunnels.
+Recorded by Nate's direction (T-155, 2026-11-30): "M3 was a milestone for the movement and feel and art direction of the game." M3 proved the flight model, the camera and speed feel, the ship handling, the Enforcer encounters, the laser, the Warp and style drive, the gates, the HUD, the menus, the Garage, the save and payout, and the ink-line look (T-141, T-143, T-149). It was built as a three-tunnel slice (Cheddar Reach Run, Sauce Nebula Bypass, Pepperoni Rings Loop) from the title screen through a review and a payout, with the Garage, Profile and save.
 
-Proposed due date: 2027-02-28 (the M2 date was 2027-01-17 and M2 finished early). Director and Nate to confirm the scope and the date (T-094 plan).
+What it was meant to prove, in the original plan: a short, complete version of the game, playable from start to finish. The player starts at the title screen, picks a tunnel on the Route map, flies it, gets a customer review and earns Cheddar (fare, tip and scrap sold). They spend it in the Garage and see their history on the Profile. Progress is saved.
 
-Garage in M3 (Nate's old line was "cosmetics and abilities"): abilities are gone because the Warp is earned, so the Garage is three tabs: Upgrades (7 upgrades, 5 levels each), Paint and Parts (12 cosmetics) and Sell Scrap. The Wardrobe and the Style capacitor upgrade are deferred past M3 (stretch). Details in Systems, Currency and the Garage.
+What carries into the city: everything except the three tunnel maps and the tube clamp. The flight model, the camera (with a collision-aware arm added), the HUD (with a destination marker and a minimap added), the menus (the Route map becomes the city map), the Garage, the save, the payout and rating, the Enforcers, the gates and Slice gates, the laser and the mega laser, scrap, the Warp and the ink-line look all carry over. The tunnel tech and the tube look carry over into the Understreet. The three tunnel maps are retired as levels (see City structure).
 
-Tracks, in order:
-1. Design (Writer, T-095, this doc pass): the screens and the flow (Screens and flow (M3)), the save (Save game (M3)), the pay formula and the driver rating (Payout and driver rating (M3)), the 7 upgrades and 12 cosmetics with prices, the layout briefs for tunnels 2 and 3 (Levels, Tunnel briefs (M3)), the unlock rules (Progression), UI text for every new screen, customer-type review pools and Enforcer barks (Script).
-2. Meta systems (QA tests first, then Programmer):
-   - Save game, Cheddar and Profile data: the wallet, the scrap in the hold, best stars and best time per tunnel, the review history, the driver rating, owned upgrades and cosmetics, settings. Autosave after each delivery and fail.
-   - Payout: fare plus a tip from stars, times the rating multiplier, plus scrap at 1 Cheddar each. M2's per-run scrap count becomes saved scrap.
-   - Upgrades applied in flight: Engine, Boost tank, Steering, Brakes, Hull plating, Laser coil, Scrap magnet, 5 levels each.
-3. Menus (Programmer, UMG through MCP): title screen, Route map (3 tunnels, best stars, unlock rules), Garage (Upgrades, Paint and Parts with a preview on the ship, Sell Scrap), Profile, pause menu with retry and quit, Options, and a review card that flows into the payout, then the Route map.
-4. Content: tunnels 2 and 3 (Programmer, greybox first): Sauce Nebula Bypass and Pepperoni Rings Loop, authored with encounters placed and star thresholds calibrated with the autopilot (see Tunnel briefs (M3)). The Cheddar Reach Run is kept and retuned if needed (fare 40, new thresholds).
-5. Art pass (Concept Artist, then Artist, then Programmer imports):
-   - Concept (new key locations): the Peppy Plorzod's junction start, the customer exit bay, the encounter set pieces (police station, wall alcove or billboard, on-ramp side tube, roadblock) and the outside views for tunnels 2 and 3.
-   - 3D: the tunnel kit (shell, rails, lane markings), traffic (civilian, cargo, star cruiser), the Enforcer saucer and cruiser, the boost gate, the scrap chunk, the encounter set pieces, the junction and exit, and the Crust Bucket and Pip in game.
-   - HUD art pass: timer, pizza condition, boost, style meter, scrap counter, beam and parry cues.
-6. Audio (Composer, Nate approves each cue by ear): a placeholder flight loop with an Enforcer intensity layer, a menu loop, win stings by stars, a fail sting, and placeholder SFX for the key moments in the Audio Direction (laser, hits, scrap chime, siren, beam tick and hum, parry crack, Warp, gate, exit).
-7. Exit: a Windows build (m3-build1) and a milestone report.
+The M3 exit test (kept for the record): a new player goes from the title screen through all three tunnels, buys an upgrade and a cosmetic, quits, and the save loads back (Continue shows the same Cheddar, upgrades, cosmetics, best stars and rating). The M3 tracks (meta systems, menus, content, art pass, audio) and the Garage scope (7 upgrades, 12 cosmetics, three tabs) are described in Systems (Currency and the Garage, Screens and flow, Save game) and in git history.
 
-Exit test: a new player goes from the title screen through all three tunnels, buys an upgrade and a cosmetic, quits, and the save loads back (Continue shows the same Cheddar, upgrades, cosmetics, best stars and rating).
+Out of M3 and still open: the Wardrobe, the Style capacitor, rank rewards, real music and SFX, and more than one save slot.
 
-Cut order if behind (Director to confirm): 1. the outside views for tunnel 3, 2. the HUD art pass, 3. the 3D Pip in the cockpit. After that: the toppers and decals, then one encounter in tunnel 3.
+### M4 Grey-box city prototype
 
-Out of M3: the Gorgonzola Gap Interchange, the Wardrobe, the Style capacitor, rank rewards, real music and SFX, and more than one save slot.
+Goal: prove flight, collision, camera and frame rate in streets, cheaply, before any art spend. The Programmer starts it as soon as the Director schedules it. All sizes are Writer estimates (see `design/proposals/mega_city.md`, section 10), and the Programmer and Artist must size them.
 
-### M4 Content complete (outline)
+Contents:
+- A 1 km by 1 km grey-box block: 3 avenues, a grid of alleys, 2 mega-towers with a shaft, a rooftop, one plaza and one tunnel mouth into a new grey-box Understreet tunnel (the tunnel tech reused, the map new).
+- Placeholder ground cars and air ships, one Plorzod's ramp and 3 test destinations. **No art and no new menus.**
+- World collision (see Systems, World collision), a collision-aware camera, a destination beacon and route trail, a minimap if the cost is small, a frame-time overlay, and a streaming test across a bigger empty box at boost speed.
+- The measured turn radius at cruise and boost (with and without the sharp turn), written down; the grid widths follow from it.
 
-- All tunnels (about 8, TUNE), all upgrades and the full cosmetics set.
-- Full script and UI text: review pools, Enforcer barks, customer lines.
-- Real music and SFX pass.
+**M4 go/no-go (all measurable; the M4 exit test):**
+1. **Flight feel.** A fresh player and Nate can take 90 degree corners at cruise on avenues and alleys of the proposed widths without the sharp turn being required for every corner. The measured minimum turn radius is written down and the grid widths follow from it.
+2. **Collision feel.** In 10 minutes of play, grazes are slides, not stops. Nobody calls the walls unfair. The "stuck" case never occurs.
+3. **Camera.** No clipping through a wall in the test alley, and no snap in more than a few cases per 10 minutes.
+4. **Frame rate.** Holds the 60 fps cap on the Medium preset with comfortable headroom (a target: at least 30 percent of the frame budget free), and the 144 Hz preset is measured and reported. A streaming test at boost speed shows no frame spike over a set limit.
+5. **Wayfinding.** A fresh player finds three destinations in a row, using the beacon and trail, without opening the map.
+6. **Traffic.** A dense street runs inside the traffic budget without a drop in frame rate.
 
-### M5 Beta and polish (outline)
+If 1, 2 or 4 fails, we do not build M5. The fallback is a single city route built as a special level (Option A in the T-151 proposal), and Nate decides.
 
-- Balancing the star thresholds, timers, scrap values and prices; accessibility options; bug fixing; performance; final art and audio.
+### M5 City vertical slice
 
-### M6 Release (outline)
+Goal: two districts and a loop, with a first art pass.
+- Crust Junction and one hard district (Anchovy Avenue or Gorgonzola Heights), one Understreet connector designed from scratch, 6 to 8 authored orders across 3 destination types.
+- The order board and the city map with the minimap, the road graph with traffic, air lanes, gate lines (Boost and Slice), an Enforcer precinct and patrol, and the city kit first pass in the night look.
+- Free roam with time trials, a save of discovered Plorzod's and shortcuts, and placeholder audio.
+- Script and UI text for the order board, the city map, free roam and the destination types.
 
-- Release candidate and shipping. Cut list if behind: later tunnels, the wardrobe, decals.
+Exit test: a new player takes 5 orders, finds a shortcut, buys an upgrade and the save loads back.
+
+### M6 Content complete
+
+- All districts, the full city kit, more destination types, the order pool and the fare table, rank unlocks, and the Understreet connectors.
+- The full script and UI text: destination review pools, Enforcer barks, customer lines.
+- Real music and SFX pass (Nate approves music). Expert mode (later, optional).
+- Exit test: every district and destination type is reachable and balanced.
+
+### M7 Beta and polish
+
+- Balancing the star thresholds, fares, timers, scrap values and prices; accessibility options; the guidance options; bug fixing; performance on all presets; final art and audio.
+- Exit: a release candidate.
+
+### M8 Release
+
+- Release candidate and shipping. Cut list if behind: later districts and destination types, the wardrobe, decals, expert mode.

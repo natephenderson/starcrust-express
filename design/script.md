@@ -469,7 +469,6 @@ The five 3-star reviews every new save starts with (they make the first rating 3
 [UI_HUD_BEAM_CHARGING] Beam Charging
 [UI_HUD_BEAM_INCOMING] Tractor Beam Incoming!
 [UI_HUD_BEAM_TIME_PARRY] PARRY... NOW!
-[UI_HUD_PERFECT_PARRY] PERFECT PARRY!
 [UI_HUD_PARRY_MISS] Parry Missed
 [UI_HUD_LOCKDOWN] Tractor Lockdown!
 [UI_HUD_MASH_BOOST] MASH BOOST!
@@ -496,7 +495,6 @@ The five 3-star reviews every new save starts with (they make the first rating 3
 [UI_HUD_LOCKED] Locked!
 [UI_HUD_LOCK_LOST] Lock Lost
 [UI_HUD_BOOST_REFILL] Boost Refill!
-[UI_HUD_SPEED_LOST] Slowed Down!
 [UI_OPT_RETICLE_NUDGE] Reticle Nudge
 [UI_OPT_SLOWMO] Bullet Time
 
@@ -507,7 +505,6 @@ The five 3-star reviews every new save starts with (they make the first rating 3
 [UI_HUD_STYLE_CHARGING] Charging
 [UI_HUD_NEAR_MISS] Near Miss!
 [UI_HUD_CHAIN] Chain
-[UI_HUD_PERFECT_DODGE] Perfect Dodge!
 [UI_HUD_NO_BOOST] Not Enough Boost!
 [UI_HUD_STYLE_LOST] Style Lost!
 [UI_HUD_WARP_BANKED] Warp Charged! (X)
@@ -539,7 +536,6 @@ The five 3-star reviews every new save starts with (they make the first rating 3
 [UI_HUD_THRUST_DOWN] Thrust Down
 [UI_CTRL_THRUST_UP] Thrust Up (hold)
 [UI_CTRL_THRUST_DOWN] Thrust Down (hold)
-[UI_HUD_BARREL_ROLL] Barrel Roll!
 [UI_HUD_ALT_ABOVE] above
 [UI_HUD_ALT_BELOW] below
 [UI_HUD_ALT_LEVEL] level
@@ -1021,7 +1017,6 @@ Replaced by scrap, pizza condition, the lockdown, the parry and the Warp-only st
 [UI_HUD_ENFORCER_DOWN] Enforcer Down! Heat Up!
 [UI_HUD_CARGO_CLOUD] Cargo Cloud! Scrap Spill
 [UI_HUD_GATE_STYLE] Boost Gate!
-[UI_HUD_BARREL_ROLL_STYLE] Roll Through!
 [UI_FAIL_TITLE_CAPTURED] Captured
 [UI_FAIL_SUB_CAPTURED] Your ticket is in the post. Sorry about the paperwork.
 [UI_FAIL_RETRY_HINT] Press R or A to retry
@@ -1095,3 +1090,13 @@ Replaced by scrap, pizza condition, the lockdown, the parry and the Warp-only st
 [REV_HRM_FAIL_020] SLEEPY HERMIT: The nice police have you. One star. I am sorry, dear. (fail, captured)
 [REV_CHP_FAIL_020] CHEAPSKATE: Arrested? I mean, oh dear. I will keep the pizza. (fail, captured)
 [REV_CRT_FAIL_020] CRITIC: Arrested in act two. The drama writes itself. One star. (fail, captured)
+
+## Retired: obvious pop-ups (T-154)
+
+Nate (T-150 follow-up): these pop-ups are evident in other ways, so they are no longer shown. Sound cues and visual effects will replace them later. Kept so IDs never change and existing code and tests keep working. Do not show or use these in new content. "Near Miss!" and "MASH BOOST!" stay in use. No new pop-up texts such as "Almost!", "Slice!", "Wrong Angle", "MEGA READY" or "Dodge Momentum" are written.
+
+[UI_HUD_PERFECT_PARRY] PERFECT PARRY!
+[UI_HUD_SPEED_LOST] Slowed Down!
+[UI_HUD_PERFECT_DODGE] Perfect Dodge!
+[UI_HUD_BARREL_ROLL] Barrel Roll!
+[UI_HUD_BARREL_ROLL_STYLE] Roll Through!
