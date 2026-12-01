@@ -175,6 +175,7 @@ void ATunnelTrack::BeginPlay()
 	Super::BeginPlay();
 	EnsureDropRing();
 	if (DropRing) { DropRing->SetTrack(this); }
+	SpawnShellOccluder();
 	if (SpawnedTraffic.Num() == 0 && SpawnedGates.Num() == 0 && (TrafficPlacements.Num() > 0 || GatePlacements.Num() > 0 || PatrolPlacements.Num() > 0))
 	{
 		StartTrafficStream(0.f);
@@ -183,6 +184,31 @@ void ATunnelTrack::BeginPlay()
 	{
 		StartRun();
 	}
+}
+
+void ATunnelTrack::SpawnShellOccluder()
+{
+	// T-149: the translucent shell writes no scene depth, so a vehicle behind the tunnel wall would still be outlined. A separate actor (the track itself never renders custom depth)
+	// carries a copy of the shell mesh that is invisible in the main pass but writes custom depth with stencil 2; the ink pass outlines stencil 1 (vehicles) only,
+	// so a vehicle hidden by the shell loses its outline.
+	UWorld* World = GetWorld();
+	if (!World || !World->IsGameWorld() || !Shell || !Shell->GetMesh() || Shell->GetMesh()->TriangleCount() == 0) { return; }
+	FActorSpawnParameters Params;
+	Params.ObjectFlags |= RF_Transient;
+	AActor* Holder = World->SpawnActor<AActor>(AActor::StaticClass(), GetActorTransform(), Params);
+	if (!Holder) { return; }
+	UDynamicMeshComponent* Occ = NewObject<UDynamicMeshComponent>(Holder, TEXT("ShellOccluder"));
+	Holder->SetRootComponent(Occ);
+	Occ->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Occ->SetGenerateOverlapEvents(false);
+	Occ->SetCastShadow(false);
+	Occ->SetMesh(FDynamicMesh3(*Shell->GetMesh()));
+	Occ->SetRenderInMainPass(false);
+	Occ->SetRenderCustomDepth(true);
+	Occ->SetCustomDepthStencilValue(2);
+	Occ->RegisterComponent();
+	Holder->SetActorTransform(GetActorTransform());
+	Holder->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
 }
 
 void ATunnelTrack::BuildFromPoints(const TArray<FVector>& WorldPoints, float RadiusCm)
