@@ -901,6 +901,15 @@ Text in braces, such as {Price}, is filled in by the game. Do not change the nam
 [UI_OPT_REDUCE_BLUR] Reduce Blur
 [UI_OPT_ON] On
 [UI_OPT_OFF] Off
+[UI_OPT_GRAPHICS] Graphics Quality
+[UI_OPT_PRESET_LOW] Low
+[UI_OPT_PRESET_MEDIUM] Medium
+[UI_OPT_PRESET_HIGH] High
+[UI_OPT_PRESET_ULTRA] Ultra
+[UI_OPT_VSYNC] VSync
+[UI_OPT_FRAME_CAP] Frame Rate Cap
+[UI_OPT_FRAME_CAP_UNLIMITED] Unlimited
+[UI_OPT_PERF_OVERLAY] Show Performance Stats
 
 ## Save and load messages
 

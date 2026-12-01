@@ -1,4 +1,5 @@
 #include "MenuFlow.h"
+#include "GraphicsSettings.h"
 #include "CrustBucketPawn.h"
 #include "DeliveryOrder.h"
 #include "MetaRules.h"
@@ -715,6 +716,10 @@ float FMenuFlow::GetOption(EMenuOption O) const
 	case EMenuOption::BulletTime: return S.bBulletTime ? 1.f : 0.f;
 	case EMenuOption::ReduceShake: return S.bReduceShake ? 1.f : 0.f;
 	case EMenuOption::ReduceBlur: return S.bReduceBlur ? 1.f : 0.f;
+	case EMenuOption::GraphicsPreset: return static_cast<float>(static_cast<int32>(S.GraphicsPreset));
+	case EMenuOption::VSync: return S.bVSync ? 1.f : 0.f;
+	case EMenuOption::FrameCap: return static_cast<float>(S.FrameCapFps);
+	case EMenuOption::PerfOverlay: return S.bShowPerfOverlay ? 1.f : 0.f;
 	}
 	return 0.f;
 }
@@ -734,11 +739,17 @@ bool FMenuFlow::SetOption(EMenuOption O, float Value, bool bCommit)
 	case EMenuOption::BulletTime: S.bBulletTime = bOn; break;
 	case EMenuOption::ReduceShake: S.bReduceShake = bOn; break;
 	case EMenuOption::ReduceBlur: S.bReduceBlur = bOn; break;
+	case EMenuOption::GraphicsPreset: S.GraphicsPreset = static_cast<EGfxPreset>(FMath::Clamp(FMath::RoundToInt(Value), 0, 3)); break;
+	case EMenuOption::VSync: S.bVSync = bOn; break;
+	case EMenuOption::FrameCap: S.FrameCapFps = GraphicsRules::ClampFrameCap(FMath::RoundToInt(Value)); break;
+	case EMenuOption::PerfOverlay: S.bShowPerfOverlay = bOn; break;
 	}
 	FStarcrustAudio::SetVolumes(S.MusicVolume, S.EffectsVolume);   // the sound classes follow the sliders at once
+	if (O == EMenuOption::GraphicsPreset || O == EMenuOption::VSync || O == EMenuOption::FrameCap) { GraphicsRules::Apply(S); }   // applied at once, also while dragging
 	const FStarcrustSettings& Old = FProfileStore::Get().Settings;
 	const bool bSame = FMath::IsNearlyEqual(S.MusicVolume, Old.MusicVolume) && FMath::IsNearlyEqual(S.EffectsVolume, Old.EffectsVolume) && S.bInvertY == Old.bInvertY
-		&& S.bReticleNudge == Old.bReticleNudge && S.bBulletTime == Old.bBulletTime && S.bReduceShake == Old.bReduceShake && S.bReduceBlur == Old.bReduceBlur;
+		&& S.bReticleNudge == Old.bReticleNudge && S.bBulletTime == Old.bBulletTime && S.bReduceShake == Old.bReduceShake && S.bReduceBlur == Old.bReduceBlur
+		&& S.GraphicsPreset == Old.GraphicsPreset && S.bVSync == Old.bVSync && S.FrameCapFps == Old.FrameCapFps && S.bShowPerfOverlay == Old.bShowPerfOverlay;
 	if (bSame)
 	{
 		if (bCommit && bOptionPending) { return CommitOption(O); }

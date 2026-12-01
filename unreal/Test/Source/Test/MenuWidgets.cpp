@@ -765,6 +765,26 @@ void UMenuOptionsWidget::Compose(TArray<FMenuNode>& Out)
 	Toggle(TEXT("UI_OPT_SLOWMO"), EMenuOption::BulletTime);
 	Toggle(TEXT("UI_OPT_REDUCE_SHAKE"), EMenuOption::ReduceShake);
 	Toggle(TEXT("UI_OPT_REDUCE_BLUR"), EMenuOption::ReduceBlur);
+	// T-143: Graphics quality (cycles Low, Medium, High, Ultra), VSync, the frame rate cap (cycles Unlimited and the steps) and the performance overlay.
+	{
+		static const TCHAR* const PresetIds[4] = { TEXT("UI_OPT_PRESET_LOW"), TEXT("UI_OPT_PRESET_MEDIUM"), TEXT("UI_OPT_PRESET_HIGH"), TEXT("UI_OPT_PRESET_ULTRA") };
+		const int32 Preset = FMath::Clamp(FMath::RoundToInt(F->GetOption(EMenuOption::GraphicsPreset)), 0, 3);
+		Out.Add(MakeButton(Get(TEXT("UI_OPT_GRAPHICS")) + TEXT(":  ") + Get(PresetIds[Preset]), [this, Preset]
+		{
+			if (FMenuFlow* Fl = GetFlow()) { Fl->SetOption(EMenuOption::GraphicsPreset, static_cast<float>((Preset + 1) % 4)); }
+		}));
+		Toggle(TEXT("UI_OPT_VSYNC"), EMenuOption::VSync);
+		static const int32 CapSteps[] = { 0, 30, 60, 90, 120, 144, 165, 240 };
+		const int32 Cap = FMath::RoundToInt(F->GetOption(EMenuOption::FrameCap));
+		const FString CapText = Cap <= 0 ? Get(TEXT("UI_OPT_FRAME_CAP_UNLIMITED")) : FString::FromInt(Cap);
+		Out.Add(MakeButton(Get(TEXT("UI_OPT_FRAME_CAP")) + TEXT(":  ") + CapText, [this, Cap]
+		{
+			int32 Next = CapSteps[0];
+			for (int32 i = 0; i < UE_ARRAY_COUNT(CapSteps); ++i) { if (CapSteps[i] > Cap) { Next = CapSteps[i]; break; } }
+			if (FMenuFlow* Fl = GetFlow()) { Fl->SetOption(EMenuOption::FrameCap, static_cast<float>(Next)); }
+		}));
+		Toggle(TEXT("UI_OPT_PERF_OVERLAY"), EMenuOption::PerfOverlay);
+	}
 	Out.Add(MakeText(FMenuNode::EKind::Spacer, FString()));
 	Out.Add(MakeButton(Get(TEXT("UI_MENU_BACK")), [this] { if (FMenuFlow* Fl = GetFlow()) { Fl->Back(); } }));
 }

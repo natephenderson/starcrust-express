@@ -7,6 +7,9 @@
 #include "TunnelTrack.h"
 #include "MenuHost.h"
 #include "TechlineHud.h"
+#include "PerfOverlay.h"
+#include "ProfileStore.h"
+#include "StarcrustSaveGame.h"
 #include "HudStyle.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/StaticMeshComponent.h"
@@ -466,6 +469,24 @@ void ACrustBucketHUD::DrawPlate(float X, float Y, float W, float H, const FLinea
 	DrawRect(Fill, X, Y, W, H);
 }
 
+/** T-143: the performance overlay (Options: Show Performance Stats), drawn small in the top-left corner. */
+static void DrawPerfOverlay(ACrustBucketHUD* Hud, UCanvas* Canvas)
+{
+	const FPerfSample Sample = FPerfSample::Capture();
+	const FBox2D R = PerfOverlay::ComputeRect(FVector2D(Canvas->ClipX, Canvas->ClipY));
+	UFont* Font = GEngine->GetSmallFont();
+	const TArray<FString> Lines = PerfOverlay::Lines(Sample);
+	float W = 0.f, H = 0.f;
+	Hud->GetTextSize(TEXT("Render 00.0 ms"), W, H, Font, 1.f);
+	const float Scale = FMath::Clamp(static_cast<float>(R.GetSize().Y) / (FMath::Max(1.f, H) * Lines.Num()), 0.7f, 2.f);
+	const float LineH = H * Scale;
+	Hud->DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), R.Min.X - 4.f, R.Min.Y - 2.f, W * Scale + 12.f, LineH * Lines.Num() + 4.f);
+	for (int32 i = 0; i < Lines.Num(); ++i)
+	{
+		Hud->DrawText(Lines[i], FLinearColor(0.85f, 1.f, 0.85f), R.Min.X, R.Min.Y + LineH * i, Font, Scale);
+	}
+}
+
 void ACrustBucketHUD::DrawHUD()
 {
 	Super::DrawHUD();
@@ -575,6 +596,7 @@ void ACrustBucketHUD::DrawHUD()
 
 	DrawTechlineExtras(S);
 	DrawStylePop(S);
+	if (FProfileStore::Get().Settings.bShowPerfOverlay) { DrawPerfOverlay(this, Canvas); }
 
 	if (!Data.bFailed)
 	{

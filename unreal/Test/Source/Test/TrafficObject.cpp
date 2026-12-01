@@ -70,6 +70,11 @@ void ATrafficObject::InitOnTrack(ATunnelTrack* InTrack, ETrafficType InType, ETu
 	InitFrame = GFrameCounter;
 	Overlapping.Reset();
 	BuildLook();
+	// T-143: cull distances (cm; scaled by r.ViewDistanceScale): small clutter goes first, big rocks stay longest.
+	const float CullCm = InType == ETrafficType::SmallDebris ? 60000.f : (InType == ETrafficType::LargeAsteroid || InType == ETrafficType::StarCruiser ? 200000.f : 120000.f);
+	TArray<UStaticMeshComponent*> Meshes;
+	GetComponents<UStaticMeshComponent>(Meshes);
+	for (UStaticMeshComponent* M : Meshes) { M->SetCullDistance(CullCm); }
 	PlaceOnTrack();
 }
 

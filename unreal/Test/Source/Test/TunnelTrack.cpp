@@ -175,9 +175,9 @@ void ATunnelTrack::BeginPlay()
 	Super::BeginPlay();
 	EnsureDropRing();
 	if (DropRing) { DropRing->SetTrack(this); }
-	if (SpawnedTraffic.Num() == 0 && SpawnedGates.Num() == 0 && (TrafficPlacements.Num() > 0 || GatePlacements.Num() > 0))
+	if (SpawnedTraffic.Num() == 0 && SpawnedGates.Num() == 0 && (TrafficPlacements.Num() > 0 || GatePlacements.Num() > 0 || PatrolPlacements.Num() > 0))
 	{
-		SpawnPlacements();
+		StartTrafficStream(0.f);
 	}
 	if (bAutoStartRun && !ActiveOrder)
 	{
@@ -489,6 +489,7 @@ void ATunnelTrack::ClearSpawnedPlacements()
 
 int32 ATunnelTrack::SpawnPlacements()
 {
+	bTrafficStream = false;
 	ClearSpawnedPlacements();
 	UWorld* World = GetWorld();
 	if (!World)
@@ -535,6 +536,66 @@ int32 ATunnelTrack::SpawnPlacements()
 	return ClutterCount;
 }
 
+int32 ATunnelTrack::StartTrafficStream(float PlayerDistanceCm)
+{
+	ClearSpawnedPlacements();
+	UsedPlacements.Reset();
+	UWorld* World = GetWorld();
+	if (!World) { return 0; }
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.ObjectFlags |= RF_Transient;
+	for (const FTunnelGatePlacement& P : GatePlacements)
+	{
+		if (ABoostGate* G = World->SpawnActor<ABoostGate>(ABoostGate::StaticClass(), FTransform::Identity, Params))
+		{
+			G->InitOnTrack(this, P.Lane, P.DistanceCm, P.OffsetCm);
+			SpawnedGates.Add(G);
+		}
+	}
+	bTrafficStream = true;
+	return UpdateTrafficWindow(PlayerDistanceCm);
+}
+
+int32 ATunnelTrack::UpdateTrafficWindow(float PlayerDistanceCm)
+{
+	UWorld* World = GetWorld();
+	if (!World) { return 0; }
+	// 2. Despawn what fell behind (a moving object by where it is now); forget destroyed ones.
+	const float Behind = PlayerDistanceCm - TrafficDespawnBehindCm;
+	for (int32 i = SpawnedTraffic.Num() - 1; i >= 0; --i)
+	{
+		ATrafficObject* O = SpawnedTraffic[i];
+		if (!IsValid(O)) { SpawnedTraffic.RemoveAtSwap(i); continue; }
+		if (O->GetDistanceAlongTunnel() < Behind) { O->Destroy(); SpawnedTraffic.RemoveAtSwap(i); }
+	}
+	// 1. Spawn the never-used placements inside the window.
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Params.ObjectFlags |= RF_Transient;
+	const float Safe = GetSafeStartLengthCm();
+	const float Ahead = PlayerDistanceCm + TrafficSpawnAheadCm;
+	int32 Spawned = 0;
+	auto Visit = [&](const TArray<FTunnelTrafficPlacement>& List, int32 Base, bool bPatrol)
+	{
+		for (int32 i = 0; i < List.Num(); ++i)
+		{
+			const FTunnelTrafficPlacement& P = List[i];
+			if (P.DistanceCm < Safe || P.DistanceCm < Behind || P.DistanceCm > Ahead || UsedPlacements.Contains(Base + i)) { continue; }
+			UsedPlacements.Add(Base + i);
+			if (ATrafficObject* O = World->SpawnActor<ATrafficObject>(ATrafficObject::StaticClass(), FTransform::Identity, Params))
+			{
+				O->InitOnTrack(this, bPatrol ? ETrafficType::Enforcer : P.Type, P.Lane, P.DistanceCm, P.SpeedCmPerSec, P.DriftAmplitudeCm, P.DriftPeriodSec, P.DriftDir);
+				SpawnedTraffic.Add(O);
+				++Spawned;
+			}
+		}
+	};
+	Visit(TrafficPlacements, 0, false);
+	Visit(PatrolPlacements, TrafficPlacements.Num(), true);
+	return Spawned;
+}
+
 // ------------------------------------------------------------------------------------------------ ships and the run
 
 void ATunnelTrack::Tick(float DeltaSeconds)
@@ -561,6 +622,15 @@ void ATunnelTrack::Tick(float DeltaSeconds)
 		}
 	}
 	UpdateRunWalls(DeltaSeconds);
+	if (bTrafficStream)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			float Furthest = -1.f;
+			for (TActorIterator<ACrustBucketPawn> It(World); It; ++It) { Furthest = FMath::Max(Furthest, GetClosestDistanceAlongTunnel(It->GetActorLocation())); }
+			if (Furthest >= 0.f) { UpdateTrafficWindow(Furthest); }
+		}
+	}
 }
 
 void ATunnelTrack::UpdateRunWalls(float DeltaSeconds)
@@ -843,7 +913,7 @@ void ATunnelTrack::RestartRun()
 	bKeepRunCustomer = true;
 	StartRun(RunFare > 0 ? RunFare : DefaultFare);   // clears the outcome and the drop ring
 	bKeepRunCustomer = false;
-	SpawnPlacements();
+	StartTrafficStream(0.f);
 }
 
 // ------------------------------------------------------------------------------------------------ ring and meshes
@@ -962,6 +1032,13 @@ void ATunnelTrack::RebuildMeshes()
 	Set(Rails, RailPieces);
 	Set(DeckPieces, DeckList);
 	Set(LaneDashes, DashList);
+	// T-143: cull distances (the ribs are the most numerous instances, so they go first).
+	const int32 Cull = FMath::RoundToInt(FMath::Clamp(KitCullCm, 60000.f, 400000.f));
+	RibsMinor->SetCullDistances(0, Cull * 6 / 10);
+	RibsMajor->SetCullDistances(0, Cull * 12 / 10);
+	Rails->SetCullDistances(0, Cull);
+	DeckPieces->SetCullDistances(0, Cull);
+	LaneDashes->SetCullDistances(0, Cull / 2);
 
 	// Materials are made by Scripts/build_t2_tunnel_greybox.py (M_TunnelShell) and Scripts/import_art.py (the kit's slot instances of M_TunnelLit); without them the meshes show the default material.
 	static const TCHAR* ShellMat = TEXT("/Game/Art/T2/M_TunnelShell.M_TunnelShell");

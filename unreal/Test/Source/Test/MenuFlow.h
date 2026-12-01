@@ -18,7 +18,7 @@ enum class EMenuConfirm : uint8 { None, EraseSave, QuitGame, QuitRun, BuyUpgrade
 enum class EGarageTab : uint8 { Upgrades, PaintAndParts, SellScrap };
 enum class ETitleButton : uint8 { Continue, StartGame, NewGame, Options, Quit };
 enum class EPauseButton : uint8 { Resume, Retry, Options, QuitToRouteMap };
-enum class EMenuOption : uint8 { MusicVolume, EffectsVolume, InvertY, ReticleNudge, BulletTime, ReduceShake, ReduceBlur };
+enum class EMenuOption : uint8 { MusicVolume, EffectsVolume, InvertY, ReticleNudge, BulletTime, ReduceShake, ReduceBlur, GraphicsPreset, VSync, FrameCap, PerfOverlay };
 enum class EPayoutLine : uint8 { Fare, Tip, Multiplier, Total, Scrap, RatingUp, RatingDown, NewBest };
 enum class ECosmeticState : uint8 { Buy, Owned, Equipped };
 

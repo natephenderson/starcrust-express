@@ -13,6 +13,9 @@
 //        Both > 0 and EnvLineWeight <= VehicleLineWeight (environment lines are thinner than or as thick as vehicle lines).
 //        The stencil outline is untouched: the existing Test.M3Art.Outline.* / Test.M3Dress.* custom depth rules stay in force (the environment is edge detected, not stencilled).
 //
+//        T-142 (code task T-143) CHANGED RULE: the ink pass is no longer depth-only and the toon masters are no longer unlit. The pass now draws creases from the world normal angle and edges from the colour,
+//        the toon masters are lit (the GBuffer holds normals) and the toon ramp is applied in post. Those rules live in Test.M3Perf (M3PerfHelpers.h, section 2). The checks below are unchanged: the SceneTexture
+//        SceneDepth + WorldNormal nodes, the two weights (EnvLineWeight <= VehicleLineWeight), and the ShadowBandSharpness / ShadowTint parameters on the opaque masters (keep them even if the ramp moves to post).
 //   TOON SHADOW: every OPAQUE toon master (base material under /Game/Art/ named M_Toon* or M_Cel*, not translucent) that a vehicle mesh uses exposes
 //          scalar  pinned "ShadowBandSharpness"  fuzzy: name contains "sharp" or "crisp", and "band" or "shadow"
 //          vector  pinned "ShadowTint"           fuzzy: name contains "shadow" and one of "tint", "color", "colour"
