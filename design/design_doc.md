@@ -257,7 +257,7 @@ What does not carry over: the three tunnel maps, their briefs, par times and enc
 
 Rules for the Understreet (all numbers TUNE, Writer proposal, Director to confirm):
 - Role: express connectors between districts, shortcuts and style areas. A crossing is about 3 to 4 km, which takes about 30 seconds at cruise. They are the distance trick that keeps a cross-city order inside 1 to 1.5 minutes.
-- Width: wide enough that the 35 m barrel roll and a loop both fit. Starting values: 150 m across at the widest, 100 m at the narrowest.
+- Width: wide enough for the 35 m barrel roll. Radius 60 m (120 m across) as standard, 50 m narrow, and 75 m (150 m across) for express tubes. T-159 measured the loops: a loop at cruise is 200 m across and fits nowhere, while a loop with the sharp turn is 115 m across and fits only an express tube.
 - Lanes: traffic follows fixed lanes along the spline, up to 5 (centre, left, right, top, bottom). Every stretch leaves at least one lane clear of avoid-only objects, so a pure weave is always possible.
 - Gate chains: a chain of 4 to 6 gates at least every 30 seconds of flying, spacing about 2 to 3 seconds apart at boost speed, each gate offset from the last by a lane or a height. Slice gates sit where banking matters.
 - Enforcers: authored encounters along the spline (never in the first 10 seconds, last 150 m clear, one wave at a time, as in Enforcers and encounters). Every encounter must be beatable by blasting, by threading and by Warping away.
@@ -944,8 +944,31 @@ The ground is a real layer: cars below, ships above, the player in between and f
 
 ### The grid: avenues and alleys
 
-- **Main avenues:** 120 to 200 m wide, 3 to 5 lanes of traffic, long sight lines, boost-gate chains down the middle. These are the fast lines.
-- **Cross streets and alleys:** 40 to 60 m wide (to be proved by the prototype), 1 to 2 lanes. Slower, denser, full of near misses, Slice gates and shortcuts.
+**Measured flight footprint (T-159; deterministic flight model, current tunables):**
+
+| | Cruise | Cruise + sharp | Boost | Boost + sharp | Brake held |
+| --- | --- | --- | --- | --- | --- |
+| Sustained turn radius | 100 m | 57 m | 150 m | 86 m | 15 m |
+| 90° corner (forward × side) | 153 × 150 m | 130 × 129 m | 229 × 225 m | 195 × 193 m | 22 × 22 m |
+
+- Braking into a turn from cruise gives a 75 × 29 m corner.
+- Pulling into the vertical takes 153 m forward and 150 m up.
+- A barrel roll ends 35 m to the side.
+- The collision sphere has a radius of 1.6 m.
+
+What follows from this:
+- Avenues are for cruise and boost.
+- Alleys are for the brake and the sharp turn.
+- Boost has no clean line through an alley corner.
+- Chamfered corners don't change the racing line much. Their job is to turn hits into grazes and keep the camera clear.
+
+**Grid sizes for the M4 prototype (Director, from T-159; all TUNE, the playtest decides):**
+- **Main avenues:** 160 m wide (120 m narrow, 200 m boulevard), 500 m apart centre to centre, 3 to 5 lanes of traffic, long sight lines, boost-gate chains down the middle. These are the fast lines.
+- **Alleys and cross streets:** 70 m wide as standard, so a 90° alley corner at cruise doesn't need a perfect line. The block also has **one 55 m "tight" alley** to compare in the playtest. At 55 m a cruise corner is a 0.15 s perfect line, and the brake becomes the real tool. Alley pitch is 135 to 160 m, with 1 to 2 lanes. Alleys are slower and denser, full of near misses, Slice gates and shortcuts.
+- **Corner chamfers:** 40 m legs at avenue-avenue corners, 20 m elsewhere.
+- **Vertical clearances:**
+  - Sky-bridges leave 60 m clear (40 m minimum).
+  - The megatower shaft is 100 m wide, with a 160 m run-in and no bridge over it.
 - **Plazas and roundabouts:** open volumes where lines meet. A good place for a roadblock or a gate cluster.
 - **Sharp 60 to 90 degree corners** at junctions and tower corners: the sharp turn and the barrel roll as a sidestep have a job.
 - **Shafts:** vertical gaps between mega-towers, for drops and climbs (thrust up and down and no pitch limit already allow this).
