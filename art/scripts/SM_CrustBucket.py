@@ -5,7 +5,7 @@ T-117 changes vs T-016: faceted flat-shaded low-poly (36 segments, no smooth sha
 rounded road-sign on a stem (yellow front, red-orange back, slice emblem both sides), thrusters have a stepped barrel and a red rim,
 seat/interior recoloured to the concept's grey seat and blue-grey cockpit, flat paint-patch stickers on the rim, and
 Pip is rebuilt in his original design (orange jacket, cargo pants, orange visor goggles, headset, dark skin, no helmet).
-Same objects, names, scale (hull 3.2 m wide, base at z=0, faces +Y), pivots and material-slot names as T-016.
+Same objects, names, scale (saucer 4.0 m across (T-144 r2; was 3.2 m), base at z=0, faces +Y), pivots and material-slot names as T-016.
 
 Four separate objects, all with origin (0,0,0) = centre of the ship's base, transforms applied, so they line
 up when placed at 0,0,0 in Unreal and cosmetics can be swapped:
@@ -231,9 +231,19 @@ def elliptic(bld, c, rx, ry, z0, z1, m, seg=14):
 
 
 # ---------------------------------------------------------------- hull
-DENTS = [  # (angle deg, z, angular width, depth, z width)
-    (30, 0.46, 0.30, 0.11, 0.12), (100, 0.52, 0.26, 0.09, 0.10), (165, 0.45, 0.30, 0.11, 0.12),
-    (-125, 0.46, 0.26, 0.11, 0.12), (-55, 0.43, 0.28, 0.11, 0.12), (-5, 0.56, 0.22, 0.08, 0.09)]
+DENTS = [  # (angle deg, z, angular width, depth, z width)   T-144 r2: one big concept-style dent + one small
+    (172.5, 0.42, 0.30, 0.13, 0.24), (352.5, 0.44, 0.20, 0.08, 0.10)]
+
+# T-144 r2: sticker decals sit flat on the upper slope: (azimuth deg, radius on slope m, width m, length along slope m, slot)
+STICKER_DEFS = ((127.5, 1.62, 0.95, 0.46, "M_CrustBucket_StickerPurple"),
+                (82.5, 1.68, 0.50, 0.30, "M_CrustBucket_StickerGreen"),
+                (217.5, 1.62, 0.55, 0.32, "M_CrustBucket_StickerGreen"),
+                (37.5, 1.68, 0.50, 0.30, "M_CrustBucket_StickerPurple"))
+STICKERS = []     # filled by build_hull: dict(center, t, s, n, w, h, slot) for the texture painter
+PROF = []         # saucer profile (r, z), filled by build_hull
+THR_SCALE = 1.10  # T-144 r2: thruster radius 1.1x
+THR_LEN = 1.15    # and length 1.15x
+THR_X, THR_Y, THR_Z, THR_TILT = 0.95, -1.30, 0.42, math.radians(12)
 
 
 def dent_weight(x, y, z):
@@ -262,12 +272,14 @@ def build_hull():
     b = Builder("SM_CrustBucket_Hull", slots)
     H, S, T, I = slots[0], slots[1], slots[2], slots[3]
     D = "M_CrustBucket_Deck"
-    prof = [(0.0, 0.0), (0.60, 0.0), (0.72, 0.04),                       # flat underside plate
-            (1.00, 0.10), (1.20, 0.15), (1.38, 0.20), (1.52, 0.27),      # belly sweep
-            (1.59, 0.34), (1.60, 0.40), (1.57, 0.46),                    # rim
-            (1.45, 0.52), (1.30, 0.57), (1.15, 0.61), (0.98, 0.65),      # upper slope
-            (0.80, 0.665), (0.70, 0.675),                                # deck
+    # T-144 r2: saucer widened from 3.2 m to 4.0 m across (concept saucer:dome ratio ~1.8); dome, cockpit well and deck lip unchanged
+    prof = [(0.0, 0.0), (0.60, 0.0), (0.75, 0.04),                       # flat underside plate
+            (1.20, 0.10), (1.55, 0.155), (1.78, 0.21), (1.90, 0.27),     # belly sweep
+            (1.99, 0.34), (2.00, 0.40), (1.97, 0.46),                    # rim
+            (1.80, 0.53), (1.55, 0.575), (1.32, 0.60), (1.12, 0.615),    # upper slope
+            (0.90, 0.655), (0.70, 0.675),                                # deck
             (0.66, 0.66), (0.645, 0.50), (0.60, 0.36), (0.52, 0.28), (0.0, 0.28)]   # recessed cockpit well
+    PROF[:] = prof
     bands = [S, S, S, S, S, S, T, T, T, H, H, H, H, D, D, T, I, I, I, I]   # deck inside the dome is pale blue like the concept
     b.spin(prof, bands)
     # dents: pull outer-skin verts inward, and paint the dent cores deep orange so they read in flat colour
@@ -303,25 +315,41 @@ def build_hull():
     b.limb((-0.27, 0.44, 0.82), (0.27, 0.44, 0.82), 0.03, 0.03, stick, 8)            # yoke bar
     # rear thrusters: big chunky barrels (about 0.7 m across), angled ~12 degrees up, stepped collar, red rim, glow
     TB, TR, TG = "M_CrustBucket_ThrusterBody", "M_CrustBucket_ThrusterRim", "M_CrustBucket_ThrusterGlow"
-    tilt = math.radians(12)
+    tilt = THR_TILT
+    k = THR_SCALE
     u = Vector((0, -math.cos(tilt), math.sin(tilt)))
-    for sx in (-0.66, 0.66):
-        P0 = Vector((sx, -0.95, 0.30))
-        pt = lambda d: tuple(P0 + u * d)
-        b.cyl(pt(0.0), pt(0.85), 0.30, 0.34, TB, 12)                                   # barrel
-        b.cyl(pt(0.85), pt(0.98), 0.42, 0.42, "M_CrustBucket_HullShade", 12)           # collar step
-        b.cyl(pt(0.98), pt(1.38), 0.34, 0.42, TB, 12)                                  # flare
-        b.cyl(pt(1.38), pt(1.50), 0.46, 0.46, TR, 12)                                  # red rim
-        b.cyl(pt(1.495), pt(1.51), 0.33, 0.33, TG, 12)                                 # exhaust glow
-    # flat paint-patch stickers on the rim (concept: purple and green plates)
-    for ang, zc, w, h, m in ((58, 0.40, 0.34, 0.17, "M_CrustBucket_StickerPurple"),
-                             (132, 0.40, 0.26, 0.14, "M_CrustBucket_StickerGreen"),
-                             (-92, 0.41, 0.30, 0.15, "M_CrustBucket_StickerPurple")):
+    for sx in (-THR_X, THR_X):
+        P0 = Vector((sx, THR_Y, THR_Z))
+        pt = lambda d: tuple(P0 + u * (d * THR_LEN))
+        b.cyl(pt(0.0), pt(0.85), 0.30 * k, 0.34 * k, TB, 12)                           # barrel
+        b.cyl(pt(0.85), pt(0.98), 0.42 * k, 0.42 * k, "M_CrustBucket_HullShade", 12)   # collar step
+        b.cyl(pt(0.98), pt(1.38), 0.34 * k, 0.42 * k, TB, 12)                          # flare
+        b.cyl(pt(1.38), pt(1.50), 0.46 * k, 0.46 * k, TR, 12)                          # red rim
+        b.cyl(pt(1.495), pt(1.51), 0.33 * k, 0.33 * k, TG, 12)                         # exhaust glow
+    # decals: flat plates lying on the upper slope (concept: big glyph stickers), tilted to the slope
+    STICKERS.clear()
+    up = [(1.97, 0.46), (1.80, 0.53), (1.55, 0.575), (1.32, 0.60)]
+
+    def slope_z(r):
+        for (r0, z0), (r1, z1) in zip(up, up[1:]):
+            if r1 <= r <= r0:
+                return z0 + (z1 - z0) * (r0 - r) / (r0 - r1)
+        return up[-1][1]
+    for ang, rc, w, h, m in STICKER_DEFS:
         c = math.radians(ang)
+        er = Vector((math.cos(c), math.sin(c), 0))
+        z0, z1 = slope_z(rc + 0.15), slope_z(rc - 0.15)
+        sv = (er * -0.30 + Vector((0, 0, z1 - z0))).normalized()          # up the slope (towards the dome)
+        t = Vector((-math.sin(c), math.cos(c), 0))
+        n = t.cross(sv).normalized()
+        if n.z < 0:
+            n = -n
+        ctr = er * rc + Vector((0, 0, slope_z(rc)))
         before = b.snap()
-        bmesh.ops.create_cube(b.bm, size=1.0, matrix=Matrix.Translation((math.cos(c) * 1.595, math.sin(c) * 1.595, zc)) @
-                              Matrix.Rotation(c, 4, "Z") @ Matrix.Diagonal((0.04, w, h, 1.0)))
+        basis = Matrix(((n.x, t.x, sv.x, 0), (n.y, t.y, sv.y, 0), (n.z, t.z, sv.z, 0), (0, 0, 0, 1)))
+        bmesh.ops.create_cube(b.bm, size=1.0, matrix=Matrix.Translation(ctr + n * 0.012) @ basis @ Matrix.Diagonal((0.05, w, h, 1.0)))
         b.tag(before, m)
+        STICKERS.append(dict(center=tuple(ctr + n * 0.012), t=tuple(t), s=tuple(sv), n=tuple(n), w=w, h=h, slot=m, ang=ang))
     return b.finish(False)
 
 
