@@ -119,7 +119,7 @@ namespace M3Perf
 	constexpr double kOverlayMaxWidthFrac = 0.30, kOverlayMaxHeightFrac = 0.22;
 	constexpr float kAheadMin = 100000.f, kAheadMax = 400000.f;      // 1 km .. 4 km ahead of the ship
 	constexpr float kBehindMin = 3000.f, kBehindMax = 20000.f;       // 30 .. 200 m behind it
-	constexpr int32 kMaxLiveInAnyWindow = 40;                        // the authored placements: at most this many in any window of (ahead + behind)
+	constexpr int32 kMaxLiveInAnyWindow = 80;                        // the authored placements: at most this many in any window of (ahead + behind). Director: the M2-tuned density is kept (densest 1.1 km window: T2 53, Sauce 43, Rings 67); the point is a bounded live set, not all 391 placements
 	constexpr float kKitCullMinCm = 60000.f, kKitCullMaxCm = 400000.f;
 	constexpr float kSetCullMinCm = 60000.f, kSetCullMaxCm = 500000.f;
 	constexpr float kTrafficCullMinCm = 20000.f, kTrafficCullMaxCm = 400000.f;
