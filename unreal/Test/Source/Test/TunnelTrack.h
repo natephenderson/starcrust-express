@@ -99,6 +99,8 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	/** T-149: a stencil 2, custom-depth-only copy of the shell on a separate actor, so vehicles behind the tunnel wall get no ink outline. */
+	void SpawnShellOccluder();
 
 	// ---- Building ----
 	/** Uniform radius. WorldPoints are the control points of the centre line (at least two). Also spawns the drop ring in a game world. */
