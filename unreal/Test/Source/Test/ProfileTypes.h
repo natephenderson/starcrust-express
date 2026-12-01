@@ -95,6 +95,16 @@ struct TEST_API FTunnelRecord
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) int32 Fails = 0;
 };
 
+/** T-143: the Graphics presets of the Options screen (the engine already has EGraphicsPreset). */
+UENUM(BlueprintType)
+enum class EGfxPreset : uint8
+{
+	Low,
+	Medium,
+	High,
+	Ultra
+};
+
 USTRUCT(BlueprintType)
 struct TEST_API FStarcrustSettings
 {
@@ -107,6 +117,12 @@ struct TEST_API FStarcrustSettings
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bBulletTime = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bReduceShake = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bReduceBlur = false;
+	/** T-143: Graphics quality preset (High is the shipped look). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) EGfxPreset GraphicsPreset = EGfxPreset::High;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bVSync = false;
+	/** Frame rate cap in fps; 0 = no cap. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) int32 FrameCapFps = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, SaveGame) bool bShowPerfOverlay = false;
 };
 
 USTRUCT(BlueprintType)

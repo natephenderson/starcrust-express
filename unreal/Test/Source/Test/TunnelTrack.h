@@ -175,6 +175,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Look|Haze", meta = (ClampMin = "0", ClampMax = "1")) float HazeStrength = 0.55f;
 	UPROPERTY(EditAnywhere, Category = "Look|Haze") float HazeDistanceR = 40.f;
 
+	/** T-143: the kit is distance-culled per instance (cm from the camera; scaled by r.ViewDistanceScale). Ribs and dashes go first, rails, deck and major ribs last. */
+	UPROPERTY(EditAnywhere, Category = "Look|Cull", meta = (ClampMin = "60000", ClampMax = "400000")) float KitCullCm = 200000.f;
+
 	// ---- Rating and reviews (T-060, Design Doc: Rating and reviews) ----
 	/** The reviewer of this run (read when StartRun / RestartRun begins it). */
 	UPROPERTY(EditAnywhere, Category = "Rating") ECustomerType CustomerType = ECustomerType::None;
@@ -239,6 +242,14 @@ public:
 	 *  placement. Returns the number of traffic actors. Never duplicates. Also runs from BeginPlay when nothing is spawned yet. */
 	UFUNCTION(CallInEditor, Category = "Traffic") int32 SpawnPlacements();
 	UFUNCTION(CallInEditor, Category = "Traffic") void ClearSpawnedPlacements();
+	/** T-143: the streaming window. Traffic and patrol Enforcers spawn when their placement comes within TrafficSpawnAheadCm of the ship and despawn once the ship is TrafficDespawnBehindCm past them. */
+	UPROPERTY(EditAnywhere, Category = "Traffic") float TrafficSpawnAheadCm = 100000.f;
+	UPROPERTY(EditAnywhere, Category = "Traffic") float TrafficDespawnBehindCm = 10000.f;
+	/** Clears traffic and gates, spawns every gate, forgets the used placements, turns the stream on and spawns the first window. Returns the traffic actors spawned. */
+	int32 StartTrafficStream(float PlayerDistanceCm = 0.f);
+	/** Spawns the never-used placements inside the window around the player and destroys traffic that fell behind it. Returns the number spawned. */
+	int32 UpdateTrafficWindow(float PlayerDistanceCm);
+	bool IsTrafficStreamOn() const { return bTrafficStream; }
 	const TArray<ATrafficObject*>& GetSpawnedTraffic() const { return SpawnedTraffic; }
 	const TArray<ABoostGate*>& GetSpawnedGates() const { return SpawnedGates; }
 
@@ -328,6 +339,9 @@ private:
 
 	UPROPERTY(Transient) TArray<ATrafficObject*> SpawnedTraffic;
 	UPROPERTY(Transient) TArray<ABoostGate*> SpawnedGates;
+	/** T-143: placements spawned in this stream (indices into TrafficPlacements, then PatrolPlacements offset by the traffic count). */
+	TSet<int32> UsedPlacements;
+	bool bTrafficStream = false;
 
 	mutable TArray<FSample> Samples;
 	mutable bool bSampled = false;

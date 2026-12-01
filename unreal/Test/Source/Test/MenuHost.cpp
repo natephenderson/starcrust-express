@@ -1,5 +1,6 @@
 #include "MenuHost.h"
 #include "StarcrustAudio.h"
+#include "GraphicsSettings.h"
 #include "MenuWidgets.h"
 #include "MenuFlowSubsystem.h"
 #include "MenuText.h"
@@ -243,11 +244,13 @@ void UMenuHost::UpdateCountdown(FMenuFlow& Flow, float DeltaSeconds)
 void UMenuHost::ApplyOptions()
 {
 	const FStarcrustSettings& S = FProfileStore::Get().Settings;
-	const FString Sig = FString::Printf(TEXT("%.3f|%.3f|%d|%d|%d"), S.MusicVolume, S.EffectsVolume, S.bInvertY ? 1 : 0, S.bReticleNudge ? 1 : 0, S.bBulletTime ? 1 : 0);
+	const FString Sig = FString::Printf(TEXT("%.3f|%.3f|%d|%d|%d|%d|%d|%d"), S.MusicVolume, S.EffectsVolume, S.bInvertY ? 1 : 0, S.bReticleNudge ? 1 : 0, S.bBulletTime ? 1 : 0,
+		static_cast<int32>(S.GraphicsPreset), S.bVSync ? 1 : 0, S.FrameCapFps);
 	if (Sig == OptionsSignature) { return; }
 	OptionsSignature = Sig;
 	// Music and Effects Volume drive their sound classes (T-116); Invert Y flips the reticle stick.
 	FStarcrustAudio::ApplySettings(S);
+	GraphicsRules::Apply(S);   // T-143: the saved Graphics preset, VSync and frame cap
 	if (ACrustBucketPawn* P = BoundPawn.Get()) { FMenuFlow::ApplySettingsToPawn(*P, S); }
 }
 
