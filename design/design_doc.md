@@ -293,7 +293,7 @@ The tube told the player where to go. The city does it with light, signs, a rout
 1. **Destination beacon (always on).** The drop ring is marked by a tall vertical light beam in the order's colour that stands above the skyline at night, plus a HUD marker with distance. When the target is hidden behind towers, a faint flat marker stays on the HUD.
 2. **Route trail (on by default, Options toggle).** A short ribbon of light arrows on the recommended route (the shortest flyable route on the route graph), shown about 3 seconds ahead, never the whole path. It teaches avenues and gate lines. It is not the fastest line, so a player who finds a shortcut beats it.
 3. **Minimap (in scope).** On the HUD: the nearby streets, the destination direction, the route, and nearby gates and Enforcers. An Options toggle can hide it. See HUD.
-4. **City map (in scope).** A full map the player can open at any time (its own button, and from the Pause menu and the order board). It shows districts, open Plorzod's, the destination, the route and discovered shortcuts. It replaces the old Route map (see Screens and flow). Opening it from the pause menu freezes the game. Opening it with its button in flight does not, but it is a translucent overlay the player can leave at once (Writer proposal; Director to confirm whether it should pause).
+4. **City map (in scope).** A full map the player can open at any time (its own button, and from the Pause menu and the order board). It shows districts, open Plorzod's, the destination, the route and discovered shortcuts. It replaces the old Route map (see Screens and flow). **The city map never pauses the game (Nate, T-158, decided).** Opening it with its button in flight leaves traffic, Enforcers and the delivery timer running, so it is a translucent overlay the player can leave at once. The pause menu still freezes the game, and the map opened from the pause menu is frozen with it. At a Plorzod's the order board is not a flight state, so it is not live.
 5. **The Guide's voice.** Auto-Plorzod gives short spoken turn calls as comedy ("Turn left at the Plorzod's. Then right at the other Plorzod's."). Subtitles only, and no pop-up text (T-154).
 6. **Expert mode (later, not in the first slice).** No trail, no beacon, no minimap, only the address (district, tower name and a shape code on the sign) and a pay bonus. It rewards Pillar 5.
 
@@ -429,7 +429,7 @@ Round 7, Nate (T-069 build 6 playtest): "destroying things drops scraps that can
 
 ### Enforcers and encounters
 
-Heat is removed (Nate, T-069 build 6 playtest: "remove the heat system, and add triggers to the level that cause enforcers to show up"). That means no heat stars, no heat-driven spawns, no heat penalties and no CbHeat (CbHurt stays). Enforcers are now mandatory, authored encounters. All numbers are TUNE and exposed as tunables (Director numbers from the round 7 spec).
+Heat is removed from deliveries and from the score (Nate, T-069 build 6 playtest, and it comes back only in free roam, see Free-roam heat, T-158: "remove the heat system, and add triggers to the level that cause enforcers to show up"). That means no heat stars, no heat-driven spawns, no heat penalties and no CbHeat (CbHurt stays). Enforcers are now mandatory, authored encounters. All numbers are TUNE and exposed as tunables (Director numbers from the round 7 spec).
 
 Enforcer behaviour (rebuilt in round 2, unchanged):
 - In front, not behind: Enforcers come from ahead, slow to match the player's speed and hold station about 60 to 90 m ahead, staggered across lanes. They face back toward Pip and shoot backwards (5 hull per bolt hit, TUNE). The shots are visible, dodgeable bolts and can be shot down.
@@ -441,7 +441,8 @@ Enforcers in the city (T-155, Nate approved Option B). Enforcer patrol packs roa
 - A wave forms **ahead of the player's heading** from a nearby precinct tower, so it works for any route. It handles the player turning around, and the survivors give up after EncounterMaxSec or when the player outruns them.
 - Precincts and patrol routes are placed on the route graph. A restricted district has heavier patrols (a soft wall instead of a hard one).
 - Enforcers are in the air with the saucer (patrol saucers and cruisers) and may also drive on the ground at checkpoints. Buildings block beams (a cruiser needs a line of sight).
-- Free roam: the Enforcer chase is on by default (Nate, T-155) with an Options toggle (Writer proposal). The player can avoid the patrols or fight for scrap.
+- Free roam (T-158): there is no chase toggle. Patrols ignore a peaceful player, and trouble raises heat, which makes them engage (see Free-roam heat). The player can avoid the patrols or fight for scrap.
+- Deliveries (T-158): Enforcers are always part of a delivery, as authored encounters and patrols on the route.
 - The Understreet keeps the spline triggers below.
 
 Encounter triggers (Understreet tunnels, and fixed set pieces):
@@ -483,6 +484,51 @@ Parry (Nate, T-069 build 6 playtest: "a 0.2 second shield that reflects tractor 
 - Mistimed parry: no beam connects during the window. It costs ParryMissBoostCost = 15 percent of the boost meter. If the meter holds less than that, the parry still fires and the meter goes to 0. The usual lockout rules apply.
 - Cue: the beam countdown shows "PARRY... NOW!" while ParryCueSec = 0.35 s or less remains (TUNE). That is early enough that pressing Y on reaction (about 0.15 to 0.25 s later) puts the 0.2 s shield over the moment the beam connects. This replaces the old roll cue.
 - Scope: the parry only affects tractor beams. Enforcer bolts are unchanged.
+
+### Free-roam heat (T-158)
+
+Nate, on the M4 plan: enforcer behaviour is required during delivery missions and optional in free roam, but it is not a toggle. It uses the heat system, where attacking ships or Enforcers and causing trouble makes them engage the player, and heat is lost by disengaging or losing the Enforcers. This brings back the M2 heat idea (a wanted level that rises with offences and decays when the player behaves, removed in round 7, T-089) and adapts it to the open city. Heat is a free-roam system: it never touches a delivery's score, rating or review (the round 7 rule stands). All numbers are TUNE and exposed as tunables.
+
+**Enforcers in deliveries.** Enforcers are always part of a delivery. Authored encounters (roadblocks, stakeouts, police stations, on-ramps) sit on the route as set pieces, and patrol packs roam the districts the route crosses, exactly as in Enforcers and encounters. They do not depend on heat, they cannot be switched off, and they cannot be skipped. A delivery is the "required" Enforcer experience; free roam is the "optional" one.
+
+**Free roam: Enforcers respond to trouble.** Patrols still roam their precinct districts in free roam. At heat 0 a patrol ignores the player: it flies its route, and the player can pass, race it or leave it alone. Enforcers only engage once heat is above 0. Peaceful play is a valid way to roam. There is no Options toggle for the chase.
+
+**What raises heat.** Heat is a meter from 0 to 100 (HeatMax, TUNE). Offences add to it:
+| Offence | Heat added (TUNE) |
+| --- | --- |
+| Shooting a civilian or cargo ship (per hit) | +4 |
+| Wrecking a civilian or cargo ship | +10 |
+| Ramming a civilian or cargo ship (a collision at speed) | +8 |
+| Shooting an Enforcer (per hit) | +6 |
+| Wrecking an Enforcer | +15 on top |
+| A reckless crash: a head-on or hard wall hit (see World collision), or a crash into a Plorzod's or a landmark | +6 |
+| Flying in restricted airspace | +5 per second while inside |
+| Wrecking cargo drops or the cargo cloud of a hauler | +3 |
+Destroying debris and asteroids is free, and so are grazes, near misses and boosting. Hits on a patrol that is already chasing the player add heat as normal, so a long fight keeps the meter high. Pillar 2 still holds: blasting always pays scrap. Heat is the price of the fight in free roam, not a penalty on the score.
+
+**Heat levels and the Enforcer response.** The meter has three levels (thresholds are TUNE). Each level keeps the round 7 Enforcer behaviour: they form ahead of the player, hold station ahead and face back, and use the same saucer, cruiser, parry, lockdown and scrap rules.
+| Level | Meter | Enforcer response |
+| --- | --- | --- |
+| 0 Calm | below 20 | Patrols ignore the player. |
+| 1 Noticed | 20 to 49 | The nearest patrol turns and matches the player's speed. Its radio chatter starts ("Please stop that"). It does not shoot. |
+| 2 Pursuit | 50 to 79 | A full wave forms ahead from the nearest precinct tower, 2 saucers (TUNE). They shoot (5 hull a bolt, TUNE), and a second patrol joins from the next precinct. |
+| 3 Lockdown | 80 to 100 | A larger wave with a cruiser (up to 3 saucers and 1 cruiser, TUNE). The cruiser starts the tractor-beam charge and can lock the ship down (mash boost, parry or Warp to break it, see Enforcers and encounters). Nearby precinct towers send reinforcements, up to EncounterMaxActive = 8 Enforcers (TUNE). |
+Raising heat across a threshold sends the response in at once. Dropping below it lets the extra units peel away. One wave can run at a time per precinct, and the survivors give up as in a normal encounter (see below).
+
+**How heat drops.** Heat is lost by getting away from the Enforcers. All rates are TUNE.
+- **Time:** after HeatCalmSec = 6 s with no offence, heat falls by 4 per second.
+- **Disengaging:** while no Enforcer has a line of sight to the ship, the fall is doubled (8 per second). Buildings block sight, so ducking behind a tower counts.
+- **Outrunning:** an Enforcer that is more than 300 m from the ship (TUNE) gives up, and the meter falls by 10 once for each one that does. The Warp breaks their station-keeping and so is a good escape.
+- **Hiding:** inside a narrow alley (too tight for a wave to form, TUNE) or an Understreet tunnel, Enforcers cannot follow in a wave (they peel away at the mouth). Inside either, heat falls at triple the base rate (12 per second) once the ship is out of sight.
+- **Destroying the wave:** wrecking every Enforcer chasing the player ends the pursuit, but the kills added heat, so the meter stays high and the next patrol comes. Fighting is a valid choice that costs time later.
+- **Plorzod's:** a Plorzod's is a safe zone. Enforcers will not enter 150 m (TUNE) of it, and heat falls at triple the base rate inside. Landing there clears it fast.
+- **Respawn:** a wrecked ship respawns at the nearest open Plorzod's with heat at 0.
+- Leaving a restricted district stops its heat gain. It does not clear the meter.
+A pursuit ends when heat is at 0 and no Enforcer is within 300 m. EncounterMaxSec (25 s) still ends a single wave, but at level 2 or 3 a fresh wave forms ahead as long as heat stays high, so the player has to lose them, not just outlast one.
+
+**The HUD (techline style, T-154 pop-up rules).** Heat is shown on a thin techline bar, the same line weight and segmented style as the laser coil bar and the Mega meter, stacked directly above the coil bar at bottom left. It has 10 segments (TUNE) and three tick marks at the level thresholds. It fills red-orange and the bar pulses once when a level is crossed. It is hidden at heat 0 and fades in at the first offence. A small siren icon sits at its left end, no number and no label. **No text pop-ups:** there is no "Wanted" banner, no star counter and no "Heat Up!" message. The Enforcer edge arrows (while a wave is running) and the sirens carry the rest. A faint red vignette edge and a siren loop that builds with the level are future sound and VFX work (the later feedback pass, T-154). During a delivery the heat bar is hidden. If a delivery starts while hot (see below), it stays visible until it falls to 0.
+
+**Heat and a delivery started while hot.** Default (Writer proposal, TUNE): the order board is at a Plorzod's, a safe zone, so heat is normally already falling when the player takes an order. If it is not zero, it carries into the delivery, capped at level 1 (HeatDeliveryCap = 49). It decays as usual, and while it lasts one extra patrol follows the courier, on top of the authored encounters. The delivery's timer, score and review do not read heat. Heat does not rise during a delivery: offences there still pay scrap and still have no score cost, so the round 7 rule is untouched. This is an open question for Nate (see the handoff).
 
 ### Style drive and Warp
 
@@ -589,6 +635,7 @@ Always:
 - Boost meter: a bar near the bottom centre. "Boost Ready" when usable; it drains while boosting; at empty it shows "Boost Empty", then "Recharging" until 25 percent, when it flashes once. A boost gate pops the bar with a "+10%" tick. A mistimed parry flashes the bar with its 15 percent cost.
 - Extra Crispy badge: while the held-speed state is active, a flaming badge above the boost bar with a draining ring. "Cooling Down" during the ease-down.
 - Destination marker (T-155): replaces the progress bar. A marker on the beacon and the drop ring shows the direction and the distance to the customer, always on (see Wayfinding). Inside an Understreet tunnel the old progress line along the tube is used.
+- Heat bar (T-158, free roam): a thin techline bar above the laser coil bar, no text. See Free-roam heat.
 - Minimap (T-155, in scope): a small map on the HUD with the nearby streets, the destination direction, the route, and nearby gates and Enforcers. A toggle in Options hides it. The full city map opens with its own button and from the pause menu (see Screens and flow).
 - Route trail (T-155): a short ribbon of light arrows 3 seconds ahead on the recommended route, on by default, with an Options toggle.
 - Gate markers: boost gates within 400 m show a small marker dot, and gate lines show as a ribbon on the minimap. No edge arrows.
@@ -779,7 +826,7 @@ Screens:
 - Review card, then Payout: see Payout and driver rating (M3). A delivery always shows both, in that order, and then returns to the city. A fail shows the Fail screen (Blown Up or Out of Time, the 1-star review, Retry or Route Map) and not the payout.
 - Garage: three tabs (Upgrades, Paint and Parts, Sell Scrap). Back returns to the city. Details in Currency and the Garage.
 - Profile: the courier name (rename allowed), rank, the driver rating ("Courier Excellence Index") with its trend, the Recent Reviews list (last 20, stars, customer, comment and tags), the Best and Worst reviews, per-tunnel bests (best stars, best time) and the total Cheddar earned. A "Top Rated*" badge shows at a rating of 4.5 or more (TUNE), and a free paper hat message shows below 2.0 (Story Bible, Customer reviews and the driver rating).
-- Pause menu (Start / Esc during a tunnel run): freezes the game, including the timer. Buttons: Resume, Retry (restarts the run at once, same as Back or Backspace), Options and Quit to the city. Quit asks for a confirm: the run is abandoned with no review, no pay and no scrap. There is no Quit Game in the pause menu; Quit lives on the Title.
+- Pause menu (Start / Esc during a run or in free roam): freezes the game, including the timer and the Enforcers. The in-flight city map button does not pause (T-158). Buttons: Resume, Retry (restarts the run at once, same as Back or Backspace), Options and Quit to the city. Quit asks for a confirm: the run is abandoned with no review, no pay and no scrap. There is no Quit Game in the pause menu; Quit lives on the Title.
 - Options: Music Volume and Effects Volume (sliders), Invert Y (aim), Reticle Nudge, Bullet Time, Reduce Shake and Reduce Blur (Hold to Break Free joins in M5). All of them are saved in the save file (see Save game). The same screen opens from the Title, the Route map and the pause menu.
 - Messages: a short toast at the top of the screen says "Saved" when an autosave finishes and "Game Loaded" after Continue. If the save file cannot be read the Title offers to start a new game and keeps the bad file as a backup (see Save game).
 
@@ -849,7 +896,7 @@ These v1 systems are removed. They are kept here so the history is visible; deta
 - Pepperoni Rings as a pickup (now boost gates).
 
 Retired in round 7 (T-089):
-- Heat: the heat stars, heat-driven Enforcer spawns, heat penalties, the Heat sink upgrade and CbHeat.
+- Heat: the heat stars, heat-driven Enforcer spawns in deliveries, heat penalties, the Heat sink upgrade and CbHeat. (A new, different heat meter returns in free roam only, T-158, see Free-roam heat.)
 - The instant "Captured" game over (tractor beams are now a lockdown) and the beam evade i-frames (EvadeWindowSec, the "Roll... NOW!" cue).
 - Blink and Crust Shield, ability select (D-pad left / right, 1, 2, 3) and the Style abilities Garage tab.
 - Every style source except near misses, perfect dodges and perfect parries (boost gates, barrel roll gaps, laser kills and the cargo cloud).
@@ -955,7 +1002,7 @@ Free roam is the mode with no order and no timer. It is where players learn the 
 - **Style spots.** Tight alleys and gaps tagged on the map where near misses and perfect dodges are likely.
 - **Shortcut hunting.** Hidden tunnel mouths, half-built walkways, a gap between two towers. Finding one puts it on the map and may pay a scrap cache.
 - **Scrap.** Destroyed clutter drops scrap, and scrap sells in the Garage. Salvage yards are scrap-rich areas.
-- **Enforcers.** Patrol packs roam their precinct districts. **The free-roam Enforcer chase is on by default** (Director default, Nate: use the recommendations): the player can avoid the patrols or fight for scrap (Pillar 2). An Options toggle can switch the chase off (Writer proposal).
+- **Enforcers and heat (T-158).** Patrol packs roam their precinct districts and ignore a peaceful player. Attacking ships or Enforcers, reckless crashes and restricted airspace raise heat, and Enforcers engage as heat rises (see Free-roam heat). Heat falls when the player disengages, breaks line of sight, hides in an alley or the Understreet, or escapes. Nate: no Options toggle. The player can avoid the patrols or fight for scrap (Pillar 2). Deliveries always have Enforcers.
 - **Discovery.** Every Plorzod's and shortcut found goes on the map and into the save.
 
 ### City design rules
