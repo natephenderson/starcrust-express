@@ -13,6 +13,7 @@ public class TestTests : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"Test",
+			"AssetRegistry",
 			"UnrealEd",
 			"EnhancedInput",
 			"InputCore",

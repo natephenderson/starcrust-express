@@ -32,6 +32,7 @@
 #include "OrderDirector.h"
 #include "PlorzodShop.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
 #include "TrafficObject.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "BoostGate.h"
@@ -297,6 +298,17 @@ void ACrustBucketPawn::CbReticle(float X, float Y)
 void ACrustBucketPawn::CbTeleport(float XMeters, float YMeters, float ZMeters)
 {
 	SetActorLocation(FVector(XMeters, YMeters, ZMeters) * 100.0);
+}
+
+void ACrustBucketPawn::CbPlace(float XMeters, float YMeters, float ZMeters, float YawDeg, float PitchDeg)
+{
+	Flight.SetOrientation(FRotator(PitchDeg, YawDeg, 0.f).Quaternion());
+	SetActorLocationAndRotation(FVector(XMeters, YMeters, ZMeters) * 100.0, Flight.GetOrientation(), false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ACrustBucketPawn::CbCity()
+{
+	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/M4_CityBlock")));
 }
 
 float ACrustBucketPawn::GetVisualLeanDeg() const
