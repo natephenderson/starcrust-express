@@ -385,6 +385,259 @@ void ACrustBucketPawn::ApplyTunnelWallResponse(const FVector& NewLocation, const
 	SetActorRotation(Flight.GetOrientation());
 }
 
+
+// ------------------------------------------------------------------------------------------------ world collision (T-163)
+
+namespace
+{
+	/** An episode of wall contact ends this long after the last contact. */
+	constexpr float WallEpisodeGapSec = 0.3f;
+	/** A gap under this (cm) counts as touching the surface. */
+	constexpr float WallTouchCm = 15.f;
+	/** Pressed against a surface and moving slower than this (cm/s) counts as stuck. */
+	constexpr float WallStuckSpeedCm = 400.f;
+	constexpr int32 KindGraze = 1, KindHit = 2, KindHeadOn = 3;
+}
+
+bool ACrustBucketPawn::ProbeWalls(float Radius, FVector& Normal, float& Depth) const
+{
+	UWorld* World = GetWorld();
+	if (!World || !Collision) { return false; }
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(CbWallProbe), false, this);
+	const FVector Loc = GetActorLocation();
+	FVector Dir = Flight.GetVelocityDirection();
+	if (Dir.IsNearlyZero()) { Dir = GetActorForwardVector(); }
+	FHitResult Hit;
+	const bool bHit = World->SweepSingleByChannel(Hit, Loc, Loc + Dir, FQuat::Identity, Collision->GetCollisionObjectType(), FCollisionShape::MakeSphere(Radius), Params);
+	if (!bHit || !Hit.bStartPenetrating || !(Hit.PenetrationDepth > 0.f) || Hit.Normal.IsNearlyZero()) { return false; }
+	Normal = Hit.Normal.GetSafeNormal();
+	Depth = Hit.PenetrationDepth;
+	return true;
+}
+
+void ACrustBucketPawn::ApplyWallHull(float Amount, bool bContinuous)
+{
+	if (!bContinuous) { ApplyHullDamage(Amount); return; }
+	if (!(Amount > 0.f) || bBlownUp || InvulnLeft > 0.f || (StyleDrive && StyleDrive->GrantsInvulnerability())) { return; }
+	const float HullBefore = Hull;
+	Hull = FMath::Clamp(Hull - Amount, 0.f, MaxHull);
+	HullDamageTaken += FMath::Max(0.f, HullBefore - Hull);
+	SecondsSinceHullDamage = 0.f;
+	if (Hull <= 0.f) { BlowUp(); }
+}
+
+void ACrustBucketPawn::SpawnWallSparks(const FVector& Point, const FVector& Normal, int32 Count, float Speed)
+{
+	const FVector Along = Flight.GetVelocityDirection();
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const FVector Vel = (Normal * 0.6f + Along * 0.5f + FMath::VRand() * 0.6f) * Speed + Flight.GetVelocity() * 0.5f;
+		SpawnLaserFx(Point + FMath::VRand() * 40.f, 1.0f, 0.15f, FMath::FRandRange(0.18f, 0.4f), FLinearColor(1.f, 0.65f, 0.12f), Vel, true, true);
+	}
+}
+
+void ACrustBucketPawn::RegisterWallContact(int32 Kind, const FVector& Point, const FVector& Normal, float DeltaSeconds)
+{
+	WallEpisodeIdleSec = 0.f;
+	if (Kind > WallEpisodeKind)
+	{
+		WallEpisodeKind = Kind;
+		const float Loss = Kind == KindGraze ? WallGrazeSpeedLoss : (Kind == KindHit ? WallHitSpeedLoss : WallHeadOnSpeedLoss);
+		const float Speed = Flight.GetSpeed();
+		Flight.ForceSpeed(FMath::Max(Speed * (1.f - FMath::Clamp(Loss, 0.f, 0.95f)), FMath::Min(Speed, Flight.MinSpeedAfterHazard)));
+		if (Kind != KindGraze)
+		{
+			ApplyWallHull(Kind == KindHit ? WallHitHullDamage : WallHeadOnHullDamage, false);
+			SpawnWallSparks(Point, Normal, Kind == KindHeadOn ? 16 : 10, 1800.f);
+			HazardCooldownLeft = HazardCooldown;
+		}
+		if (Kind == KindHeadOn) { ShakeLeftSec = HeadOnShakeSec; }
+	}
+	if (WallEpisodeKind == KindGraze)
+	{
+		// The graze's small continuous cost, capped for fairness (a long slide never costs more than one star).
+		const float Cap = WallGrazeMaxTotalPizzaCost * MaxHull;
+		const float Add = FMath::Min(WallGrazeHullPerSec * DeltaSeconds, FMath::Max(0.f, Cap - WallGrazeHullTotal));
+		if (Add > 0.f)
+		{
+			WallGrazeHullTotal += Add;
+			ApplyWallHull(Add, true);
+		}
+		WallSparkCooldown -= DeltaSeconds;
+		if (WallSparkCooldown <= 0.f)
+		{
+			WallSparkCooldown = 0.04f;
+			SpawnWallSparks(Point, Normal, 3, 900.f);
+		}
+	}
+}
+
+void ACrustBucketPawn::ApplyAirspace(float DeltaSeconds)
+{
+	const FVector P = GetActorLocation();
+	FVector Excess(P.X > AirspaceMaxCm.X ? P.X - AirspaceMaxCm.X : (P.X < AirspaceMinCm.X ? P.X - AirspaceMinCm.X : 0.0),
+		P.Y > AirspaceMaxCm.Y ? P.Y - AirspaceMaxCm.Y : (P.Y < AirspaceMinCm.Y ? P.Y - AirspaceMinCm.Y : 0.0),
+		P.Z > AirspaceMaxCm.Z ? P.Z - AirspaceMaxCm.Z : 0.0);
+	const double Dist = Excess.Size();
+	if (Dist <= 0.0) { return; }
+	const FVector Out = Excess / Dist;
+	const FVector Dir = Flight.GetVelocityDirection();
+	// Aim a little better than parallel to the limit: the tangential part kept, half the length pointing back inside.
+	FVector Tangent = Dir - Out * FVector::DotProduct(Dir, Out);
+	FVector Target = (Tangent * 0.6 - Out * 0.8).GetSafeNormal();
+	if (Tangent.SizeSquared() < 1.0e-4) { Target = -Out; }
+	if (FVector::DotProduct(Dir, Out) <= FVector::DotProduct(Target, Out)) { return; }
+	const double Ramp = FMath::Clamp(Dist / FMath::Max(AirspaceRampCm, 1.f), 0.4, 1.0);
+	const double MaxStep = FMath::DegreesToRadians(AirspaceTurnDegPerSec) * Ramp * DeltaSeconds;
+	const double Angle = FMath::Acos(FMath::Clamp(FVector::DotProduct(Dir, Target), -1.0, 1.0));
+	FVector Axis = FVector::CrossProduct(Dir, Target);
+	if (Axis.SizeSquared() < 1.0e-6) { Axis = FVector::CrossProduct(Dir, GetActorRightVector()); }
+	if (Axis.SizeSquared() < 1.0e-6) { Axis = FVector::UpVector; }
+	Flight.TurnVelocity(FQuat(Axis.GetSafeNormal(), FMath::Min(Angle, MaxStep)).RotateVector(Dir));
+	SetActorRotation(Flight.GetOrientation());
+}
+
+void ACrustBucketPawn::TickWorldCollision(float DeltaSeconds)
+{
+	const FVector StartLoc = GetActorLocation();
+	WallEpisodeIdleSec += DeltaSeconds;
+	if (WallEpisodeKind != 0 && WallEpisodeIdleSec > WallEpisodeGapSec)
+	{
+		WallEpisodeKind = 0;
+		WallGrazeHullTotal = 0.f;
+	}
+	ApplyAirspace(DeltaSeconds);
+
+	const float R = GetShipRadius();
+	const float Band = bWallCushionEnabled ? FMath::Max(WallCushionCm, 20.f) : 20.f;
+	bool bTouching = false;
+	FVector TouchNormal = FVector::ZeroVector;
+
+	// Rule 3 (and spawn or teleport overlaps): a ship sunk into a surface is lifted out along its normal.
+	FVector Normal = FVector::ZeroVector;
+	float Depth = 0.f;
+	for (int32 Iter = 0; Iter < 4; ++Iter)
+	{
+		if (!ProbeWalls(R + Band, Normal, Depth) || Depth - Band <= 0.f) { break; }
+			AddActorWorldOffset(Normal * (Depth - Band + 0.2f), false);
+		bTouching = true;
+		TouchNormal = Normal;
+	}
+
+	// Rule 4: the cushion. Inside the band a shallow approach has its speed into the wall limited, so it slides without touching.
+	float Gap = 1.0e9f;
+	if (ProbeWalls(R + Band, Normal, Depth))
+	{
+		Gap = Band - Depth;
+		const FVector Vel = Flight.GetVelocity();
+		const double Spd = Vel.Size();
+		if (Spd > 1.0 && Gap <= WallTouchCm) { bTouching = true; TouchNormal = Normal; }
+		if (bWallCushionEnabled && Spd > 1.0)
+		{
+			const double VIn = -FVector::DotProduct(Vel, Normal);
+			const double ThetaDeg = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(VIn / Spd, -1.0, 1.0)));
+			bool bOnCourse = false;
+			if (VIn > 0.0 && ThetaDeg < WallGrazeMaxDeg)
+			{
+				// Only a ship that is really heading into a surface is nudged: a clear pass beside an edge is left alone.
+				FCollisionQueryParams Params(SCENE_QUERY_STAT(CbCushionAhead), false, this);
+				FHitResult Ahead;
+				const FVector Dir = Vel / Spd;
+				bOnCourse = GetWorld() && GetWorld()->SweepSingleByChannel(Ahead, GetActorLocation(), GetActorLocation() + Dir * (Spd * 0.3 + Band), FQuat::Identity, Collision->GetCollisionObjectType(), FCollisionShape::MakeSphere(R), Params);
+			}
+			if (bOnCourse)
+			{
+				const FVector D = Flight.GetVelocityDirection();
+				const double DIn = -FVector::DotProduct(D, Normal);
+				const double Allowed = FMath::Max(0.f, Gap - WallCushionStandoffCm) / FMath::Max(WallCushionSec, 0.01f);
+				const double DInNew = FMath::Min(DIn, Allowed / FMath::Max<double>(Flight.GetSpeed(), 1.0));
+				if (DIn > DInNew + 1.0e-6)
+				{
+					FVector Tan = D + Normal * DIn;
+					const double TanLen = Tan.Size();
+					if (TanLen > 1.0e-3)
+					{
+						Flight.TurnVelocity(Tan / TanLen * FMath::Sqrt(FMath::Max(0.0, 1.0 - DInNew * DInNew)) - Normal * DInNew);
+						SetActorRotation(Flight.GetOrientation());
+					}
+					if (VIn >= WallSoftTouchSpeedCm)
+					{
+						RegisterWallContact(KindGraze, GetActorLocation() - Normal * (R + FMath::Max(Gap, 0.f)), Normal, DeltaSeconds);
+					}
+					bTouching = bTouching || Gap <= WallTouchCm;
+					TouchNormal = Normal;
+				}
+			}
+		}
+	}
+
+	// Rule 1: the sweep. The ship's sphere moves along its velocity; on a block the response depends on the angle (rule 2), then the rest of the frame slides.
+	FVector Delta = Flight.GetVelocity() * DeltaSeconds;
+	for (int32 Iter = 0; Iter < 3 && !Delta.IsNearlyZero(0.01); ++Iter)
+	{
+		FHitResult Hit;
+		AddActorWorldOffset(Delta, true, &Hit);
+		if (!Hit.bBlockingHit) { break; }
+		const FVector N = Hit.ImpactNormal.GetSafeNormal();
+		if (Hit.bStartPenetrating)
+		{
+			AddActorWorldOffset(N * (FMath::Max(Hit.PenetrationDepth, 0.f) + 0.2f), false);
+			bTouching = true;
+			TouchNormal = N;
+			break;
+		}
+		bTouching = true;
+		TouchNormal = N;
+		const FVector Left = Delta * (1.f - Hit.Time);
+		const FVector Vel = Flight.GetVelocity();
+		const double Spd = Vel.Size();
+		const double VIn = -FVector::DotProduct(Vel, N);
+		if (Spd < 1.0 || VIn <= 0.0)
+		{
+			Delta = Left - N * FVector::DotProduct(Left, N);
+			continue;
+		}
+		const FVector D = Flight.GetVelocityDirection();
+		const FVector Slide = D - N * FVector::DotProduct(D, N);
+		const double ThetaDeg = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(VIn / Spd, 0.0, 1.0)));
+		const bool bSoft = VIn < WallSoftTouchSpeedCm;
+		const int32 Kind = ThetaDeg < WallGrazeMaxDeg ? KindGraze : (ThetaDeg < WallHeadOnMinDeg ? KindHit : KindHeadOn);
+		if (!bSoft) { RegisterWallContact(Kind, Hit.ImpactPoint, N, DeltaSeconds); }
+		if (bSoft || Kind == KindGraze)
+		{
+			// Slide: the velocity loses its part into the wall and the rest of the frame follows the wall.
+			if (Slide.SizeSquared() > 1.0e-4)
+			{
+				Flight.TurnVelocity(Slide);
+				SetActorRotation(Flight.GetOrientation());
+			}
+			Delta = Left - N * FVector::DotProduct(Left, N);
+		}
+		else
+		{
+			// Bounce: the heading is reflected off the surface; the rest of the frame is dropped.
+			Flight.TurnVelocity(D - 2.0 * FVector::DotProduct(D, N) * N);
+			SetActorRotation(Flight.GetOrientation());
+			Delta = FVector::ZeroVector;
+		}
+	}
+
+	// Rule 3: a ship pressed against a surface for WallNoStickSec while hardly moving is pushed out along the surface normal.
+	if (bTouching && DeltaSeconds > KINDA_SMALL_NUMBER && (GetActorLocation() - StartLoc).Size() / DeltaSeconds < WallStuckSpeedCm)
+	{
+		WallStuckSec += DeltaSeconds;
+		if (WallStuckSec > WallNoStickSec && !TouchNormal.IsNearlyZero())
+		{
+			AddActorWorldOffset(TouchNormal.GetSafeNormal() * WallNoStickPushCm, false);
+			WallStuckSec = 0.f;
+		}
+	}
+	else
+	{
+		WallStuckSec = 0.f;
+	}
+}
+
 // ------------------------------------------------------------------------------------------------ hull, damage and retry
 
 namespace
@@ -680,6 +933,11 @@ void ACrustBucketPawn::ResetForRetry(const FTransform& Start)
 	ClearBurst();
 	SetShipVisible(true);
 	HazardCooldownLeft = 0.f;
+	WallEpisodeKind = 0;
+	WallEpisodeIdleSec = 1.0e6f;
+	WallGrazeHullTotal = 0.f;
+	WallStuckSec = 0.f;
+	ShakeLeftSec = 0.f;
 	SecondsSinceRingHit = 1.0e6f;
 	bLastRingExtended = false;
 	KickAccel = 0.f;
@@ -1021,25 +1279,7 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 
 	SetActorRotation(Flight.GetOrientation());
 
-	FHitResult Hit;
-	AddActorWorldOffset(Flight.GetVelocity() * DeltaSeconds, true, &Hit);
-	if (Hit.bBlockingHit)
-	{
-		if (HazardCooldownLeft <= 0.f)
-		{
-			NotifyHazardHit();
-			HazardCooldownLeft = HazardCooldown;
-		}
-		// Bounce: reflect heading off the surface, keeping the ship's up vector.
-		const FVector Fwd = Flight.GetForward();
-		const FVector Reflected = (Fwd - 2.0 * FVector::DotProduct(Fwd, Hit.ImpactNormal) * Hit.ImpactNormal).GetSafeNormal();
-		if (!Reflected.IsNearlyZero())
-		{
-			Flight.SetOrientation(FRotationMatrix::MakeFromXZ(Reflected, GetActorUpVector()).ToQuat());
-			SetActorRotation(Flight.GetOrientation());
-		}
-		AddActorWorldOffset(Hit.ImpactNormal * 10.0);
-	}
+	TickWorldCollision(DeltaSeconds);
 
 	// Acceleration kick: the forward speed's change per second (throttle, boost, gate ramp; the roll impulse is not part of Speed), low-passed fast on the way up and slow on the way down.
 	if (DeltaSeconds > KINDA_SMALL_NUMBER)
@@ -1073,6 +1313,13 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 	// Swing the camera out into the turn so the player can see where they are heading.
 	const float TargetY = Input.Steer.X * CameraSwingOut;
 	SpringArm->SocketOffset.Y = FMath::FInterpTo(SpringArm->SocketOffset.Y, TargetY, DeltaSeconds, 3.f);
+	// Head-on camera shake (placeholder): a decaying jitter of the camera on its arm.
+	if (ShakeLeftSec > 0.f)
+	{
+		ShakeLeftSec = FMath::Max(0.f, ShakeLeftSec - DeltaSeconds);
+		const float Fade = HeadOnShakeSec > UE_KINDA_SMALL_NUMBER ? ShakeLeftSec / HeadOnShakeSec : 0.f;
+		Camera->SetRelativeLocation(FVector(0.f, FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f)) * (HeadOnShakeCm * Fade));
+	}
 }
 
 void ACrustBucketPawn::BuildInputAssets()
@@ -1688,15 +1935,15 @@ void ACrustBucketPawn::FireLaserBolt()
 	}
 }
 
-void ACrustBucketPawn::SpawnLaserFx(const FVector& WorldPos, float StartScale, float EndScale, float Life, const FLinearColor& Colour, const FVector& WorldVel, bool bCube)
+void ACrustBucketPawn::SpawnLaserFx(const FVector& WorldPos, float StartScale, float EndScale, float Life, const FLinearColor& Colour, const FVector& WorldVel, bool bCube, bool bWorldSpace)
 {
 	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, bCube ? TEXT("/Engine/BasicShapes/Cube.Cube") : TEXT("/Engine/BasicShapes/Sphere.Sphere"), nullptr, LOAD_Quiet | LOAD_NoWarn);
 	UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
 	C->SetStaticMesh(Mesh);
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	C->SetCastShadow(false);
-	C->SetupAttachment(RootComponent);
-	C->SetRelativeLocation(GetActorTransform().InverseTransformPosition(WorldPos));
+	if (!bWorldSpace) { C->SetupAttachment(RootComponent); }
+	C->SetRelativeLocation(bWorldSpace ? WorldPos : GetActorTransform().InverseTransformPosition(WorldPos));
 	C->SetRelativeScale3D(FVector(StartScale));
 	if (UMaterialInterface* Base = LaserFxMaterial())
 	{
@@ -1709,7 +1956,7 @@ void ACrustBucketPawn::SpawnLaserFx(const FVector& WorldPos, float StartScale, f
 	C->RegisterComponent();
 	FLaserFx Fx;
 	Fx.Comp = C;
-	Fx.LocalVel = GetActorTransform().InverseTransformVectorNoScale(WorldVel);
+	Fx.LocalVel = bWorldSpace ? WorldVel : GetActorTransform().InverseTransformVectorNoScale(WorldVel);
 	Fx.StartScale = StartScale;
 	Fx.EndScale = EndScale;
 	Fx.Life = Life;

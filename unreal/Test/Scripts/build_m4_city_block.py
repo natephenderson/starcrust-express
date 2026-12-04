@@ -7,7 +7,7 @@ Layout (north is +Y, the block is x, y in 0..1000):
   Avenues (160 m): A east-west y=250, B east-west y=750, C north-south x=500. Chamfers 40 m at avenue/avenue corners, 20 m elsewhere (45 degree faces).
   Alleys (70 m, one 55 m tight): east-west y=505 and y=935; north-south x=195 and x=315, and the tight one at x=85.
   The plaza (140 m radius) is the avenue B x C crossing: the four corner plots are cut back by a 35 m chamfer (45 degrees) and a ring of eight pylons stands on its rim.
-  The two megatowers (322 m) stand east of avenue C with the 100 m shaft between them, running north-south (the marker's +X is -Y: the way the player flies in).
+  The two megatowers (520 m, the tallest by far; ordinary buildings are 80-400 m) stand east of avenue C with the 100 m shaft between them, running north-south (the marker's +X is -Y: the way the player flies in).
     Each tower is two boxes with the alley y=505 between them; the shaft gap runs through the whole middle band, so the run-in (160 m) is the gap's other end.
   A sky bridge crosses avenue C at y=400 (70 m clear under it). The rooftop is the north-west-middle plot. The Plorzod's ramp is at the west end of avenue A.
   The Understreet mouth is at the north end of avenue C; the tunnel (ATunnelTrack, 60 m radius, tube clamp only inside its volume) dives from there.
@@ -58,6 +58,9 @@ def make_instance(name, base_hex, emissive_hex=None, emissive_strength=0.0):
 
 
 EAL.make_directory(ZDIR)
+_zd = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()) + ZDIR.replace("/Game/", "") + "/"
+for _fn in os.listdir(_zd):                  # committed assets are read-only: the rebuild rewrites them
+    os.chmod(_zd + _fn, stat.S_IWRITE | stat.S_IREAD)
 MAT = {
     "ground": make_instance("MI_M4_Ground", "#3B3F4A"),
     "plot_lo": make_instance("MI_M4_PlotLow", "#8C93A3"),      # street layer (under 40 m)
@@ -221,21 +224,94 @@ light_dir = unreal.Vector(0.45, -0.35, 0.82).normal()
 fwd = unreal.Vector(-light_dir.x, -light_dir.y, -light_dir.z)
 sun = eas.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 5000),
                                  unreal.Rotator(roll=0, pitch=math.degrees(math.asin(fwd.z)), yaw=math.degrees(math.atan2(fwd.y, fwd.x))))
-sun.set_actor_label("Sun")
+sun.set_actor_label("Moon")
 sc = sun.get_component_by_class(unreal.DirectionalLightComponent)
-sc.set_editor_property("intensity", 6.0)
-sc.set_editor_property("light_color", unreal.Color(255, 244, 224, 255))
+sc.set_editor_property("intensity", 3.5)                                   # night: a cool moon, not a sun
+sc.set_editor_property("light_color", unreal.Color(170, 190, 255, 255))
 skyl = spawn(unreal.SkyLight, (0, 0, 6000), label="SkyLight")
-skyl.get_component_by_class(unreal.SkyLightComponent).set_editor_property("intensity", 1.0)
-sky_path = "/Game/Art/M1/M_Skybox"
-if EAL.does_asset_exist(sky_path):
-    sky = spawn(unreal.StaticMeshActor, (50000, 50000, 0), label="Skybox")
-    sky.static_mesh_component.set_static_mesh(SPHERE)
-    sky.set_actor_scale3d(unreal.Vector(16000, 16000, 16000))
-    sky.static_mesh_component.set_material(0, unreal.load_asset(sky_path))
-    sky.static_mesh_component.set_collision_profile_name("NoCollision")
-    sky.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-    sky.static_mesh_component.set_cast_shadow(False)
+skyl.get_component_by_class(unreal.SkyLightComponent).set_editor_property("intensity", 0.7)
+skyl.get_component_by_class(unreal.SkyLightComponent).set_editor_property("light_color", unreal.Color(150, 140, 230, 255))
+
+
+def night_sky_material():
+    """T-163: the dark night sky (replaces the pink M2 sky): unlit inward-facing sphere, deep navy at the top to purple at the horizon, a few hard-edged stars."""
+    path = f"{ZDIR}/M_M4_NightSky"
+    if EAL.does_asset_exist(path):
+        EAL.delete_asset(path)
+    sky = AT.create_asset("M_M4_NightSky", ZDIR, unreal.Material, unreal.MaterialFactoryNew())
+    sky.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    sky.set_editor_property("two_sided", True)
+
+    def N(cls, x=0, y=0, **props):
+        e = MEL.create_material_expression(sky, cls, x, y)
+        for k, v in props.items():
+            e.set_editor_property(k, v)
+        return e
+
+    def C(a, b, to="", frm=""):
+        MEL.connect_material_expressions(a, frm, b, to)
+
+    wp = N(unreal.MaterialExpressionWorldPosition, -1400, 0)
+    op = N(unreal.MaterialExpressionObjectPositionWS, -1400, 120)
+    sub = N(unreal.MaterialExpressionSubtract, -1200, 0)
+    C(wp, sub, "A")
+    C(op, sub, "B")
+    dirn = N(unreal.MaterialExpressionNormalize, -1000, 0)
+    C(sub, dirn)
+    mask_z = N(unreal.MaterialExpressionComponentMask, -800, 0, r=False, g=False, b=True, a=False)
+    C(dirn, mask_z)
+    # 0 at the horizon, 1 straight up (the lower half stays horizon purple)
+    t = N(unreal.MaterialExpressionSaturate, -400, 0)
+    C(mask_z, t)
+    top = N(unreal.MaterialExpressionVectorParameter, -400, 140, parameter_name="TopColor", default_value=hexcol("#010209"))
+    bot = N(unreal.MaterialExpressionVectorParameter, -400, 280, parameter_name="BottomColor", default_value=hexcol("#1A0F3A"))
+    grad = N(unreal.MaterialExpressionLinearInterpolate, -200, 0)
+    C(bot, grad, "A")
+    C(top, grad, "B")
+    C(t, grad, "Alpha")
+    star = N(unreal.MaterialExpressionCustom, -400, 300)
+    star.set_editor_property("code", """
+    float total = 0.0;
+    for (int k = 0; k < 2; k++)
+    {
+        float scale = (k == 0) ? 60.0 : 130.0;
+        float3 q = Dir * scale;
+        float3 cell = floor(q);
+        float h = frac(sin(dot(cell, float3(12.9898, 78.233, 45.164))) * 43758.5453);
+        float3 f = frac(q) - 0.5;
+        float keep = (k == 0) ? 0.985 : 0.992;
+        total += step(keep, h) * step(length(f), (k == 0) ? 0.22 : 0.16);
+    }
+    return saturate(total);
+    """)
+    star.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    ci = unreal.CustomInput()
+    ci.set_editor_property("input_name", "Dir")
+    star.set_editor_property("inputs", [ci])
+    C(dirn, star, "Dir")
+    up_fade = N(unreal.MaterialExpressionMultiply, -200, 400)          # stars only above the horizon
+    C(star, up_fade, "A")
+    C(t, up_fade, "B")
+    star_col = N(unreal.MaterialExpressionMultiply, -100, 300)
+    white = N(unreal.MaterialExpressionConstant3Vector, -400, 400, constant=unreal.LinearColor(1.0, 0.95, 0.8, 1))
+    C(up_fade, star_col, "A")
+    C(white, star_col, "B")
+    total = N(unreal.MaterialExpressionAdd, 0, 100)
+    C(grad, total, "A")
+    C(star_col, total, "B")
+    MEL.connect_material_property(total, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(sky)
+    EAL.save_asset(path)
+    return sky
+
+
+sky = spawn(unreal.StaticMeshActor, (50000, 50000, 0), label="NightSky")
+sky.static_mesh_component.set_static_mesh(SPHERE)
+sky.set_actor_scale3d(unreal.Vector(16000, 16000, 16000))
+sky.static_mesh_component.set_material(0, night_sky_material())
+sky.static_mesh_component.set_collision_profile_name("NoCollision")
+sky.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+sky.static_mesh_component.set_cast_shadow(False)
 
 # ------------------------------------------------------------------ the block box, the streets, the ground
 blk = spawn(unreal.StaticMeshActor, (500 * M, 500 * M, 5 * M), label="M4_Block")
@@ -263,7 +339,7 @@ for i, (x0, y0, x1, y1) in enumerate([
     tag(g, "M4Ground")
 
 # ------------------------------------------------------------------ plots
-TOWER_H = 322.0
+TOWER_H = 520.0
 MID = (330.0, 670.0)                          # the middle band between avenues A and B
 SHAFT_X = (770.0, 870.0)                      # the gap between the towers
 TOWER_X = [(580.0, SHAFT_X[0]), (SHAFT_X[1], 1000.0)]
@@ -271,11 +347,10 @@ ROOFTOP_PLOT = None
 
 
 def plot_height(kind):
-    if kind == "lo":
-        return rng.choice([22.0, 28.0, 34.0, 38.0]), "plot_lo"
-    if kind == "mid":
-        return rng.choice([46.0, 58.0, 70.0]), "plot_mid"
-    return rng.choice([84.0, 96.0, 110.0]), "plot_hi"
+    """T-163: ordinary buildings are 80-400 m, varied and seeded (5 m steps), so the streets are canyons. The street layer (under 40 m) is clutter, not buildings."""
+    lo, hi = {"lo": (80.0, 170.0), "mid": (150.0, 280.0)}.get(kind, (260.0, 400.0))
+    h = round(rng.uniform(lo, hi) / 5.0) * 5.0
+    return h, ("plot_lo" if h < 160 else ("plot_mid" if h < 280 else "plot_hi"))
 
 
 count = 0
@@ -289,7 +364,7 @@ for ci, (cx0, cx1) in enumerate(COLS):
         kind = "lo" if in_mid else rng.choice(["lo", "lo", "mid", "mid", "hi"])
         h, mat = plot_height(kind)
         if in_mid and abs(x1 - 420.0) < 1e-6 and abs(y0 - 330.0) < 1e-6:
-            h, mat = 100.0, "plot_hi"              # the west end of the sky bridge lands on this one
+            h, mat = 120.0, "plot_lo"              # the west end of the sky bridge lands on this one
         if band == "n" and abs(y0 - 830.0) < 1e-6 and abs(x0 - 112.5) < 1e-6:
             h, mat = 80.0, "plot_mid"              # the rooftop plot
             ROOFTOP_PLOT = (x0, y0, x1, y1, h)
@@ -298,7 +373,7 @@ for ci, (cx0, cx1) in enumerate(COLS):
 
 # The plaza ring: eight pylons on the rim (r about 150 m) in the avenue lanes, between the corner chamfers. They stand where QA's 16 rays from the centre
 # meet them (22.5 and 67.5 degrees off the avenues), and off the 10 m grid of the width probes (stations at 5, 15, ... m).
-PYLON_H = 46.0
+PYLON_H = 100.0
 for i, (sx, sy, kx) in enumerate([(1, 1, 0), (-1, 1, 0), (1, -1, 0), (-1, -1, 0), (1, 1, 1), (-1, 1, 1), (1, -1, 1), (-1, -1, 1)]):
     if kx == 0:   # north-south arms: 67.5 degrees off the east-west avenue
         px, py = PLAZA_C[0] + sx * 57.6, PLAZA_C[1] + sy * 139.0
