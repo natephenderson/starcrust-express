@@ -99,6 +99,9 @@ public:
 	/** Extra camera trail (cm) and FOV (degrees) from the forward acceleration: positive pulls back while speeding up, negative pushes in while braking. Zero while warping. */
 	float GetCameraKickCm() const;
 	float GetCameraKickFOV() const;
+	/** 0 in open space, 1 in an alley (T-165). */
+	float GetAlleyAmount() const { return AlleyAmount; }
+	float GetCameraLeadYawDeg() const { return CameraLeadYawDeg; }
 	/**
 	 * Tunnel wall response (T-048): moves the ship to NewLocation (no sweep) and turns its heading by HeadingVelocityDelta, the change the wall made
 	 * to the ship's velocity. The new heading is the direction of (Forward * Speed + Delta); speed, boost and cruise are untouched.
@@ -407,6 +410,19 @@ public:
 	/** Camera lag speed at and below cruise; above it the lag speed rises with the ship's speed so the camera trails by about CameraLagMaxCm at most (T-061: boost and Warp left it far behind). */
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraLagSpeedBase = 8.f;
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraLagMaxCm = 700.f;
+	/** City camera, alley rule (T-165). Side traces from the ship find walls anywhere (no tags). With walls on both sides closer together than AlleyFullWidthCm the camera is fully in "alley mode": the arm is
+	AlleyArmShortenCm shorter and the FOV is AlleyFovDeltaDeg different (positive = wider). The effect fades out up to AlleyNoneWidthCm of total width, and blends in and out at AlleyBlendPerSec. */
+	UPROPERTY(EditAnywhere, Category = "Camera|Alley") float AlleyTraceCm = 9000.f;
+	UPROPERTY(EditAnywhere, Category = "Camera|Alley") float AlleyFullWidthCm = 9000.f;
+	UPROPERTY(EditAnywhere, Category = "Camera|Alley") float AlleyNoneWidthCm = 14000.f;
+	UPROPERTY(EditAnywhere, Category = "Camera|Alley") float AlleyArmShortenCm = 450.f;
+	UPROPERTY(EditAnywhere, Category = "Camera|Alley") float AlleyFovDeltaDeg = 8.f;
+	UPROPERTY(EditAnywhere, Category = "Camera|Alley") float AlleyBlendPerSec = 2.5f;
+	/** Corner look-ahead (T-165): the camera yaws into the turn by (turn rate of the velocity, deg/s) x CameraLeadSec, up to CameraLeadMaxDeg. CameraLeadSmoothSec smooths the turn rate. 0 for CameraLeadSec turns it off. */
+	UPROPERTY(EditAnywhere, Category = "Camera|Lead") float CameraLeadSec = 0.45f;
+	UPROPERTY(EditAnywhere, Category = "Camera|Lead") float CameraLeadMaxDeg = 30.f;
+	UPROPERTY(EditAnywhere, Category = "Camera|Lead") float CameraLeadSmoothSec = 0.12f;
+	UPROPERTY(EditAnywhere, Category = "Camera|Lead") float CameraLeadMinSpeed = 1500.f;
 	/** Where the crosshair sits (cm along the nose) when nothing is in line; with a target in line it sits on the target. */
 	UPROPERTY(EditAnywhere, Category = "Camera") float AimFarDistanceCm = 10000.f;
 	/** Motion blur amount on the camera (the engine default is 0.5). Applied in BeginPlay. */
@@ -479,6 +495,12 @@ private:
 	FVector LastLagLoc = FVector::ZeroVector;
 	bool bHaveLagLoc = false;
 	float CameraTrailSpeed = 11000.f;
+	float AlleyAmount = 0.f;          // 0 open, 1 full alley (smoothed)
+	float CameraLeadYawDeg = 0.f;     // current look-ahead yaw (smoothed)
+	float LeadRateDegSec = 0.f;       // filtered turn rate of the velocity
+	FVector LeadPrevVelDir = FVector::ZeroVector;
+	void UpdateAlleyAmount(float DeltaSeconds);
+	void UpdateCameraLead(float DeltaSeconds);
 	float KickAccel = 0.f;
 	float KickLastSpeed = 11000.f;
 	float KickValue(float PerTenK, float MaxValue) const;

@@ -1290,9 +1290,11 @@ void ACrustBucketPawn::Tick(float DeltaSeconds)
 		KickAccel += (FwdAccel - KickAccel) * K;
 	}
 	KickLastSpeed = Flight.GetSpeed();
-	SpringArm->TargetArmLength = CameraArmLength + GetCameraKickCm();
+	UpdateAlleyAmount(DeltaSeconds);
+	UpdateCameraLead(DeltaSeconds);
+	SpringArm->TargetArmLength = CameraArmLength + GetCameraKickCm() - AlleyAmount * AlleyArmShortenCm;
 	UpdateCameraAim();
-	Camera->SetFieldOfView(Flight.GetCameraFOV() + GetCameraKickFOV());
+	Camera->SetFieldOfView(Flight.GetCameraFOV() + GetCameraKickFOV() + AlleyAmount * AlleyFovDeltaDeg);
 	// Extra Crispy flame trail: full length through the hold, shrinking away over the ease-down.
 	{
 		const float Len = Flight.IsExtraCrispy() ? 1.f : (Flight.IsCoolingDown() ? FMath::Clamp((Flight.GetSpeed() - Flight.TopSpeed) / FMath::Max(Flight.BoostSpeed - Flight.TopSpeed, 1.f), 0.f, 1.f) : 0.f);
@@ -1783,12 +1785,63 @@ void ACrustBucketPawn::NotifyCargoCloudCollected()
 	SecondsSinceCargoCloud = 0.f;
 }
 
+void ACrustBucketPawn::UpdateAlleyAmount(float DeltaSeconds)
+{
+	// Alley rule (T-165): trace to both sides of the ship along its right vector. Walls on both sides, close together, mean an alley. Works anywhere, no tags.
+	float Target = 0.f;
+	UWorld* World = GetWorld();
+	if (World && AlleyTraceCm > 1.f)
+	{
+		const FVector Pos = GetActorLocation();
+		const FVector Right = GetActorRightVector();
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(CbAlleyTrace), false, this);
+		FHitResult L, R;
+		const bool bL = World->LineTraceSingleByChannel(L, Pos, Pos - Right * AlleyTraceCm, ECC_Camera, Q);
+		const bool bR = World->LineTraceSingleByChannel(R, Pos, Pos + Right * AlleyTraceCm, ECC_Camera, Q);
+		if (bL && bR)
+		{
+			const float Width = L.Distance + R.Distance;
+			Target = 1.f - FMath::SmoothStep(AlleyFullWidthCm, FMath::Max(AlleyNoneWidthCm, AlleyFullWidthCm + 1.f), Width);
+		}
+	}
+	AlleyAmount = FMath::FInterpConstantTo(AlleyAmount, Target, DeltaSeconds, FMath::Max(AlleyBlendPerSec, 0.01f));
+}
+
+void ACrustBucketPawn::UpdateCameraLead(float DeltaSeconds)
+{
+	// Corner look-ahead (T-165): yaw the camera into the turn in proportion to how fast the velocity direction is turning.
+	const FVector Vel = Flight.GetVelocity();
+	float TargetLead = 0.f;
+	if (DeltaSeconds > KINDA_SMALL_NUMBER && Vel.Size() > CameraLeadMinSpeed && !IsLookingBack())
+	{
+		const FVector Dir = Vel.GetSafeNormal();
+		if (!LeadPrevVelDir.IsZero())
+		{
+			const FVector Up = (Flight.GetCameraOrientation().GetUpVector());
+			const FVector Cross = FVector::CrossProduct(LeadPrevVelDir, Dir);
+			const float Rate = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(static_cast<float>(FVector::DotProduct(Cross, Up)), -1.f, 1.f))) / DeltaSeconds;
+			const float K = CameraLeadSmoothSec > UE_KINDA_SMALL_NUMBER ? 1.f - FMath::Exp(-DeltaSeconds / CameraLeadSmoothSec) : 1.f;
+			LeadRateDegSec += (Rate - LeadRateDegSec) * K;
+		}
+		LeadPrevVelDir = Dir;
+		TargetLead = FMath::Clamp(LeadRateDegSec * CameraLeadSec, -CameraLeadMaxDeg, CameraLeadMaxDeg);
+	}
+	else
+	{
+		LeadPrevVelDir = FVector::ZeroVector;
+		LeadRateDegSec = 0.f;
+	}
+	const float K2 = 1.f - FMath::Exp(-DeltaSeconds / 0.1f);
+	CameraLeadYawDeg += (TargetLead - CameraLeadYawDeg) * K2;
+}
+
 void ACrustBucketPawn::UpdateCameraAim()
 {
 	// The spring arm orbits the ship; its own rotation lag smooths the swing. Look back points the arm straight along the tail.
 	// It follows the ship's orientation WITHOUT the barrel roll's spin (loops, pitch and manual roll still count; the lean is mesh-only).
 	const FRotator Back(0.f, IsLookingBack() ? 180.f : 0.f, 0.f);
-	SpringArm->SetWorldRotation(Flight.GetCameraOrientation() * Back.Quaternion());
+	const FQuat Lead(FVector::UpVector, FMath::DegreesToRadians(IsLookingBack() ? 0.f : CameraLeadYawDeg));
+	SpringArm->SetWorldRotation(Flight.GetCameraOrientation() * Lead * Back.Quaternion());
 }
 
 // ------------------------------------------------------------------------------------------------ laser (T-054)
