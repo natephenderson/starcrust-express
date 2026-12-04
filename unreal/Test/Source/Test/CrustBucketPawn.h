@@ -221,6 +221,10 @@ public:
 	UFUNCTION(Exec) void CbTeleport(float XMeters, float YMeters, float ZMeters);
 	/** Moves onto the tunnel's centre line DistanceMeters from the start, facing down the tunnel (playtest and screenshots). */
 	UFUNCTION(Exec) void CbToTunnel(float DistanceMeters);
+	/** T-161 debug: opens the M4 grey-box city block (/Game/Maps/M4_CityBlock), the start is on the Plorzod's ramp. */
+	UFUNCTION(Exec) void CbCity();
+	/** Debug (T-161 screenshots): puts the ship at a world position (metres) with a heading (yaw and pitch in degrees, roll 0). */
+	UFUNCTION(Exec) void CbPlace(float XMeters, float YMeters, float ZMeters, float YawDeg, float PitchDeg);
 
 	// ---- Headless run simulation (T-061) ----
 	/** Autopilot for balance runs. Mode 0 off, 1 flies the centre line, 2 weaves around traffic, 3 weaves and hunts boost gates. Flags (add up):

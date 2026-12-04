@@ -130,6 +130,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float WallHullDamage = 5.f;
 	/** Wall contacts slower than this into the wall are pushed back but not counted as a hit. */
 	UPROPERTY(EditAnywhere, Category = "Tunnel") float MinCountedImpactSpeed = 100.f;
+	/** T-161 (city): when true the tube clamp acts only on a ship that is inside the tube volume (it entered between the two end planes, well inside the radius) and lets go the moment it leaves through an end. The Understreet in the open city sets it; the M3 tunnels keep the old always-clamp behaviour. */
+	UPROPERTY(EditAnywhere, Category = "Tunnel") bool bClampOnlyInsideVolume = false;
 	/** Opacity of the translucent shell (material parameter Opacity on M_TunnelShell), 0..1. Must stay readable in bends: at least 0.2. */
 	UPROPERTY(EditAnywhere, Category = "Tunnel", meta = (ClampMin = "0.0", ClampMax = "1.0")) float ShellOpacity = 0.25f;
 	// ---- Warp tunnel look (T-068, approved concept r2_*; sizes in tube radii R, colours linear). Visual only: no collision, no flight change. ----
@@ -317,6 +319,8 @@ private:
 		/** Closest point on the (end-extended) centre line and the vector from it to the query point. */
 		FVector Closest = FVector::ZeroVector;
 		FVector Radial = FVector::ZeroVector;
+		/** True when the point lies beyond the first or the last centre-line sample (in the straight extension past an end), so it is not inside the tube's span. */
+		bool bBeyondEnds = false;
 	};
 
 	void EnsureSampled() const;
@@ -326,6 +330,8 @@ private:
 	void EnsureDropRing();
 	void PlaceDropRing();
 	void UpdateRunWalls(float DeltaSeconds);
+	/** T-161: updates the "inside the volume" latch of one ship and returns whether the clamp may act on it (always true unless bClampOnlyInsideVolume). */
+	bool ShipIsInTubeVolume(const ACrustBucketPawn* Pawn);
 	/** Fills RunOutcome for a delivery or a fail: run totals, score, stars, pay, comment and tags; then adds the review and the Cheddar once. */
 	void FinishRun(bool bDelivered, ERunFailReason Reason);
 
@@ -337,6 +343,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> Rails;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> DeckPieces;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UHierarchicalInstancedStaticMeshComponent> LaneDashes;
+	/** Ships latched inside the tube volume (bClampOnlyInsideVolume). */
+	TSet<TWeakObjectPtr<const ACrustBucketPawn>> ShipsInVolume;
 	UPROPERTY(Transient) TObjectPtr<UDeliveryOrder> ActiveOrder;
 
 	UPROPERTY(Transient) TArray<ATrafficObject*> SpawnedTraffic;

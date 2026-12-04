@@ -376,6 +376,7 @@ bool ATunnelTrack::FindNearest(const FVector& Location, FNearest& Out) const
 		return false;
 	}
 	double BestSq = TNumericLimits<double>::Max();
+	Out.bBeyondEnds = false;
 	for (int32 i = 0; i < Count - 1; ++i)
 	{
 		const FVector A = Samples[i].Pos;
@@ -389,12 +390,14 @@ bool ATunnelTrack::FindNearest(const FVector& Location, FNearest& Out) const
 		// The tube continues straight past both ends.
 		const double Lo = (i == 0) ? -TNumericLimits<double>::Max() : 0.0;
 		const double Hi = (i == Count - 2) ? TNumericLimits<double>::Max() : 1.0;
+		const bool bBeyond = (i == 0 && T < 0.0) || (i == Count - 2 && T > 1.0);
 		T = FMath::Clamp(T, Lo, Hi);
 		const FVector P = A + AB * T;
 		const double Sq = FVector::DistSquared(Location, P);
 		if (Sq < BestSq)
 		{
 			BestSq = Sq;
+			Out.bBeyondEnds = bBeyond;
 			Out.Closest = P;
 			Out.Radial = Location - P;
 			Out.Dist = Samples[i].Dist + static_cast<float>(FMath::Clamp(T, 0.0, 1.0) * FMath::Sqrt(LenSq));
@@ -669,6 +672,7 @@ void ATunnelTrack::UpdateRunWalls(float DeltaSeconds)
 	for (TActorIterator<ACrustBucketPawn> It(World); It; ++It)
 	{
 		ACrustBucketPawn* Pawn = *It;
+		if (!ShipIsInTubeVolume(Pawn)) { continue; }
 		const FShipFlightModel& Flight = Pawn->GetFlightModel();
 		const FVector Velocity = Flight.GetVelocity();
 		const FTunnelWallContact C = ResolveWall(Pawn->GetActorLocation(), Velocity, Pawn->GetShipRadius());
@@ -689,6 +693,29 @@ void ATunnelTrack::UpdateRunWalls(float DeltaSeconds)
 			WallCooldownLeft = WallHitCooldown;
 		}
 	}
+}
+
+bool ATunnelTrack::ShipIsInTubeVolume(const ACrustBucketPawn* Pawn)
+{
+	if (!bClampOnlyInsideVolume) { return true; }
+	const TWeakObjectPtr<const ACrustBucketPawn> Key(Pawn);
+	FNearest N;
+	if (!FindNearest(Pawn->GetActorLocation(), N))
+	{
+		ShipsInVolume.Remove(Key);
+		return false;
+	}
+	const double Radius = GetRadiusAt(N.Dist);
+	const double Radial = N.Radial.Size();
+	if (ShipsInVolume.Contains(Key))
+	{
+		// Latched: the clamp keeps a ship inside the radius, so it can only leave through an end (or be moved away, e.g. a teleport).
+		if (N.bBeyondEnds || Radial > Radius + 3.0 * Pawn->GetShipRadius()) { ShipsInVolume.Remove(Key); return false; }
+		return true;
+	}
+	// Enters only between the end planes and fully inside the wall: a ship over the tube's roof in the open city never gets latched.
+	if (!N.bBeyondEnds && Radial + Pawn->GetShipRadius() < Radius) { ShipsInVolume.Add(Key); return true; }
+	return false;
 }
 
 bool ATunnelTrack::IsRunOn() const
