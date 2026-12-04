@@ -57,6 +57,7 @@ namespace M4Coll
 	constexpr double kOneStarPizza = 0.20;        // rule 10: one star of five = 20 percent of the pizza condition
 	constexpr double kNoStickSlackSec = 0.25;
 	constexpr double kAirspaceOvershootCm = 20000.0;   // how far past the limit the push-back may let the ship drift (200 m at 110 m/s)
+	constexpr double kTurnWithinSec = 4.0;        // the boundary push-back must turn the ship (outward speed <= 0) within this long of crossing the limit
 	constexpr double kStraightTolCm = 5.0;        // a free ship flies this straight
 	constexpr double kOrdinaryMinCm = 8000.0, kOrdinaryMaxCm = 40000.0, kHeightTolCm = 100.0;
 	constexpr double kHeightSpreadCm = 4000.0;    // standard deviation of ordinary building tops at least this (variety)

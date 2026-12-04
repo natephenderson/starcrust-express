@@ -506,7 +506,7 @@ bool FM4CollFairness::RunTest(const FString&)
 namespace
 {
 	// Starts inside a small airspace, flies at the limit, runs for Seconds. Returns the worst overshoot (cm) past the limit along Out and the outward speed at the end.
-	void FlyIntoLimit(FAutomationTestBase& T, const FVector& Out, bool bCeiling, double& Overshoot, double& OutwardAtEnd, bool& bFinite)
+	void FlyIntoLimit(FAutomationTestBase& T, const FVector& Out, bool bCeiling, double& Overshoot, double& OutwardAtEnd, bool& bFinite, double* TurnSec = nullptr)
 	{
 		FRig Rig;
 		if (!T.TestTrue(TEXT("Test world"), Rig.Ready())) { return; }
@@ -519,12 +519,18 @@ namespace
 		Rig.Pawn->SetDebugInput(FlightTest::MakeInput());
 		const double Limit = bCeiling ? 30000.0 : 50000.0;
 		Overshoot = -1.0e12;
+		double Crossed = -1.0, Turned = -1.0;
+		const FVector Dir0 = bCeiling ? FVector::ZAxisVector : Out;
 		for (int32 i = 0; i < 20 * 60; ++i)
 		{
 			Rig.Step(1.f / 60.f);
+			const double Now = (i + 1) / 60.0;
 			const double D = bCeiling ? Rig.Pos().Z : FVector::DotProduct(Rig.Pos(), Out);
 			Overshoot = FMath::Max(Overshoot, D - Limit);
+			if (Crossed < 0.0 && D > Limit) { Crossed = Now; }
+			if (Crossed >= 0.0 && Turned < 0.0 && FVector::DotProduct(Rig.Vel(), Dir0) <= 0.0) { Turned = Now; }
 		}
+		if (TurnSec) { *TurnSec = (Crossed < 0.0) ? 0.0 : (Turned < 0.0 ? 1.0e9 : Turned - Crossed); }
 		const FVector Dir = bCeiling ? FVector::ZAxisVector : Out;
 		OutwardAtEnd = FVector::DotProduct(Rig.Vel(), Dir);
 		bFinite = FlightTest::IsFiniteVec(Rig.Pos()) && FlightTest::IsFiniteVec(Rig.Vel());
@@ -536,12 +542,13 @@ bool FM4CollBoundary::RunTest(const FString&)
 {
 	for (const FVector Out : { FVector(1, 0, 0), FVector(-1, 0, 0), FVector(0, 1, 0), FVector(0, -1, 0) })
 	{
-		double Over = 0, Outward = 0; bool bFinite = false;
-		FlyIntoLimit(*this, Out, false, Over, Outward, bFinite);
+		double Over = 0, Outward = 0, TurnSec = 0; bool bFinite = false;
+		FlyIntoLimit(*this, Out, false, Over, Outward, bFinite, &TurnSec);
 		const FString L = Out.ToString();
 		TestTrue(FString::Printf(TEXT("Heading %s: finite state"), *L), bFinite);
 		TestTrue(FString::Printf(TEXT("Heading %s: overshoot %.0f cm is at most %.0f cm"), *L, Over, kAirspaceOvershootCm), Over <= kAirspaceOvershootCm);
-		TestTrue(FString::Printf(TEXT("Heading %s: after 20 s the ship is no longer flying outward (%.0f cm/s)"), *L, Outward), Outward <= 0.0);
+		// The turned ship may cross the small test box and be turned again at the far side, so the check is the turn itself: outward speed reaches 0 or less soon after the limit is crossed.
+		TestTrue(FString::Printf(TEXT("Heading %s: outward velocity reached 0 or less within %.1f s of crossing the limit (took %.2f s)"), *L, kTurnWithinSec, TurnSec), TurnSec <= kTurnWithinSec);
 	}
 	return true;
 }
