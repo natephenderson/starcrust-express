@@ -62,12 +62,12 @@ The four old regions (Writer proposal; each can supply customers and jokes):
 3. Pepperoni Rings. A huge ringed gas giant with a ring of spinning round rocks and many moons. Sends ring-side resorts, moon barons and critics.
 4. The Gorgonzola Gap. A smelly, busy interchange in front of a black hole, and the doorway to Gorgonzola Prime. The customers tip the most and complain the loudest.
 
-Other places: Plorzod Station Prime, the old hub, is now just the Plorzod's at Crust Junction in Gorgonzola Prime where Plorzod's HQ sits (see Design Doc, City structure). The menu screens keep the old location names: the city map and order board (Mort), the Garage (Wrench-Wrench), the Break Room (ranks and records) and the Profile (driver rating). The Depot is retired (the Garage sells everything).
+Other places: Plorzod Station Prime, the old hub, is now just the Plorzod's at Crust Junction in Gorgonzola Prime where Plorzod's HQ sits (see Design Doc, City structure (`design/doc/city_structure.md`)). The menu screens keep the old location names: the city map and order board (Mort), the Garage (Wrench-Wrench), the Break Room (ranks and records) and the Profile (driver rating). The Depot is retired (the Garage sells everything).
 
 ### The warp-tunnel network
 
 - What it is: the Warp Roads, a web of enclosed warp tunnels linking every settled region of the Spiral. They are run by the Spiral Transit Authority (the old public works department). Open space between regions takes 400 years to cross and has no cup holders, so nobody goes there on purpose. In v3 the Warp Roads end at the rim of Gorgonzola Prime. The courier does not fly them: the city's own tunnels are the Understreet (below).
-- Why they are transparent: the Authority's brochure says "Scenic by law". A ship in a tunnel can see the stars, planets and nebulae outside, and the tourists like it. The shell cannot be touched from outside and has never been cleaned. Look: sun-faded and scruffy, not shiny. The galaxy outside is the bright, painterly part (see Design Doc, Art Direction).
+- Why they are transparent: the Authority's brochure says "Scenic by law". A ship in a tunnel can see the stars, planets and nebulae outside, and the tourists like it. The shell cannot be touched from outside and has never been cleaned. Look: sun-faded and scruffy, not shiny. The galaxy outside is the bright, painterly part (see Design Doc, Art Direction (`design/doc/art_direction.md`)).
 - How they work: each tunnel is a long winding tube with lane markings. Traffic follows the lanes. Everything in a tunnel moves at "tunnel speed", which is whatever the ships can manage.
 - Why they are crowded: the Authority built the roads, sold the lane space, and then stopped counting. Commuters, haulers and tour liners all share the tube. There is debris because the cleaning crew "is on its way".
 - Gags: the tunnel speed limit sign says "Suggested speed: yes." Every tunnel has an emergency exit that is a painting of an exit.
@@ -82,7 +82,7 @@ Other places: Plorzod Station Prime, the old hub, is now just the Plorzod's at C
 
 ### The districts
 
-The districts are named from the junction names, so the city feels like part of the same world. Each has its own neon and floodlight colour and one unmistakable landmark. The Design Doc (City structure, Districts) has the layout and flying notes.
+The districts are named from the junction names, so the city feels like part of the same world. Each has its own neon and floodlight colour and one unmistakable landmark. The Design Doc (City structure (`design/doc/city_structure.md`), Districts) has the layout and flying notes.
 - **Crust Junction:** Peppy Plorzod's HQ district. Mid-rise shops, wide avenues, big floodlights. Where every new courier clocks in. Wide and forgiving.
 - **Mozzarella Merge:** the transit district. Stacked skyways, merging air lanes, big interchanges, and signs that say "MERGE" in four directions.
 - **Anchovy Avenue:** the slums, "banned in four systems". Tight crooked alleys, laundry lines, stacked tenements. The tips are small and the shortcuts are the best.
@@ -113,7 +113,7 @@ The districts are named from the junction names, so the city feels like part of 
 
 ### Traffic
 
-Everything below is a visible traffic type in the city and its tunnels. See the Design Doc (Traffic and obstacles) for how each one plays.
+Everything below is a visible traffic type in the city and its tunnels. See the Design Doc (Traffic and obstacles (`design/doc/city_structure.md`)) for how each one plays.
 - **Civilian ships:** commuters and tourists in bubble pods, saucer hatchbacks, tour pods and the occasional unicycle with a force field. Slow, polite, always in the wrong lane. Other Plorzod's couriers (the other 200 pilots) appear as civilians too, and shooting a colleague is "an HR matter". Orbital Oven Co. pods appear as the quietest, tidiest traffic. All of them can be shot, and every one that pops drops scrap (see Scrap: who buys it).
 - **City traffic (v3):** futuristic cars run on the ground in lanes (bubble cars, hover hatchbacks, delivery vans, cargo trucks). Flying ships run in the air lanes (tour pods, cargo ships, commuter pods and Enforcer patrols). Delivery drones, window-washer rigs and couriers share the low air. Every car and ship has a pilot in an escape pod, and no pedestrians are shown.
 - **Cargo ships:** big, slow haulers with a lot of rope. Their cargo is silly and spills when they pop: rubber ducks, mattresses, garden gnomes, crates of one-size-fits-all socks, space-hamster wheels, tubs of mystery dip. Spilled cargo is comic only. It bounces off the shell and is gone in seconds.
@@ -164,7 +164,7 @@ These keep the laser lovably terrible and not grim (open question 4, recommended
 - Reviews match the customer type (see Recurring customer types). A fail is always a one-star review and it is always funny. Tone samples (not Script IDs): "Never arrived. Courier exploded. Would not recommend. Was entertaining." and "Arrived in a bucket. 5 stars. Don't ask."
 - Pip cannot reply to reviews. Pip's replies, if the player ever sees them, are always "Thanks for ordering!"
 - The driver rating is the average of the last 20 reviews. It shows on the Profile with the review history. Plorzod's calls it the "Courier Excellence Index". Management says that anything over 3.0 is "elite".
-- The rating changes pay: lower than 3.0 pays less, higher than 3.0 pays more (see Design Doc, Rating and reviews).
+- The rating changes pay: lower than 3.0 pays less, higher than 3.0 pays more (see Design Doc, Rating and reviews (`design/doc/meta_and_economy.md`)).
 - A courier with a very low rating gets funny perks (a free paper hat and a message from HR). A courier with a high rating gets a "Top Rated*" badge (*terms apply).
 
 ### Space, time and the Spiral's rules (for gags and consistency)
@@ -204,7 +204,7 @@ Voices below are binding for the Script. Keep lines short (under about 90 charac
 
 ### Recurring customer types
 
-In v2 the customers are reviewers. Each type leaves a star review, and has a quirk that changes how the score is counted (the multiplier applies to one term of the score; see Design Doc, Rating and reviews). Superseded in v2: the old tip modifiers (0.5x to 1.5x on the tip). Customers appear in several tunnels, and each has several names and looks. A failed delivery is always a one-star review, whatever the type.
+In v2 the customers are reviewers. Each type leaves a star review, and has a quirk that changes how the score is counted (the multiplier applies to one term of the score; see Design Doc, Rating and reviews (`design/doc/meta_and_economy.md`)). Superseded in v2: the old tip modifiers (0.5x to 1.5x on the tip). Customers appear in several tunnels, and each has several names and looks. A failed delivery is always a one-star review, whatever the type.
 1. The Clock-Watcher (examples: Mrs. Vesna Thrum, Mr. Orlo Tick)
 - Personality: precise, stern, stopwatch in hand, dislikes excuses. Cares about time and nothing else.
 - Review quirk: time left counts double and pizza condition half. Their review always says the exact number of seconds.
@@ -237,11 +237,11 @@ In v2 the customers are reviewers. Each type leaves a star review, and has a qui
 - Tunnels: Pepperoni Rings Loop, Gorgonzola Gap Interchange, Sauce Nebula Bypass.
 Notes for Design: the quirks above are my proposals (they use the two score terms in the Design Doc after round 7: time left and pizza condition). In the first greybox tunnel every customer uses the plain score.
 
-M3 note (T-095): the Cheddar Reach Run uses no customer type (plain walk-ins, the plain score). The Sauce Nebula Bypass picks one of the Clock-Watcher, Sleepy Hermit, Critic or Cheapskate per launch, and the Pepperoni Rings Loop picks one of the Big Spender, Critic, Hangry Hordes or Cheapskate. The Hordes and the Hermit are kept off the first tunnel in M3 so it can teach the plain score. See Design Doc, Progression.
+M3 note (T-095): the Cheddar Reach Run uses no customer type (plain walk-ins, the plain score). The Sauce Nebula Bypass picks one of the Clock-Watcher, Sleepy Hermit, Critic or Cheapskate per launch, and the Pepperoni Rings Loop picks one of the Big Spender, Critic, Hangry Hordes or Cheapskate. The Hordes and the Hermit are kept off the first tunnel in M3 so it can teach the plain score. See Design Doc, Progression (`design/doc/meta_and_economy.md`).
 
 ### Destination customer types (city, T-155)
 
-In the city the customers are where they live. Each destination type has a place, a drop and a flavour for the review text. The reviewer types above (the Clock-Watcher, the Big Spender and the rest) can live at any destination, and the order board shows the type and its quirk. Where a type's "Tunnels:" line names a retired tunnel, read its home district from the table below. The Design Doc (City structure, Destination types) has the drop rings.
+In the city the customers are where they live. Each destination type has a place, a drop and a flavour for the review text. The reviewer types above (the Clock-Watcher, the Big Spender and the rest) can live at any destination, and the order board shows the type and its quirk. Where a type's "Tunnels:" line names a retired tunnel, read its home district from the table below. The Design Doc (City structure (`design/doc/city_structure.md`), Destination types) has the drop rings.
 
 | Destination | Where | The customer's world | Review flavour (Writer proposals) |
 | --- | --- | --- | --- |
@@ -281,7 +281,7 @@ A regulator whose inspectors never show up (everyone is afraid of the Gorgonzola
 
 Writer proposal: the Enforcers sit beside the Board, they do not replace it. The Director decides.
 - Who they are: the Tunnel Enforcement Patrol, the traffic police of the Warp Roads, run by the Spiral Transit Authority. People just say "the Enforcers". Unlike the Board's inspectors, the Enforcers always show up, and fast, because they are paid per ticket.
-- Gameplay role: they wait at fixed posts along every tunnel (stakeouts, the police station, roadblocks and on-ramp patrols, see Enforcer encounters). When the courier passes, a wave arrives from ahead, holds station in front of Pip, shoots back at him and charges tractor beams with a countdown (see Design Doc, Enforcers and encounters). They no longer ram, and they can be shot down for scrap. There is no heat: they show up because they are posted there.
+- Gameplay role: they wait at fixed posts along every tunnel (stakeouts, the police station, roadblocks and on-ramp patrols, see Enforcer encounters). When the courier passes, a wave arrives from ahead, holds station in front of Pip, shoots back at him and charges tractor beams with a countdown (see Design Doc, Enforcers and encounters (`design/doc/combat_and_enforcers.md`)). They no longer ram, and they can be shot down for scrap. There is no heat: they show up because they are posted there.
 - Look: chunky, round red-and-white striped cruisers with big flashing sirens, a dark outline and a "WE ARE HERE TO HELP" sign (matches the approved Enforcer sheets and the Art Direction). Red and white mean police; avoid-only objects use yellow-and-black chevrons instead.
 - Personality: polite, procedural, endlessly patient, sorry about the paperwork. They never swear and they never get angry. They only get more formal.
 - Voice (radio chatter, by encounter): stakeout "This is not a stakeout. We are simply parked." Police station "Welcome to the station. You were told to slow down." Roadblock "There is a gap. It is a polite gap." Lockdown "Beam connected. Please enjoy the stillness."

@@ -43,25 +43,38 @@ def check_name(name: str) -> str:
     name = name.strip()
     if name.lower().endswith(".md"):
         name = name[:-3]
-    name = name.replace("\\", "/").split("/")[-1]
+    parts = name.replace("\\", "/").split("/")
+    # Topic files in design/doc/ are named doc__<stem> (one token, safe in URLs); doc/<stem> is accepted too.
+    name = f"{TOPIC_PREFIX}{parts[-1]}" if len(parts) >= 2 and parts[-2] == TOPIC_DIR else parts[-1]
     if not NAME.match(name):
         raise ValueError(f"Bad doc name '{name}': use lower case letters, digits, _ or - (e.g. level_notes).")
     return name
 
 
+TOPIC_DIR = "doc"
+TOPIC_PREFIX = "doc__"
+
+
 def doc_path(root: Path, name: str) -> Path:
-    return design_dir(root) / f"{check_name(name)}.md"
+    name = check_name(name)
+    if name.startswith(TOPIC_PREFIX):
+        return design_dir(root) / TOPIC_DIR / f"{name[len(TOPIC_PREFIX):]}.md"
+    return design_dir(root) / f"{name}.md"
 
 
 def title(name: str) -> str:
+    if name.startswith(TOPIC_PREFIX):
+        return "Design: " + name[len(TOPIC_PREFIX):].replace("_", " ").replace("-", " ").title()
     return STANDARD.get(name) or name.replace("_", " ").replace("-", " ").title()
 
 
 def names(root: Path) -> list[str]:
-    """Standard docs first (if present), then any other design/*.md, alphabetically."""
+    """Standard docs first (if present), then any other design/*.md, then the design/doc/*.md topic files."""
     d = design_dir(root)
     found = {p.stem for p in d.glob("*.md") if NAME.match(p.stem)} if d.is_dir() else set()
-    return [n for n in STANDARD if n in found] + sorted(found - set(STANDARD))
+    t = d / TOPIC_DIR
+    topics = sorted(f"{TOPIC_PREFIX}{p.stem}" for p in t.glob("*.md") if NAME.match(f"{TOPIC_PREFIX}{p.stem}")) if t.is_dir() else []
+    return [n for n in STANDARD if n in found] + sorted(found - set(STANDARD)) + topics
 
 
 def read(root: Path, name: str) -> str:

@@ -26,7 +26,7 @@ Read `docs/studio-rules.md` and `game.json` before every task, then the doc sect
 
 ## What you own
 Three Markdown docs per game in `design/` (committed to git; Nate reads and edits them in the Studio Tracker's Docs tab):
-- `design_doc` (`design/design_doc.md`): pitch, pillars, core loop, controls, camera, systems, levels, milestones.
+- `design_doc` (`design/design_doc.md`): the index with the pitch, pillars, decisions and a table of topic files. The topics are `doc__<topic>` files in `design/doc/`: core loop, flight and controls, combat and Enforcers, city structure, collision and camera, wayfinding and HUD, meta and economy, systems overview, art, audio and milestones. Put new design text in the right topic file and keep the index table current.
 - `story_bible` (`design/story_bible.md`): world, characters (personality, voice, appearance), factions, quests, timeline, glossary.
 - `script` (`design/script.md`): every line of dialogue and UI text.
 Plus `design/dialogue.csv` and `design/ui_text.csv`, which the tool writes from the script (never hand-edit them).

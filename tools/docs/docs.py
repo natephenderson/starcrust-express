@@ -49,7 +49,7 @@ def main(argv):
     if cmd == "list":
         for name in doclib.names(root):
             text = doclib.read(root, name)
-            print(f"{name:14} design/{name}.md  {doclib.title(name)}  ({len(doclib.headings(text))} headings, {len(text.split())} words)")
+            print(f"{name:14} {doclib.doc_path(root, name).relative_to(root).as_posix()}  {doclib.title(name)}  ({len(doclib.headings(text))} headings, {len(text.split())} words)")
     elif cmd == "init":
         made = doclib.init_docs(root)
         print("created " + ", ".join(f"design/{n}.md" for n in made) if made else "all standard docs exist")
