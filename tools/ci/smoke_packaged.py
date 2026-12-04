@@ -26,13 +26,19 @@ import sys
 import time
 import zlib
 
-TUNNELS = [0, 1, 2]
+TUNNELS = [0, 1, 2, 3]  # 3 = city mode
 VK_D = 0x44
 HOLD_SECONDS = 1.2
 
 # Menu steps, then 7 s in the tunnel, then a report, a second report 0.8 s later (mid-hold),
 # then two more later reports for context.
+CITY = 3  # run index for the city mode (T-166): launch tunnel 0, then CbCity opens M4_CityBlock
+
 def tl_script(tunnel):
+    if tunnel == CITY:
+        return ("wait 5|TlMenu start|wait 1|TlMenu submit Nate|wait 1|TlMenu unlockall|"
+                "TlMenu select 0|wait 1|TlMenu launch|wait 7|CbCity|wait 9|TlReport|wait 1.0|TlReport|"
+                "wait 2.5|TlReport")
     return ("wait 5|TlMenu start|wait 1|TlMenu submit Nate|wait 1|TlMenu unlockall|"
             f"TlMenu select {tunnel}|wait 1|TlMenu launch|wait 7|TlReport|wait 1.0|TlReport|"
             "wait 2.5|TlReport")
@@ -159,7 +165,7 @@ def run_tunnel(exe, logdir, out_dir, n):
             time.sleep(0.1)
         else:
             notes.append("timed out waiting for menu launch")
-        time.sleep(5.6)
+        time.sleep(5.6 + (9.0 if TUNNELS[n - 1] == CITY else 0.0))
         hwnd = find_window()
         if hwnd:
             focus_window(hwnd)
@@ -202,7 +208,7 @@ REPORT_RE = re.compile(r"TlReport: map=(\S+) ship=(\S+) loc=(.*?) rot=(R\([^)]*\
                        r"inputMapped=(\d) cursor=(\d) viewportFocused=(\d)")
 
 
-def check(log, notes):
+def check(log, notes, is_city=False):
     """Returns (list of (name, ok, detail))."""
     res = []
     reports = REPORT_RE.findall(log)
@@ -220,6 +226,8 @@ def check(log, notes):
         res.append(("ship rotation changes while D held", r0 != r1, f"{r0} -> {r1}"))
     else:
         res.append(("ship rotation changes while D held", False, "need 2 reports"))
+    if is_city:
+        res.append(("city: every report is on M4_CityBlock", bool(reports) and all(r[0] == "M4_CityBlock" for r in reports), ", ".join(sorted({r[0] for r in reports}))))
     audio = re.findall(r"LogTest: Audio: started (\S+) \(playing=1", log)
     flight = [a for a in audio if a.startswith("MX_FLIGHT")]
     res.append(("audio started (flight music)", bool(flight), ", ".join(audio) or "none"))
@@ -248,13 +256,13 @@ def main():
 
     overall = True
     lines = [f"# Packaged smoke: {build_dir}", ""]
-    for n in (1, 2, 3):
-        print(f"--- tunnel {n} ---", flush=True)
+    for n in (1, 2, 3, 4):
+        print(f"--- run {n} ---", flush=True)
         log, notes = run_tunnel(exe, logdir, out_dir, n)
-        results = check(log, notes)
+        results = check(log, notes, n == 4)
         ok = all(r[1] for r in results)
         overall &= ok
-        lines.append(f"## Tunnel {n}: {'PASS' if ok else 'FAIL'}")
+        lines.append(f"## {'City (M4_CityBlock)' if n == 4 else f'Tunnel {n}'}: {'PASS' if ok else 'FAIL'}")
         for name, good, detail in results:
             lines.append(f"- {'PASS' if good else 'FAIL'}  {name}" + (f"  ({detail})" if detail else ""))
         lines.append("")
