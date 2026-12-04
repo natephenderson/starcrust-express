@@ -359,6 +359,43 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Extra Crispy") float RingHoldSec = 1.5f;
 	/** Seconds between hazard hits counted, so scraping a wall is one hit, not 60. */
 	UPROPERTY(EditAnywhere, Category = "Flight") float HazardCooldown = 0.3f;
+
+	// ---- World collision (T-163, Design Doc: World collision). The ship's sphere is swept along its movement; the wall rules act wherever the tube clamp does not. All TUNE. ----
+	/** Angle between the velocity and the wall SURFACE: below this a touch is a graze (slide), above WallHeadOnMinDeg a head-on, between the two a hit. */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallGrazeMaxDeg = 30.f;
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallHeadOnMinDeg = 70.f;
+	/** Fraction of the speed one graze episode (however long the slide) costs. */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallGrazeSpeedLoss = 0.125f;
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallHitSpeedLoss = 0.35f;
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallHeadOnSpeedLoss = 0.6f;
+	/** Hull (and so pizza condition: it is 1 - damage / MaxHull) lost by one hit and one head-on. */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallHitHullDamage = 10.f;
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallHeadOnHullDamage = 25.f;
+	/** The graze's small continuous hull cost while it scrapes (hull per second). */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallGrazeHullPerSec = 1.f;
+	/** Fairness: a graze episode never costs more than this fraction of MaxHull in total (0.2 = one star of five). */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallGrazeMaxTotalPizzaCost = 0.2f;
+	/** A touch whose speed into the wall is below this (cm/s) is a soft touch: the ship just slides, no speed or hull cost. */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallSoftTouchSpeedCm = 800.f;
+	/** The soft cushion: a repulsion band (cm) near walls that turns a shallow approach into a graze before it touches. An expert option switches it off. */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallCushionCm = 400.f;
+	UPROPERTY(EditAnywhere, Category = "World Collision") bool bWallCushionEnabled = true;
+	/** Inside the band the speed into the wall may be at most (gap - standoff) / this many seconds, so the ship settles at the standoff instead of touching. */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallCushionSec = 0.15f;
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallCushionStandoffCm = 5.f;
+	/** No sticking: a ship pressed against a surface this long (s) is pushed out along its normal by WallNoStickPushCm. */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallNoStickSec = 1.f;
+	UPROPERTY(EditAnywhere, Category = "World Collision") float WallNoStickPushCm = 150.f;
+	/** Restricted airspace: X and Y are the horizontal limits, AirspaceMaxCm.Z is the ceiling (the ground is a wall; Min.Z is unused). Past a limit a push-back turns the ship around. */
+	UPROPERTY(EditAnywhere, Category = "World Collision") FVector AirspaceMinCm = FVector(-2500000.0, -2500000.0, -10000000.0);
+	UPROPERTY(EditAnywhere, Category = "World Collision") FVector AirspaceMaxCm = FVector(2500000.0, 2500000.0, 70000.0);
+	/** The push-back turns the ship at most this fast (deg/s), ramping up over AirspaceRampCm past the limit. */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float AirspaceTurnDegPerSec = 180.f;
+	UPROPERTY(EditAnywhere, Category = "World Collision") float AirspaceRampCm = 2000.f;
+	/** Camera shake on a head-on: strength (cm) and time (s). */
+	UPROPERTY(EditAnywhere, Category = "World Collision") float HeadOnShakeCm = 25.f;
+	UPROPERTY(EditAnywhere, Category = "World Collision") float HeadOnShakeSec = 0.45f;
+
 	/** Camera swings out sideways by this much (cm) at full steer. */
 	UPROPERTY(EditAnywhere, Category = "Camera") float CameraSwingOut = 150.f;
 	/** Distance behind the ship (cm). Applied to the spring arm in the constructor and BeginPlay. */
@@ -447,7 +484,7 @@ private:
 	float KickValue(float PerTenK, float MaxValue) const;
 	void TickLaser(float DeltaSeconds, bool bWantFire);
 	void FireLaserBolt();
-	void SpawnLaserFx(const FVector& WorldPos, float StartScale, float EndScale, float Life, const FLinearColor& Colour, const FVector& WorldVel = FVector::ZeroVector, bool bCube = false);
+	void SpawnLaserFx(const FVector& WorldPos, float StartScale, float EndScale, float Life, const FLinearColor& Colour, const FVector& WorldVel = FVector::ZeroVector, bool bCube = false, bool bWorldSpace = false);
 	void TickLaserFx(float DeltaSeconds);
 	void ClearLaserFx();
 	void ApplyFlightTunables();
@@ -530,6 +567,23 @@ private:
 	FShipFlightModel Flight;
 	FShipInput Input;
 	float HazardCooldownLeft = 0.f;
+	// World collision state (T-163).
+	/** 0 none, 1 graze, 2 hit, 3 head-on: the worst contact of the current episode (an episode ends 0.3 s after the last contact). */
+	int32 WallEpisodeKind = 0;
+	float WallEpisodeIdleSec = 1.0e6f;
+	float WallGrazeHullTotal = 0.f;
+	float WallStuckSec = 0.f;
+	float WallSparkCooldown = 0.f;
+	float ShakeLeftSec = 0.f;
+	/** Runs the airspace push-back, the cushion and the swept move for one frame. */
+	void TickWorldCollision(float DeltaSeconds);
+	void ApplyAirspace(float DeltaSeconds);
+	/** Sphere probe of Radius at the ship: true when it overlaps a blocking surface; Normal points out of the surface, Depth is how far the probe sphere sinks in. */
+	bool ProbeWalls(float Radius, FVector& Normal, float& Depth) const;
+	/** One contact of Kind (1 graze, 2 hit, 3 head-on) at Point: speed, hull, sparks, shake; once per episode, a worse kind upgrades it. */
+	void RegisterWallContact(int32 Kind, const FVector& Point, const FVector& Normal, float DeltaSeconds);
+	void ApplyWallHull(float Amount, bool bContinuous);
+	void SpawnWallSparks(const FVector& Point, const FVector& Normal, int32 Count, float Speed);
 	float Hull = 100.f;
 	float InvulnLeft = 0.f;
 	bool bBlownUp = false;

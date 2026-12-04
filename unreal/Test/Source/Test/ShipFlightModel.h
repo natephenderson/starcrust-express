@@ -161,6 +161,15 @@ struct TEST_API FShipFlightModel
 	FQuat GetOrientation() const { return Orientation; }
 	/** Sets the nose and snaps the velocity direction to it (a teleport or setup call has no momentum). */
 	void SetOrientation(const FQuat& NewOrientation) { Orientation = NewOrientation.GetNormalized(); VelocityDir = GetForward(); }
+	/** A wall or airspace response (T-163): turns the velocity direction to NewDir and the nose with it by the same rotation, so a ship that steers into a wall keeps its nose offset (and keeps pressing). */
+	void TurnVelocity(const FVector& NewDir)
+	{
+		const FVector N = NewDir.GetSafeNormal();
+		if (N.IsNearlyZero() || VelocityDir.IsNearlyZero()) { return; }
+		const FQuat Turn = FQuat::FindBetweenNormals(VelocityDir, N);
+		Orientation = (Turn * Orientation).GetNormalized();
+		VelocityDir = N;
+	}
 	/** Unit vector the ship is moving along; lags the nose by VelocityLagSec. */
 	FVector GetVelocityDirection() const { return VelocityDir; }
 	/** The ship's world velocity: GetVelocityDirection() * GetSpeed() + the roll's momentum + GetManeuverVelocity() (thrust). */
