@@ -205,7 +205,7 @@ def run_tunnel(exe, logdir, out_dir, n):
 
 
 REPORT_RE = re.compile(r"TlReport: map=(\S+) ship=(\S+) loc=(.*?) rot=(R\([^)]*\)) possessed=(\d) "
-                       r"inputMapped=(\d) cursor=(\d) viewportFocused=(\d)")
+                       r"inputMapped=(\d) cursor=(\d) viewportFocused=(\d) focusWidget=\S* camDistM=(\S+) camDot=(\S+)")
 
 
 def check(log, notes, is_city=False):
@@ -228,6 +228,9 @@ def check(log, notes, is_city=False):
         res.append(("ship rotation changes while D held", False, "need 2 reports"))
     if is_city:
         res.append(("city: every report is on M4_CityBlock", bool(reports) and all(r[0] == "M4_CityBlock" for r in reports), ", ".join(sorted({r[0] for r in reports}))))
+        # T-169: the camera follows the ship (the city camera once sat 300 m away, facing away). Reports in the first seconds after a load may lag, so judge the last one.
+        d, dot = float(reports[-1][8]), float(reports[-1][9])
+        res.append(("camera near and facing the ship (last report, <=30 m, dot>0.8)", 0.0 <= d <= 30.0 and dot > 0.8, f"{d:.1f} m, dot {dot:.2f}"))
     audio = re.findall(r"LogTest: Audio: started (\S+) \(playing=1", log)
     flight = [a for a in audio if a.startswith("MX_FLIGHT")]
     res.append(("audio started (flight music)", bool(flight), ", ".join(audio) or "none"))
