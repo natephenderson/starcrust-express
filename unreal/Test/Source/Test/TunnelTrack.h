@@ -225,6 +225,8 @@ public:
 	bool IsInside(const FVector& Location, float MarginCm = 0.f) const;
 	/** Pulls Location radially toward the centre line until it is MarginCm inside the wall (unchanged when already inside). Continuous in Location. */
 	FVector ClampInside(const FVector& Location, float MarginCm) const;
+	/** T-161: updates the "inside the volume" latch of one ship and returns whether the tube may act on it (always true unless bClampOnlyInsideVolume). T-169: the chase camera uses it too, so the open city's camera is not dragged to a far-away tube. */
+	bool ShipIsInTubeVolume(const ACrustBucketPawn* Pawn);
 	/** Location at the first frame, facing down the tunnel. */
 	UFUNCTION(BlueprintCallable, Category = "Tunnel") FTransform GetStartTransform() const;
 	float GetSafeStartLengthCm() const { return SafeStartSeconds * CruiseSpeedCmPerSec; }
@@ -330,8 +332,6 @@ private:
 	void EnsureDropRing();
 	void PlaceDropRing();
 	void UpdateRunWalls(float DeltaSeconds);
-	/** T-161: updates the "inside the volume" latch of one ship and returns whether the clamp may act on it (always true unless bClampOnlyInsideVolume). */
-	bool ShipIsInTubeVolume(const ACrustBucketPawn* Pawn);
 	/** Fills RunOutcome for a delivery or a fail: run totals, score, stars, pay, comment and tags; then adds the review and the Cheddar once. */
 	void FinishRun(bool bDelivered, ERunFailReason Reason);
 

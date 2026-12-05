@@ -702,7 +702,7 @@ bool FM4CollHeights::RunTest(const FString&)
 		const FBox C = M4City::CollidingBounds(A);
 		if (!C.IsValid) { continue; }
 		Tops.Add(C.Max.Z);
-		TestTrue(FString::Printf(TEXT("%s top %.0f cm is within 80 to 400 m"), *A->GetActorNameOrLabel(), C.Max.Z), C.Max.Z >= kOrdinaryMinCm - kHeightTolCm && C.Max.Z <= kOrdinaryMaxCm + kHeightTolCm);
+		TestTrue(FString::Printf(TEXT("%s top %.0f cm is within 80 to 778 m"), *A->GetActorNameOrLabel(), C.Max.Z), C.Max.Z >= kOrdinaryMinCm - kHeightTolCm && C.Max.Z <= kOrdinaryMaxCm + kHeightTolCm);
 	}
 	if (!TestTrue(FString::Printf(TEXT("Enough ordinary buildings (%d)"), Tops.Num()), Tops.Num() >= M4City::kMinBuildings - 2)) { return false; }
 	double Mean = 0.0;

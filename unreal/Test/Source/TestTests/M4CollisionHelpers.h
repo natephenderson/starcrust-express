@@ -59,7 +59,8 @@ namespace M4Coll
 	constexpr double kAirspaceOvershootCm = 20000.0;   // how far past the limit the push-back may let the ship drift (200 m at 110 m/s)
 	constexpr double kTurnWithinSec = 4.0;        // the boundary push-back must turn the ship (outward speed <= 0) within this long of crossing the limit
 	constexpr double kStraightTolCm = 5.0;        // a free ship flies this straight
-	constexpr double kOrdinaryMinCm = 8000.0, kOrdinaryMaxCm = 40000.0, kHeightTolCm = 100.0;
+	// T-168: the old 80-400 m range is rescaled by 80 + (h-80)*960/440, so the tallest ordinary building is about 778 m.
+	constexpr double kOrdinaryMinCm = 8000.0, kOrdinaryMaxCm = 77818.0, kHeightTolCm = 100.0;
 	constexpr double kHeightSpreadCm = 4000.0;    // standard deviation of ordinary building tops at least this (variety)
 	constexpr int32  kHeightBuckets = 5;          // distinct 25 m height buckets at least
 	constexpr double kCeilingAboveTallestCm = 5000.0, kCeilingMaxCm = 300000.0;
