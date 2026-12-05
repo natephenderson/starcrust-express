@@ -1,9 +1,10 @@
 #include "CbSpringArm.h"
 #include "TunnelTrack.h"
+#include "CrustBucketPawn.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 
-const ATunnelTrack* UCbSpringArm::FindTrack()
+ATunnelTrack* UCbSpringArm::FindTrack()
 {
 	if (CachedTrack.IsValid()) { return CachedTrack.Get(); }
 	UWorld* World = GetWorld();
@@ -24,7 +25,10 @@ FVector UCbSpringArm::BlendLocations(const FVector& DesiredArmLocation, const FV
 {
 	const FVector Result = Super::BlendLocations(DesiredArmLocation, TraceHitLocation, bHitSomething, DeltaTime);
 	// The lagged arm state is stored before this call, so clamping the end point here leaves the lag smooth: the camera slides along the wall.
-	if (const ATunnelTrack* Track = FindTrack())
+	// T-169: only while the ship is in the tube. A map with a tube in the open city (M4) has the camera far from it, and clamping to it threw the view 300 m away.
+	ATunnelTrack* Track = FindTrack();
+	const ACrustBucketPawn* Pawn = Cast<ACrustBucketPawn>(GetOwner());
+	if (Track && (!Pawn || Track->ShipIsInTubeVolume(Pawn)))
 	{
 		return Track->ClampInside(Result, TunnelMarginCm);
 	}

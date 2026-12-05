@@ -210,6 +210,11 @@ def octagon_pieces(actor, first, x0, y0, x1, y1, height, legs, mat, z0=0.0):
     return False
 
 
+def scale_h(h):
+    """T-169: old design height (80-400 m, megatower 520 m) to the taller city: 80 stays 80, linear, 520 -> 1040."""
+    return 80.0 + (h - 80.0) * 960.0 / 440.0
+
+
 def building(label, x0, y0, x1, y1, height, mat, tags=("M4Building",), legs=None, z0=0.0):
     a = spawn(unreal.GreyBoxBuilding, ((x0 + x1) / 2 * M, (y0 + y1) / 2 * M, 0), (0, 0, 0), label)
     if legs is None:
@@ -339,7 +344,7 @@ for i, (x0, y0, x1, y1) in enumerate([
     tag(g, "M4Ground")
 
 # ------------------------------------------------------------------ plots
-TOWER_H = 520.0
+TOWER_H = 1040.0       # T-169: was 520
 MID = (330.0, 670.0)                          # the middle band between avenues A and B
 SHAFT_X = (770.0, 870.0)                      # the gap between the towers
 TOWER_X = [(580.0, SHAFT_X[0]), (SHAFT_X[1], 1000.0)]
@@ -368,12 +373,12 @@ for ci, (cx0, cx1) in enumerate(COLS):
         if band == "n" and abs(y0 - 830.0) < 1e-6 and abs(x0 - 112.5) < 1e-6:
             h, mat = 80.0, "plot_mid"              # the rooftop plot
             ROOFTOP_PLOT = (x0, y0, x1, y1, h)
-        building(f"Plot_{band}_{ci}_{ri}", x0, y0, x1, y1, h, mat)
+        building(f"Plot_{band}_{ci}_{ri}", x0, y0, x1, y1, scale_h(h), mat)
         count += 1
 
 # The plaza ring: eight pylons on the rim (r about 150 m) in the avenue lanes, between the corner chamfers. They stand where QA's 16 rays from the centre
 # meet them (22.5 and 67.5 degrees off the avenues), and off the 10 m grid of the width probes (stations at 5, 15, ... m).
-PYLON_H = 100.0
+PYLON_H = scale_h(100.0)
 for i, (sx, sy, kx) in enumerate([(1, 1, 0), (-1, 1, 0), (1, -1, 0), (-1, -1, 0), (1, 1, 1), (-1, 1, 1), (1, -1, 1), (-1, -1, 1)]):
     if kx == 0:   # north-south arms: 67.5 degrees off the east-west avenue
         px, py = PLAZA_C[0] + sx * 57.6, PLAZA_C[1] + sy * 139.0

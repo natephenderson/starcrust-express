@@ -35,11 +35,19 @@ namespace
 				if (InWorld) { for (TActorIterator<ACrustBucketPawn> It(InWorld); It; ++It) { Ship = *It; break; } }
 				const TSharedPtr<SWidget> Focus = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetKeyboardFocusedWidget() : nullptr;
 				const bool bViewportFocus = GEngine && GEngine->GameViewport && Focus.IsValid() && Focus == GEngine->GameViewport->GetGameViewportWidget();
-				UE_LOG(LogTest, Log, TEXT("TlReport: map=%s ship=%s loc=%s rot=%s possessed=%d inputMapped=%d cursor=%d viewportFocused=%d focusWidget=%s"),
+				// T-169: where the view really is relative to the ship (the city camera once sat 300 m away, facing away).
+				double CamDistM = -1.0, CamDot = -2.0;
+				if (PC && PC->PlayerCameraManager && Ship)
+				{
+					const FMinimalViewInfo& V = PC->PlayerCameraManager->GetCameraCacheView();
+					CamDistM = FVector::Dist(V.Location, Ship->GetActorLocation()) / 100.0;
+					CamDot = FVector::DotProduct(V.Rotation.Vector(), (Ship->GetActorLocation() - V.Location).GetSafeNormal());
+				}
+				UE_LOG(LogTest, Log, TEXT("TlReport: map=%s ship=%s loc=%s rot=%s possessed=%d inputMapped=%d cursor=%d viewportFocused=%d focusWidget=%s camDistM=%.1f camDot=%.2f"),
 					InWorld ? *InWorld->GetMapName() : TEXT("?"), Ship ? *Ship->GetName() : TEXT("none"),
 					Ship ? *Ship->GetActorLocation().ToCompactString() : TEXT("-"), Ship ? *Ship->GetActorRotation().ToCompactString() : TEXT("-"),
 					(PC && Ship && PC->GetPawn() == Ship) ? 1 : 0, (Ship && Ship->IsInputMapped()) ? 1 : 0, (PC && PC->bShowMouseCursor) ? 1 : 0,
-					bViewportFocus ? 1 : 0, Focus.IsValid() ? *Focus->GetTypeAsString() : TEXT("none"));
+					bViewportFocus ? 1 : 0, Focus.IsValid() ? *Focus->GetTypeAsString() : TEXT("none"), CamDistM, CamDot);
 				return true;
 			}
 			if (!FParse::Command(&Cmd, TEXT("TlScript"))) { return false; }

@@ -20,7 +20,7 @@ protected:
 	virtual FVector BlendLocations(const FVector& DesiredArmLocation, const FVector& TraceHitLocation, bool bHitSomething, float DeltaTime) override;
 
 private:
-	const ATunnelTrack* FindTrack();
+	ATunnelTrack* FindTrack();
 
 	TWeakObjectPtr<ATunnelTrack> CachedTrack;
 	double NextSearchTime = 0.0;

@@ -391,7 +391,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "World Collision") float WallNoStickPushCm = 150.f;
 	/** Restricted airspace: X and Y are the horizontal limits, AirspaceMaxCm.Z is the ceiling (the ground is a wall; Min.Z is unused). Past a limit a push-back turns the ship around. */
 	UPROPERTY(EditAnywhere, Category = "World Collision") FVector AirspaceMinCm = FVector(-2500000.0, -2500000.0, -10000000.0);
-	UPROPERTY(EditAnywhere, Category = "World Collision") FVector AirspaceMaxCm = FVector(2500000.0, 2500000.0, 70000.0);
+	UPROPERTY(EditAnywhere, Category = "World Collision") FVector AirspaceMaxCm = FVector(2500000.0, 2500000.0, 115000.0);
 	/** The push-back turns the ship at most this fast (deg/s), ramping up over AirspaceRampCm past the limit. */
 	UPROPERTY(EditAnywhere, Category = "World Collision") float AirspaceTurnDegPerSec = 180.f;
 	UPROPERTY(EditAnywhere, Category = "World Collision") float AirspaceRampCm = 2000.f;
